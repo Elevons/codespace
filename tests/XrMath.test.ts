@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { aboutPoint, dragOne, dragTwo, facing, palmNormal, rayPanel, rotateY, touchPanel, xrPoint, xrRay, type P3, type Placement } from '../public/xrmath.ts'
+import { aboutPoint, dragOne, dragTwo, facing, rotateY, touchPanel, xrPoint, xrRay, type P3, type Placement } from '../public/xrmath.ts'
 
 const near = (a: P3, b: P3, message?: string): void =>
 {
@@ -26,18 +26,6 @@ test('a WebXR pose is carried into the left-handed world by flipping z', () =>
 test('rotateY turns +z toward +x for a positive angle, as Babylon does', () =>
 {
     near(rotateY({ x: 0, y: 0, z: 1 }, Math.PI / 2), { x: 1, y: 0, z: 0 })
-})
-
-test('a palm held up faces up, for either hand', () =>
-{
-    // Hands held out ahead (+z), palms up: the left thumb side is to the left (-x), the right's to the right.
-    const wrist = { x: 0, y: 1, z: 0.3 }
-    const up = palmNormal(wrist, { x: -0.03, y: 1, z: 0.39 }, { x: 0.03, y: 1, z: 0.38 }, 'left')
-    assert.ok(up.y > 0.99, JSON.stringify(up))
-    const right = palmNormal(wrist, { x: 0.03, y: 1, z: 0.39 }, { x: -0.03, y: 1, z: 0.38 }, 'right')
-    assert.ok(right.y > 0.99, JSON.stringify(right))
-    const down = palmNormal(wrist, { x: 0.03, y: 1, z: 0.39 }, { x: -0.03, y: 1, z: 0.38 }, 'left')
-    assert.ok(down.y < -0.99, JSON.stringify(down))
 })
 
 test('one hand carries the model with it', () =>
@@ -76,17 +64,16 @@ test('sizing is held between its limits, and about its pivot', () =>
     near(big.position, { x: 4, y: 0, z: 0 })
 })
 
-test('a ray meets a panel facing the viewer at the place it points', () =>
+test('a fingertip at a panel facing the viewer lands where it points, in front of the face', () =>
 {
     const eye = { x: 0, y: 1.6, z: 0 }
     const panel = facing({ x: 0, y: 1.6, z: 1 }, eye, { x: 0, y: 1, z: 0 }, 0.4, 0.2)
-    const centre = rayPanel(eye, { x: 0, y: 0, z: 1 }, panel)!
-    assert.ok(Math.abs(centre.u - 0.5) < 1e-9 && Math.abs(centre.v - 0.5) < 1e-9 && Math.abs(centre.t - 1) < 1e-9)
-    // Up and to the right of centre is the top right of the face, as the viewer sees it.
-    const corner = rayPanel(eye, { x: 0.1, y: 0.05, z: 1 }, panel)!
+    const centre = touchPanel({ x: 0, y: 1.6, z: 0.99 }, panel)!
+    assert.ok(Math.abs(centre.u - 0.5) < 1e-9 && Math.abs(centre.v - 0.5) < 1e-9)
+    // A tip just in front of the face (toward the viewer) has a small positive depth.
+    assert.ok(centre.depth > 0.009 && centre.depth < 0.011)
+    // Up and to the viewer's right of centre is the top right of the face.
+    const corner = touchPanel({ x: 0.1, y: 1.65, z: 1 }, panel)!
     assert.ok(corner.u > 0.7 && corner.v < 0.3, JSON.stringify(corner))
-    assert.equal(rayPanel(eye, { x: 0, y: 0, z: -1 }, panel), null)
-    // A fingertip just in front of the face is in front (positive depth).
-    const touch = touchPanel({ x: 0, y: 1.6, z: 0.99 }, panel)!
-    assert.ok(touch.depth > 0.009 && touch.depth < 0.011)
+    assert.equal(touchPanel({ x: 0.5, y: 1.6, z: 1 }, panel), null)
 })

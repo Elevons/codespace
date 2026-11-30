@@ -1,10 +1,10 @@
 import { S, scene, camera, render } from "./state.js";
 import { select, selectFile, openBlockAt, toggleFileSelection } from "./panels.js";
 import { setSpin } from "./controls.js";
-import { Inputs, handPoint, type Press, type Source } from "./xrinput.js";
+import { Inputs, buzz, handPoint, type Press, type Source } from "./xrinput.js";
 import { Panels, type Op, type SurfaceName } from "./xrpanels.js";
-import { adoptPending, getPlacement, pickCity, placeFor, scaleLimits, setPlacement, showTip, startWorld, stopWorld, type CityHit, type Size } from "./xrworld.js";
-import { type P3, aboutPoint, add, dot, dragOne, dragTwo, length, normalize, scale, sub } from "./xrmath.js";
+import { adoptPending, getPlacement, nearCity, placeFor, scaleLimits, setPlacement, showTip, startWorld, stopWorld, touchCity, type CityTouch, type Size } from "./xrworld.js";
+import { type P3, aboutPoint, add, dragOne, dragTwo, normalize, scale, sub } from "./xrmath.js";
 
 type Mode = "immersive-vr" | "immersive-ar";
 
@@ -23,76 +23,46 @@ export function inXR(): boolean
   return inside;
 }
 
-/* ---- what a press is doing while it is held ---- */
+/* ---- grabbing: a pinch or grip closes on whatever the hand is at ---- */
 
 interface Hold
 {
   kind: Press;
-  mode: "pending" | "grab" | "panel" | "bar";
-  from: P3;
+  what: "city" | "panel";
   last: P3;
-  target: CityHit | null;
-  panel: { surface: SurfaceName; u: number; v: number } | null;
-  dragged: boolean;
-  lastV: number;
 }
 
 const holds = new Map<Source, Hold>();
-const pokes = new Map<Source, boolean>();
 let grab: { sources: Source[]; points: P3[]; start: ReturnType<typeof getPlacement> } | null = null;
-let primary: Source | null = null;
-let menuHand: Source | null = null;
-let menuShown = false;
+
+// Reach, in metres, within which a closing hand takes hold of the codebase.
+const REACH = 0.15;
+// How far a fingertip may sit outside a box and still touch it, in metres.
+const TOUCH = 0.004;
+// How near a fingertip comes before the box it is over is named.
+const NEAR = 0.03;
 
 const inputs = new Inputs(press, release);
 const panels = new Panels({ act, viewItems, helpText });
 
 function regrab(): void
 {
-  const sources = [...holds].filter(([, h]) => h.mode === "grab").map(([s]) => s).slice(0, 2);
+  const sources = [...holds].filter(([, h]) => h.what === "city").map(([s]) => s).slice(0, 2);
   const points = sources.map(handPoint);
   grab = sources.length > 0 && points.every((p) => p !== null) ? { sources, points: points as P3[], start: getPlacement() } : null;
 }
 
-function nearest(source: Source): { panel: ReturnType<Panels["hitRay"]>; city: CityHit | null; panelFirst: boolean }
-{
-  if (!source.ray) return { panel: null, city: null, panelFirst: false };
-  const panel = panels.hitRay(source.ray.origin, source.ray.direction);
-  const city = pickCity(source.ray.origin, source.ray.direction);
-  return { panel, city, panelFirst: !!panel && (!city || panel.t <= city.t) };
-}
-
 function press(source: Source, kind: Press): void
 {
-  if (!inside) return;
-  const held = holds.get(source);
-  if (held)
-  {
-    // A squeeze during a pinch or trigger turns it into a grab of the map.
-    if (kind === "squeeze" && held.mode !== "grab") { held.mode = "grab"; held.kind = "squeeze"; regrab(); }
-    return;
-  }
-  const at = handPoint(source) ?? { x: 0, y: 0, z: 0 };
-  const hold: Hold = { kind, mode: "grab", from: at, last: at, target: null, panel: null, dragged: false, lastV: 0 };
-  if (kind === "select")
-  {
-    primary = source;
-    const hit = nearest(source);
-    if (hit.panelFirst && hit.panel)
-    {
-      const p = hit.panel;
-      hold.mode = p.surface === "bar" && !panels.onControl("bar", p.u, p.v) ? "bar" : "panel";
-      hold.panel = { surface: p.surface, u: p.u, v: p.v };
-      hold.lastV = p.v;
-    }
-    else
-    {
-      hold.mode = "pending";
-      hold.target = hit.city;
-    }
-  }
-  holds.set(source, hold);
-  if (hold.mode === "grab") regrab();
+  if (!inside || holds.has(source)) return;
+  const at = handPoint(source);
+  if (!at) return;
+  // The panel wins when the hand is at it; otherwise the codebase, if the hand is in or beside it.
+  const what = panels.holds(at) ? "panel" : nearCity(at, REACH) ? "city" : null;
+  if (!what) return;
+  holds.set(source, { kind, what, last: at });
+  buzz(source);
+  if (what === "city") regrab();
 }
 
 function release(source: Source, kind: Press): void
@@ -100,21 +70,30 @@ function release(source: Source, kind: Press): void
   const hold = holds.get(source);
   if (!hold || hold.kind !== kind) return;
   holds.delete(source);
-  if (hold.mode === "pending" && hold.target) tap(hold.target);
-  else if (hold.mode === "panel" && hold.panel && !hold.dragged) panels.press(hold.panel.surface, hold.panel.u, hold.panel.v);
-  else if (hold.mode === "grab") regrab();
+  if (hold.what === "city") regrab();
 }
 
-function tap(hit: CityHit): void
+/* ---- touching: a fingertip presses panels and chooses what it touches ---- */
+
+interface Touch
+{
+  key: string | null;
+  since: number;
+  armed: boolean;
+  panelDown: { surface: SurfaceName; u: number; v: number; lastV: number; dragged: boolean } | null;
+}
+
+const touches = new Map<Source, Touch>();
+
+function choose(hit: CityTouch): void
 {
   if (hit.kind === "floor") { openBlockAt(hit.index); panels.setTab("code"); }
-  else if (hit.kind === "file")
+  else
   {
     if (prefs.multi) toggleFileSelection(hit.node, hit.file);
     else selectFile(hit.node, hit.file);
     panels.setTab("map");
   }
-  else { select(hit.index); panels.setTab("map"); }
 }
 
 /* ---- the panel's own controls ---- */
@@ -153,7 +132,7 @@ function act(id: string): void
   else if (id === "clear") select(-1);
   else if (id === "multi") prefs.multi = !prefs.multi;
   else if (id === "tips") prefs.tips = !prefs.tips;
-  else if (id.startsWith("mode:")) panels.setMode(id.slice(5) as "hand" | "hud" | "pinned");
+  else if (id === "summon") panels.summon(head, look);
   else if (id === "smaller") panels.sizeFactor = Math.max(0.6, panels.sizeFactor - 0.15);
   else if (id === "larger") panels.sizeFactor = Math.min(1.8, panels.sizeFactor + 0.15);
   else if (id === "exit") void helper?.exitXRAsync();
@@ -164,7 +143,6 @@ function viewItems(): Op[]
   const conceptsOn = domButton("concept-zoom")?.getAttribute("aria-pressed") === "true";
   const colour = (domButton("colorby") as HTMLSelectElement | null)?.selectedOptions[0]?.text ?? "";
   const glowOn = domButton("glow")?.classList.contains("on") ?? false;
-  const m = panels.mode;
   return [
     { kind: "head", text: "Place the codebase" },
     { kind: "row", items: [
@@ -187,14 +165,10 @@ function viewItems(): Op[]
     ] },
     { kind: "head", text: "Panel" },
     { kind: "row", items: [
-      { id: "mode:hand", label: "On hand", on: m === "hand", title: "On your left hand; turn the palm toward you" },
-      { id: "mode:hud", label: "Head-up", on: m === "hud", title: "Floats ahead of you and follows your view" },
-      { id: "mode:pinned", label: "Pinned", on: m === "pinned", title: "Stays where it is; drag its top bar to move it" },
-    ] },
-    { kind: "row", items: [
+      { id: "summon", label: "Bring here", title: "Bring the panel within reach (Y)" },
       { id: "smaller", label: "Smaller" },
       { id: "larger", label: "Larger" },
-      { id: "tips", label: "Hover names", on: prefs.tips, title: "Name the file under the pointer" },
+      { id: "tips", label: "Names", on: prefs.tips, title: "Name the box a fingertip comes near" },
     ] },
     { kind: "head", text: "Session" },
     { kind: "row", items: [{ id: "exit", label: sessionMode === "immersive-ar" ? "Exit AR" : "Exit VR" }] },
@@ -204,13 +178,13 @@ function viewItems(): Op[]
 function helpText(): string
 {
   return [
-    "Choose: point at a box and pinch, or pull the trigger. Its details open on the Map tab; a chosen file opens into its blocks, and choosing a block shows its code on the Code tab.",
-    "Move the map: pinch and drag empty space, or hold the grip button.",
+    "Choose: touch a box with your fingertip, or with the tip of a controller. A chosen file opens into its blocks; touch a block to read its code on the Code tab. Take your finger out of the boxes before touching the next one.",
+    "Names: bring a fingertip near a box to see what it is.",
+    "Move the codebase: pinch, or hold the grip, in or beside it, and move your hand.",
     "Size and turn it: hold it with both hands, then pull apart, push together, or turn.",
-    "Thumbsticks: the right one zooms and turns, the left one slides the map; pointed at a panel, either scrolls it.",
-    "Panel: with hands, turn your left palm toward you; poke it with your right index finger, or point and pinch. With controllers it rides on the left controller.",
-    "Drag the panel's top bar to pin it anywhere.",
-    "Buttons: A recentres, B clears the choice, X hides the panel, Y moves it between your hand, ahead of you, and pinned.",
+    "Panel: press its buttons and rows with a fingertip; drag a finger up or down it to scroll. Pinch or grip the panel to carry it anywhere.",
+    "Thumbsticks: the right one zooms and turns the codebase, the left one slides it; with the tip on the panel, they scroll it.",
+    "Buttons: A recentres the codebase, B clears the choice, X hides the panel, Y brings it to you.",
   ].join("\n");
 }
 
@@ -218,32 +192,6 @@ function helpText(): string
 
 const p3 = (v: BABYLON.Vector3): P3 => ({ x: v.x, y: v.y, z: v.z });
 const dead = (value: number): number => Math.abs(value) < 0.18 ? 0 : value;
-
-// Where the on-hand panel sits this frame, or null when the hand that holds it is not shown.
-function menuAnchor(head: P3, look: P3): P3 | null
-{
-  menuHand = null;
-  if (panels.mode !== "hand") return null;
-  const left = [...inputs.sources.values()].find((s) => s.side === "left");
-  if (!left)
-  {
-    // With no left hand or controller there is nothing to hold it, so it floats low ahead instead.
-    const flat = normalize({ x: look.x, y: 0, z: look.z });
-    menuShown = true;
-    return add(head, add(scale(flat, 0.55), { x: 0, y: -0.3, z: 0 }));
-  }
-  menuHand = left;
-  if (left.isHand)
-  {
-    if (!left.palm) { menuShown = false; return null; }
-    const toward = dot(left.palm.normal, normalize(sub(head, left.palm.centre)));
-    menuShown = toward > (menuShown ? 0.3 : 0.55);
-    return menuShown ? add(left.palm.centre, add(scale(left.palm.normal, 0.05), { x: 0, y: 0.02, z: 0 })) : null;
-  }
-  if (!left.grip) { menuShown = false; return null; }
-  menuShown = true;
-  return add(left.grip.point, { x: 0, y: 0.07, z: 0 });
-}
 
 function frame(): void
 {
@@ -258,34 +206,22 @@ function frame(): void
   inputs.update(xrFrame, helper.sessionManager.referenceSpace);
   const head = p3(helper.camera.globalPosition);
   const look = p3(helper.camera.getDirection(new BABYLON.Vector3(0, 0, 1)));
-  if (!placed) { setPlacement(placeFor(prefs.size, head, look)); placed = true; }
+  if (!placed) { setPlacement(placeFor(prefs.size, head, look)); panels.summon(head, look); placed = true; }
 
   for (const source of inputs.sources.values())
   {
     if (source.side === "right" && source.tapped.has(4)) act("recentre");
     if (source.side === "right" && source.tapped.has(5)) act("clear");
     if (source.side === "left" && source.tapped.has(4)) panels.shown = !panels.shown;
-    if (source.side === "left" && source.tapped.has(5)) panels.setMode(panels.mode === "hand" ? "hud" : panels.mode === "hud" ? "pinned" : "hand");
+    if (source.side === "left" && source.tapped.has(5)) panels.summon(head, look);
   }
 
-  // Held presses: a pinch on empty space that moves becomes a grab; a press on a panel that moves scrolls it.
+  // A hand holding the panel carries it.
   for (const [source, hold] of holds)
   {
     const at = handPoint(source);
     if (!at) continue;
-    if (hold.mode === "pending" && length(sub(at, hold.from)) > 0.025) { hold.mode = "grab"; regrab(); }
-    else if (hold.mode === "panel" && hold.panel && source.ray)
-    {
-      const hit = panels.hitRay(source.ray.origin, source.ray.direction);
-      if (hit && hit.surface === hold.panel.surface)
-      {
-        const pixels = panels.pixelHeight(hit.surface);
-        if (Math.abs(hit.v - hold.panel.v) * pixels > 12) hold.dragged = true;
-        if (hold.dragged) panels.scroll(hit.surface, hit.u, hit.v, -(hit.v - hold.lastV) * pixels);
-        hold.lastV = hit.v;
-      }
-    }
-    else if (hold.mode === "bar") panels.dragBy(sub(at, hold.last), head);
+    if (hold.what === "panel") panels.moveBy(sub(at, hold.last), head);
     hold.last = at;
   }
 
@@ -307,8 +243,8 @@ function frame(): void
     {
       const x = dead(source.stick.x), y = dead(source.stick.y);
       if (!x && !y) continue;
-      const hit = nearest(source);
-      if (hit.panelFirst && hit.panel) { panels.scroll(hit.panel.surface, hit.panel.u, hit.panel.v, y * dt * 900); continue; }
+      const onPanel = source.tip ? panels.touch(source.tip) : null;
+      if (onPanel) { panels.scroll(onPanel.surface, onPanel.u, onPanel.v, y * dt * 900); continue; }
       const place = getPlacement();
       if (source.side === "left")
       {
@@ -317,88 +253,81 @@ function frame(): void
         const step = scale(add(scale(forward, -y), scale(right, x)), Math.max(0.4, width * 0.25) * dt);
         setPlacement({ ...place, position: sub(place.position, step) });
       }
-      else
-      {
-        const pivot = hit.city?.point ?? place.position;
-        setPlacement(aboutPoint(place, pivot, Math.exp(-y * dt * 1.6), -x * dt * 1.6, limits.min, limits.max));
-      }
+      else setPlacement(aboutPoint(place, source.tip ?? place.position, Math.exp(-y * dt * 1.6), -x * dt * 1.6, limits.min, limits.max));
     }
   }
 
-  panels.update(now, dt, head, look, menuAnchor(head, look));
+  panels.update(now, head, look);
 
-  // A fingertip at a panel presses it like a button.
-  let pokeHover: { surface: SurfaceName; u: number; v: number } | null = null;
-  const poking = new Set<Source>();
-  for (const source of inputs.sources.values())
-  {
-    if (!source.isHand || !source.indexTip || (source === menuHand && menuShown)) { pokes.delete(source); continue; }
-    const touch = panels.touch(source.indexTip);
-    let down = pokes.get(source) ?? false;
-    if (touch && touch.depth < 0.07)
-    {
-      poking.add(source);
-      pokeHover = touch;
-      if (!down && touch.depth < 0.006) { down = true; panels.press(touch.surface, touch.u, touch.v); }
-      else if (down && touch.depth > 0.02) down = false;
-    }
-    else down = false;
-    pokes.set(source, down);
-  }
-
-  // Each ray stops at what it meets; the main hand's names what it points at.
-  if (!primary || !inputs.sources.has(primary.input))
-    primary = [...inputs.sources.values()].find((s) => s.side === "right") ?? inputs.sources.values().next().value ?? null;
-  let hovered: string | null = null;
+  // Fingertips: on the panel they press, drag-scroll, and light what they are over; in the codebase they
+  // choose what they touch, once each time they go in, and name what they come near.
   let panelHover: { surface: SurfaceName; u: number; v: number } | null = null;
-  let tip: { title: string; detail: string; at: P3 } | null = null;
+  let near: CityTouch | null = null;
   for (const source of inputs.sources.values())
   {
-    source.laser = 0;
-    source.dot = null;
-    source.lit = false;
-    if (!source.ray || poking.has(source) || (source === menuHand && menuShown && source.isHand)) continue;
-    const hit = nearest(source);
-    if (hit.panelFirst && hit.panel)
+    source.dot = source.isHand ? null : source.tip;
+    const tip = source.tip;
+    let touch = touches.get(source);
+    if (!touch) { touch = { key: null, since: now, armed: true, panelDown: null }; touches.set(source, touch); }
+    if (!tip || holds.has(source)) { touch.panelDown = null; continue; }
+
+    const onPanel = panels.touch(tip);
+    if (onPanel && onPanel.depth < 0.08)
     {
-      source.laser = hit.panel.t;
-      source.dot = add(source.ray.origin, scale(source.ray.direction, hit.panel.t));
-      source.lit = panels.onControl(hit.panel.surface, hit.panel.u, hit.panel.v);
-      if (source === primary) panelHover = hit.panel;
-    }
-    else if (hit.city)
-    {
-      source.laser = hit.city.t;
-      source.dot = hit.city.point;
-      source.lit = hit.city.kind !== "folder";
-      if (source === primary)
+      panelHover ??= onPanel;
+      const down = touch.panelDown;
+      if (!down && onPanel.depth < 0.006)
       {
-        if (hit.city.path) hovered = hit.city.path;
-        tip = tipFor(hit.city);
+        touch.panelDown = { surface: onPanel.surface, u: onPanel.u, v: onPanel.v, lastV: onPanel.v, dragged: false };
+        buzz(source);
       }
+      else if (down && onPanel.surface === down.surface)
+      {
+        const pixels = panels.pixelHeight(down.surface);
+        if (Math.abs(onPanel.v - down.v) * pixels > 12) down.dragged = true;
+        if (down.dragged) panels.scroll(down.surface, onPanel.u, onPanel.v, -(onPanel.v - down.lastV) * pixels);
+        down.lastV = onPanel.v;
+        // Lifting off the face ends the press; a press that never slid clicks where it went in.
+        if (onPanel.depth > 0.02)
+        {
+          if (!down.dragged) panels.press(down.surface, down.u, down.v);
+          touch.panelDown = null;
+        }
+      }
+      touch.key = null;
+      touch.armed = true;
+      continue;
     }
-    else source.laser = source.isHand ? 0.5 : 3;
+    if (touch.panelDown)
+    {
+      if (!touch.panelDown.dragged) panels.press(touch.panelDown.surface, touch.panelDown.u, touch.panelDown.v);
+      touch.panelDown = null;
+    }
+
+    const hit = touchCity(tip, TOUCH);
+    const key = hit ? `${hit.kind}:${hit.path ?? hit.index}` : null;
+    if (key !== touch.key) { touch.key = key; touch.since = now; }
+    if (!key) touch.armed = true;
+    // A brief settle lets a fingertip pass through boxes on its way without choosing them.
+    else if (hit && touch.armed && now - touch.since > 90) { choose(hit); buzz(source); touch.armed = false; }
+    near ??= hit ?? touchCity(tip, NEAR);
   }
-  panels.hover(pokeHover ?? panelHover);
+  for (const source of [...touches.keys()]) if (!inputs.sources.has(source.input)) touches.delete(source);
+
+  panels.hover(panelHover);
+  const hovered = near?.path ?? null;
   if (hovered !== S.hoveredPath) { S.hoveredPath = hovered; render(); }
+  const tip = near ? tipFor(near) : null;
   showTip(prefs.tips && tip ? tip.title : null, tip?.detail ?? "", tip?.at ?? null, head);
   inputs.draw();
 }
 
-function tipFor(hit: CityHit): { title: string; detail: string; at: P3 } | null
+function tipFor(hit: CityTouch): { title: string; detail: string; at: P3 } | null
 {
-  if (hit.path)
-  {
-    const name = hit.path.split("/").pop() ?? hit.path;
-    const detail = [S.FILE_LAYERS.get(hit.path), S.FILE_SYSTEMS.get(hit.path)].filter(Boolean).join(" · ") || hit.path;
-    return { title: name, detail, at: hit.point };
-  }
-  if (hit.kind === "folder")
-  {
-    const node = S.NODES[hit.index];
-    return node ? { title: `${node.id || "/"}`, detail: `${node.files.length} files`, at: hit.point } : null;
-  }
-  return null;
+  if (!hit.path) return null;
+  const name = hit.path.split("/").pop() ?? hit.path;
+  const detail = [S.FILE_LAYERS.get(hit.path), S.FILE_SYSTEMS.get(hit.path)].filter(Boolean).join(" · ") || hit.path;
+  return { title: name, detail, at: hit.top };
 }
 
 /* ---- entering and leaving ---- */
@@ -441,7 +370,7 @@ function begin(): void
   keepPageFrames(true);
   startWorld();
   inputs.start(helper.sessionManager.session);
-  panels.hint("Point at a box and pinch, or pull the trigger");
+  panels.hint("Touch a box to choose it · pinch or grip to move things");
   syncButtons();
 }
 
@@ -452,9 +381,8 @@ function end(): void
   inputs.stop();
   panels.hideAll();
   holds.clear();
-  pokes.clear();
+  touches.clear();
   grab = null;
-  primary = null;
   showTip(null, "", null, { x: 0, y: 0, z: 0 });
   stopWorld();
   keepPageFrames(false);

@@ -220,6 +220,25 @@ export function pickFloorAlong(origin: BABYLON.Vector3, direction: BABYLON.Vecto
   return best === null ? null : { index: best.index, t };
 }
 
+// The block floor a point is inside, padded by `pad` on every side, for a fingertip touching the stack in VR.
+export function pickFloorAt(point: BABYLON.Vector3, pad: number): number | null
+{
+  if (slabs.length === 0 || opened < ShrinkTime + GrowTime || hiddenPath === "") return null;
+  const rec = S.fileRecords.get(hiddenPath);
+  if (rec === undefined) return null;
+  const position = rec.shape.position, scaling = rec.shape.scaling;
+  if (Math.abs(point.x - position.x) > scaling.x / 2 + pad || Math.abs(point.z - position.z) > scaling.z / 2 + pad) return null;
+  const base = position.y - scaling.y / 2;
+  if (point.y < base - pad || point.y > base + scaling.y * STACK_SCALE + pad) return null;
+  let best: Slab | null = null, bestGap = Infinity;
+  for (const slab of slabs)
+  {
+    const gap = Math.abs(point.y - slab.mesh.position.y);
+    if (gap < bestGap) { bestGap = gap; best = slab; }
+  }
+  return best === null ? null : best.index;
+}
+
 /** Builds one slab per block, in the block's kind colour, and gives the chosen one an outline. */
 function build(report: IBlocksReport): void
 {

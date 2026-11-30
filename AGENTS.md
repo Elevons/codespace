@@ -332,10 +332,12 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
   `public/flows.ts`, `public/health.ts`, and `public/neighbours.ts` hold the shapes and limits the page and
   the server share; `public/tags.ts` is the one tag vocabulary the server shares.
   `public/xr.ts` is the experimental VR/AR mode (Enter VR / Enter AR, shown only where the browser can open a
-  headset session): `xrworld.ts` hangs the city from one node so it can be moved and sized, `xrinput.ts` reads
-  hands and controllers from WebXR, `xrpanels.ts` shows the panel on the hand or ahead of the eyes, `xrmirror.ts`
-  paints the page's own panels into it and plays presses back into the page, and `xrmath.ts` holds the geometry.
-  A framed page needs `allow="xr-spatial-tracking"` on its frame for the buttons to appear.
+  headset session): `xrworld.ts` hangs the city from one node so it can be moved and sized, and says what a
+  fingertip is touching, `xrinput.ts` reads hands and controllers from WebXR, `xrpanels.ts` floats the panel in
+  the room and reads fingertips on it, `xrmirror.ts` paints the page's own panels into it and plays presses back
+  into the page, and `xrmath.ts` holds the geometry. Nothing there is chosen with a pointer: a fingertip, or the
+  tip of a controller, chooses what it touches. A framed page needs `allow="xr-spatial-tracking"` on its frame
+  for the buttons to appear.
 - `tests/` — one test file per piece of the server side, plus the dependency-free browser
   helpers; run `npm test`.
 - `docs/` — architecture file details, the review rubric, and deferred ideas.

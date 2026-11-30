@@ -118,6 +118,21 @@ export function pickFileAlong(origin: BABYLON.Vector3, direction: BABYLON.Vector
   return best ? { file: best, t: bestT } : null;
 }
 
+// The file box a point is inside, padded by `pad` on every side; the smallest wins where boxes meet.
+export function pickFileAt(point: BABYLON.Vector3, pad: number): FileRecord | null
+{
+  let best: FileRecord | null = null, bestSize = Infinity;
+  for (const rec of S.fileRecords.values())
+  {
+    const { position: p, scaling: s } = rec.shape;
+    if (s.y < 0.05) continue;
+    if (Math.abs(point.x - p.x) > s.x / 2 + pad || Math.abs(point.y - p.y) > s.y / 2 + pad || Math.abs(point.z - p.z) > s.z / 2 + pad) continue;
+    const size = s.x * s.y * s.z;
+    if (size < bestSize) { bestSize = size; best = rec; }
+  }
+  return best;
+}
+
 // The folder whose tile a ray meets: the smallest, deepest one, as a tap expects.
 export function pickFolderAlong(origin: BABYLON.Vector3, direction: BABYLON.Vector3): { index: number; t: number } | null
 {

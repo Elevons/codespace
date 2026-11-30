@@ -1,6 +1,6 @@
 import { S, scene, glow } from "./state.js";
-import { pickFileAlong, pickFolderAlong } from "./boxes.js";
-import { pickFloorAlong } from "./floors.js";
+import { pickFileAt } from "./boxes.js";
+import { pickFloorAt } from "./floors.js";
 import { type P3, type Placement, add, heading, normalize, rotateY, scale, sub } from "./xrmath.js";
 
 // Everything the city draws hangs from one node while in VR, so moving, turning, and sizing the
@@ -134,36 +134,30 @@ export function toWorld(local: P3): P3
   return { x: p.x, y: p.y, z: p.z };
 }
 
-export interface CityHit
-{
-  kind: "floor" | "file" | "folder";
-  t: number;
-  point: P3;
-  index: number;
-  node: number;
-  file: number;
-  path: string | null;
-}
+export interface CityTouch { kind: "floor" | "file"; index: number; node: number; file: number; path: string | null; top: P3 }
 
-// What a world ray meets in the city. The ray is carried into the city's own units, where the
-// boxes are still upright and axis-aligned; the distance along it is the same in both.
-export function pickCity(origin: P3, direction: P3): CityHit | null
+// What a fingertip at a world point is touching: an open block floor first, else a file box. `pad` is in
+// metres, so a touch feels the same at any size the codebase is set at.
+export function touchCity(point: P3, pad: number): CityTouch | null
 {
   const inverse = root.getWorldMatrix().clone().invert();
-  const o = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(origin.x, origin.y, origin.z), inverse);
-  const d = BABYLON.Vector3.TransformNormal(new BABYLON.Vector3(direction.x, direction.y, direction.z), inverse);
-  const at = (t: number): P3 => add(origin, scale(direction, t));
+  const local = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(point.x, point.y, point.z), inverse);
+  const localPad = pad / Math.max(1e-6, placement.scale);
+  const floor = pickFloorAt(local, localPad);
+  if (floor !== null) return { kind: "floor", index: floor, node: -1, file: -1, path: null, top: point };
+  const rec = pickFileAt(local, localPad);
+  if (!rec) return null;
+  const p = rec.shape.position, s = rec.shape.scaling;
+  return { kind: "file", index: -1, node: rec.node, file: rec.file, path: rec.path, top: toWorld({ x: p.x, y: p.y + s.y / 2, z: p.z }) };
+}
 
-  const floor = pickFloorAlong(o, d);
-  if (floor) return { kind: "floor", t: floor.t, point: at(floor.t), index: floor.index, node: -1, file: -1, path: null };
-  const file = pickFileAlong(o, d);
-  const folder = pickFolderAlong(o, d);
-  if (file && (!folder || file.t <= folder.t + 1e-6))
-  {
-    return { kind: "file", t: file.t, point: at(file.t), index: -1, node: file.file.node, file: file.file.file, path: file.file.path };
-  }
-  if (folder) return { kind: "folder", t: folder.t, point: at(folder.t), index: folder.index, node: folder.index, file: -1, path: null };
-  return null;
+// Whether a hand closing at this point is in or right beside the codebase.
+export function nearCity(point: P3, reach: number): boolean
+{
+  const inverse = root.getWorldMatrix().clone().invert();
+  const p = BABYLON.Vector3.TransformCoordinates(new BABYLON.Vector3(point.x, point.y, point.z), inverse);
+  const b = cityBounds(), pad = reach / Math.max(1e-6, placement.scale);
+  return p.x > b.min.x - pad && p.x < b.max.x + pad && p.y > b.min.y - pad && p.y < b.max.y + pad && p.z > b.min.z - pad && p.z < b.max.z + pad;
 }
 
 // A mesh of the VR mode's own: never adopted into the city, never glowing, never picked.

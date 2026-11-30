@@ -88,10 +88,11 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Draws and places every file box, batching the crowd and answering which box or folder tile a pointer or a ray meets.",
+      "summary": "Draws and places every file box, batching the crowd and answering which box or folder tile a pointer, a ray, or a VR fingertip meets.",
       "notes": {
-        "pickFileAlong": "The nearest file box along a ray and how far along it, shared by the mouse and a VR controller.",
-        "pickFolderAlong": "The smallest, deepest folder tile a ray meets, for the mouse and for VR."
+        "pickFileAlong": "The nearest file box along a ray and how far along it, for the mouse.",
+        "pickFolderAlong": "The smallest, deepest folder tile a ray meets, for the mouse.",
+        "pickFileAt": "The smallest file box a point is inside, padded on every side, for a fingertip touching the city in VR."
       }
     },
     "public/chat.ts": {
@@ -176,9 +177,10 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core", "ui"],
-      "summary": "Opens a chosen file box into its block stack in two stages, frames a chosen block's floor, picks the block under a tap, and exposes each floor's top so wires can meet the block by name.",
+      "summary": "Opens a chosen file box into its block stack in two stages, frames a chosen block's floor, picks the block under a tap or a VR fingertip, and exposes each floor's top so wires can meet the block by name.",
       "notes": {
-        "pickFloorAlong": "The block floor a ray meets on the open file's cube, by the height where the ray enters it; the mouse and VR share it."
+        "pickFloorAlong": "The block floor a ray meets on the open file's cube, by the height where the ray enters it, for the mouse.",
+        "pickFloorAt": "The block floor a point is inside on the open file's cube, by the height it sits at, for a fingertip touching the stack in VR."
       }
     },
     "public/flows.ts": {
@@ -391,43 +393,43 @@
       "summary": "The experimental VR and AR mode: enters a headset session from its buttons and turns hands and controllers into choosing, moving, sizing, and panel use.",
       "notes": {
         "inXR": "Whether a headset session is running, so the page's screen-point picking in main.ts stands aside.",
-        "Hold": "What one held press is doing: waiting to become a tap or a grab, grabbing the map, pressing or scrolling a panel, or dragging the panel's bar.",
+        "Hold": "What one held press has taken hold of, and where that hand was when it last moved, so a carried panel follows it.",
         "regrab": "Starts a grab over again from the hands now holding the map, so adding or letting go of a hand never makes the model jump.",
-        "nearest": "Whether a source's ray meets a panel or the city first, and where.",
-        "press": "A pinch, trigger, or squeeze starting: on a panel it presses or scrolls it, on the bar it drags it, elsewhere it waits to see whether it is a tap or a grab; a squeeze always grabs.",
-        "release": "A press ending: a tap chooses what was under it when it began, a still press on a panel clicks it there.",
-        "tap": "Choosing in VR: a floor opens its block on the Code tab, a file is chosen (or toggled with Multi), a folder is chosen.",
+        "press": "A pinch, trigger, or squeeze starting: it takes hold of the panel when the hand closing is at it, else of the codebase when the hand is in or beside it, and does nothing otherwise.",
+        "release": "A press ending: letting go of the codebase starts the grab over from the hands still holding it.",
         "act": "The View panel's actions; most press the page's own controls (concepts, colour, glow, gap) so the desktop and the headset stay one state.",
-        "viewItems": "The View panel's rows: placing the codebase, the map's options, where the panel sits, and leaving.",
-        "menuAnchor": "Where the on-hand panel sits: above a left palm turned toward the eyes, above the left controller, or low ahead when there is no left hand.",
-        "frame": "Each headset frame: adopt new meshes, read the hands, handle buttons, held presses, the grab, and the thumbsticks, lay out the panel, then pokes, rays, hover, and the name tip.",
+        "viewItems": "The View panel's rows: placing the codebase, the map's options, the panel's place and size, and leaving.",
+        "frame": "Each headset frame: adopt new meshes, read the hands, handle buttons, carry the panel and the codebase, lay out the panel, then fingertips touching panels and boxes, the name tip, and the frame's drawing.",
         "keepPageFrames": "Runs the page's own animation frames on a timer during a session, since a browser may stop them while a headset draws.",
-        "begin": "Saves the desktop camera, spin, background, and fog, hangs the city from the VR root, and starts reading input.",
+        "begin": "Saves the desktop camera, spin, background, and fog, hangs the city from the VR root, brings the panel into reach, and starts reading input.",
         "end": "Undoes begin: lets go of the city, puts the desktop camera and options back, and clears the hover.",
-        "prepare": "Builds Babylon's base XR helper as soon as the browser says a VR or AR session is possible, so a press enters at once, and shows the matching buttons."
+        "prepare": "Builds Babylon's base XR helper as soon as the browser says a VR or AR session is possible, so a press enters at once, and shows the matching buttons.",
+        "Touch": "One fingertip's state: what it is over, how long it has been there, whether it has chosen yet, and a press on a panel that is being dragged.",
+        "choose": "Choosing in VR: touching a block floor opens the block's code, touching a file box chooses it (or adds it to the selection with Multi).",
+        "helpText": "What the Help page says: touch to choose, pinch or grip to move, and the panel's own gestures."
       }
     },
     "public/xrinput.ts": {
       "system": "browser",
       "layer": "render",
       "tags": ["io"],
-      "summary": "Reads each controller and tracked hand straight from WebXR every frame — rays, grips, pinch points, palms, thumbsticks, buttons — and draws them.",
+      "summary": "Reads each controller and tracked hand straight from WebXR every frame — grips, pinch points, the point each one touches with, thumbsticks, and buttons — and draws them.",
       "notes": {
-        "Source": "One controller or tracked hand. A hand's pinch arrives as its select, as the browser reports it, so hands and controllers share one set of gestures.",
+        "Source": "One controller or tracked hand. A hand's pinch arrives as its select, as the browser reports it, so hands and controllers share one set of gestures; `tip` is what touches things, and `pinch` is what holds them.",
         "Inputs.update": "Reads poses in the session's reference space, the one the camera uses, so hands line up with the view; a source that disappears releases its presses.",
-        "Inputs.draw": "Lasers stop at what they meet and brighten over something that can be chosen; hands are drawn as joint spheres in one thin-instanced mesh."
+        "Inputs.draw": "A controller's touching point is a small dot, and a hand is drawn as joint spheres in one thin-instanced mesh.",
+        "buzz": "A short pulse on a controller, so touching something is felt as well as seen.",
+        "handPoint": "The point a closing hand holds with: its pinch, else its grip, else its ray's origin."
       }
     },
     "public/xrmath.ts": {
       "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "The VR mode's plain geometry: carrying WebXR poses into Babylon's world, which way a palm faces, the one- and two-handed grab, and where a ray or fingertip meets a panel.",
+      "summary": "The VR mode's plain geometry: carrying WebXR poses into Babylon's world, the one- and two-handed grab, and where a fingertip meets a panel.",
       "notes": {
         "xrPoint": "Transforms a point by a WebXR pose matrix and flips z, since WebXR is right-handed and Babylon left-handed.",
-        "palmNormal": "Works in the right-handed frame, where the left palm's normal is pinky × index and the right's is index × pinky.",
         "dragTwo": "The midpoint carries the model, the spread sizes it, and the turn of the line between the hands turns it, so the points under both hands stay under them.",
-        "rayPanel": "Where a ray meets a panel as fractions across and down; null from behind or off its edges.",
         "touchPanel": "A fingertip's place on a panel and how far in front of it it is, for poking."
       }
     },
@@ -446,25 +448,29 @@
       "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The VR panel: a tab bar over one page — the page's own Map, Files, and Code panels mirrored, or the VR View and Help pages — held on the hand, ahead of the eyes, or pinned.",
+      "summary": "The VR panel: a tab bar over one page — the page's own Map, Files, and Code panels mirrored, or the VR View and Help pages — floating in the room, carried by whatever hand pinches it.",
       "notes": {
         "MirrorContent": "A page panel shown through DomMirror, repainted at most every 140 ms and only when it changed.",
         "NativeContent": "A small page the VR mode draws itself from headings, rows of buttons, and wrapped text.",
         "Surface": "One plane in the world showing one canvas, with the hover ring drawn over it.",
-        "Panels.update": "Lays out the stack: on the hand its bottom sits at the hand, head-up it follows the view lazily, pinned it stays put; both faces turn to the eyes.",
-        "Panels.dragBy": "Dragging the bar pins the stack and carries it with the hand."
+        "Panels.update": "Lays the stack out where it was put: the tab bar over the chosen page, both faces turned to the eyes.",
+        "Panels.summon": "Brings the panel within arm's reach ahead and to the left, so it sits beside the codebase.",
+        "Panels.touch": "The face a fingertip is at, with its place on it and how far in front of it the tip is.",
+        "Panels.holds": "Whether a hand closing at this point is holding the panel.",
+        "Panels.moveBy": "A hand holding the panel carries it; it keeps turning to face the eyes as it goes."
       }
     },
     "public/xrworld.ts": {
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Hangs the city from one node while in VR so it can be moved, turned, and sized as one, picks files and floors along a world ray, and names the hovered file.",
+      "summary": "Hangs the city from one node while in VR so it can be moved, turned, and sized as one, answers what a fingertip is touching or beside, and names the box a hand comes near.",
       "notes": {
         "adoptPending": "New meshes are adopted just before the frame draws, not when made, because a maker may still give one its own parent.",
         "placeFor": "Sets the codebase in front of the viewer at a size: a desk model about a metre across, one filling a room, or one to walk through.",
-        "pickCity": "Carries the world ray into the city's own units, where boxes are still axis-aligned; floors win over files and files over the folders under them.",
-        "showTip": "A billboard with the hovered file's name and its layer and system, sized by distance so it stays readable."
+        "showTip": "A billboard with the hovered file's name and its layer and system, sized by distance so it stays readable.",
+        "touchCity": "What a fingertip at a world point is touching, read in the city's own units: an open block floor first, else the file box under it, both padded in metres so a touch feels the same at any size the codebase is set at.",
+        "nearCity": "Whether a hand closing at this point is inside the codebase or just beside it, so a pinch there moves the whole map."
       }
     },
     "src/agent/BlockSummaries.ts": {
@@ -876,7 +882,7 @@
       "system": "browser",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the VR mode's geometry: pose handedness, palm direction, one- and two-handed grabs, and hitting a panel."
+      "summary": "Tests the VR mode's geometry: pose handedness, one- and two-handed grabs, sizing held about a point, and hitting a panel with a fingertip."
     },
     "tests/support.ts": {
       "system": "meta",

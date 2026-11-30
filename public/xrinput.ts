@@ -1,5 +1,5 @@
 import { scene } from "./state.js";
-import { type P3, add, mid, normalize, palmNormal, scale, sub, xrPoint, xrRay } from "./xrmath.js";
+import { type P3, add, mid, normalize, scale, sub, xrPoint, xrRay } from "./xrmath.js";
 import { flatMaterial, ownMesh } from "./xrworld.js";
 
 export type Press = "select" | "squeeze";
@@ -14,23 +14,27 @@ export interface Source
   ray: { origin: P3; direction: P3 } | null;
   grip: { point: P3; forward: P3; up: P3 } | null;
   pinch: P3 | null;
-  indexTip: P3 | null;
-  palm: { centre: P3; normal: P3 } | null;
+  // What touches things: the index fingertip of a hand, or just ahead of a controller's nose.
+  tip: P3 | null;
   stick: { x: number; y: number };
   tapped: Set<number>;
-  laser: number;
-  lit: boolean;
   dot: P3 | null;
   visuals: Visuals | null;
 }
 
 interface Visuals
 {
-  laser: BABYLON.Mesh;
   dot: BABYLON.Mesh;
   body: BABYLON.Mesh | null;
   joints: BABYLON.Mesh | null;
   matrices: Float32Array | null;
+}
+
+// A short buzz on a controller, so a touch is felt as well as seen.
+export function buzz(source: Source): void
+{
+  const pad = source.input.gamepad as (Gamepad & { hapticActuators?: { pulse(value: number, ms: number): Promise<boolean> }[] }) | undefined;
+  void pad?.hapticActuators?.[0]?.pulse(0.35, 25).catch(() => false);
 }
 
 export function handPoint(source: Source): P3 | null
@@ -39,13 +43,11 @@ export function handPoint(source: Source): P3 | null
 }
 
 const JOINT_COUNT = 25;
-let materials: { laser: BABYLON.StandardMaterial; lit: BABYLON.StandardMaterial; dot: BABYLON.StandardMaterial; body: BABYLON.StandardMaterial; joint: BABYLON.StandardMaterial } | null = null;
+let materials: { dot: BABYLON.StandardMaterial; body: BABYLON.StandardMaterial; joint: BABYLON.StandardMaterial } | null = null;
 
 function mats(): NonNullable<typeof materials>
 {
   materials ??= {
-    laser: flatMaterial("xr-laser", "#58a6ff", 0.45),
-    lit: flatMaterial("xr-laser-lit", "#e6edf3", 0.9),
     dot: flatMaterial("xr-dot", "#e6edf3", 0.95),
     body: flatMaterial("xr-controller", "#3d4450", 1),
     joint: flatMaterial("xr-joint", "#9ecbff", 0.85),
@@ -56,8 +58,6 @@ function mats(): NonNullable<typeof materials>
 function makeVisuals(isHand: boolean): Visuals
 {
   const m = mats();
-  const laser = ownMesh(BABYLON.MeshBuilder.CreateBox("xr-laser", { width: 0.002, height: 0.002, depth: 1 }, scene));
-  laser.material = m.laser;
   const dot = ownMesh(BABYLON.MeshBuilder.CreateSphere("xr-dot", { diameter: 0.012, segments: 8 }, scene));
   dot.material = m.dot;
   let body: BABYLON.Mesh | null = null, joints: BABYLON.Mesh | null = null, matrices: Float32Array | null = null;
@@ -74,14 +74,14 @@ function makeVisuals(isHand: boolean): Visuals
     body = ownMesh(BABYLON.MeshBuilder.CreateBox("xr-controller", { width: 0.032, height: 0.022, depth: 0.1 }, scene));
     body.material = m.body;
   }
-  for (const mesh of [laser, dot, body, joints]) mesh?.setEnabled(false);
-  return { laser, dot, body, joints, matrices };
+  for (const mesh of [dot, body, joints]) mesh?.setEnabled(false);
+  return { dot, body, joints, matrices };
 }
 
 function disposeVisuals(v: Visuals | null): void
 {
   if (!v) return;
-  for (const mesh of [v.laser, v.dot, v.body, v.joints]) mesh?.dispose();
+  for (const mesh of [v.dot, v.body, v.joints]) mesh?.dispose();
 }
 
 const v3 = (p: P3): BABYLON.Vector3 => new BABYLON.Vector3(p.x, p.y, p.z);
@@ -138,8 +138,8 @@ export class Inputs
     {
       source = {
         input, side: input.handedness, isHand: !!input.hand,
-        ray: null, grip: null, pinch: null, indexTip: null, palm: null,
-        stick: { x: 0, y: 0 }, tapped: new Set(), laser: 0, lit: false, dot: null, visuals: null,
+        ray: null, grip: null, pinch: null, tip: null,
+        stick: { x: 0, y: 0 }, tapped: new Set(), dot: null, visuals: null,
       };
       this.sources.set(input, source);
     }
@@ -168,8 +168,8 @@ export class Inputs
       }
       else source.grip = null;
 
-      source.pinch = source.indexTip = null;
-      source.palm = null;
+      source.pinch = null;
+      let handTip: P3 | null = null;
       if (input.hand && frame.getJointPose)
       {
         const joint = (name: string): { point: P3; radius: number } | null =>
@@ -179,16 +179,8 @@ export class Inputs
           return pose ? { point: xrPoint(pose.transform.matrix), radius: pose.radius ?? 0.008 } : null;
         };
         const thumb = joint("thumb-tip"), index = joint("index-finger-tip");
-        const wrist = joint("wrist"), indexBase = joint("index-finger-metacarpal"), pinkyBase = joint("pinky-finger-metacarpal"), middleBase = joint("middle-finger-metacarpal");
         if (thumb && index) source.pinch = mid(thumb.point, index.point);
-        source.indexTip = index?.point ?? null;
-        if (wrist && indexBase && pinkyBase && middleBase && (input.handedness === "left" || input.handedness === "right"))
-        {
-          source.palm = {
-            centre: mid(wrist.point, middleBase.point),
-            normal: palmNormal(wrist.point, indexBase.point, pinkyBase.point, input.handedness),
-          };
-        }
+        handTip = index?.point ?? null;
         const v = source.visuals;
         if (v.matrices && v.joints)
         {
@@ -206,6 +198,8 @@ export class Inputs
           v.joints.thinInstanceBufferUpdated("matrix");
         }
       }
+
+      source.tip = input.hand ? handTip : source.grip ? add(source.grip.point, scale(source.grip.forward, 0.065)) : null;
 
       const pad = input.gamepad;
       source.tapped.clear();
@@ -232,23 +226,10 @@ export class Inputs
 
   draw(): void
   {
-    const m = mats();
     for (const source of this.sources.values())
     {
       const v = source.visuals;
       if (!v) continue;
-      if (source.ray && source.laser > 0)
-      {
-        const { origin, direction } = source.ray;
-        const length = source.laser;
-        const centre = add(origin, scale(direction, length / 2));
-        v.laser.position.set(centre.x, centre.y, centre.z);
-        aim(v.laser, direction);
-        v.laser.scaling.set(1, 1, length);
-        v.laser.material = source.lit ? m.lit : m.laser;
-        v.laser.setEnabled(true);
-      }
-      else v.laser.setEnabled(false);
       if (source.dot)
       {
         v.dot.position.set(source.dot.x, source.dot.y, source.dot.z);

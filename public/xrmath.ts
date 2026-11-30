@@ -45,18 +45,6 @@ export function rotateY(v: P3, angle: number): P3
 // The heading of a vector in the ground plane, measured so rotateY(v, a) adds a to it.
 export const heading = (v: P3): number => Math.atan2(v.x, v.z);
 
-// Which way a palm faces, from its wrist and the knuckles of the index and little fingers, all given
-// in Babylon's world. The knuckles' order around the palm flips between the hands.
-export function palmNormal(wrist: P3, index: P3, pinky: P3, hand: "left" | "right"): P3
-{
-  const a = sub(index, wrist), b = sub(pinky, wrist);
-  // Worked in WebXR's right-handed frame (flip z in, flip z back out), where the left palm's normal is
-  // pinky × index and the right palm's is index × pinky.
-  const ra = { x: a.x, y: a.y, z: -a.z }, rb = { x: b.x, y: b.y, z: -b.z };
-  const n = normalize(hand === "left" ? cross(rb, ra) : cross(ra, rb));
-  return { x: n.x, y: n.y, z: -n.z };
-}
-
 // Where the model stands: its origin, its turn about world up, and its uniform size.
 export interface Placement { position: P3; yaw: number; scale: number }
 
@@ -101,20 +89,6 @@ export function facing(centre: P3, eye: P3, up: P3, width: number, height: numbe
   if (length(right) < 1e-6) right = { x: 1, y: 0, z: 0 };
   right = normalize(right);
   return { centre, right, up: normalize(cross(forward, right)), forward, width, height };
-}
-
-// Where a ray meets a panel, as a fraction across (0 left) and down (0 top), and how far along the ray;
-// null when it misses or comes from behind.
-export function rayPanel(origin: P3, direction: P3, panel: PanelFrame): { u: number; v: number; t: number } | null
-{
-  const facingDot = dot(direction, panel.forward);
-  if (facingDot <= 1e-6) return null;
-  const t = dot(sub(panel.centre, origin), panel.forward) / facingDot;
-  if (t <= 0) return null;
-  const hit = sub(add(origin, scale(direction, t)), panel.centre);
-  const u = dot(hit, panel.right) / panel.width + 0.5, v = 0.5 - dot(hit, panel.up) / panel.height;
-  if (u < 0 || u > 1 || v < 0 || v > 1) return null;
-  return { u, v, t };
 }
 
 // A fingertip near a panel: its place on the face (0 to 1 across and down) and how far it sits in

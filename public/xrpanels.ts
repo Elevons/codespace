@@ -1,9 +1,8 @@
 import { scene } from "./state.js";
 import { DomMirror, type Box } from "./xrmirror.js";
-import { type P3, type PanelFrame, add, facing, normalize, rayPanel, scale, touchPanel } from "./xrmath.js";
+import { type P3, type PanelFrame, add, facing, normalize, scale, touchPanel } from "./xrmath.js";
 import { ownMesh, textureMaterial } from "./xrworld.js";
 
-export type PanelMode = "hand" | "hud" | "pinned";
 export type SurfaceName = "bar" | "content";
 
 interface Content
@@ -265,7 +264,7 @@ class Surface
   }
 }
 
-/* ---- the panel stack: a tab bar over the chosen page ---- */
+/* ---- the panel stack: a tab bar over the chosen page, floating where it was put ---- */
 
 export interface PanelHost
 {
@@ -275,12 +274,11 @@ export interface PanelHost
 }
 
 const BAR_W = 460;
-const MM_PER_PX: Record<PanelMode, number> = { hand: 0.00048, hud: 0.0008, pinned: 0.0008 };
+const MPP = 0.0006;
 const UP = { x: 0, y: 1, z: 0 };
 
 export class Panels
 {
-  mode: PanelMode = "hand";
   shown = true;
   sizeFactor = 1;
   private tab = "map";
@@ -289,8 +287,7 @@ export class Panels
   private readonly body = new Surface("content");
   private readonly contents: Content[];
   private readonly barContent: NativeContent;
-  private hudAnchor: P3 | null = null;
-  private pinned: { centre: P3; right: P3; up: P3; forward: P3 } | null = null;
+  private place: { centre: P3; right: P3; up: P3; forward: P3 } | null = null;
   private ring: { surface: SurfaceName; box: Box } | null = null;
   private drawnRing = "";
   private hintFallback = "";
@@ -311,9 +308,8 @@ export class Panels
   private barOps(): Op[]
   {
     const tabs = this.contents.filter((c) => c.id === this.tab || c.id !== "code" || c.available());
-    const modeLabel = this.mode === "hand" ? "On hand" : this.mode === "hud" ? "Head-up" : "Pinned";
     return [
-      { kind: "row", items: [...tabs.map((c) => ({ id: `tab:${c.id}`, label: c.label, on: c.id === this.tab })), { id: "mode", label: modeLabel, title: "Where the panel sits: on your hand, ahead of you, or pinned in place" }] },
+      { kind: "row", items: tabs.map((c) => ({ id: `tab:${c.id}`, label: c.label, on: c.id === this.tab })) },
       { kind: "text", text: this.status || this.hintFallback || " " },
     ];
   }
@@ -321,7 +317,6 @@ export class Panels
   private barAct(id: string): void
   {
     if (id.startsWith("tab:")) this.setTab(id.slice(4));
-    else if (id === "mode") this.setMode(this.mode === "hand" ? "hud" : this.mode === "hud" ? "pinned" : "hand");
   }
 
   setTab(id: string): void
@@ -329,18 +324,6 @@ export class Panels
     if (this.contents.some((c) => c.id === id)) this.tab = id;
     const c = this.active();
     if (c instanceof MirrorContent) c.touch();
-  }
-
-  setMode(mode: PanelMode): void
-  {
-    if (mode === "pinned" && this.bar.frame && this.body.frame)
-    {
-      // Pinning keeps the panel exactly where it is, facing the way it faces now.
-      const f = this.body.frame;
-      this.pinned = { centre: this.stackCentre(), right: f.right, up: f.up, forward: f.forward };
-    }
-    if (mode === "hud") this.hudAnchor = null;
-    this.mode = mode;
   }
 
   hint(text: string): void { this.hintFallback = text; }
@@ -352,79 +335,50 @@ export class Panels
     return c;
   }
 
-  private stackCentre(): P3
+  // Brings the panel within arm's reach, ahead and to the left, so it sits beside the codebase.
+  summon(head: P3, look: P3): void
   {
-    const b = this.bar.frame!, c = this.body.frame!;
-    return scale(add(b.centre, c.centre), 0.5);
+    const flat = normalize({ x: look.x, y: 0, z: look.z });
+    const ahead = flat.x === 0 && flat.z === 0 ? { x: 0, y: 0, z: 1 } : flat;
+    const right = { x: ahead.z, y: 0, z: -ahead.x };
+    const centre = add(head, add(add(scale(ahead, 0.42), scale(right, -0.3)), { x: 0, y: -0.18, z: 0 }));
+    const f = facing(centre, head, UP, 1, 1);
+    this.place = { centre, right: f.right, up: f.up, forward: f.forward };
+    this.shown = true;
   }
 
-  // Lays the stack out for this frame. `hand` is where an on-hand panel sits (its bottom), or null
-  // when the hand holding it is not turned to the viewer.
-  update(now: number, dt: number, head: P3, look: P3, hand: P3 | null): void
+  update(now: number, head: P3, look: P3): void
   {
+    if (!this.place) this.summon(head, look);
     const content = this.active();
     const barChanged = this.barContent.refresh();
     const bodyChanged = content.refresh(now);
     const contentCanvas = content.canvas();
     const size = content.size();
-    const visible = this.shown && (this.mode !== "hand" || hand !== null);
-    if (!visible || !contentCanvas || !size)
+    if (!this.shown || !this.place)
     {
       this.bar.hide();
       this.body.hide();
-      if (visible && this.barContent.canvas()) this.placeBarOnly(dt, head, look, hand);
       return;
     }
 
     const ringKey = this.ring ? `${this.ring.surface}:${this.ring.box.left},${this.ring.box.top}` : "";
-    if (barChanged || ringKey !== this.drawnRing) this.bar.draw(this.barContent.canvas(), this.ring?.surface === "bar" ? this.ring.box : null);
-    if (bodyChanged || ringKey !== this.drawnRing || !this.body.frame) this.body.draw(contentCanvas, this.ring?.surface === "content" ? this.ring.box : null);
+    if (barChanged || ringKey !== this.drawnRing || !this.bar.frame) this.bar.draw(this.barContent.canvas(), this.ring?.surface === "bar" ? this.ring.box : null);
+    const showBody = !!contentCanvas && !!size;
+    if (showBody && (bodyChanged || ringKey !== this.drawnRing || !this.body.frame)) this.body.draw(contentCanvas!, this.ring?.surface === "content" ? this.ring.box : null);
     this.drawnRing = ringKey;
 
-    const mpp = MM_PER_PX[this.mode] * this.sizeFactor;
+    const mpp = this.metresPerPixel();
     const barSize = this.barContent.size();
-    const bodyH = Math.min(size.h, 1100) * mpp, bodyW = size.w * mpp;
+    const bodyH = showBody ? Math.min(size!.h, 1100) * mpp : 0, bodyW = showBody ? size!.w * mpp : 0;
     const barH = barSize.h * mpp, barW = barSize.w * mpp;
     const gap = 0.006;
-    const total = bodyH + gap + barH;
-
-    let centre: P3, frame: PanelFrame;
-    if (this.mode === "pinned" && this.pinned)
-    {
-      centre = this.pinned.centre;
-      frame = { centre, right: this.pinned.right, up: this.pinned.up, forward: this.pinned.forward, width: 1, height: 1 };
-    }
-    else if (this.mode === "hand" && hand)
-    {
-      const guess = add(hand, scale(UP, total / 2));
-      frame = facing(guess, head, UP, 1, 1);
-      centre = add(hand, scale(frame.up, total / 2));
-    }
-    else
-    {
-      const flat = normalize({ x: look.x, y: 0, z: look.z });
-      const target = add(head, add(scale(flat, 0.7), { x: 0, y: -0.14, z: 0 }));
-      const follow = 1 - Math.exp(-dt * 3);
-      this.hudAnchor = this.hudAnchor ? add(this.hudAnchor, scale({ x: target.x - this.hudAnchor.x, y: target.y - this.hudAnchor.y, z: target.z - this.hudAnchor.z }, follow)) : target;
-      centre = this.hudAnchor;
-      frame = facing(centre, head, UP, 1, 1);
-      if (this.mode === "pinned") this.pinned = { centre, right: frame.right, up: frame.up, forward: frame.forward };
-    }
-    const top = add(centre, scale(frame.up, total / 2));
+    const total = bodyH + (showBody ? gap : 0) + barH;
+    const frame: PanelFrame = { ...this.place, width: 1, height: 1 };
+    const top = add(this.place.centre, scale(frame.up, total / 2));
     this.bar.place({ ...frame, centre: add(top, scale(frame.up, -barH / 2)), width: barW, height: barH });
-    this.body.place({ ...frame, centre: add(top, scale(frame.up, -(barH + gap + bodyH / 2))), width: bodyW, height: bodyH });
-  }
-
-  private placeBarOnly(dt: number, head: P3, look: P3, hand: P3 | null): void
-  {
-    this.barContent.refresh();
-    this.bar.draw(this.barContent.canvas(), null);
-    const mpp = MM_PER_PX[this.mode] * this.sizeFactor;
-    const s = this.barContent.size();
-    const flat = normalize({ x: look.x, y: 0, z: look.z });
-    const centre = hand ?? add(head, add(scale(flat, 0.7), { x: 0, y: -0.14, z: 0 }));
-    void dt;
-    this.bar.place({ ...facing(centre, head, UP, 1, 1), width: s.w * mpp, height: s.h * mpp });
+    if (showBody) this.body.place({ ...frame, centre: add(top, scale(frame.up, -(barH + gap + bodyH / 2))), width: bodyW, height: bodyH });
+    else this.body.hide();
   }
 
   // How many page pixels tall a surface shows, so a drag across it scrolls by as much as it moved.
@@ -435,25 +389,13 @@ export class Panels
 
   metresPerPixel(): number
   {
-    return MM_PER_PX[this.mode] * this.sizeFactor;
+    return MPP * this.sizeFactor;
   }
 
   private surface(name: SurfaceName): Surface { return name === "bar" ? this.bar : this.body; }
   private content(name: SurfaceName): Content { return name === "bar" ? this.barContent : this.active(); }
 
-  hitRay(origin: P3, direction: P3): { surface: SurfaceName; u: number; v: number; t: number } | null
-  {
-    let best: { surface: SurfaceName; u: number; v: number; t: number } | null = null;
-    for (const name of ["bar", "content"] as const)
-    {
-      const frame = this.surface(name).frame;
-      if (!frame) continue;
-      const hit = rayPanel(origin, direction, frame);
-      if (hit && (!best || hit.t < best.t)) best = { surface: name, ...hit };
-    }
-    return best;
-  }
-
+  // The face a fingertip is at, with its place on it and how far in front of it the tip is.
   touch(point: P3): { surface: SurfaceName; u: number; v: number; depth: number } | null
   {
     let best: { surface: SurfaceName; u: number; v: number; depth: number } | null = null;
@@ -462,9 +404,16 @@ export class Panels
       const frame = this.surface(name).frame;
       if (!frame) continue;
       const hit = touchPanel(point, frame);
-      if (hit && hit.depth > -0.03 && hit.depth < 0.08 && (!best || Math.abs(hit.depth) < Math.abs(best.depth))) best = { surface: name, ...hit };
+      if (hit && hit.depth > -0.04 && hit.depth < 0.08 && (!best || Math.abs(hit.depth) < Math.abs(best.depth))) best = { surface: name, ...hit };
     }
     return best;
+  }
+
+  // Whether a hand closing at this point is holding the panel.
+  holds(point: P3): boolean
+  {
+    const hit = this.touch(point);
+    return !!hit && Math.abs(hit.depth) < 0.06;
   }
 
   hover(at: { surface: SurfaceName; u: number; v: number } | null): void
@@ -472,12 +421,6 @@ export class Panels
     const hit = at ? this.content(at.surface).hover(at.u, at.v) : null;
     this.ring = hit && at ? { surface: at.surface, box: hit.box } : null;
     this.status = hit?.title ?? "";
-  }
-
-  // Whether a press there lands on a control, so pressing elsewhere on the bar can drag it instead.
-  onControl(surface: SurfaceName, u: number, v: number): boolean
-  {
-    return this.content(surface).hover(u, v) !== null;
   }
 
   press(surface: SurfaceName, u: number, v: number): void
@@ -491,15 +434,13 @@ export class Panels
     this.content(surface).scroll(u, v, dy);
   }
 
-  // Dragging the bar moves the whole stack, pinning it where it is let go.
-  dragBy(delta: P3, head: P3): void
+  // A hand holding the panel carries it; it keeps turning to face the eyes as it goes.
+  moveBy(delta: P3, head: P3): void
   {
-    if (!this.body.frame && !this.bar.frame) return;
-    if (this.mode !== "pinned" || !this.pinned) this.setMode("pinned");
-    if (!this.pinned) return;
-    const centre = add(this.pinned.centre, delta);
+    if (!this.place) return;
+    const centre = add(this.place.centre, delta);
     const f = facing(centre, head, UP, 1, 1);
-    this.pinned = { centre, right: f.right, up: f.up, forward: f.forward };
+    this.place = { centre, right: f.right, up: f.up, forward: f.forward };
   }
 
   hideAll(): void
@@ -507,6 +448,6 @@ export class Panels
     this.bar.hide();
     this.body.hide();
     this.ring = null;
-    this.hudAnchor = null;
+    this.place = null;
   }
 }
