@@ -266,7 +266,7 @@ function updateRail(width: number, height: number, transform: BABYLON.Matrix, vi
 /* ----------------------------------------------------------- layer gauge ---- */
 
 // The layers as a slim gauge against one edge of the free screen, top plane first: a coloured bar per
-// layer, with its name faint beside it on a computer and hidden on a phone. Pointing at a bar (or tapping
+// layer, with its name small and faint beside it. Pointing at a bar (or tapping
 // it) names it and lights its plane; pointing at a file lights its layer's bar. Picking one layer out is
 // in controls.ts.
 let gauge: HTMLDivElement | null = null, gaugeSignature = "";
@@ -339,8 +339,7 @@ function updateGauge(width: number, height: number): ScreenBox[]
   const x = onRight ? open1 - 6 : open0 + 6;
   box.style.transform = "translate(" + x.toFixed(1) + "px," + top.toFixed(1) + "px)" + (onRight ? " translateX(-100%)" : "");
   rows.forEach((r) => { r.style.height = row + "px"; });
-  // Only the bars claim space; a lit name sits over the map for a moment, as a hovered file's name does.
-  const claimed = phone ? 14 : Math.max(...rows.map((r) => r.offsetWidth));
+  const claimed = Math.max(...rows.map((r) => r.offsetWidth));
   return [{ left: onRight ? x - claimed : x, right: onRight ? x : x + claimed, top, bottom: top + tall }];
 }
 
