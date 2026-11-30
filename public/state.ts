@@ -170,36 +170,27 @@ function changeColor(weight: number): string
   return mixHex("#e3b341", "#f85149", Math.min(1, Math.sqrt(weight / 60)));
 }
 
-// History highlights rather than recolours: a file not yet born at the commit the scrubber stands
-// at is a dark ghost, and one that commit touched keeps the colour its mode gives it, pushed toward
-// hot in step with how recently it was touched.
-const HistoryHot = "#f85149";
-const HistoryTint = 0.85;
-
-function historyHighlight(path: string, base: string): string
+/** How recently the commit the scrubber stands at touched a file: 1 for that commit, fading to 0
+ * over the heat window, and 0 when no scrubber is open. The mark lights the file the way a live
+ * edit does; it never changes the colour its mode gives it. */
+export function historyMark(path: string): number
 {
-  const heat = S.history ? historyHeat(S.history, path, S.historyAt) : 0;
-  if (heat < 0) return "#151a21";
-  if (heat === 0) return base;
-  return mixHex(base, HistoryHot, heat * HistoryTint);
+  if (S.history === null) return 0;
+  const heat = historyHeat(S.history, path, S.historyAt);
+  return heat > 0 ? heat : 0;
 }
 
 // The colour of one file: by the map's chosen colouring, which defaults to its first tag.
 export function fileColor(path: string): string
 {
   const layer = S.FILE_LAYERS.get(path) ?? "";
-  let base: string;
-  if (S.colorBy === "system") base = colorForSystem(S.FILE_SYSTEMS.get(path) ?? "");
-  else if (S.colorBy === "folder") base = folderColor(path);
-  else if (S.colorBy === "size") base = sizeColor(linesOf(path));
-  else if (S.colorBy === "changes") base = changeColor(S.FILE_CHANGES.get(path) || 0);
-  else if (S.colorBy === "layer") base = colorFor(layer);
-  else
-  {
-    const tags = S.FILE_TAGS.get(path);
-    base = tags && tags.length > 0 ? colorForTag(tags[0]) : colorFor(layer);
-  }
-  return S.history === null ? base : historyHighlight(path, base);
+  if (S.colorBy === "system") return colorForSystem(S.FILE_SYSTEMS.get(path) ?? "");
+  if (S.colorBy === "folder") return folderColor(path);
+  if (S.colorBy === "size") return sizeColor(linesOf(path));
+  if (S.colorBy === "changes") return changeColor(S.FILE_CHANGES.get(path) || 0);
+  if (S.colorBy === "layer") return colorFor(layer);
+  const tags = S.FILE_TAGS.get(path);
+  return tags && tags.length > 0 ? colorForTag(tags[0]) : colorFor(layer);
 }
 
 // Whether a file carries the tag the tag filter is set to, or any tag when nothing is filtered.

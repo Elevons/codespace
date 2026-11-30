@@ -1,4 +1,4 @@
-import { S, isLitRecord, inSpotLayer, materialFor, fileColor } from "./state.js";
+import { S, isLitRecord, inSpotLayer, materialFor, fileColor, historyMark } from "./state.js";
 import { placeBox, paintBox, releaseAccents, accent, retireAccents } from "./boxes.js";
 import { colorOf } from "./batch.js";
 
@@ -16,16 +16,19 @@ function applyHighlight(): void
     const hovered = rec.path === S.hoveredPath;
     const shown = S.trace !== null && S.trace.set.has(rec.path);
     const emphasise = start !== null && rec.path === start;
-    // A file edited on disk flashes at full brightness, then fades back to how it sat.
+    // A file edited on disk flashes at full brightness, then fades back to how it sat. A file the
+    // history scrubber's commit touched wears the same light, at the strength of its recency, until
+    // the scrubber moves on.
     const flash = S.flashes.get(rec.path) ?? 0;
+    const mark = historyMark(rec.path);
     // A file off the layer picked from the legend goes grey as well as faint.
     const hex = inSpotLayer(rec.path) ? fileColor(rec.path) : FADED_GREY;
     rec.lit = lit;
-    if (chosen || emphasise || shown || hovered || flash > 0)
+    if (chosen || emphasise || shown || hovered || flash > 0 || mark > 0)
     {
-      const glow = chosen ? 0.85 : emphasise ? 1 : flash > 0 ? 0.4 + 0.6 * flash : 0.55;
+      const glow = chosen ? 0.85 : emphasise ? 1 : flash > 0 ? 0.4 + 0.6 * flash : mark > 0 ? 0.4 + 0.6 * mark : 0.55;
       const alpha = flash > 0 && !chosen && !emphasise ? 1 : lit ? 1 : 0.12;
-      accent(rec, materialFor(hex, alpha, glow), chosen || emphasise || flash > 0.6);
+      accent(rec, materialFor(hex, alpha, glow), chosen || emphasise || flash > 0.6 || mark > 0.6);
     }
     else paintBox(rec, colorOf(hex));
     placeBox(rec);

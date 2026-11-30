@@ -190,7 +190,10 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Paints each file for the current choice, tinting the batched crowd, lighting every selected file, fading a file that was just edited, and greying the layers left out when one is picked from the gauge, and drawing bright the plane pointed at on it."
+      "summary": "Paints each file for the current choice, tinting the batched crowd, lighting every selected file, fading a file that was just edited or one the history scrubber's commit touched, greying the layers left out when one is picked from the gauge, and drawing bright the plane pointed at on it.",
+      "notes": {
+        "applyHighlight": "Gives each file its batch tint or, when it is chosen, hovered, shown, the start of a route, freshly edited, or lit by the commit under the history scrubber, a mesh of its own with the glow its recency earns."
+      }
     },
     "public/history.ts": {
       "system": "browser",
@@ -223,10 +226,11 @@
       "tags": ["ui"],
       "summary": "The Insights panel and its bottom-bar buttons: the files changed since HEAD, the saved flows with the start-here tour, the commit history scrubber, and the health check.",
       "notes": {
-        "renderHistory": "Reads /api/history, turns it into the highlight the map wears while this tab is open, and draws the commit bars, the scrubber and the play button.",
+        "renderHistory": "Reads /api/history, turns it into the highlight the map wears while this tab is open, rings the files of the newest commit, and draws the commit bars, the scrubber and the play button.",
         "paintHistory": "Updates the stats, the commit line and the bars for the commit the scrubber stands at, without redrawing the tab.",
-        "goToCommit": "Moves the scrubber to one commit and repaints the map.",
-        "leaveHistory": "Takes the history highlight off the map when the tab closes or another tab is chosen, so it never outlives its controls."
+        "goToCommit": "Moves the scrubber to one commit, repaints the map, and rings the commit it lands on unless a drag is still in progress.",
+        "leaveHistory": "Takes the history highlight off the map when the tab closes or another tab is chosen, so it never outlives its controls.",
+        "pulseCommit": "Rings the files of the commit under the scrubber on their folders' floors, the way a live edit rings the file it touched."
       }
     },
     "public/labels.ts": {
@@ -330,8 +334,8 @@
         "frameFile": "Glides the camera to a chosen file and its block stack; in the concept view it goes to the file's dot instead, and frameFolder does nothing there.",
         "revealFiles": "Brings files back from an eye that hid them, so a chosen concept or filter slice always draws its files. A file's own eye wins over its folder's, so it opens the folders above the file without showing the rest.",
         "MIN_LAYER_GAP": "The narrowest the spread slider allows, the gap the concept view collapses to.",
-        "historyHighlight": "Pushes one file's own colour toward hot by its heat at the commit the scrubber stands at: a file not yet born there keeps the dark ghost, and an untouched one keeps the colour it had.",
-        "fileColor": "The colour of one file in the mode the menu holds; while the history scrubber is open a touched file is pushed toward hot by its heat, so history highlights over the colouring instead of replacing it."
+        "fileColor": "The colour of one file in the mode the menu holds, so the boxes keep their own colouring whatever the history scrubber is doing.",
+        "historyMark": "How recently the commit under the history scrubber touched one file: 1 for that commit, fading to 0 over the heat window, and 0 when no scrubber is open. It lights the file the way a live edit does; it never changes the colour the file's mode gives it."
       }
     },
     "public/style.css": {

@@ -13,6 +13,7 @@ import type { IHealthAnswer } from "./health.js";
 import { buildTimeline, historyHeat, type IHistoryCommit } from "./history.js";
 import type { IShownFile } from "./shown.js";
 import { changeView } from "./viewcall.js";
+import { pulseFile } from "./meshes.js";
 
 /** The three tabs the panel holds. */
 type Tab = "recent" | "flows" | "history" | "health";
@@ -196,6 +197,7 @@ async function renderHistory(mine: number): Promise<void>
   S.history = buildTimeline(commits);
   S.historyAt = commits.length - 1;
   paintMap();
+  pulseCommit();
   const most = Math.max(...commits.map((commit) => commit.files.length), 1);
   body.innerHTML =
     '<div class="istats" id="history-stats"></div>' +
@@ -206,7 +208,7 @@ async function renderHistory(mine: number): Promise<void>
     '<input type="range" id="history-at" min="0" max="' + (commits.length - 1) + '" value="' + S.historyAt + '"></div>' +
     '<div class="hnow" id="history-now"></div>' +
     '<div class="iacts"><button type="button" class="iact" data-act="show-commit">Show this commit\'s files</button></div>' +
-    '<p class="hint">Each file keeps the colour its mode gives it; one the commit touched is pushed toward hot, fading over ten commits, and a file not yet born is dark. Renamed files keep their history under the name they have now.</p>';
+    '<p class="hint">Each file keeps the colour its mode gives it. One the commit touched is lit, brightest on that commit and fading over ten commits, and a green ring rises on its folder\'s floor as the scrubber lands on it. Renamed files keep their history under the name they have now.</p>';
   paintHistory();
 }
 
@@ -228,11 +230,21 @@ function paintHistory(): void
   });
 }
 
-function goToCommit(index: number): void
+// Rings the files of the commit under the scrubber, the way a live edit rings the files it touched.
+function pulseCommit(): void
+{
+  const commit = commits[S.historyAt];
+  if (!commit) return;
+  for (const path of commit.files) pulseFile(path);
+}
+
+// Moves the scrubber, and rings the commit it lands on unless a drag is still in progress.
+function goToCommit(index: number, pulse = true): void
 {
   S.historyAt = Math.max(0, Math.min(commits.length - 1, index));
   paintHistory();
   paintMap();
+  if (pulse) pulseCommit();
 }
 
 function togglePlay(): void
@@ -430,7 +442,13 @@ body.addEventListener("input", (event) =>
 {
   const input = event.target as HTMLInputElement;
   if (input.id === "flow-name") flowName = input.value;
-  else if (input.id === "history-at") goToCommit(Number(input.value));
+  else if (input.id === "history-at") goToCommit(Number(input.value), false);
+});
+
+// A drag repaints as it goes; the ring waits for the scrubber to settle.
+body.addEventListener("change", (event) =>
+{
+  if ((event.target as HTMLInputElement).id === "history-at") pulseCommit();
 });
 
 function changedPaths(): string[]
