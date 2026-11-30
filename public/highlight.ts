@@ -9,6 +9,9 @@ function applyHighlight(): void
   releaseAccents();
   // A traced route keeps its first file brightest; the rest of the route stays shown.
   const start = S.trace !== null && S.trace.trace ? S.trace.paths[0] : null;
+  // A live edit or the history scrubber lights a few files, and every other file steps back while
+  // it does, so the change reads at a glance instead of being hunted for.
+  const spotlight = S.flashes.size > 0 || S.history !== null;
   for (const rec of S.fileRecords.values())
   {
     const chosen = (rec.node === S.selected && rec.file === S.selectedFile) || S.extraFiles.has(rec.path);
@@ -21,9 +24,13 @@ function applyHighlight(): void
     // the scrubber moves on.
     const flash = S.flashes.get(rec.path) ?? 0;
     const mark = historyMark(rec.path);
+    const marked = flash > 0 || mark > 0;
+    // Nothing the user is on steps back: a file chosen, hovered, on a shown route, or at the start
+    // of one keeps its colour and its brightness wherever the spotlight is.
+    const stepped = spotlight && !marked && !chosen && !hovered && !shown && !emphasise;
     // A file off the layer picked from the legend goes grey as well as faint.
-    const hex = inSpotLayer(rec.path) ? fileColor(rec.path) : FADED_GREY;
-    rec.lit = lit;
+    const hex = stepped || !inSpotLayer(rec.path) ? FADED_GREY : fileColor(rec.path);
+    rec.lit = lit && !stepped;
     if (chosen || emphasise || shown || hovered || flash > 0 || mark > 0)
     {
       const glow = chosen ? 0.85 : emphasise ? 1 : flash > 0 ? 0.4 + 0.6 * flash : mark > 0 ? 0.4 + 0.6 * mark : 0.55;

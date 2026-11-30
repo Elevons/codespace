@@ -218,8 +218,9 @@ the tour — History, and Health); on a phone the panel has its own Insights tab
   current path, and deleted files are left out). The History tab scrubs through them and highlights
   the map while it is open (the Colour menu's History opens it): every file keeps the colour its mode
   gives it, a file the commit touched is lit the way a live edit lights one — brightest on that
-  commit and fading over ten commits — a green ring rises on its folder's floor as the scrubber lands,
-  and a play button steps through. Outside git the list is empty.
+  commit and fading over ten commits, with every file it did not touch stepped back and greyed — a
+  green ring rises on its folder's floor as the scrubber lands, and a play button steps through.
+  Outside git the list is empty.
 - **Health** is `GET /api/health`: the size of the codebase, the files still undescribed, the
   imports that go up the layers (the same rule as `refine`), the largest files, and values that
   look like keys in files a browser can read. The secret scan is a pattern, not proof: a key that

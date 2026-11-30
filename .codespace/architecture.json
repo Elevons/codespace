@@ -190,9 +190,9 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Paints each file for the current choice, tinting the batched crowd, lighting every selected file, fading a file that was just edited or one the history scrubber's commit touched, greying the layers left out when one is picked from the gauge, and drawing bright the plane pointed at on it.",
+      "summary": "Paints each file for the current choice, tinting the batched crowd, lighting every selected file, fading a file that was just edited or one the history scrubber's commit touched while stepping back every file neither light marks, greying the layers left out when one is picked from the gauge, and drawing bright the plane pointed at on it.",
       "notes": {
-        "applyHighlight": "Gives each file its batch tint or, when it is chosen, hovered, shown, the start of a route, freshly edited, or lit by the commit under the history scrubber, a mesh of its own with the glow its recency earns."
+        "applyHighlight": "Gives each file its batch tint or, when it is chosen, hovered, shown, at the start of a route, freshly edited, or lit by the commit under the history scrubber, a mesh of its own with the glow its recency earns. While a live edit or the scrubber is lighting files, every file neither light marks goes grey and faint, and a file the user is on — chosen, hovered, or shown — never does."
       }
     },
     "public/history.ts": {
