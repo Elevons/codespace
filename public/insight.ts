@@ -1,6 +1,7 @@
-// The insights panel: three answers to questions the map itself does not ask. Recent lists the
+// The insights panel: four answers to questions the map itself does not ask. Recent lists the
 // files that differ from the last commit. Flows keeps views of the map that can be shown again,
-// and drafts a start-here tour from the descriptions. Health checks the shape of the codebase.
+// and drafts a start-here tour from the descriptions. History highlights the files each commit
+// touched, as the scrubber moves. Health checks the shape of the codebase.
 // None of it draws anything new: every action ends in a view call the whole page already follows,
 // made in this page alone when the host serves the map read only (see viewcall.ts).
 
@@ -11,7 +12,6 @@ import { MaxFlowName, type IFlow } from "./flows.js";
 import type { IHealthAnswer } from "./health.js";
 import { buildTimeline, historyHeat, type IHistoryCommit } from "./history.js";
 import type { IShownFile } from "./shown.js";
-import type { ColorBy } from "./types.js";
 import { changeView } from "./viewcall.js";
 
 /** The three tabs the panel holds. */
@@ -30,9 +30,7 @@ let flowName = "";
 let healthReport: IHealthAnswer | null = null;
 /** The flows the Flows tab last listed, so one is drawn from what the page already holds. */
 let listedFlows: IFlow[] = [];
-const colorSelect = byId<HTMLSelectElement>("colorby");
 let commits: IHistoryCommit[] = [];
-let colorBefore = "";
 let playTimer: number | null = null;
 
 /** The number of reads started, so a slow one cannot paint over a newer tab. */
@@ -170,19 +168,11 @@ function renderRecent(): void
 
 /* ---- history ---- */
 
-function useColor(value: ColorBy): void
-{
-  S.colorBy = value;
-  colorSelect.value = value;
-  paintMap();
-}
-
-// The map is coloured by history only while its tab is open, so the colouring never outlives its controls.
+// The highlight lives only while its tab is open, so it never outlives its controls.
 function leaveHistory(): void
 {
   stopPlaying();
-  if (S.colorBy === "history") useColor((colorBefore || "tag") as ColorBy);
-  colorBefore = "";
+  if (S.history !== null) { S.history = null; paintMap(); }
 }
 
 function stopPlaying(): void
@@ -205,7 +195,7 @@ async function renderHistory(mine: number): Promise<void>
   }
   S.history = buildTimeline(commits);
   S.historyAt = commits.length - 1;
-  if (S.colorBy !== "history") { colorBefore = S.colorBy; useColor("history"); }
+  paintMap();
   const most = Math.max(...commits.map((commit) => commit.files.length), 1);
   body.innerHTML =
     '<div class="istats" id="history-stats"></div>' +
@@ -216,7 +206,7 @@ async function renderHistory(mine: number): Promise<void>
     '<input type="range" id="history-at" min="0" max="' + (commits.length - 1) + '" value="' + S.historyAt + '"></div>' +
     '<div class="hnow" id="history-now"></div>' +
     '<div class="iacts"><button type="button" class="iact" data-act="show-commit">Show this commit\'s files</button></div>' +
-    '<p class="hint">Files not yet born are dark; a file the commit touched is red, cooling to blue over ten commits. Renamed files keep their history under the name they have now.</p>';
+    '<p class="hint">Each file keeps the colour its mode gives it; one the commit touched is pushed toward hot, fading over ten commits, and a file not yet born is dark. Renamed files keep their history under the name they have now.</p>';
   paintHistory();
 }
 
@@ -522,7 +512,7 @@ for (const opener of openers)
 window.addEventListener("codespace:pane", (event) => { if ((event as CustomEvent).detail === "insight" && panel.hidden) openInsight(); });
 window.addEventListener("codespace:panels-changed", () => paintOpeners());
 // The repository's first panel offers the tour too.
-window.addEventListener("codespace:open-history", (event) => { colorBefore = String((event as CustomEvent).detail ?? ""); openInsight("history"); });
+window.addEventListener("codespace:open-history", () => { openInsight("history"); });
 window.addEventListener("codespace:tour", () => { openInsight("flows"); void showTour(); });
 closeButton.addEventListener("click", close);
 tabs.addEventListener("click", (event) =>

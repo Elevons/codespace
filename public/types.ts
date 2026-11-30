@@ -113,7 +113,7 @@ export interface FileRecord
 }
 
 /** What the map colours files by: their role, layer, system, folder, size, or recent changes. */
-export type ColorBy = "tag" | "layer" | "system" | "folder" | "size" | "changes" | "history";
+export type ColorBy = "tag" | "layer" | "system" | "folder" | "size" | "changes";
 
 /** The outliner's view state: what it filters to, how it lists files, and what the scene hides. */
 export interface OutlinerState

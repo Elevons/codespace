@@ -205,10 +205,10 @@
       "system": "browser",
       "layer": "model",
       "tags": ["data", "core"],
-      "summary": "The shape of a commit and the rule that turns the git history into a per-file heat, shared by the server that reads git and the page that colours the map.",
+      "summary": "The shape of a commit and the rule that turns the git history into a per-file heat, shared by the server that reads git and the page that highlights the map by how recently each file was touched.",
       "notes": {
         "MaxHistoryCommits": "How many of the newest commits the server reads, so a long history stays a small answer.",
-        "HeatWindow": "How many commits a touched file takes to cool from red back to blue.",
+        "HeatWindow": "How many commits a touched file takes to cool from the hot tint back to its own colour.",
         "IHistoryCommit": "One commit: its hash, date, subject, and the files it touched, named as they are today.",
         "buildTimeline": "Reads the commits once into each file's list of touching commits and the commit it first appeared in.",
         "historyHeat": "A file's heat at one commit: -1 before it existed, 1 when that commit touched it, fading to 0 over the heat window; a file git never saw exists only at the newest commit."
@@ -232,10 +232,10 @@
       "tags": ["ui"],
       "summary": "The Insights panel and its bottom-bar buttons: the files changed since HEAD, the saved flows with the start-here tour, the commit history scrubber, and the health check.",
       "notes": {
-        "renderHistory": "Reads /api/history, switches the map to history colouring, and draws the commit bars, the scrubber and the play button.",
+        "renderHistory": "Reads /api/history, turns it into the highlight the map wears while this tab is open, and draws the commit bars, the scrubber and the play button.",
         "paintHistory": "Updates the stats, the commit line and the bars for the commit the scrubber stands at, without redrawing the tab.",
         "goToCommit": "Moves the scrubber to one commit and repaints the map.",
-        "leaveHistory": "Restores the colouring the map had before the tab opened, so history colouring never outlives its controls."
+        "leaveHistory": "Takes the history highlight off the map when the tab closes or another tab is chosen, so it never outlives its controls."
       }
     },
     "public/labels.ts": {
@@ -334,11 +334,13 @@
       "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "The page's mutable world and constants: the graph, the chosen file and block, the selection, import names, filters, the layer picked from or pointed at on the gauge, edit flashes, wire anchors, scene handles, the commit the history colouring stands at, and camera framing for a file's block stack or a chosen floor.",
+      "summary": "The page's mutable world and constants: the graph, the chosen file and block, the selection, import names, filters, the layer picked from or pointed at on the gauge, edit flashes, wire anchors, scene handles, the commit the history highlight stands at, and camera framing for a file's block stack or a chosen floor.",
       "notes": {
         "frameFile": "Glides the camera to a chosen file and its block stack; in the concept view it goes to the file's dot instead, and frameFolder does nothing there.",
         "revealFiles": "Brings files back from an eye that hid them, so a chosen concept or filter slice always draws its files. A file's own eye wins over its folder's, so it opens the folders above the file without showing the rest.",
-        "MIN_LAYER_GAP": "The narrowest the spread slider allows, the gap the concept view collapses to."
+        "MIN_LAYER_GAP": "The narrowest the spread slider allows, the gap the concept view collapses to.",
+        "historyHighlight": "Pushes one file's own colour toward hot by its heat at the commit the scrubber stands at: a file not yet born there keeps the dark ghost, and an untouched one keeps the colour it had.",
+        "fileColor": "The colour of one file in the mode the menu holds; while the history scrubber is open a touched file is pushed toward hot by its heat, so history highlights over the colouring instead of replacing it."
       }
     },
     "public/style.css": {
