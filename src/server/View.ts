@@ -7,7 +7,7 @@ export type { IShown, IShownFile } from '../../public/shown.ts'
 /** How often an idle event stream is nudged, so a proxy does not close it, in milliseconds. */
 const KeepAliveInterval = 25_000
 
-/** One thing sent to every page that is watching. */
+/** One event sent to every page that is watching. */
 type ViewEvent =
     | { type: 'show', shown: IShown }
     | { type: 'isolate', files: string[] | null }

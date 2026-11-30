@@ -43,8 +43,8 @@ export const S = {
   } | null, // where the opened file's wires join its floors, and the chosen floor's box
   FILE_CHANGES: new Map<string, number>(),     // path -> changed lines since HEAD, for the changes colouring
   ARCH_NOTES: [] as string[],                  // problems found in the architecture file, to show
-  CONCEPTS: { data: {}, operations: {} } as Concepts, // the operations and things the architecture file declares
-  conceptZoom: false,                          // whether the map is zoomed out to operations and things
+  CONCEPTS: { data: {}, operations: {} } as Concepts, // the operations and data the architecture file declares
+  conceptZoom: false,                          // whether the map is zoomed out to operations and data
   FILE_LAYERS: new Map<string, string>(),      // path -> the layer the architecture file puts it in
   FILE_SYSTEMS: new Map<string, string>(),     // path -> the system the architecture file puts it in
   LAYERS: [] as string[],                      // the layer names, bottom plane first
@@ -83,7 +83,8 @@ export const S = {
   history: null as ITimeline | null,           // the git history, once the History tab has read it
   historyAt: 0,                                // the commit the history colouring stands at
   tagFilter: null as string | null,            // the tag the tag filter is set to, or null for none
-  spotLayer: null as string | null,           // the layer picked from the legend: it stays bright and every other layer fades in place
+  spotLayer: null as string | null,           // the layer picked from the gauge: it stays bright and every other layer fades in place
+  gaugeLayer: null as string | null,          // the layer pointed at or tapped on the gauge: its plane's outline is drawn bright
   isolatedFiles: null as Set<string> | null,   // an ad-hoc filter: only these files are drawn, or null for none
   fingerprint: "",                             // the repository's change stamp from the last full read
   repoName: "Codespace",                       // the repository being shown, as the server names it

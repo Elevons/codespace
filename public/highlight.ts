@@ -31,20 +31,24 @@ function applyHighlight(): void
     placeBox(rec);
   }
   retireAccents();
-  fadeLayerPlanes();
+  lightLayerPlanes();
 }
 
 const FADED_GREY = "#6e7681";
 
-// While a layer is picked from the legend, every other plane and its outline fade to a trace.
-function fadeLayerPlanes(): void
+// While a layer is picked from the gauge, every other plane and its outline fade to a trace. The layer
+// pointed at on the gauge has its outline drawn bright, and the others fade while it is pointed at.
+function lightLayerPlanes(): void
 {
+  const spot = S.spotLayer, lit = S.gaugeLayer;
   for (const plane of S.layerPlanes)
   {
-    const faded = S.spotLayer !== null && (plane.metadata as { layer: string }).layer !== S.spotLayer;
-    plane.visibility = faded ? 0.2 : 1;
-    (plane.metadata as { border: BABYLON.Mesh }).border.visibility = faded ? 0.3 : 1;
+    const meta = plane.metadata as { layer: string; border: ReturnType<typeof BABYLON.MeshBuilder.CreateLines> };
+    const faded = (spot !== null && meta.layer !== spot && meta.layer !== lit) || (lit !== null && meta.layer !== lit && meta.layer !== spot);
+    plane.visibility = meta.layer === lit ? 4 : faded ? 0.2 : 1;
+    meta.border.visibility = faded ? 0.3 : 1;
+    meta.border.alpha = meta.layer === lit ? 1 : 0.38;
   }
 }
 
-export { applyHighlight };
+export { applyHighlight, lightLayerPlanes };

@@ -16,7 +16,7 @@ export interface IToolParameters
 }
 
 /**
- * One thing an agent can do with the map, as one HTTP call. A host turns each into a tool of its own
+ * One action an agent can do with the map, as one HTTP call. A host turns each into a tool of its own
  * that forwards the call: a GET sends the arguments as query values, a POST sends them as the JSON body
  * along with `fixed`. Either may add `?repo=<absolute path>` to choose the repository. The answer is the
  * endpoint's JSON, as is. Descriptions are written in ASD-STE100 style, as a host such as Bartleby checks.

@@ -141,7 +141,7 @@ The page's Repo panel shows the current repository and its absolute path, and co
 commands with the path filled in. It can switch repositories at runtime. The server accepts
 writes from this machine and localhost, or from anywhere with `--allow-writes`.
 
-## Showing things on the map
+## Showing files on the map
 
 When the user asks you to show, trace, or walk through code on the map ("put it on the board",
 "trace how X happens"), drive the running server's HTTP API at `http://localhost:5190`. Every open

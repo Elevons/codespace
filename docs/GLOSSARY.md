@@ -51,7 +51,7 @@ interface, in the code, and in a description of the map; they name one thing eac
   it out; the file chosen first stays the one whose block rail is open, and the rest are listed
   under it. Every selected file's import traces are drawn.
 - **open a block** — show one block's lines in the code panel, numbered as they are in the file.
-- **show** and **isolate** — the two things a tool asks the map to draw, unchanged by blocks.
+- **show** and **isolate** — the two actions a tool asks the map to draw, unchanged by blocks.
 
 ## Looking from above
 

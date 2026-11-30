@@ -4,6 +4,7 @@ import { build, restack } from "./city.js";
 import { centerView, recenterTarget, pulseFile } from "./meshes.js";
 import { collapseAllOutliner, folderNode, select, selectFile, setOutlinerFocus, openSymbol, openFile, renderOutliner, renderSelection, revealOutliner, sliceSet, toggleFileSelection, toggleFold } from "./panels.js";
 import { buildChanged, loadGraph } from "./repo.js";
+import { lightLayerPlanes } from "./highlight.js";
 import type { ColorBy, GroupAxis } from "./types.js";
 
 function setToggleText(button: HTMLButtonElement, label: string, state: string): void
@@ -888,24 +889,76 @@ document.getElementById("outliner-filters")!.addEventListener("click", (event) =
   if (chip) { clickSlice(chip.dataset.slice as GroupAxis, chip.dataset.value!); return; }
 });
 
-// A layer's name in the legend beside the map picks that layer at a double click (or double tap): every other
-// layer fades grey where it stands, so the picked one keeps its place in the stack. Another layer's name moves
-// the pick straight to it; the picked layer's name, or a double click anywhere on the map, brings every layer
-// back. The pairs are timed here, as for the strip, so a tap counts too.
-let lastLegendClick: { layer: string; at: number } | null = null;
-document.getElementById("labels")!.addEventListener("click", (event) =>
+// The layer gauge beside the map. Pointing at a bar, or tapping it on a phone, names its layer and lights its
+// plane. A double click (or double tap), or a long press, picks the layer out: every other layer fades grey where
+// it stands, so the picked one keeps its place in the stack. Another layer's bar moves the pick straight to it;
+// the picked layer's bar, or a double click anywhere on the map, brings every layer back. The pairs are timed
+// here, as for the strip, so a tap counts too.
+const GAUGE_PRESS_MS = 500, GAUGE_TAP_SHOW_MS = 2500;
+let lastGaugeClick: { layer: string; at: number } | null = null;
+let gaugePress: number | undefined, gaugePressed = false, gaugeTapTimer: number | undefined;
+const gaugeRow = (event: Event) => (event.target as HTMLElement).closest("#layer-gauge [data-layer]") as HTMLElement | null;
+
+function pointGauge(layer: string | null): void
 {
-  const row = (event.target as HTMLElement).closest("#layer-legend [data-layer]") as HTMLElement | null;
+  if (S.gaugeLayer === layer) return;
+  S.gaugeLayer = layer;
+  lightLayerPlanes();
+}
+
+const labelsEl = document.getElementById("labels")!;
+labelsEl.addEventListener("pointerover", (event) =>
+{
+  const row = gaugeRow(event);
+  if (row && event.pointerType === "mouse") pointGauge(row.dataset.layer!);
+});
+labelsEl.addEventListener("pointerout", (event) =>
+{
+  const row = gaugeRow(event);
+  if (!row || event.pointerType !== "mouse") return;
+  const to = event.relatedTarget as HTMLElement | null;
+  if (!to || !row.contains(to)) pointGauge(null);
+});
+labelsEl.addEventListener("pointerdown", (event) =>
+{
+  const row = gaugeRow(event);
   if (!row) return;
-  // The event's own time, not the time it is handled: a busy page handles the second tap late.
-  const layer = row.dataset.layer!, now = event.timeStamp;
-  if (lastLegendClick !== null && lastLegendClick.layer === layer && now - lastLegendClick.at < DOUBLE_CLICK_MS)
+  gaugePressed = false;
+  clearTimeout(gaugePress);
+  if (event.pointerType === "mouse") return;
+  const layer = row.dataset.layer!;
+  gaugePress = window.setTimeout(() =>
   {
-    lastLegendClick = null;
+    gaugePressed = true;
+    lastGaugeClick = null;
+    spotLayer(S.spotLayer === layer ? null : layer);
+  }, GAUGE_PRESS_MS);
+});
+for (const type of ["pointerup", "pointercancel", "pointerleave"]) labelsEl.addEventListener(type, () => clearTimeout(gaugePress));
+labelsEl.addEventListener("contextmenu", (event) => { if (gaugeRow(event)) event.preventDefault(); });
+labelsEl.addEventListener("click", (event) =>
+{
+  const row = gaugeRow(event);
+  if (!row) return;
+  // A long press has already picked the layer; its click is not a tap.
+  if (gaugePressed) { gaugePressed = false; return; }
+  const layer = row.dataset.layer!, pointer = (event as PointerEvent).pointerType;
+  // A tap names the layer and lights its plane for a moment, as pointing does with a mouse.
+  if (pointer !== "mouse")
+  {
+    pointGauge(layer);
+    clearTimeout(gaugeTapTimer);
+    gaugeTapTimer = window.setTimeout(() => pointGauge(null), GAUGE_TAP_SHOW_MS);
+  }
+  // The event's own time, not the time it is handled: a busy page handles the second tap late.
+  const now = event.timeStamp;
+  if (lastGaugeClick !== null && lastGaugeClick.layer === layer && now - lastGaugeClick.at < DOUBLE_CLICK_MS)
+  {
+    lastGaugeClick = null;
     spotLayer(S.spotLayer === layer ? null : layer);
     return;
   }
-  lastLegendClick = { layer, at: now };
+  lastGaugeClick = { layer, at: now };
 });
 
 function spotLayer(layer: string | null): void

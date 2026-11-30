@@ -1,6 +1,7 @@
 import { S, V3, scene, camera, canvas, labelLayer, colorFor, filePath, matchesFilters, nodeMatchesFilters, renderEdges } from "./state.js";
 import { labelOf, plateLabel } from "./repo.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
+import { lightLayerPlanes } from "./highlight.js";
 
 /** One name, tag, or step the page wants on screen this frame. */
 interface LabelItem
@@ -262,184 +263,85 @@ function updateRail(width: number, height: number, transform: BABYLON.Matrix, vi
   return [{ left: railX, right: railX + railWidth, top: railY, bottom: railY + railHeight }];
 }
 
-/* ---------------------------------------------------------- layer legend ---- */
+/* ----------------------------------------------------------- layer gauge ---- */
 
-// The layers' names sit in a column at one side of the free screen, top plane first, each tied to its
-// plane by a leader line, as the step rail is tied to its files. A double click on a name shows only
-// that layer, and a double click on the layer shown alone brings them all back (controls.ts).
-let legend: HTMLDivElement | null = null, legendSvg: SVGSVGElement | null = null, legendSignature = "";
-const legendFeet: SVGCircleElement[] = [];
-const LEGEND_ROW = 22, LEGEND_STUB = 14;
-// How much nearer another corner must be, in pixels, before the lines move to it.
-const LEGEND_HOLD = 40;
+// The layers as a slim gauge against one edge of the free screen, top plane first: a coloured bar per
+// layer, with its name faint beside it on a computer and hidden on a phone. Pointing at a bar (or tapping
+// it) names it and lights its plane; pointing at a file lights its layer's bar. Picking one layer out is
+// in controls.ts.
+let gauge: HTMLDivElement | null = null, gaugeSignature = "";
+const GAUGE_ROW = 18, GAUGE_ROW_PHONE = 24;
 
-function ensureLegend(): void
-{
-  if (legend) return;
-  legendSvg = document.createElementNS(SVG, "svg") as SVGSVGElement;
-  legendSvg.id = "layer-lines";
-  labelLayer.appendChild(legendSvg);
-  legend = document.createElement("div");
-  legend.id = "layer-legend";
-  labelLayer.appendChild(legend);
-}
-
-// Which corner of the planes the leader lines end on: the corner nearest the legend, so the lines run a
-// short way across the map and not over it. Every plane uses the same one, so the lines keep the planes'
-// order. It is kept until another corner is clearly nearer, so a line rides on its corner as the map turns
-// rather than hopping between them. A corner that is off the screen, as a phone's often are, is reached
-// where its outline comes into view beside the legend.
-let legendCorner = -1;
-
-/** One plane's four corners on screen, in the same order for every plane. */
-function planeCorners(plane: BABYLON.Mesh, transform: BABYLON.Matrix, viewport: BABYLON.Viewport): BABYLON.Vector3[]
-{
-  const info = plane.getBoundingInfo().boundingBox;
-  const y = plane.position.y;
-  const x0 = info.minimumWorld.x, x1 = info.maximumWorld.x, z0 = info.minimumWorld.z, z1 = info.maximumWorld.z;
-  return [new V3(x0, y, z0), new V3(x1, y, z0), new V3(x1, y, z1), new V3(x0, y, z1)]
-    .map((corner) => V3.Project(corner, BABYLON.Matrix.IdentityReadOnly, transform, viewport));
-}
-
-// Where each plane's leader line ends on screen, or null for a plane with no usable end.
-function planeAnchors(planes: BABYLON.Mesh[], onRight: boolean, edgeX: number, span: [number, number], height: number,
-  transform: BABYLON.Matrix, viewport: BABYLON.Viewport): ({ x: number; y: number } | null)[]
-{
-  const corners = planes.map((plane) => planeCorners(plane, transform, viewport));
-  const dir = onRight ? -1 : 1;
-  // Distance past the legend's edge, going away from it.
-  const past = (p: BABYLON.Vector3) => (p.x - edgeX) * dir;
-  const reach = LEGEND_STUB * 2;
-  const usable = (p: BABYLON.Vector3) => p.z >= 0 && p.z <= 1 && p.y >= 0 && p.y <= height && p.x >= span[0] && p.x <= span[1];
-  // The corner's own place when it is beside the legend, else where the outline to a neighbour crosses
-  // `reach` past the legend's edge.
-  const endOf = (four: BABYLON.Vector3[], corner: number): { x: number; y: number } | null =>
-  {
-    const c = four[corner];
-    if (c.z < 0 || c.z > 1) return null;
-    if (past(c) >= reach) return usable(c) ? { x: c.x, y: c.y } : null;
-    let best: { x: number; y: number } | null = null;
-    for (const next of [(corner + 1) % 4, (corner + 3) % 4])
-    {
-      const n = four[next];
-      if (n.z < 0 || n.z > 1 || past(n) <= past(c)) continue;
-      const t = (reach - past(c)) / (past(n) - past(c));
-      if (t < 0 || t > 1) continue;
-      const point = { x: c.x + (n.x - c.x) * t, y: c.y + (n.y - c.y) * t };
-      // Of the two edges, the one that meets the line nearer the corner.
-      if (usable(new V3(point.x, point.y, 0)) && (best === null || t < 0.5)) best = point;
-    }
-    return best;
-  };
-  const reached = (corner: number) => corners.filter((four) => endOf(four, corner) !== null).length;
-  // How far, on average, one corner of every plane is past the legend: the nearest is the one most to its side.
-  const gapOf = (corner: number) => corners.reduce((sum, four) => sum + past(four[corner]), 0) / corners.length;
-  let best = -1, bestGap = Infinity;
-  for (let corner = 0; corner < 4; corner++)
-  {
-    if (reached(corner) * 2 < planes.length) continue;
-    const gap = gapOf(corner);
-    if (gap < bestGap) { best = corner; bestGap = gap; }
-  }
-  const keep = legendCorner >= 0 && reached(legendCorner) * 2 >= planes.length && gapOf(legendCorner) <= bestGap + LEGEND_HOLD;
-  if (best >= 0 && !keep) legendCorner = best;
-  if (legendCorner < 0) return planes.map(() => null);
-  return corners.map((four) => endOf(four, legendCorner));
-}
-
-// Places the legend and its leader lines for this frame, and returns the screen box it takes.
-function updateLegend(width: number, height: number, transform: BABYLON.Matrix, viewport: BABYLON.Viewport): ScreenBox[]
+function updateGauge(width: number, height: number): ScreenBox[]
 {
   const planes = [...S.layerPlanes].sort((a, b) => (b.metadata as { rank: number }).rank - (a.metadata as { rank: number }).rank);
   if (planes.length === 0)
   {
-    if (legend) legend.style.display = "none";
-    if (legendSvg) legendSvg.style.display = "none";
+    if (gauge) gauge.style.display = "none";
     return [];
   }
-  ensureLegend();
-  const box = legend!, svgEl = legendSvg!;
+  if (!gauge)
+  {
+    gauge = document.createElement("div");
+    gauge.id = "layer-gauge";
+    labelLayer.appendChild(gauge);
+  }
+  const box = gauge;
   box.style.display = "";
-  svgEl.style.display = "";
 
   const names = planes.map((plane) => (plane.metadata as { layer: string }).layer);
   // A picked layer that is no longer drawn lets the others back.
   if (S.spotLayer !== null && !names.includes(S.spotLayer)) { S.spotLayer = null; renderEdges(); }
-  const alone = S.spotLayer;
-  const signature = names.join("\n") + "|" + (alone ?? "");
-  if (signature !== legendSignature)
+  if (S.gaugeLayer !== null && !names.includes(S.gaugeLayer)) { S.gaugeLayer = null; lightLayerPlanes(); }
+  const signature = names.join("\n");
+  if (signature !== gaugeSignature)
   {
-    legendSignature = signature;
+    gaugeSignature = signature;
     box.textContent = "";
     for (const name of names)
     {
       const row = document.createElement("div");
-      row.className = "lrow" + (name === alone ? " alone" : alone !== null ? " faded" : "");
+      row.className = "lseg";
       row.dataset.layer = name;
-      row.textContent = name;
-      row.style.borderColor = colorFor(name);
-      row.title = name === alone ? "Double-click to bring every layer back" : "Double-click to pick out this layer";
+      const bar = document.createElement("i");
+      bar.style.background = colorFor(name);
+      const label = document.createElement("span");
+      label.textContent = name;
+      row.append(bar, label);
       box.appendChild(row);
     }
   }
 
-  // The legend goes on the left of the free screen, or on the right while the step rail is on the left.
+  const alone = S.spotLayer;
+  const lit = S.gaugeLayer ?? (S.hoveredPath !== null ? S.FILE_LAYERS.get(S.hoveredPath) ?? null : null);
+  const rows = Array.from(box.children) as HTMLElement[];
+  rows.forEach((row) =>
+  {
+    const name = row.dataset.layer!;
+    row.classList.toggle("alone", name === alone);
+    row.classList.toggle("faded", alone !== null && name !== alone);
+    row.classList.toggle("lit", name === lit);
+    row.title = name === alone ? "Double-click to bring every layer back" : "Double-click to pick out this layer";
+  });
+
+  // On the left of the free screen, or on the right while the step rail is on the left; fixed in the
+  // middle of the band above the bottom bars, so it stays still as the map turns.
+  const phone = onPhone();
   const [open0, open1] = openSpan(width);
   const onRight = Boolean(rail && rail.style.display !== "none" && rail.classList.contains("left"));
   box.classList.toggle("right", onRight);
-  const rows = Array.from(box.children) as HTMLElement[];
-  const legendWidth = Math.max(...rows.map((row) => row.offsetWidth));
-  const legendX = onRight ? open1 - 12 - legendWidth : open0 + 12;
-  box.style.transform = "translate(" + legendX.toFixed(1) + "px,0)";
-
-  const edgeX = onRight ? legendX : legendX + legendWidth, dir = onRight ? -1 : 1;
-
-  // The rows are an even list, top plane first, fixed in the middle of the band above the bottom bars, so
-  // it stays still as the map turns; the leader lines fan out from it, as from the step rail.
   const bars = document.getElementById("dock-bottom");
-  const barsTop = bars && bars.offsetHeight > 0 && !onPhone() ? bars.getBoundingClientRect().top - 10 : height;
+  const barsTop = bars && bars.offsetHeight > 0 && !phone ? bars.getBoundingClientRect().top - 10 : height;
   const bandTop = 24, bandBottom = Math.min(height - bottomReserve(), barsTop);
-  const tall = rows.length * LEGEND_ROW;
+  const row = phone ? GAUGE_ROW_PHONE : GAUGE_ROW;
+  const tall = rows.length * row;
   const top = Math.max(bandTop, (bandTop + bandBottom - tall) / 2);
-  const ys = rows.map((_, i) => top + i * LEGEND_ROW);
-  const anchors = planeAnchors(planes, onRight, edgeX, [open0, open1], bandBottom, transform, viewport);
-
-  svgEl.setAttribute("width", String(width));
-  svgEl.setAttribute("height", String(height));
-  let feet = 0;
-  const paths: string[] = rows.map(() => "");
-  rows.forEach((row, i) =>
-  {
-    row.style.transform = "translate(" + (onRight ? legendWidth - row.offsetWidth : 0).toFixed(1) + "px," + ys[i].toFixed(1) + "px)";
-    const anchor = anchors[i];
-    // A line only where the plane lies past the legend's inner edge, so it never doubles back over the names.
-    if (!anchor || (anchor.x - edgeX) * dir < LEGEND_STUB) return;
-    const rowEdge = onRight ? legendX + legendWidth - row.offsetWidth : legendX + row.offsetWidth;
-    const y0 = ys[i] + row.offsetHeight / 2, stubX = edgeX + dir * LEGEND_STUB;
-    paths[i] = "M" + rowEdge.toFixed(1) + " " + y0.toFixed(1) + "L" + stubX.toFixed(1) + " " + y0.toFixed(1) +
-      "L" + anchor.x.toFixed(1) + " " + anchor.y.toFixed(1);
-    let foot = legendFeet[feet];
-    if (!foot) { foot = document.createElementNS(SVG, "circle"); foot.setAttribute("r", "2.5"); svgEl.appendChild(foot); legendFeet.push(foot); }
-    feet++;
-    foot.setAttribute("cx", anchor.x.toFixed(1));
-    foot.setAttribute("cy", anchor.y.toFixed(1));
-    foot.style.fill = colorFor(names[i]);
-    foot.style.opacity = S.spotLayer !== null && names[i] !== S.spotLayer ? "0.3" : "";
-    foot.style.display = "";
-  });
-  for (let i = feet; i < legendFeet.length; i++) legendFeet[i].style.display = "none";
-  // One line per row, in its layer's colour, kept behind the feet.
-  const lines = Array.from(svgEl.querySelectorAll("path"));
-  paths.forEach((d, i) =>
-  {
-    let line = lines[i];
-    if (!line) { line = document.createElementNS(SVG, "path"); svgEl.insertBefore(line, svgEl.querySelector("circle")); lines.push(line); }
-    line.setAttribute("d", d);
-    line.style.stroke = colorFor(names[i]);
-    line.style.strokeOpacity = S.spotLayer !== null && names[i] !== S.spotLayer ? "0.2" : "";
-  });
-  for (let i = paths.length; i < lines.length; i++) lines[i].setAttribute("d", "");
-  return [{ left: legendX, right: legendX + legendWidth, top, bottom: top + tall }];
+  const x = onRight ? open1 - 6 : open0 + 6;
+  box.style.transform = "translate(" + x.toFixed(1) + "px," + top.toFixed(1) + "px)" + (onRight ? " translateX(-100%)" : "");
+  rows.forEach((r) => { r.style.height = row + "px"; });
+  // Only the bars claim space; a lit name sits over the map for a moment, as a hovered file's name does.
+  const claimed = phone ? 14 : Math.max(...rows.map((r) => r.offsetWidth));
+  return [{ left: onRight ? x - claimed : x, right: onRight ? x : x + claimed, top, bottom: top + tall }];
 }
 
 // Places the HTML labels over the scene for this frame.
@@ -451,7 +353,7 @@ function updateLabels(): void
   let used = 0;
   // The screen boxes already claimed this frame, so names never pile up; the step rail goes first.
   const taken = updateRail(width, height, transform, viewport);
-  taken.push(...updateLegend(width, height, transform, viewport));
+  taken.push(...updateGauge(width, height));
   for (const item of collectLabels())
   {
     const p = V3.Project(item.pos, BABYLON.Matrix.IdentityReadOnly, transform, viewport);

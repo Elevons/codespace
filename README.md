@@ -9,7 +9,7 @@ npm install
 npm start -- --repo /path/to/repo    # then open http://localhost:5190
 ```
 
-An agent can describe the repository for the map with the CLI. After that, the agent can put things on the map with one HTTP call. For example, this call traces how a request is served:
+An agent can describe the repository for the map with the CLI. After that, the agent can put files on the map with one HTTP call. For example, this call traces how a request is served:
 
 ```sh
 curl -s -X POST localhost:5190/api/view -H 'Content-Type: application/json' -d '{

@@ -1,6 +1,6 @@
 # Future ideas
 
-Living notes on things deliberately deferred. Each entry is written so it can be picked up
+Living notes on work deliberately deferred. Each entry is written so it can be picked up
 later without re-deriving the constraints. Nothing here is committed scope; it is a design
 sketch, not a spec.
 

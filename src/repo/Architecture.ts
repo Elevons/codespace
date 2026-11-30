@@ -107,7 +107,7 @@ export interface IArchitecture
     files: Record<string, IFileEntry>
     /** What each folder is for, in a sentence, by repository-relative path. */
     folders: Record<string, string>
-    /** Things worth fixing in the file that did not stop it being read. */
+    /** Problems worth fixing in the file that did not stop it being read. */
     warnings: string[]
     /** Why the file could not be read at all, or empty. */
     error: string
@@ -138,7 +138,7 @@ interface IUpdated
 {
     /** The architecture as it now reads. */
     architecture: IArchitecture
-    /** Things worth knowing about the change that did not stop it. */
+    /** Notes worth knowing about the change that did not stop it. */
     notes: string[]
 }
 

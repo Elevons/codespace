@@ -241,7 +241,7 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
   const layerOrder = architecture.layers.length > 0 ? architecture.layers : null;
   const systemOrder = Object.keys(architecture.systems);
   const notes = architecture.error ? [architecture.error] : architecture.warnings;
-  const concepts = architecture.concepts ?? { things: {}, operations: {} };
+  const concepts = architecture.concepts ?? { data: {}, operations: {} };
 
   // How many lines each file has changed since HEAD, for the changes colouring. A repository that
   // is not under git, or has no git on the machine, simply has no changes.

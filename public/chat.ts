@@ -29,7 +29,7 @@ const form = byId<HTMLFormElement>("chat-form");
 const input = byId<HTMLTextAreaElement>("chat-input");
 const sendButton = byId<HTMLButtonElement>("chat-send");
 
-/** Things worth asking first, offered while a chat is empty. */
+/** Questions worth asking first, offered while a chat is empty. */
 const STARTERS = [
   "Give me a short tour of this repository on the map",
   "Trace how the main entry point starts up",
