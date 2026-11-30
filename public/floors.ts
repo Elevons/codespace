@@ -189,21 +189,27 @@ function AnchorOf(floors: IFloor[], role: "user" | "used", position: BABYLON.Vec
  * floors still picks one; the point where the ray enters the cube sets which. */
 export function pickFloor(x: number, y: number): number | null
 {
+  const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
+  return pickFloorAlong(ray.origin, ray.direction)?.index ?? null;
+}
+
+// The ray form, for a VR controller's ray as well as the mouse; `t` is how far along it the cube is met.
+export function pickFloorAlong(origin: BABYLON.Vector3, direction: BABYLON.Vector3): { index: number; t: number } | null
+{
   if (slabs.length === 0 || opened < ShrinkTime + GrowTime || hiddenPath === "") return null;
   const rec = S.fileRecords.get(hiddenPath);
   if (rec === undefined) return null;
   const position = rec.shape.position, scaling = rec.shape.scaling;
   const base = position.y - scaling.y / 2;
   const top = base + scaling.y * STACK_SCALE;
-  const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
-  const t = rayBox(ray.origin, ray.direction,
+  const t = rayBox(origin, direction,
     position.x - scaling.x / 2, position.x + scaling.x / 2,
     base, top,
     position.z - scaling.z / 2, position.z + scaling.z / 2);
   if (t === null) return null;
 
   // The height of the point where the ray meets the cube chooses the floor it belongs to.
-  const at = ray.origin.y + ray.direction.y * t;
+  const at = origin.y + direction.y * t;
   let best: Slab | null = null, bestGap = Infinity;
   for (const slab of slabs)
   {
@@ -211,7 +217,7 @@ export function pickFloor(x: number, y: number): number | null
     const gap = at > centre + half ? at - centre - half : at < centre - half ? centre - half - at : 0;
     if (gap < bestGap) { bestGap = gap; best = slab; }
   }
-  return best === null ? null : best.index;
+  return best === null ? null : { index: best.index, t };
 }
 
 /** Builds one slab per block, in the block's kind colour, and gives the chosen one an outline. */

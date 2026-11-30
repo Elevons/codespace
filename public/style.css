@@ -442,9 +442,10 @@
   #dock-left > #tools #chat-btn, #dock-left > #tools .insight-open, #dock-left > #tools #help-btn { flex: none; }
   #dock-left > #tools #help-btn { padding: 4px 6px; min-width: 24px; margin-left: auto; }
   #dock-left > #tools .tools-break { flex: 1 0 100%; height: 1px; background: #21262d; margin: 2px 0; }
-  #dock-left > #tools #spin, #dock-left > #tools #reset, #dock-left > #tools #refresh, #dock-left > #tools #live {
+  #dock-left > #tools #spin, #dock-left > #tools #reset, #dock-left > #tools #refresh, #dock-left > #tools #live, #dock-left > #tools #vr, #dock-left > #tools #ar {
     flex: 1 1 auto; text-align: center; white-space: nowrap; padding: 4px 5px; }
   #dock-left > #tools #spin::before, #dock-left > #tools #live::before { margin-right: 5px; }
+  #dock-left > #tools #vr[hidden], #dock-left > #tools #ar[hidden] { display: none; }
   body:not(.phone):not(.outliner-hidden) #controls,
   body:not(.phone).chat-open #controls { min-width: var(--dock-right-w); justify-content: space-between; }
   #controls label { font-size: 11.5px; color: #8b949e; white-space: nowrap; }

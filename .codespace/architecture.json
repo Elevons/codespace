@@ -25,7 +25,7 @@
       "system": "meta",
       "layer": "docs",
       "tags": ["config"],
-      "summary": "Instructions for an agent working in this repository: its commands, the architecture-file rule, how the pieces fit, the view actions, the insights panel with its flows and health check, and where block wires meet."
+      "summary": "Instructions for an agent working in this repository: its commands, the architecture-file rule, how the pieces fit (including the experimental VR mode), the view actions, the insights panel with its flows and health check, and where block wires meet."
     },
     "README.md": {
       "system": "meta",
@@ -70,7 +70,7 @@
       "system": "browser",
       "layer": "model",
       "tags": ["data"],
-      "summary": "The slice of the Babylon.js global the page uses, so the browser code type-checks without importing the library."
+      "summary": "The slice of the Babylon.js global the page uses, including the base WebXR helper the VR mode builds on, so the browser code type-checks without importing the library."
     },
     "public/batch.ts": {
       "system": "browser",
@@ -88,7 +88,11 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Draws and places every file box, batching the crowd and answering which box sits under the pointer."
+      "summary": "Draws and places every file box, batching the crowd and answering which box or folder tile a pointer or a ray meets.",
+      "notes": {
+        "pickFileAlong": "The nearest file box along a ray and how far along it, shared by the mouse and a VR controller.",
+        "pickFolderAlong": "The smallest, deepest folder tile a ray meets, for the mouse and for VR."
+      }
     },
     "public/chat.ts": {
       "system": "browser",
@@ -172,7 +176,10 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core", "ui"],
-      "summary": "Opens a chosen file box into its block stack in two stages, frames a chosen block's floor, picks the block under a tap, and exposes each floor's top so wires can meet the block by name."
+      "summary": "Opens a chosen file box into its block stack in two stages, frames a chosen block's floor, picks the block under a tap, and exposes each floor's top so wires can meet the block by name.",
+      "notes": {
+        "pickFloorAlong": "The block floor a ray meets on the open file's cube, by the height where the ray enters it; the mouse and VR share it."
+      }
     },
     "public/flows.ts": {
       "system": "browser",
@@ -209,7 +216,7 @@
       "system": "browser",
       "layer": "shell",
       "tags": ["ui", "entry"],
-      "summary": "The page's HTML shell: the canvas, the left-docked tools bar and detail panels, the right-docked concepts/outliner/chat tabs, the insights panel and its phone tab, and the bootstrap request for the repository."
+      "summary": "The page's HTML shell: the canvas, the left-docked tools bar (with the experimental Enter VR and Enter AR buttons) and detail panels, the right-docked concepts/outliner/chat tabs, the insights panel and its phone tab, and the bootstrap request for the repository."
     },
     "public/ingest.ts": {
       "system": "browser",
@@ -239,7 +246,7 @@
       "system": "browser",
       "layer": "entry",
       "tags": ["entry"],
-      "summary": "Boots the page: pointer interaction that picks files, folders, and floors, shift-click selection, the render loop with the edit flash, and the first load."
+      "summary": "Boots the page: pointer interaction that picks files, folders, and floors (standing aside while a headset session runs), shift-click selection, the render loop with the edit flash, and the first load."
     },
     "public/meshes.ts": {
       "system": "browser",
@@ -336,7 +343,7 @@
       "system": "browser",
       "layer": "shell",
       "tags": ["ui"],
-      "summary": "The styles for the page, the left and right docks, the tools and bottom control bars, the outliner and its edge tab, the block rail, the insights panel, and the phone sheets."
+      "summary": "The styles for the page, the left and right docks, the tools and bottom control bars (including the VR and AR buttons), the outliner and its edge tab, the block rail, the insights panel, and the phone sheets."
     },
     "public/symbols.ts": {
       "system": "browser",
@@ -370,6 +377,95 @@
       "layer": "api",
       "tags": ["io"],
       "summary": "Changes the view for the page's own buttons: through the server so every page follows, or in this page alone when a read-only host refuses the write."
+    },
+    "public/webxr.d.ts": {
+      "system": "browser",
+      "layer": "model",
+      "tags": ["data"],
+      "summary": "The slice of the WebXR Device API the VR mode reads, since TypeScript's DOM library does not include it."
+    },
+    "public/xr.ts": {
+      "system": "browser",
+      "layer": "shell",
+      "tags": ["orchestrate", "ui"],
+      "summary": "The experimental VR and AR mode: enters a headset session from its buttons and turns hands and controllers into choosing, moving, sizing, and panel use.",
+      "notes": {
+        "inXR": "Whether a headset session is running, so the page's screen-point picking in main.ts stands aside.",
+        "Hold": "What one held press is doing: waiting to become a tap or a grab, grabbing the map, pressing or scrolling a panel, or dragging the panel's bar.",
+        "regrab": "Starts a grab over again from the hands now holding the map, so adding or letting go of a hand never makes the model jump.",
+        "nearest": "Whether a source's ray meets a panel or the city first, and where.",
+        "press": "A pinch, trigger, or squeeze starting: on a panel it presses or scrolls it, on the bar it drags it, elsewhere it waits to see whether it is a tap or a grab; a squeeze always grabs.",
+        "release": "A press ending: a tap chooses what was under it when it began, a still press on a panel clicks it there.",
+        "tap": "Choosing in VR: a floor opens its block on the Code tab, a file is chosen (or toggled with Multi), a folder is chosen.",
+        "act": "The View panel's actions; most press the page's own controls (concepts, colour, glow, gap) so the desktop and the headset stay one state.",
+        "viewItems": "The View panel's rows: placing the codebase, the map's options, where the panel sits, and leaving.",
+        "menuAnchor": "Where the on-hand panel sits: above a left palm turned toward the eyes, above the left controller, or low ahead when there is no left hand.",
+        "frame": "Each headset frame: adopt new meshes, read the hands, handle buttons, held presses, the grab, and the thumbsticks, lay out the panel, then pokes, rays, hover, and the name tip.",
+        "keepPageFrames": "Runs the page's own animation frames on a timer during a session, since a browser may stop them while a headset draws.",
+        "begin": "Saves the desktop camera, spin, background, and fog, hangs the city from the VR root, and starts reading input.",
+        "end": "Undoes begin: lets go of the city, puts the desktop camera and options back, and clears the hover.",
+        "prepare": "Builds Babylon's base XR helper as soon as the browser says a VR or AR session is possible, so a press enters at once, and shows the matching buttons."
+      }
+    },
+    "public/xrinput.ts": {
+      "system": "browser",
+      "layer": "render",
+      "tags": ["io"],
+      "summary": "Reads each controller and tracked hand straight from WebXR every frame — rays, grips, pinch points, palms, thumbsticks, buttons — and draws them.",
+      "notes": {
+        "Source": "One controller or tracked hand. A hand's pinch arrives as its select, as the browser reports it, so hands and controllers share one set of gestures.",
+        "Inputs.update": "Reads poses in the session's reference space, the one the camera uses, so hands line up with the view; a source that disappears releases its presses.",
+        "Inputs.draw": "Lasers stop at what they meet and brighten over something that can be chosen; hands are drawn as joint spheres in one thin-instanced mesh."
+      }
+    },
+    "public/xrmath.ts": {
+      "system": "browser",
+      "layer": "model",
+      "tags": ["core"],
+      "summary": "The VR mode's plain geometry: carrying WebXR poses into Babylon's world, which way a palm faces, the one- and two-handed grab, and where a ray or fingertip meets a panel.",
+      "notes": {
+        "xrPoint": "Transforms a point by a WebXR pose matrix and flips z, since WebXR is right-handed and Babylon left-handed.",
+        "palmNormal": "Works in the right-handed frame, where the left palm's normal is pinky × index and the right's is index × pinky.",
+        "dragTwo": "The midpoint carries the model, the spread sizes it, and the turn of the line between the hands turns it, so the points under both hands stay under them.",
+        "rayPanel": "Where a ray meets a panel as fractions across and down; null from behind or off its edges.",
+        "touchPanel": "A fingertip's place on a panel and how far in front of it it is, for poking."
+      }
+    },
+    "public/xrmirror.ts": {
+      "system": "browser",
+      "layer": "panels",
+      "tags": ["ui", "io"],
+      "summary": "Paints a live part of the page onto a canvas for the headset and plays the headset's presses and scrolls back into the page.",
+      "notes": {
+        "DomMirror": "The browser still lays the page out behind the session, so the painter reads each element's box and computed style instead of laying anything out.",
+        "DomMirror.paintSvg": "Icons are drawn from their own shapes as canvas paths, so no image ever taints the canvas that becomes a texture.",
+        "DomMirror.press": "Sends the pointer, mouse, and click events a real press would; a range is set from where it was pressed, and a select steps to its next choice since native lists cannot open in a headset."
+      }
+    },
+    "public/xrpanels.ts": {
+      "system": "browser",
+      "layer": "panels",
+      "tags": ["ui"],
+      "summary": "The VR panel: a tab bar over one page — the page's own Map, Files, and Code panels mirrored, or the VR View and Help pages — held on the hand, ahead of the eyes, or pinned.",
+      "notes": {
+        "MirrorContent": "A page panel shown through DomMirror, repainted at most every 140 ms and only when it changed.",
+        "NativeContent": "A small page the VR mode draws itself from headings, rows of buttons, and wrapped text.",
+        "Surface": "One plane in the world showing one canvas, with the hover ring drawn over it.",
+        "Panels.update": "Lays out the stack: on the hand its bottom sits at the hand, head-up it follows the view lazily, pinned it stays put; both faces turn to the eyes.",
+        "Panels.dragBy": "Dragging the bar pins the stack and carries it with the hand."
+      }
+    },
+    "public/xrworld.ts": {
+      "system": "browser",
+      "layer": "render",
+      "tags": ["core"],
+      "summary": "Hangs the city from one node while in VR so it can be moved, turned, and sized as one, picks files and floors along a world ray, and names the hovered file.",
+      "notes": {
+        "adoptPending": "New meshes are adopted just before the frame draws, not when made, because a maker may still give one its own parent.",
+        "placeFor": "Sets the codebase in front of the viewer at a size: a desk model about a metre across, one filling a room, or one to walk through.",
+        "pickCity": "Carries the world ray into the city's own units, where boxes are still axis-aligned; floors win over files and files over the folders under them.",
+        "showTip": "A billboard with the hovered file's name and its layer and system, sized by distance so it stays readable."
+      }
     },
     "src/agent/BlockSummaries.ts": {
       "system": "server",
@@ -776,6 +872,12 @@
       "tags": ["test"],
       "summary": "Tests opening, switching, and listing recent repositories, and resolving typed paths."
     },
+    "tests/XrMath.test.ts": {
+      "system": "browser",
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Tests the VR mode's geometry: pose handedness, palm direction, one- and two-handed grabs, and hitting a panel."
+    },
     "tests/support.ts": {
       "system": "meta",
       "layer": "tests",
@@ -1035,6 +1137,23 @@
           { "text": "Colour and filter the files by tag, system, layer, or history.", "files": ["public/highlight.ts", "public/filter.ts", "public/controls.ts"] },
           { "text": "Draw the imports between files as wires, and label what is on screen.", "files": ["public/edges.ts", "public/labels.ts"] },
           { "text": "Redraw when the server says the architecture changed, or when a poll finds a new fingerprint.", "files": ["public/main.ts", "public/state.ts", "public/view.ts"] }
+        ]
+      },
+      "View the map in a headset": {
+        "summary": "Shows the map in VR or AR, where hands or controllers choose files, move and size the codebase, and use the page's own panels.",
+        "reads": ["Drawn map", "View"],
+        "writes": ["View"],
+        "files": ["public/xr.ts", "public/xrworld.ts", "public/xrinput.ts", "public/xrpanels.ts", "public/xrmirror.ts", "public/xrmath.ts"],
+        "steps": [
+          { "text": "Offer Enter VR or Enter AR when the browser can open a headset session, and save the desktop view on entering.", "files": ["public/xr.ts"] },
+          { "text": "Hang the city from one node and set it in front of the viewer at desk, room, or walk-in size.", "files": ["public/xrworld.ts", "public/xrmath.ts"] },
+          { "text": "Read each hand and controller every frame and turn pinches, triggers, grips, and thumbsticks into choosing, grabbing, sizing, and turning.", "files": ["public/xrinput.ts", "public/xr.ts", "public/xrmath.ts"] },
+          { "text": "Show the page's own panels on the hand or ahead of the eyes, and play presses and scrolls on them back into the page.", "files": ["public/xrpanels.ts", "public/xrmirror.ts"] },
+          { "text": "On leaving, let go of the city and put the desktop view back.", "files": ["public/xr.ts", "public/xrworld.ts"] }
+        ],
+        "rules": [
+          "The desktop scene is never rebuilt for VR; the same meshes are hung from one node and let go again.",
+          "Panel controls in VR press the page's own controls, so the page and the headset share one state."
         ]
       }
     }

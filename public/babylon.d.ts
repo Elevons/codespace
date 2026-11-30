@@ -21,6 +21,8 @@ declare namespace BABYLON
         static Minimize(a: Vector3, b: Vector3): Vector3;
         static Maximize(a: Vector3, b: Vector3): Vector3;
         static Project(vector: Vector3, world: Matrix, transform: Matrix, viewport: Viewport): Vector3;
+        static TransformCoordinates(vector: Vector3, transformation: Matrix): Vector3;
+        static TransformNormal(vector: Vector3, transformation: Matrix): Vector3;
         clone(): Vector3;
         copyFrom(other: Vector3): Vector3;
         add(other: Vector3): Vector3;
@@ -57,12 +59,21 @@ declare namespace BABYLON
     class Matrix
     {
         static IdentityReadOnly: Matrix;
+        clone(): Matrix;
+        invert(): Matrix;
     }
 
     class Quaternion
     {
+        x: number;
+        y: number;
+        z: number;
+        w: number;
         constructor(x?: number, y?: number, z?: number, w?: number);
         static FromUnitVectorsToRef(from: Vector3, to: Vector3, ref: Quaternion): number;
+        static RotationAxis(axis: Vector3, angle: number): Quaternion;
+        static FromLookDirectionLH(forward: Vector3, up: Vector3): Quaternion;
+        copyFrom(other: Quaternion): Quaternion;
     }
 
     class Viewport
@@ -72,8 +83,48 @@ declare namespace BABYLON
 
     class Ray
     {
+        constructor(origin: Vector3, direction: Vector3, length?: number);
         origin: Vector3;
         direction: Vector3;
+    }
+
+    interface Observable<T>
+    {
+        add(callback: (value: T) => void): unknown;
+    }
+
+    const WebXRState: { ENTERING_XR: number; EXITING_XR: number; IN_XR: number; NOT_IN_XR: number };
+
+    interface WebXRSessionManager
+    {
+        readonly session: XRSession;
+        readonly currentFrame: XRFrame | null;
+        readonly referenceSpace: XRReferenceSpace;
+    }
+
+    class WebXRExperienceHelper
+    {
+        static CreateAsync(scene: Scene): Promise<WebXRExperienceHelper>;
+        readonly camera: Camera;
+        readonly sessionManager: WebXRSessionManager;
+        state: number;
+        onStateChangedObservable: Observable<number>;
+        enterXRAsync(mode: string, referenceSpace: string, renderTarget?: unknown, init?: { optionalFeatures?: string[] }): Promise<WebXRSessionManager>;
+        exitXRAsync(): Promise<void>;
+    }
+
+    class TransformNode extends Node
+    {
+        constructor(name: string, scene: Scene);
+    }
+
+    class DynamicTexture
+    {
+        constructor(name: string, options: { width: number; height: number }, scene: Scene, generateMipMaps?: boolean);
+        hasAlpha: boolean;
+        getContext(): CanvasRenderingContext2D;
+        update(invertY?: boolean): void;
+        dispose(): void;
     }
 
     class Node
@@ -91,6 +142,9 @@ declare namespace BABYLON
         setEnabled(value: boolean): void;
         dispose(): void;
         clone(name: string): Node;
+        computeWorldMatrix(force?: boolean): Matrix;
+        getWorldMatrix(): Matrix;
+        isDisposed(): boolean;
     }
 
     class Mesh extends Node
@@ -105,6 +159,10 @@ declare namespace BABYLON
         alpha: number;
         visibility: number;
         static DOUBLESIDE: number;
+        static BILLBOARDMODE_ALL: number;
+        billboardMode: number;
+        renderingGroupId: number;
+        createInstance(name: string): Mesh;
         static MergeMeshes(meshes: Mesh[], disposeSource?: boolean, allow32BitsIndices?: boolean): Mesh | null;
         enableEdgesRendering(): void;
         getBoundingInfo(): { boundingBox: { minimumWorld: Vector3; maximumWorld: Vector3 } };
@@ -129,6 +187,9 @@ declare namespace BABYLON
         disableLighting: boolean;
         backFaceCulling: boolean;
         wireframe: boolean;
+        emissiveTexture: DynamicTexture | null;
+        opacityTexture: DynamicTexture | null;
+        fogEnabled: boolean;
     }
 
     class Engine
@@ -146,6 +207,8 @@ declare namespace BABYLON
         radius: number;
         position: Vector3;
         viewport: Viewport;
+        readonly globalPosition: Vector3;
+        getDirection(localAxis: Vector3): Vector3;
     }
 
     class ArcRotateCamera extends Camera
@@ -197,6 +260,12 @@ declare namespace BABYLON
         createPickingRay(x: number, y: number, world: Matrix, camera: Camera): Ray;
         render(): void;
         getTransformMatrix(): Matrix;
+        autoClear: boolean;
+        meshes: Mesh[];
+        transformNodes: TransformNode[];
+        onBeforeRenderObservable: Observable<Scene>;
+        onNewMeshAddedObservable: Observable<Mesh>;
+        onNewTransformNodeAddedObservable: Observable<TransformNode>;
     }
 
     interface PointerInfo
@@ -224,6 +293,7 @@ declare namespace BABYLON
         static CreateBox(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
         static CreateSphere(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
         static CreateGround(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
+        static CreatePlane(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
         static CreateDisc(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
         static CreateTorus(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
         static CreateCylinder(name: string, options: Record<string, unknown>, scene: Scene): Mesh;

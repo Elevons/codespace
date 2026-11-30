@@ -1,7 +1,6 @@
 import { S, V3, scene, camera, canvas, engine, loadingNote, render } from "./state.js";
 import { settleCamera, updatePulses } from "./meshes.js";
-import { pickFile, placeBox, flushBoxes } from "./boxes.js";
-import { rayBox } from "./rules.js";
+import { pickFile, pickFolderAlong, placeBox, flushBoxes } from "./boxes.js";
 import { applyHighlight } from "./highlight.js";
 import { pickFloor, syncFloors } from "./floors.js";
 import { rebuildEdges, updateFlow } from "./edges.js";
@@ -17,6 +16,7 @@ import "./repo-switch.js";
 import "./chat.js";
 import "./insight.js";
 import "./mobile.js";
+import { inXR } from "./xr.js";
 
 /* -------------------------------------------------------- interaction ---- */
 
@@ -26,18 +26,7 @@ import "./mobile.js";
 function pickFolder(x: number, y: number): number
 {
   const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
-  const o = ray.origin, d = ray.direction;
-  let best = -1, bestArea = Infinity;
-  for (let i = 0; i < S.NODES.length; i++)
-  {
-    const n = S.NODES[i];
-    if (n.hidden || n.cx === undefined || n.tileW === undefined || n.tileD === undefined) continue;
-    const t = rayBox(o, d, n.cx - n.tileW / 2, n.cx + n.tileW / 2, n.baseY!, n.topY!, n.cz! - n.tileD / 2, n.cz! + n.tileD / 2);
-    if (t === null) continue;
-    const area = n.tileW * n.tileD;
-    if (area < bestArea) { bestArea = area; best = i; }
-  }
-  return best;
+  return pickFolderAlong(ray.origin, ray.direction)?.index ?? -1;
 }
 
 // A pointer move only marks a pick as wanted; the frame loop does one pick at most per frame,
@@ -48,6 +37,8 @@ let pickWanted = false;
 // the wheel or a pinch zooms, all handled by the camera itself.
 scene.onPointerObservable.add((info) =>
 {
+  // In a headset the controller ray picks (xr.ts); the screen point here would be stale.
+  if (inXR()) return;
   const event = info.event;
   if (info.type === BABYLON.PointerEventTypes.POINTERDOWN || info.type === BABYLON.PointerEventTypes.POINTERWHEEL)
   {

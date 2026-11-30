@@ -101,13 +101,35 @@ export function flushBoxes(): void
 export function pickFile(x: number, y: number): FileRecord | null
 {
   const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
+  return pickFileAlong(ray.origin, ray.direction)?.file ?? null;
+}
+
+// The ray form serves a VR controller's ray as well as the mouse; `t` is how far along it the box is met.
+export function pickFileAlong(origin: BABYLON.Vector3, direction: BABYLON.Vector3): { file: FileRecord; t: number } | null
+{
   let best: FileRecord | null = null, bestT = Infinity;
   for (const rec of S.fileRecords.values())
   {
     const { position: p, scaling: s } = rec.shape;
     if (s.y < 0.05) continue;
-    const t = rayBox(ray.origin, ray.direction, p.x - s.x / 2, p.x + s.x / 2, p.y - s.y / 2, p.y + s.y / 2, p.z - s.z / 2, p.z + s.z / 2);
+    const t = rayBox(origin, direction, p.x - s.x / 2, p.x + s.x / 2, p.y - s.y / 2, p.y + s.y / 2, p.z - s.z / 2, p.z + s.z / 2);
     if (t !== null && t < bestT) { bestT = t; best = rec; }
   }
-  return best;
+  return best ? { file: best, t: bestT } : null;
+}
+
+// The folder whose tile a ray meets: the smallest, deepest one, as a tap expects.
+export function pickFolderAlong(origin: BABYLON.Vector3, direction: BABYLON.Vector3): { index: number; t: number } | null
+{
+  let best = -1, bestArea = Infinity, bestT = Infinity;
+  for (let i = 0; i < S.NODES.length; i++)
+  {
+    const n = S.NODES[i];
+    if (n.hidden || n.cx === undefined || n.tileW === undefined || n.tileD === undefined) continue;
+    const t = rayBox(origin, direction, n.cx - n.tileW / 2, n.cx + n.tileW / 2, n.baseY!, n.topY!, n.cz! - n.tileD / 2, n.cz! + n.tileD / 2);
+    if (t === null) continue;
+    const area = n.tileW * n.tileD;
+    if (area < bestArea) { bestArea = area; best = i; bestT = t; }
+  }
+  return best < 0 ? null : { index: best, t: bestT };
 }
