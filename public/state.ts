@@ -82,6 +82,7 @@ export const S = {
   colorBy: "tag" as ColorBy,                   // what the boxes are coloured by
   history: null as ITimeline | null,           // the git history the map highlights by, or null while no scrubber is open
   historyAt: 0,                                // the commit the history highlight stands at
+  changesOn: false,                            // whether the Changes tab is lighting the files that differ from HEAD
   tagFilter: null as string | null,            // the tag the tag filter is set to, or null for none
   spotLayer: null as string | null,           // the layer picked from the gauge: it stays bright and every other layer fades in place
   gaugeLayer: null as string | null,          // the layer pointed at or tapped on the gauge: its plane's outline is drawn bright
@@ -163,11 +164,19 @@ function sizeColor(lines: number): string
   return mixHex("#24476b", "#f0b03e", Math.min(1, Math.sqrt(Math.max(0, lines) / 500)));
 }
 
-// A warm-to-hot ramp by changed lines, with neutral grey for a file untouched since HEAD.
-function changeColor(weight: number): string
+/** The share of the change ramp one file earns: 1 once its changed lines are worth noticing, 0
+ * with no change since HEAD. The change colouring and the light the Changes tab gives it share it. */
+export function changeWeight(path: string): number
 {
+  return Math.min(1, Math.sqrt(Math.max(0, S.FILE_CHANGES.get(path) || 0) / 60));
+}
+
+// A warm-to-hot ramp by changed lines, with neutral grey for a file untouched since HEAD.
+function changeColor(path: string): string
+{
+  const weight = changeWeight(path);
   if (weight <= 0) return "#2b3440";
-  return mixHex("#e3b341", "#f85149", Math.min(1, Math.sqrt(weight / 60)));
+  return mixHex("#e3b341", "#f85149", weight);
 }
 
 /** How recently the commit the scrubber stands at touched a file: 1 for that commit, fading to 0
@@ -187,7 +196,7 @@ export function fileColor(path: string): string
   if (S.colorBy === "system") return colorForSystem(S.FILE_SYSTEMS.get(path) ?? "");
   if (S.colorBy === "folder") return folderColor(path);
   if (S.colorBy === "size") return sizeColor(linesOf(path));
-  if (S.colorBy === "changes") return changeColor(S.FILE_CHANGES.get(path) || 0);
+  if (S.colorBy === "changes") return changeColor(path);
   if (S.colorBy === "layer") return colorFor(layer);
   const tags = S.FILE_TAGS.get(path);
   return tags && tags.length > 0 ? colorForTag(tags[0]) : colorFor(layer);

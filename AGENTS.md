@@ -203,7 +203,9 @@ The left sidebar's **Insights** button opens one panel with four tabs (Changes, 
 the tour — History, and Health); on a phone the panel has its own Insights tab in the tab bar. Each answer is also an endpoint:
 
 - **Recent** lists `/api/changes` — each file changed since `HEAD`, with its line count — and
-  can show or isolate them. Nothing new is read for it.
+  can show or isolate them. Nothing new is read for it. While its tab is open it lights the files it
+  lists by how much each one changed, and the rest of the map steps back, the same light a live edit
+  and the history scrubber give.
 - **Flows** are saved views: a name, a title, a note, and files in order with a note each, kept
   at `.codespace/flows.json` in the repository they describe, so a flow travels with the repo and
   is drawn the same way on every page. `GET /api/flows` lists them; `POST /api/flows` with

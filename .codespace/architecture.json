@@ -190,9 +190,9 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Paints each file for the current choice, tinting the batched crowd, lighting every selected file, fading a file that was just edited or one the history scrubber's commit touched while stepping back every file neither light marks, greying the layers left out when one is picked from the gauge, and drawing bright the plane pointed at on it.",
+      "summary": "Paints each file for the current choice, tinting the batched crowd, lighting every selected file, fading a file that was just edited, one the history scrubber's commit touched, or one the Changes tab lists, while stepping back every file no light marks, greying the layers left out when one is picked from the gauge, and drawing bright the plane pointed at on it.",
       "notes": {
-        "applyHighlight": "Gives each file its batch tint or, when it is chosen, hovered, shown, at the start of a route, freshly edited, or lit by the commit under the history scrubber, a mesh of its own with the glow its recency earns. While a live edit or the scrubber is lighting files, every file neither light marks goes grey and faint, and a file the user is on — chosen, hovered, or shown — never does."
+        "applyHighlight": "Gives each file its batch tint or, when it is chosen, hovered, shown, at the start of a route, freshly edited, lit by the commit under the history scrubber, or listed by the Changes tab, a mesh of its own with the glow its recency or its changed lines earn. While any of those lights is on, every file it does not mark goes grey and faint, and a file the user is on — chosen, hovered, or shown — never does."
       }
     },
     "public/history.ts": {
@@ -224,13 +224,15 @@
       "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The Insights panel and its bottom-bar buttons: the files changed since HEAD, the saved flows with the start-here tour, the commit history scrubber, and the health check.",
+      "summary": "The Insights panel and its bottom-bar buttons: the files changed since HEAD, the saved flows with the start-here tour, the commit history scrubber, and the health check — the list of changes and the scrubber each lighting the map while its tab is open.",
       "notes": {
         "renderHistory": "Reads /api/history, turns it into the highlight the map wears while this tab is open, rings the files of the newest commit, and draws the commit bars, the scrubber and the play button.",
         "paintHistory": "Updates the stats, the commit line and the bars for the commit the scrubber stands at, without redrawing the tab.",
         "goToCommit": "Moves the scrubber to one commit, repaints the map, and rings the commit it lands on unless a drag is still in progress.",
         "leaveHistory": "Takes the history highlight off the map when the tab closes or another tab is chosen, so it never outlives its controls.",
-        "pulseCommit": "Rings the files of the commit under the scrubber on their folders' floors, the way a live edit rings the file it touched."
+        "pulseCommit": "Rings the files of the commit under the scrubber on their folders' floors, the way a live edit rings the file it touched.",
+        "renderRecent": "Lists the files that differ from HEAD with their line counts, and lights them on the map by how much each one changed while the tab is open, with the rest of the map stepped back.",
+        "leaveChanges": "Takes the Changes tab's light off the map when the tab closes or another tab is chosen, so it never outlives its controls."
       }
     },
     "public/labels.ts": {
@@ -329,13 +331,14 @@
       "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "The page's mutable world and constants: the graph, the chosen file and block, the selection, import names, filters, the layer picked from or pointed at on the gauge, edit flashes, wire anchors, scene handles, the commit the history highlight stands at, and camera framing for a file's block stack or a chosen floor.",
+      "summary": "The page's mutable world and constants: the graph, the chosen file and block, the selection, import names, filters, the layer picked from or pointed at on the gauge, edit flashes, wire anchors, scene handles, the commit the history highlight stands at, whether the Changes tab is lighting the files that differ from HEAD, and camera framing for a file's block stack or a chosen floor.",
       "notes": {
         "frameFile": "Glides the camera to a chosen file and its block stack; in the concept view it goes to the file's dot instead, and frameFolder does nothing there.",
         "revealFiles": "Brings files back from an eye that hid them, so a chosen concept or filter slice always draws its files. A file's own eye wins over its folder's, so it opens the folders above the file without showing the rest.",
         "MIN_LAYER_GAP": "The narrowest the spread slider allows, the gap the concept view collapses to.",
-        "fileColor": "The colour of one file in the mode the menu holds, so the boxes keep their own colouring whatever the history scrubber is doing.",
-        "historyMark": "How recently the commit under the history scrubber touched one file: 1 for that commit, fading to 0 over the heat window, and 0 when no scrubber is open. It lights the file the way a live edit does; it never changes the colour the file's mode gives it."
+        "fileColor": "The colour of one file in the mode the menu holds, so the boxes keep their own colouring whatever the history scrubber or the Changes tab is lighting.",
+        "historyMark": "How recently the commit under the history scrubber touched one file: 1 for that commit, fading to 0 over the heat window, and 0 when no scrubber is open. It lights the file the way a live edit does; it never changes the colour the file's mode gives it.",
+        "changeWeight": "The share of the change ramp one file earns: 1 once its changed lines are worth noticing and 0 with none. The change colouring and the light the Changes tab gives the file share it."
       }
     },
     "public/style.css": {
