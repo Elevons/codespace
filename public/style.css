@@ -20,13 +20,13 @@
   .label.file.hover { color: #fff; background: rgba(48,54,61,.92); font-size: 10.5px; }
   /* The layer gauge: a coloured bar per layer against one edge, its name small and faint beside it. */
   #layer-gauge { position: absolute; left: 0; top: 0; will-change: transform; }
-  #layer-gauge .lseg { display: flex; align-items: stretch; gap: 7px; padding: 1px 0; pointer-events: auto; cursor: pointer;
+  #layer-gauge .lseg { display: flex; align-items: stretch; gap: 9px; padding: 2px 0; pointer-events: auto; cursor: pointer;
     user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; }
-  #layer-gauge .lseg i { flex: none; width: 4px; border-radius: 2px; opacity: .55; transition: opacity .12s, width .12s; }
-  #layer-gauge .lseg span { align-self: center; white-space: nowrap; padding: 1px 6px; border-radius: 4px;
-    font: 9.5px ui-sans-serif, system-ui, sans-serif; letter-spacing: .6px; text-transform: uppercase; color: #9aa4b2; opacity: .75;
+  #layer-gauge .lseg i { flex: none; width: 6px; border-radius: 2px; opacity: .55; transition: opacity .12s, width .12s; }
+  #layer-gauge .lseg span { align-self: center; white-space: nowrap; padding: 2px 8px; border-radius: 5px;
+    font: 12.5px ui-sans-serif, system-ui, sans-serif; letter-spacing: .8px; text-transform: uppercase; color: #9aa4b2; opacity: .75;
     text-shadow: 0 0 3px #000, 0 0 6px #000; }
-  #layer-gauge .lseg:hover i, #layer-gauge .lseg.lit i, #layer-gauge .lseg.alone i { opacity: 1; width: 6px; }
+  #layer-gauge .lseg:hover i, #layer-gauge .lseg.lit i, #layer-gauge .lseg.alone i { opacity: 1; width: 9px; }
   #layer-gauge .lseg:hover span, #layer-gauge .lseg.lit span { opacity: 1; color: #e6edf3; background: rgba(22,27,34,.92); }
   #layer-gauge .lseg.alone span { opacity: 1; color: #e6edf3; background: rgba(31,111,235,.35); }
   #layer-gauge .lseg.faded i { opacity: .2; }
@@ -35,6 +35,7 @@
   body.phone #layer-gauge .lseg { padding: 2px 10px 2px 0; }
   body.phone #layer-gauge.right .lseg { padding: 2px 0 2px 10px; }
   body.phone #layer-gauge .lseg i { width: 5px; }
+  body.phone #layer-gauge .lseg:hover i, body.phone #layer-gauge .lseg.lit i, body.phone #layer-gauge .lseg.alone i { width: 7px; }
   body.phone #layer-gauge .lseg { gap: 4px; }
   body.phone #layer-gauge .lseg span { font-size: 8.5px; letter-spacing: .4px; padding: 1px 4px; }
   /* The code panel: the source of a symbol picked from a file's list, docked beside the left column. */

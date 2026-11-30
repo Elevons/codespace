@@ -270,7 +270,7 @@ function updateRail(width: number, height: number, transform: BABYLON.Matrix, vi
 // it) names it and lights its plane; pointing at a file lights its layer's bar. Picking one layer out is
 // in controls.ts.
 let gauge: HTMLDivElement | null = null, gaugeSignature = "";
-const GAUGE_ROW = 18, GAUGE_ROW_PHONE = 24;
+const GAUGE_ROW = 28, GAUGE_ROW_PHONE = 24;
 
 function updateGauge(width: number, height: number): ScreenBox[]
 {
@@ -336,7 +336,7 @@ function updateGauge(width: number, height: number): ScreenBox[]
   const row = phone ? GAUGE_ROW_PHONE : GAUGE_ROW;
   const tall = rows.length * row;
   const top = Math.max(bandTop, (bandTop + bandBottom - tall) / 2);
-  const x = onRight ? open1 - 6 : open0 + 6;
+  const x = onRight ? open1 - 14 : open0 + 14;
   box.style.transform = "translate(" + x.toFixed(1) + "px," + top.toFixed(1) + "px)" + (onRight ? " translateX(-100%)" : "");
   rows.forEach((r) => { r.style.height = row + "px"; });
   const claimed = Math.max(...rows.map((r) => r.offsetWidth));
