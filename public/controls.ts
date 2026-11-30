@@ -398,10 +398,15 @@ export function setLayerGap(gap: number): void
 const colorSelect = document.getElementById("colorby") as HTMLSelectElement;
 colorSelect.addEventListener("change", () =>
 {
-  const before = S.colorBy;
+  // Choosing History opens its tab, whose scrubber highlights the files each commit touched on top
+  // of whatever colouring is chosen, so the menu goes back to the mode the boxes keep.
+  if (colorSelect.value === "history")
+  {
+    colorSelect.value = S.colorBy;
+    window.dispatchEvent(new Event("codespace:open-history"));
+    return;
+  }
   S.colorBy = colorSelect.value as ColorBy;
-  // Choosing History here opens its tab, which reads the commits it colours by.
-  if (S.colorBy === "history" && before !== "history") window.dispatchEvent(new CustomEvent("codespace:open-history", { detail: before }));
   render();
 });
 

@@ -80,8 +80,8 @@ export const S = {
   graphSignature: "",
   extrasShown: false,                          // whether the extras (tests, docs, library code) are shown
   colorBy: "tag" as ColorBy,                   // what the boxes are coloured by
-  history: null as ITimeline | null,           // the git history, once the History tab has read it
-  historyAt: 0,                                // the commit the history colouring stands at
+  history: null as ITimeline | null,           // the git history the map highlights by, or null while no scrubber is open
+  historyAt: 0,                                // the commit the history highlight stands at
   tagFilter: null as string | null,            // the tag the tag filter is set to, or null for none
   spotLayer: null as string | null,           // the layer picked from the gauge: it stays bright and every other layer fades in place
   gaugeLayer: null as string | null,          // the layer pointed at or tapped on the gauge: its plane's outline is drawn bright
@@ -170,27 +170,36 @@ function changeColor(weight: number): string
   return mixHex("#e3b341", "#f85149", Math.min(1, Math.sqrt(weight / 60)));
 }
 
-// Not yet born is a dark ghost; a file the commit touched is hot, cooling to a quiet blue.
-function historyColor(path: string): string
+// History highlights rather than recolours: a file not yet born at the commit the scrubber stands
+// at is a dark ghost, and one that commit touched keeps the colour its mode gives it, pushed toward
+// hot in step with how recently it was touched.
+const HistoryHot = "#f85149";
+const HistoryTint = 0.85;
+
+function historyHighlight(path: string, base: string): string
 {
   const heat = S.history ? historyHeat(S.history, path, S.historyAt) : 0;
   if (heat < 0) return "#151a21";
-  if (heat === 0) return "#2f5d8a";
-  return heat < 0.5 ? mixHex("#2f5d8a", "#e3b341", heat * 2) : mixHex("#e3b341", "#f85149", (heat - 0.5) * 2);
+  if (heat === 0) return base;
+  return mixHex(base, HistoryHot, heat * HistoryTint);
 }
 
 // The colour of one file: by the map's chosen colouring, which defaults to its first tag.
 export function fileColor(path: string): string
 {
   const layer = S.FILE_LAYERS.get(path) ?? "";
-  if (S.colorBy === "system") return colorForSystem(S.FILE_SYSTEMS.get(path) ?? "");
-  if (S.colorBy === "folder") return folderColor(path);
-  if (S.colorBy === "size") return sizeColor(linesOf(path));
-  if (S.colorBy === "changes") return changeColor(S.FILE_CHANGES.get(path) || 0);
-  if (S.colorBy === "history") return historyColor(path);
-  if (S.colorBy === "layer") return colorFor(layer);
-  const tags = S.FILE_TAGS.get(path);
-  return tags && tags.length > 0 ? colorForTag(tags[0]) : colorFor(layer);
+  let base: string;
+  if (S.colorBy === "system") base = colorForSystem(S.FILE_SYSTEMS.get(path) ?? "");
+  else if (S.colorBy === "folder") base = folderColor(path);
+  else if (S.colorBy === "size") base = sizeColor(linesOf(path));
+  else if (S.colorBy === "changes") base = changeColor(S.FILE_CHANGES.get(path) || 0);
+  else if (S.colorBy === "layer") base = colorFor(layer);
+  else
+  {
+    const tags = S.FILE_TAGS.get(path);
+    base = tags && tags.length > 0 ? colorForTag(tags[0]) : colorFor(layer);
+  }
+  return S.history === null ? base : historyHighlight(path, base);
 }
 
 // Whether a file carries the tag the tag filter is set to, or any tag when nothing is filtered.
