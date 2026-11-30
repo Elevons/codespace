@@ -189,7 +189,8 @@ export function flatMaterial(name: string, color: string, alpha = 1): BABYLON.St
 
 export function textureMaterial(name: string, texture: BABYLON.DynamicTexture): BABYLON.StandardMaterial
 {
-  const material = flatMaterial(name, "#ffffff");
+  // Babylon adds the emissive texture to the emissive colour, so the colour must be black.
+  const material = flatMaterial(name, "#000000");
   material.emissiveTexture = texture;
   material.opacityTexture = texture;
   return material;
