@@ -1,4 +1,5 @@
 import { S, camera, colorFor, colorForSystem, copyText, frameFile, frameFolder, hasFilters, inScene as isInScene, isFileVisible, matchesFilters, matchesTagFilter, passesSlice, sliceValue, systemLabel, filePath, pathIndex, render, renderEdges } from "./state.js";
+import { api } from "./endpoint.js";
 import { build } from "./city.js";
 import { stepToFile, zoneDetails, type IZoneDetails } from "./zones.js";
 import { folderColor, folderOf, labelFor } from "./rules.js";
@@ -427,6 +428,10 @@ document.getElementById("info")!.addEventListener("click", (event) =>
     select(S.NODES.findIndex((n) => n.id === id));
     return;
   }
+  const port = target.closest("[data-zone-port]") as HTMLElement | null;
+  if (port) { void makePort(port.dataset.zonePort!); return; }
+  const copy = target.closest("[data-zone-copy]") as HTMLElement | null;
+  if (copy) { void copyText(copy.dataset.zoneCopy!).then(() => flashNote("Copied: paste it to your agent.")); return; }
   const open = target.closest("[data-openpath]") as HTMLElement | null;
   if (open) openFile(open.dataset.openpath!);
   if (target.closest(".repo-path") && S.repoRoot !== "") void copyRepoPath();
@@ -478,6 +483,61 @@ function statsHtml(): string
     "<span><kbd>F</kbd> frame</span><span><kbd>R</kbd> reset</span><span><kbd>?</kbd> keys</span></div>";
 }
 
+// A zone written out as context for a prompt, so a person can point an agent at it without naming paths.
+function scopeText(zone: IZoneDetails): string
+{
+  return "Zone \"" + zone.key + "\"" + (zone.summary ? ": " + zone.summary : "") + "\n" +
+    "Floors: " + zone.layers.join(", ") + "\n" +
+    (zone.ports.length > 0 ? "Ports: " + zone.ports.join(", ") + "\n" : "") +
+    (zone.locked ? "Its walls are locked: other zones may only import its ports.\n" : "") +
+    "Talks to: " + zone.neighbours.map((other) => other.name + " (uses " + other.uses + ", used by " + other.usedBy + ")").join("; ") + "\n" +
+    "Files:\n" + zone.files.map((file) => "- " + file.path).join("\n") + "\n";
+}
+
+// A request for an agent to send one breaching import through a port instead.
+function rerouteRequest(zone: IZoneDetails, breach: IZoneDetails["breaches"][number]): string
+{
+  return "In the zone \"" + zone.key + "\", " + breach.importer + " imports " + breach.imported + ", which is not one of the zone's ports" +
+    (zone.ports.length > 0 ? " (" + zone.ports.join(", ") + ")" : "") + ". Change it to go through a port, adding what the port needs to offer, " +
+    "and keep the behaviour the same. Then update the architecture file.";
+}
+
+// A request for an agent to move a file into the zone it leans toward.
+function moveRequest(zone: IZoneDetails, path: string, toward: string): string
+{
+  return path + " is in the zone \"" + zone.key + "\" but talks mostly to \"" + toward + "\". Decide whether it belongs there; if it does, " +
+    "move it into that zone's folder and system, fix its imports, and update the architecture file.";
+}
+
+// Names a file as one of its zone's ports. Written straight to the architecture file when the page may
+// write; a read-only page copies the same change as a request for the agent instead.
+async function makePort(path: string): Promise<void>
+{
+  const zone = zoneDetails();
+  if (!zone) return;
+  const ports = [...new Set([...zone.ports, path])];
+  try
+  {
+    const response = await fetch(api("architecture"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ systems: { [zone.key]: { ports } } }) });
+    if (response.ok) return;
+  }
+  catch { /* a page that cannot reach the server falls back to the request below */ }
+  await copyText("Name " + path + " as a port of the zone \"" + zone.key + "\": apply {\"systems\": {\"" + zone.key + "\": {\"ports\": " + JSON.stringify(ports) + "}}}.");
+  flashNote("This map is read only here, so the change was copied as a request for your agent.");
+}
+
+// A short note at the top of the details panel that fades, for what a button just did.
+function flashNote(text: string): void
+{
+  const body = document.getElementById("info-body");
+  if (!body) return;
+  const note = document.createElement("p");
+  note.className = "hint note";
+  note.textContent = text;
+  body.prepend(note);
+  setTimeout(() => note.remove(), 3500);
+}
+
 // The zone stepped into: what it is for, its floors, who it talks to, and its files top floor first,
 // with any file that leans toward another zone marked. Esc goes back to the campus.
 function zoneHtml(zone: IZoneDetails): string
@@ -490,7 +550,8 @@ function zoneHtml(zone: IZoneDetails): string
   const file = (item: IZoneDetails["files"][number]) => '<li class="fileref"><b class="open" data-openpath="' + escapeHtml(item.path) + '">' +
     escapeHtml(item.path.split("/").pop()!) + "</b>" +
     ' <span class="tags" style="color:' + colorFor(item.layer) + '">' + escapeHtml(labelFor(item.layer)) + "</span>" +
-    (item.leaning ? ' <span class="tags" title="It talks more to this zone than to its own">→ ' + escapeHtml(item.leaning) + "?</span>" : "") +
+    (item.leaning ? ' <span class="tags" title="It talks more to this zone than to its own">→ ' + escapeHtml(item.leaning) + "?</span>" +
+      ' <button type="button" class="chosen-act" data-zone-copy="' + escapeHtml(moveRequest(zone, item.path, item.leaning)) + '" title="Copy a request for your agent to move this file into the zone it leans toward">Copy move request</button>' : "") +
     (S.FILE_SUMMARIES.get(item.path) ? '<div class="sum">' + escapeHtml(S.FILE_SUMMARIES.get(item.path)!) + "</div>" : "") + "</li>";
   const leaning = zone.files.filter((item) => item.leaning !== null).length;
   const fileLink = (path: string) => '<b class="open" data-openpath="' + escapeHtml(path) + '">' + escapeHtml(path.split("/").pop()!) + "</b>";
@@ -498,10 +559,13 @@ function zoneHtml(zone: IZoneDetails): string
     '<p class="hint">' + (zone.locked ? "Locked: other zones may only come in through its ports." : "Soft: nothing is enforced.") +
     (zone.ports.length > 0 ? " Ports: " + zone.ports.map(fileLink).join(", ") + "." : " No ports named yet; ask your agent to name this zone's ports, or lock its walls.") + "</p>" +
     (zone.breaches.length > 0 ? "<ul>" + zone.breaches.map((breach) => '<li class="zone-link"><div class="zone-link-head"><span>' + fileLink(breach.imported) + "</span>" +
-      '<span class="n">entered from ' + escapeHtml(breach.from) + "</span></div>" + '<div class="sum">by ' + fileLink(breach.importer) + ", not through a port</div></li>").join("") + "</ul>" : "");
+      '<span class="n">entered from ' + escapeHtml(breach.from) + "</span></div>" + '<div class="sum">by ' + fileLink(breach.importer) + ", not through a port</div>" +
+      '<div class="chosen-acts"><button type="button" class="chosen-act" data-zone-port="' + escapeHtml(breach.imported) + '" title="Name this file as one of the zone\'s ports, so the import goes through a doorway">Make it a port</button>' +
+      '<button type="button" class="chosen-act" data-zone-copy="' + escapeHtml(rerouteRequest(zone, breach)) + '" title="Copy a request for your agent to send this import through an existing port">Copy reroute request</button></div></li>').join("") + "</ul>" : "");
   return "<h3 style=\"color:" + zone.color + "\">" + escapeHtml(zone.where) + "</h3>" +
     '<p class="hint how">' + (zone.ghost ? "A planned zone: nothing is built yet." : "A zone.") + ' <kbd>Esc</kbd> ' + (zone.drilled ? "goes up a folder." : "goes back to the campus.") + "</p>" +
     (zone.summary ? '<div class="chosen-sum">' + escapeHtml(zone.summary) + "</div>" : "") +
+    '<div class="chosen-acts"><button type="button" class="chosen-act" data-zone-copy="' + escapeHtml(scopeText(zone)) + '" title="Copy this zone as context for a prompt: its purpose, floors, ports, neighbours, and files">Copy scope</button></div>' +
     '<div class="layer">' + zone.layers.map((layer) => '<span style="color:' + colorFor(layer) + '">' + escapeHtml(labelFor(layer)) + "</span>").join(" · ") + "</div>" +
     (zone.planned.length > 0 ? "<h4>Planned (" + zone.planned.length + ")</h4>" + '<ul class="filelist">' + zone.planned.map((file) =>
       '<li class="fileref"><b' + (file.built ? ' class="open" data-openpath="' + escapeHtml(file.path) + '"' : "") + ">" + escapeHtml(file.path) + "</b>" +

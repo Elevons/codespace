@@ -678,6 +678,8 @@ export function zoneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | n
 /** What the details panel shows for the zone stepped into. */
 export interface IZoneDetails
 {
+  /** The system's own name, as the architecture file keys it. */
+  key: string
   name: string
   where: string
   drilled: boolean
@@ -704,6 +706,7 @@ export function zoneDetails(): IZoneDetails | null
     .map((path) => ({ path, layer: layerOf(path), leaning: misplaced.get(path) ?? null }))
     .sort((a, b) => layerRank(b.layer) - layerRank(a.layer) || a.path.localeCompare(b.path));
   return {
+    key: zone.name,
     name: systemLabel(zone.name),
     where: whereLabel(),
     drilled: drill.length > 0,

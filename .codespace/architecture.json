@@ -292,7 +292,12 @@
       "summary": "The outliner, the info panel with its block rail and start-here link, the neighbourhood action, and the selected files with their actions, and everything a person can click, select, fold, or search.",
       "notes": {
         "renderFilterStrip": "Draws one switch per system and layer with a live count. A value is selectable when it holds any file that passes the tag filter, even if an eye hid them all, since switching it on brings them back; only a value with no such file is empty.",
-        "zoneHtml": "The details panel for the zone stepped into: what it is for, its floors, who it talks to with the imports each way, and its files top floor first, marking any that lean away."
+        "zoneHtml": "The details panel for the zone stepped into: what it is for, its floors, who it talks to with the imports each way, and its files top floor first, marking any that lean away.",
+        "scopeText": "A zone written out as prompt context: purpose, floors, ports, locked walls, neighbours with traffic, and files.",
+        "rerouteRequest": "A request for an agent to send one breaching import through a port, keeping behaviour the same.",
+        "moveRequest": "A request for an agent to decide whether a leaning file belongs in the zone it talks to most, and move it if so.",
+        "makePort": "Names a file as one of its zone's ports through the architecture endpoint; a read-only page copies the same change as a request instead.",
+        "flashNote": "A short note at the top of the details panel that fades, saying what a button just did."
       }
     },
     "public/repo-switch.ts": {

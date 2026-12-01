@@ -145,7 +145,11 @@ the two trees cannot drift.
   zone has an amber shield and "locked" on its roof, the roof counts breaches, a bridge carrying one
   turns red, and inside the zone each port says "◆ port" and each file entered around a port says
   where from, with its doorway thread in red. The details panel's Walls section lists the ports and
-  each breach. Folder tiles are not drawn while Zones is on, and the concept zoom puts the zones away.
+  each breach. The panel also turns each finding into one tap: a breach's "Make it a port" names that
+  file as a port in the architecture file (a read-only page, such as Bartleby's framed board, copies
+  the change as a request for the agent instead), its "Copy reroute request" and a leaning file's "Copy
+  move request" copy a ready request for an agent, and "Copy scope" copies the zone — purpose, floors,
+  ports, neighbours, files — as context for a prompt. Folder tiles are not drawn while Zones is on, and the concept zoom puts the zones away.
   Planned work from `.codespace/blueprint.json` (written with the `plan` tool) is drawn as ghosts: a
   zone planned from nothing is a faint glass ghost laid out after the real zones ("Exports · planned
   3"), with faint bridges to the zones it will use; a real zone with planned files says "+n planned"
