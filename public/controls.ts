@@ -1014,6 +1014,8 @@ function spotLayer(layer: string | null): void
     const hidden = allFilePaths().filter((path) => S.FILE_LAYERS.get(path) === layer && !isFileVisible(path));
     if (revealFiles(hidden)) { build(); renderOutliner(); }
   }
+  // In the zones view the picked floor peels every roof off above it, so the zones are rebuilt.
+  if (S.zones) build();
   renderEdges();
 }
 

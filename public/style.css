@@ -259,6 +259,8 @@
   #info ul { margin: 0; padding: 0; list-style: none; font-family: ui-monospace, Menlo, monospace; font-size: 12px; }
   #info li { padding: 2px 0; color: #c9d1d9; display: flex; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
   #info li span.n { color: #6e7681; }
+  #info li.zone-link { display: block; }
+  #info .zone-link-head { display: flex; justify-content: space-between; gap: 10px; }
   #info .hint { color: #6e7681; font-style: italic; margin: 4px 0 0; }
   #info .filelist .tags { color: #8b91ad; font-size: 10.5px; }
   #info .filelist .fileref { display: block; }

@@ -486,9 +486,10 @@ function statsHtml(): string
 // with any file that leans toward another zone marked. Esc goes back to the campus.
 function zoneHtml(zone: IZoneDetails): string
 {
-  const neighbour = (other: IZoneDetails["neighbours"][number]) => '<li><span style="color:' + other.color + '">' + escapeHtml(other.name) + "</span>" +
+  const neighbour = (other: IZoneDetails["neighbours"][number]) => '<li class="zone-link"><div class="zone-link-head"><span style="color:' + other.color + '">' + escapeHtml(other.name) + "</span>" +
     '<span class="n">' + (other.uses > 0 ? "uses " + other.uses : "") + (other.uses > 0 && other.usedBy > 0 ? " · " : "") +
-    (other.usedBy > 0 ? "used by " + other.usedBy : "") + (other.upward > 0 ? " · ↑" + other.upward : "") + "</span></li>";
+    (other.usedBy > 0 ? "used by " + other.usedBy : "") + (other.upward > 0 ? " · ↑" + other.upward : "") + "</span></div>" +
+    '<div class="sum">through ' + other.doorways.map((path) => '<b class="open" data-openpath="' + escapeHtml(path) + '">' + escapeHtml(path.split("/").pop()!) + "</b>").join(", ") + "</div></li>";
   const file = (item: IZoneDetails["files"][number]) => '<li class="fileref"><b class="open" data-openpath="' + escapeHtml(item.path) + '">' +
     escapeHtml(item.path.split("/").pop()!) + "</b>" +
     ' <span class="tags" style="color:' + colorFor(item.layer) + '">' + escapeHtml(labelFor(item.layer)) + "</span>" +

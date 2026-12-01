@@ -131,8 +131,11 @@ the two trees cannot drift.
   search, steps into it: only its files are drawn, on their floors, with a stub out of its wall toward
   each zone it talks to, and a file that leans toward another zone (linked to it at least three times
   and at least twice as often as to its own) is named with that zone. The details panel then shows
-  the zone's summary, its floors, who it talks to, and its files top floor first. `Esc` steps back
-  out. Folder tiles are not drawn while Zones is on, and the concept zoom puts the zones away.
+  the zone's summary, its floors, who it talks to and through which of its files, and its files top
+  floor first. Inside a zone, a thread runs from each of those doorway files to the stub it connects
+  through. Picking a floor on the layer gauge (a double-click) peels every zone's roof off above that
+  floor: zones that start higher lie flat, and inside a zone the files above it are taken away. `Esc`
+  steps back out. Folder tiles are not drawn while Zones is on, and the concept zoom puts the zones away.
   Where this is heading is `docs/SPATIAL-STUDIO.md`.
 - The Outliner is a filter strip over one tree. The strip lists every system and layer with a
   live count; clicking a chip hides or shows that value (double-click or double-tap shows only it,

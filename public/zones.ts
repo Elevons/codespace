@@ -8,6 +8,8 @@ let zones: IZoneSpot[] = [];
 let bridges: IZoneBridge[] = [];
 // Files that talk more to another zone than to their own, with the zone each leans toward.
 let misplaced = new Map<string, string>();
+// Which zone each laid-out file sits in.
+let zoneOf = new Map<string, string>();
 let meshes: BABYLON.Mesh[] = [];
 // The zone the pointer rests on, on the campus: its bridges are drawn and named, the rest hidden.
 let hovered: string | null = null;
@@ -29,13 +31,15 @@ export function placeZones(): void
     return { path: box.path, system: S.FILE_SYSTEMS.get(box.path) ?? "", rank };
   });
   zones = zoneLayout(files, S.SYSTEMS);
-  const zoneOf = new Map<string, string>();
+  zoneOf = new Map<string, string>();
   for (const zone of zones) for (const path of zone.files.keys()) zoneOf.set(path, zone.name);
   bridges = zoneBridges(S.FILE_EDGES, zoneOf, rankOf);
   misplaced = zoneMisplaced(S.FILE_EDGES, zoneOf);
   if (S.localZone !== null && !zones.some((zone) => zone.name === S.localZone)) S.localZone = null;
 
-  const kept = S.boxes.filter((box) => S.localZone !== null && zoneOf.get(box.path) === S.localZone);
+  // Inside a zone, a peeled floor takes away the files above it, so the floors below read clearly.
+  const peel = peelRank();
+  const kept = S.boxes.filter((box) => S.localZone !== null && zoneOf.get(box.path) === S.localZone && (peel < 0 || (rankOf.get(box.path) ?? -1) <= peel));
   for (const box of kept)
   {
     const spot = zones.find((zone) => zone.name === S.localZone)!.files.get(box.path)!;
@@ -53,6 +57,7 @@ export function clearZones(): void
   zones = [];
   bridges = [];
   misplaced.clear();
+  zoneOf.clear();
   S.localZone = null;
   drawZones();
 }
@@ -62,10 +67,21 @@ function floorY(rank: number): number
   return Math.max(0, rank) * S.layerGap;
 }
 
-// The zone's glass from just under its lowest floor to above its highest.
+// The floor picked on the layer gauge, which peels every zone's roof off above it, or -1 for none.
+function peelRank(): number
+{
+  return S.spotLayer === null ? -1 : layerRank(S.spotLayer);
+}
+
+// The zone's glass from just under its lowest floor to above its highest, cut down to the peeled
+// floor when one is picked; a zone that starts above it lies flat, so its footprint still shows.
 function zoneSpan(zone: IZoneSpot): { low: number; high: number }
 {
-  return { low: floorY(zone.ranks[0]) - 0.1, high: floorY(zone.ranks[zone.ranks.length - 1]) + ROOF };
+  const low = floorY(zone.ranks[0]) - 0.1;
+  const peel = peelRank();
+  const top = peel < 0 ? zone.ranks[zone.ranks.length - 1] : Math.min(peel, zone.ranks[zone.ranks.length - 1]);
+  if (peel >= 0 && zone.ranks[0] > peel) return { low, high: low + 0.06 };
+  return { low, high: floorY(top) + ROOF };
 }
 
 function centre(zone: IZoneSpot): { x: number; z: number }
@@ -129,6 +145,18 @@ function arcFor(bridge: IZoneBridge): BABYLON.Vector3[]
   const from = zones.find((zone) => zone.name === bridge.from)!, to = zones.find((zone) => zone.name === bridge.to)!;
   const start = centre(from), end = centre(to);
   return arc(new V3(start.x, zoneSpan(from).high, start.z), new V3(end.x, zoneSpan(to).high, end.z));
+}
+
+// The zone's doorways toward one neighbour: its own files that import from it or are imported by it.
+function doorways(zone: string, neighbour: string): string[]
+{
+  const found = new Set<string>();
+  for (const [importer, imported] of S.FILE_EDGES)
+  {
+    if (zoneOf.get(importer) === zone && zoneOf.get(imported) === neighbour) found.add(importer);
+    if (zoneOf.get(imported) === zone && zoneOf.get(importer) === neighbour) found.add(imported);
+  }
+  return [...found].sort();
 }
 
 // The other zones one zone talks to, each with its bridge.
@@ -205,6 +233,7 @@ export function drawZones(): void
   {
     // A short stub out of the wall toward each zone this one talks to, where that zone lies.
     const local = drawnZones()[0];
+    const threads: BABYLON.Vector3[][] = [], threadColors: BABYLON.Color4[][] = [];
     if (local)
     {
       const y = (zoneSpan(local).low + zoneSpan(local).high) / 2;
@@ -215,8 +244,19 @@ export function drawZones(): void
         const tube = BABYLON.MeshBuilder.CreateTube("stub", { path: [wall, wall.add(out)], radius: 0.07, tessellation: 8 }, scene);
         tube.material = glowMaterial(bridgeColor(bridge));
         meshes.push(tube);
+        // A thread from each doorway file to the port, so the wall shows which files the
+        // connection really runs through.
+        const color = BABYLON.Color3.FromHexString(bridgeColor(bridge)).toColor4(0.45);
+        for (const path of doorways(local.name, zone.name))
+        {
+          const rec = S.fileRecords.get(path);
+          if (!rec) continue;
+          threads.push([new V3(rec.target.x, rec.target.y + rec.targetSize.y / 2, rec.target.z), wall]);
+          threadColors.push([color, color]);
+        }
       }
     }
+    if (threads.length > 0) meshes.push(BABYLON.MeshBuilder.CreateLineSystem("doorways", { lines: threads, colors: threadColors, useVertexAlpha: true }, scene));
   }
   for (const mesh of meshes) mesh.isPickable = false;
 }
@@ -362,7 +402,7 @@ export interface IZoneDetails
   color: string
   layers: string[]
   files: { path: string; layer: string; leaning: string | null }[]
-  neighbours: { name: string; color: string; uses: number; usedBy: number; upward: number }[]
+  neighbours: { name: string; color: string; uses: number; usedBy: number; upward: number; doorways: string[] }[]
 }
 
 // The zone stepped into, described for the details panel: its files top floor first, and each
@@ -387,6 +427,7 @@ export function zoneDetails(): IZoneDetails | null
       uses: zone.name === bridge.from ? bridge.forward : bridge.backward,
       usedBy: zone.name === bridge.from ? bridge.backward : bridge.forward,
       upward: bridge.upward,
+      doorways: doorways(zone.name, other.name),
     })).sort((a, b) => (b.uses + b.usedBy) - (a.uses + a.usedBy)),
   };
 }

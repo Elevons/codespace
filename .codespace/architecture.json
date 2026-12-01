@@ -152,7 +152,7 @@
         "revealValue": "Brings back the hidden files of a system or layer being switched on, so a chosen slice always draws something.",
         "toggleSlice": "Turns one system or layer on or off; switching one on brings back its hidden files, then reaches the other strip's values it needs so the selection never locks them out.",
         "isolateSlice": "Shows only one system or layer, or brings them all back when it is already alone; isolating a value brings back its hidden files.",
-        "spotLayer": "Picks a layer from the gauge to keep bright while the rest fade in place; picking one brings back any of its files an eye hid.",
+        "spotLayer": "Picks a layer from the gauge, bringing back any of its files an eye hid; in the zones view it rebuilds, so the zones peel down to that floor.",
         "setLayerGap": "Sets the layer gap from code and keeps the spread slider in step, without re-stacking the city, so the concept view can collapse and restore it."
       }
     },
@@ -409,7 +409,10 @@
         "shownBridges": "The bridges the campus draws: the pointed-at zone's own, or at rest the calm set.",
         "stressNote": "A zone's roof stress: imports to or from it that point up a layer, and how many of its files lean away.",
         "zoneHover": "Points at the campus zone under the pointer, redrawing the bridges when it changes.",
-        "zoneDetails": "The zone stepped into, for the details panel: summary, colour, floors, files top floor first with any lean, and neighbours by traffic."
+        "zoneDetails": "The zone stepped into, for the details panel: summary, colour, floors, files top floor first with any lean, and neighbours by traffic.",
+        "doorways": "A zone's files that import from one neighbour or are imported by it: the files a connection really runs through.",
+        "peelRank": "The floor picked on the layer gauge, which peels every zone's roof off above it, or -1 for none.",
+        "zoneSpan": "A zone's glass from just under its lowest floor to above its highest, cut to the peeled floor; a zone starting above that floor lies flat."
       }
     },
     "src/agent/BlockSummaries.ts": {
