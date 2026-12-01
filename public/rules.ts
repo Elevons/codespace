@@ -1029,3 +1029,30 @@ export function layerBreaksAt(path: string, rank: number, edges: readonly (reado
   }
   return breaks;
 }
+
+export type RoleShape = "wedge" | "diamond" | "hex" | "column" | "cylinder" | "pylons" | "box";
+
+export function roleShape(tags: readonly string[] | undefined): RoleShape
+{
+  const primary = tags?.[0];
+  if (primary === "entry" || primary === "ui") return "wedge";
+  if (primary === "test") return "diamond";
+  if (primary === "core") return "hex";
+  if (primary === "orchestrate") return "column";
+  if (primary === "data") return "cylinder";
+  if (primary === "io") return "pylons";
+  return "box";
+}
+
+const PLUMBING_DATA_NAME = /^(types|constants|contracts)\.[^/]+$|wire\.[^/]+$/i;
+const CODE_EXTENSION = /\.(?:[cm]?[jt]sx?)$/i;
+
+export function isPlumbingFile(path: string, tags: readonly string[] | undefined): boolean
+{
+  if (path.endsWith(".d.ts")) return true;
+  if (!CODE_EXTENSION.test(path)) return false;
+  if (!tags || tags.length === 0) return false;
+  if (tags.every((tag) => tag === "config")) return true;
+  const base = path.split("/").pop() ?? path;
+  return tags.every((tag) => tag === "data") && PLUMBING_DATA_NAME.test(base);
+}

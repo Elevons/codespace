@@ -88,6 +88,7 @@ export const S = {
   hasCentered: false,
   graphSignature: "",
   extrasShown: false,                          // whether the extras (tests, docs, library code) are shown
+  showPlumbing: false,                         // whether pure config, wire, and stub files show inside a zone
   colorBy: "tag" as ColorBy,                   // what the boxes are coloured by
   history: null as ITimeline | null,           // the git history the map highlights by, or null while no scrubber is open
   historyAt: 0,                                // the commit the history highlight stands at

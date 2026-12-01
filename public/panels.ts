@@ -435,6 +435,16 @@ document.getElementById("info")!.addEventListener("click", (event) =>
   if (systemChip) { if (!systemChip.classList.contains("here")) void placeFile({ system: systemChip.dataset.placeSystem! }); return; }
   const port = target.closest("[data-zone-port]") as HTMLElement | null;
   if (port) { void makePort(port.dataset.zonePort!); return; }
+  if (target.closest("[data-toggle-plumbing]"))
+  {
+    S.showPlumbing = !S.showPlumbing;
+    const box = document.getElementById("opt-plumbing") as HTMLInputElement | null;
+    if (box) box.checked = S.showPlumbing;
+    build();
+    select(-1);
+    renderEdges();
+    return;
+  }
   const copy = target.closest("[data-zone-copy]") as HTMLElement | null;
   if (copy) { void copyText(copy.dataset.zoneCopy!).then(() => flashNote("Copied: paste it to your agent.")); return; }
   const open = target.closest("[data-openpath]") as HTMLElement | null;
@@ -644,11 +654,18 @@ function zoneHtml(zone: IZoneDetails): string
       '<span class="n">entered from ' + escapeHtml(breach.from) + "</span></div>" + '<div class="sum">by ' + fileLink(breach.importer) + ", not through a port</div>" +
       '<div class="chosen-acts"><button type="button" class="chosen-act" data-zone-port="' + escapeHtml(breach.imported) + '" title="Name this file as one of the zone\'s ports, so the import goes through a doorway">Make it a port</button>' +
       '<button type="button" class="chosen-act" data-zone-copy="' + escapeHtml(rerouteRequest(zone, breach)) + '" title="Copy a request for your agent to send this import through an existing port">Copy reroute request</button></div></li>').join("") + "</ul>" : "");
+  const plumbingBtn = zone.hiddenPlumbing > 0
+    ? '<button type="button" class="chosen-act" data-toggle-plumbing title="Show pure config, stub, and wire type files inside this zone">Show ' + zone.hiddenPlumbing + " plumbing</button>"
+    : zone.totalPlumbing > 0 && S.showPlumbing
+      ? '<button type="button" class="chosen-act" data-toggle-plumbing title="Hide pure config, stub, and wire type files inside this zone">Hide plumbing</button>'
+      : "";
+  const legend = zone.ghost ? "" : '<div class="hint" style="margin-top:6px">▲ entry/ui · ⬡ core · ☰ orchestrate · ● data · ∏ io · ◆ test · ■ config</div>';
   return "<h3 style=\"color:" + zone.color + "\">" + escapeHtml(zone.where) + "</h3>" +
     '<p class="hint how">' + (zone.ghost ? "A planned zone: nothing is built yet." : "A zone.") + ' <kbd>Esc</kbd> ' + (zone.drilled ? "goes up a folder." : "goes back to the campus.") + "</p>" +
     (zone.summary ? '<div class="chosen-sum">' + escapeHtml(zone.summary) + "</div>" : "") +
-    '<div class="chosen-acts"><button type="button" class="chosen-act" data-zone-copy="' + escapeHtml(scopeText(zone)) + '" title="Copy this zone as context for a prompt: its purpose, floors, ports, neighbours, and files">Copy scope</button></div>' +
+    '<div class="chosen-acts"><button type="button" class="chosen-act" data-zone-copy="' + escapeHtml(scopeText(zone)) + '" title="Copy this zone as context for a prompt: its purpose, floors, ports, neighbours, and files">Copy scope</button>' + plumbingBtn + "</div>" +
     '<div class="layer">' + zone.layers.map((layer) => '<span style="color:' + colorFor(layer) + '">' + escapeHtml(labelFor(layer)) + "</span>").join(" · ") + "</div>" +
+    legend +
     (zone.planned.length > 0 ? "<h4>Planned (" + zone.planned.length + ")</h4>" + '<ul class="filelist">' + zone.planned.map((file) =>
       '<li class="fileref"><b' + (file.built ? ' class="open" data-openpath="' + escapeHtml(file.path) + '"' : "") + ">" + escapeHtml(file.path) + "</b>" +
       ' <span class="tags" style="color:' + colorFor(file.layer) + '">' + escapeHtml(labelFor(file.layer)) + "</span>" +
@@ -656,7 +673,7 @@ function zoneHtml(zone: IZoneDetails): string
     (zone.ghost ? "" : walls +
     "<h4>Talks to (" + zone.neighbours.length + ")</h4>" +
     (zone.neighbours.length ? "<ul>" + zone.neighbours.map(neighbour).join("") + "</ul>" : '<p class="hint">no other zone</p>') +
-    "<h4>Files (" + zone.files.length + (leaning > 0 ? ", " + leaning + " leaning away" : "") + ")</h4>" +
+    "<h4>Files (" + zone.files.length + (leaning > 0 ? ", " + leaning + " leaning away" : "") + (zone.hiddenPlumbing > 0 ? ", " + zone.hiddenPlumbing + " plumbing hidden" : "") + ")</h4>" +
     '<ul class="filelist">' + zone.files.map(file).join("") + "</ul>");
 }
 

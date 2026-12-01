@@ -1,5 +1,5 @@
-import { S, V3, scene, camera, colorForSystem, systemLabel, materialFor, glowMaterial, layerRank } from "./state.js";
-import { folderColor, folderGroups, folderOf } from "./rules.js";
+import { S, V3, scene, camera, colorForSystem, systemLabel, materialFor, glowMaterial, layerRank, filePath } from "./state.js";
+import { folderColor, folderGroups, folderOf, isPlumbingFile } from "./rules.js";
 import type { PlannedFile, PortDirection, WallPort } from "./types.js";
 import { ZONE_GAP, calmBridges, rayBox, zoneBreaches, zoneBridges, zoneLayout, zoneMisplaced, type IZoneBreach, type IZoneBridge, type IZoneSpot } from "./rules.js";
 
@@ -23,6 +23,9 @@ let drill: { folder: string; exact: boolean }[] = [];
 // folder instead, and a tap on a block drills into it.
 let crowded = false;
 const CROWD = 40;
+let hiddenPlumbing = 0;
+let totalPlumbing = 0;
+let hiddenPlumbingPaths = new Set<string>();
 // The planned files not built yet, by path: drawn as wire ghosts where they will go.
 let ghosts = new Map<string, PlannedFile>();
 // Which zone each laid-out file sits in.
@@ -81,9 +84,32 @@ export function placeZones(): void
   // Inside a zone, a peeled floor takes away the files above it, so the floors below read clearly,
   // and only the folder drilled into is drawn.
   const peel = peelRank();
-  const shown = (path: string) => S.localZone !== null && zoneOf.get(path) === S.localZone && underDrill(path) && (peel < 0 || (rankOf.get(path) ?? -1) <= peel);
-  const inside = S.boxes.filter((box) => shown(box.path));
-  const insidePaths = [...inside.map((box) => box.path), ...[...ghosts.keys()].filter(shown)];
+  const baseShown = (path: string) => S.localZone !== null && zoneOf.get(path) === S.localZone && underDrill(path) && (peel < 0 || (rankOf.get(path) ?? -1) <= peel);
+  const allInside = S.boxes.filter((box) => baseShown(box.path));
+  const chosenPath = S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : null;
+  const localPortFiles = S.localZone === null ? new Set<string>()
+    : new Set([
+      ...(S.SYSTEM_PORTS.get(S.localZone) ?? []),
+      ...(S.SYSTEM_PORT_CONTRACTS.get(S.localZone) ?? []).flatMap((contract) => contract.files),
+    ]);
+  const breachFiles = new Set<string>();
+  for (const breach of breaches) { breachFiles.add(breach.importer); breachFiles.add(breach.imported); }
+  const canHidePlumbing = (path: string): boolean =>
+    isPlumbingFile(path, S.FILE_TAGS.get(path)) &&
+    path !== chosenPath &&
+    !S.extraFiles.has(path) &&
+    !(S.trace?.set.has(path) ?? false) &&
+    !localPortFiles.has(path) &&
+    !breachFiles.has(path);
+
+  const nonPlumbing = allInside.filter((box) => !canHidePlumbing(box.path));
+  const ghostInside = [...ghosts.keys()].filter(baseShown);
+  const keepPlumbing = S.showPlumbing || (nonPlumbing.length === 0 && ghostInside.length === 0);
+  const inside = keepPlumbing ? allInside : nonPlumbing;
+  totalPlumbing = allInside.length - nonPlumbing.length;
+  hiddenPlumbing = keepPlumbing ? 0 : totalPlumbing;
+  hiddenPlumbingPaths = keepPlumbing ? new Set<string>() : new Set(allInside.filter((box) => canHidePlumbing(box.path)).map((box) => box.path));
+  const insidePaths = [...inside.map((box) => box.path), ...ghostInside];
   const groups = folderGroups(insidePaths);
   crowded = insidePaths.length > CROWD && new Set(groups.values()).size > 1;
   placeSubZones(insidePaths.map((path) => ({ path, system: groups.get(path)!, rank: rankOf.get(path) ?? -1 })));
@@ -151,7 +177,7 @@ export function stepToFile(path: string): boolean
 {
   if (!S.zones || S.SYSTEMS.length === 0) return false;
   const zone = S.FILE_SYSTEMS.get(path) ?? "";
-  if (S.localZone === zone && underDrill(path) && !crowded) return false;
+  if (S.localZone === zone && underDrill(path) && !crowded && S.fileRecords.has(path)) return false;
   S.localZone = zone;
   hovered = null;
   drill = [{ folder: folderOf(path), exact: true }];
@@ -168,6 +194,9 @@ export function clearZones(): void
   ghosts = new Map();
   drill = [];
   crowded = false;
+  hiddenPlumbing = 0;
+  totalPlumbing = 0;
+  hiddenPlumbingPaths = new Set();
   misplaced.clear();
   breaches = [];
   zoneOf.clear();
@@ -499,7 +528,7 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
   const labels = drawnZones().map((zone) => ({
     key: "z" + zone.name,
     text: S.localZone === null ? (isGhostZone(zone) ? zone.name + " · planned " + zone.files.size : systemLabel(zone.name) + " · " + (zone.files.size - plannedIn(zone)) + stressNote(zone))
-      : whereLabel() + (drill.length > 0 ? "  (Esc: up)" : " · " + zone.files.size + stressNote(zone) + "  (Esc: back to campus)"),
+      : whereLabel() + (drill.length > 0 ? "  (Esc: up)" : " · " + Math.max(0, zone.files.size - hiddenPlumbing) + (hiddenPlumbing > 0 ? " (+" + hiddenPlumbing + " plumbing hidden)" : "") + stressNote(zone) + "  (Esc: back to campus)"),
     pos: new V3(centre(zone).x, zoneSpan(zone).high + 0.3, centre(zone).z),
     color: isGhostZone(zone) ? GHOST : colorForSystem(zone.name),
   }));
@@ -702,6 +731,8 @@ export interface IZoneDetails
   breaches: { importer: string; imported: string; from: string }[]
   planned: PlannedFile[]
   ghost: boolean
+  hiddenPlumbing: number
+  totalPlumbing: number
   files: { path: string; layer: string; leaning: string | null }[]
   neighbours: { name: string; color: string; uses: number; usedBy: number; upward: number; doorways: string[] }[]
 }
@@ -713,7 +744,7 @@ export function zoneDetails(): IZoneDetails | null
   const zone = S.localZone === null ? undefined : zones.find((candidate) => candidate.name === S.localZone);
   if (!zone) return null;
   const layerOf = (path: string) => S.FILE_LAYERS.get(path) ?? "";
-  const files = [...zone.files.keys()].filter((path) => underDrill(path) && !ghosts.has(path))
+  const files = [...zone.files.keys()].filter((path) => underDrill(path) && !ghosts.has(path) && !hiddenPlumbingPaths.has(path))
     .map((path) => ({ path, layer: layerOf(path), leaning: misplaced.get(path) ?? null }))
     .sort((a, b) => layerRank(b.layer) - layerRank(a.layer) || a.path.localeCompare(b.path));
   return {
@@ -724,6 +755,8 @@ export function zoneDetails(): IZoneDetails | null
     summary: S.SYSTEM_SUMMARIES.get(zone.name) || S.PLANNED_ZONES.get(zone.name)?.summary || "",
     planned: S.PLANNED.filter((file) => file.zone === zone.name),
     ghost: isGhostZone(zone),
+    hiddenPlumbing,
+    totalPlumbing,
     color: colorForSystem(zone.name),
     layers: [...new Set(files.map((file) => file.layer))].filter((layer) => layer !== ""),
     locked: S.LOCKED_SYSTEMS.has(zone.name),

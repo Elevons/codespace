@@ -1169,6 +1169,16 @@ ingestedBox.addEventListener("change", () =>
   applyIngestToggle();
   void refreshGraph(true);
 });
+const plumbingBox = document.getElementById("opt-plumbing") as HTMLInputElement;
+plumbingBox.checked = S.showPlumbing;
+plumbingBox.addEventListener("change", () =>
+{
+  S.showPlumbing = plumbingBox.checked;
+  if (!S.zones) return;
+  build();
+  if (S.selected < 0) select(-1);
+  renderEdges();
+});
 
 function setSpin(on: boolean): void
 {

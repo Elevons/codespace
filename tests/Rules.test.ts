@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, calmBridges, zoneMisplaced, zoneBreaches, folderGroups, layerBreaksAt, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
+import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, calmBridges, zoneMisplaced, zoneBreaches, folderGroups, layerBreaksAt, roleShape, isPlumbingFile, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
 
 test('folderOf names the folder a path lives in, and nothing for the root', () =>
 {
@@ -230,4 +230,30 @@ test('layerBreaksAt counts the upward imports a file would have on each rank', (
     // Dropped to the floor, it imports low and high from below them.
     assert.equal(layerBreaksAt('mid', 0, edges, rankOf), 1)
     assert.equal(layerBreaksAt('mid', 2, edges, rankOf), 0)
+})
+
+test('roleShape maps primary role tags to architectural silhouettes', () =>
+{
+    assert.equal(roleShape(['entry']), 'wedge')
+    assert.equal(roleShape(['ui', 'core']), 'wedge')
+    assert.equal(roleShape(['core']), 'hex')
+    assert.equal(roleShape(['orchestrate', 'core']), 'column')
+    assert.equal(roleShape(['data']), 'cylinder')
+    assert.equal(roleShape(['io', 'core']), 'pylons')
+    assert.equal(roleShape(['test']), 'diamond')
+    assert.equal(roleShape(['config']), 'box')
+    assert.equal(roleShape(undefined), 'box')
+})
+
+test('isPlumbingFile identifies pure stubs, config modules, and wire/type definitions without touching docs or logic', () =>
+{
+    assert.equal(isPlumbingFile('public/babylon.d.ts', ['data']), true)
+    assert.equal(isPlumbingFile('src/config/Settings.ts', ['config']), true)
+    assert.equal(isPlumbingFile('public/types.ts', ['data']), true)
+    assert.equal(isPlumbingFile('public/chatwire.ts', ['data']), true)
+    assert.equal(isPlumbingFile('src/repo/ShowLimits.ts', ['config']), true)
+    assert.equal(isPlumbingFile('src/repo/Repo.ts', ['core', 'io']), false)
+    assert.equal(isPlumbingFile('src/repo/History.ts', ['data', 'core']), false)
+    assert.equal(isPlumbingFile('package.json', ['config']), false)
+    assert.equal(isPlumbingFile('docs/SPATIAL-STUDIO.md', ['config']), false)
 })
