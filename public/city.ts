@@ -1,6 +1,7 @@
 import { S, V3, FILE_SIZE, FILE_H, TILE_GAP, MARGIN, PLATE_H, FLOOR_STEP, AREA_PER_WEIGHT, isCode, inScene, layerRank, linesOf, renderEdges, filePath, hiddenByExtras } from "./state.js";
 import { ancestorFolders } from "./filter.js";
 import { syncMeshes } from "./meshes.js";
+import { placeZones, clearZones, drawZones } from "./zones.js";
 import type { Entry, GraphNode } from "./types.js";
 
 // Lays out the whole tree as a treemap, then hands it to the shapes on screen.
@@ -28,7 +29,10 @@ function build(): void
   const area = Math.max(root.weight ?? 0, 1) * AREA_PER_WEIGHT;
   const width = Math.sqrt(area * 1.5);
   placeNode(root, { x: -width / 2, z: -area / width / 2, w: width, d: area / width }, 0);
+  if (S.zones && S.SYSTEMS.length > 0) placeZones();
+  else clearZones();
   syncMeshes();
+  drawZones();
   renderEdges();
 }
 
@@ -59,6 +63,7 @@ function restack(snap = true): void
     const plane = S.layerPlanes[index];
     if (plane) plane.position.y = index * S.layerGap;
   });
+  drawZones();
   S.dirty = true;
   S.edgesDirty = true;
 }

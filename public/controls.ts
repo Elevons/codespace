@@ -66,6 +66,7 @@ async function refreshGraph(force = false): Promise<void>
     S.LAYERS = graph.layerOrder !== null ? graph.layerOrder : [...new Set(graph.layers.values())].sort();
     spreadSlider.value = String(S.layerGap);
     spreadCaption.hidden = spreadSlider.hidden = S.LAYERS.length === 0;
+    syncZonesButton();
     S.selected = -1;
     S.selectedFile = -1;
     S.focusSet = null;
@@ -421,6 +422,30 @@ function setGlow(on: boolean): void
 }
 glowButton.addEventListener("click", () => setGlow(!glow.isEnabled));
 setGlow(glow.isEnabled);
+
+// Zones: the files regrouped into one bounded box per system, each layer a floor inside it.
+// It only shows when the repository declares systems, since a zone is a system.
+const zonesButton = document.getElementById("zones") as HTMLButtonElement;
+function setZones(on: boolean): void
+{
+  S.zones = on;
+  setToggleText(zonesButton, "Zones", on ? "on" : "off");
+  zonesButton.classList.toggle("on", on);
+}
+zonesButton.addEventListener("click", () =>
+{
+  setZones(!S.zones);
+  build();
+  centerView(false);
+});
+setZones(false);
+
+/** Shows the Zones button only for a repository that declares systems. */
+function syncZonesButton(): void
+{
+  zonesButton.hidden = S.SYSTEMS.length === 0;
+  if (zonesButton.hidden && S.zones) setZones(false);
+}
 
 /* --------------------------------------------------------- outliner ---- */
 

@@ -2,6 +2,7 @@ import { S, V3, scene, camera, canvas, labelLayer, colorFor, filePath, matchesFi
 import { labelOf, plateLabel } from "./repo.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import { lightLayerPlanes } from "./highlight.js";
+import { zoneLabels } from "./zones.js";
 
 /** One name, tag, or step the page wants on screen this frame. */
 interface LabelItem
@@ -42,6 +43,12 @@ function collectLabels(): LabelItem[]
       priority: i === S.selected || (hue && !filtered) ? 2 : dim ? 5 : 3,
       color: i === S.selected ? "" : filtered ? "#6e7681" : hue || colorFor(n.layer), opacity: dim ? 0.25 : 1 });
   });
+
+  // Each zone is named on its roof, the way a top-level folder is named on its tile.
+  for (const zone of zoneLabels())
+  {
+    wanted.push({ key: zone.key, text: zone.text, pos: zone.pos, cls: "folder", caption: "", priority: 3, color: zone.color, opacity: 1 });
+  }
 
   // Each floor strip under the route's lane is named for its folder at its leading end.
   routeRuns().forEach((run, i) =>

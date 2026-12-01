@@ -320,7 +320,8 @@
         "conceptTrace": "For a data entry, the operations that write it (comes from) and read it (goes to), each with the step text that touches the entry's files.",
         "conceptFilterView": "Which operations and data stay under the Outliner's filters: an operation with a drawn file, and data a remaining operation reads or writes.",
         "conceptFraming": "The camera aim and distance that hold a set of points, never closer than the camera already is.",
-        "conceptStems": "Gives each operation a quiet one-word stem for its resting badge, adding a distinguishing word only when two operations open with the same verb."
+        "conceptStems": "Gives each operation a quiet one-word stem for its resting badge, adding a distinguishing word only when two operations open with the same verb.",
+        "zoneLayout": "Packs each system's files into a footprint sized by its busiest layer (a near-square grid per layer, sorted by path), then shelves the zones into rows about as wide as the set is deep, in the given system order, and centres them on the origin."
       }
     },
     "public/shown.ts": {
@@ -381,6 +382,18 @@
       "layer": "api",
       "tags": ["io"],
       "summary": "Changes the view for the page's own buttons: through the server so every page follows, or in this page alone when a read-only host refuses the write."
+    },
+    "public/zones.ts": {
+      "system": "browser",
+      "layer": "render",
+      "tags": ["core", "ui"],
+      "summary": "Draws the zones view: moves each file box into its system's glass zone and draws the zones, their floors, and their roof names.",
+      "notes": {
+        "placeZones": "Hands the laid-out boxes to the zone rule and moves each one onto its zone spot, keeping its layer height; clears every folder's tile centre so no folder tile, label, or folder wire is drawn.",
+        "drawZones": "Rebuilds the merged glass boxes and one line system of edges and per-layer floor outlines; the layer gap sets their heights, so the restack calls it too.",
+        "zoneLabels": "Each zone's name and file count, placed above its roof for the label pass.",
+        "zoneMeshes": "The zone meshes, handed to the scenery list so the concept zoom hides them with the ground."
+      }
     },
     "src/agent/BlockSummaries.ts": {
       "system": "server",

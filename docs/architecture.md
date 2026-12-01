@@ -120,6 +120,11 @@ the two trees cannot drift.
 - Each layer is a translucent plane with a coloured outline; files rise to their layer, and a
   vertical line ties each lifted file to its folder. Because layers are shared, one plane can
   hold files from several systems.
+- The Zones button (shown when systems are declared) regroups the files by system instead of by
+  folder: each system becomes one glass box on its own patch of floor, no two overlapping, spanning
+  from its lowest layer to its highest, with a faint floor outline for each layer it holds and its
+  name and file count on the roof. Files keep their layer heights, so the shared planes still cut
+  across every zone. Folder tiles are not drawn while it is on; the concept zoom puts the zones away.
 - The Outliner is a filter strip over one tree. The strip lists every system and layer with a
   live count; clicking a chip hides or shows that value (double-click or double-tap shows only it,
   and again brings every value back), and the selected systems

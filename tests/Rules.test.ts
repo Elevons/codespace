@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox } from '../public/rules.ts'
+import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
 
 test('folderOf names the folder a path lives in, and nothing for the root', () =>
 {
@@ -128,4 +128,35 @@ test('An extras folder re-shown by its eye is hidden again when Extras is turned
     reShown.clear()
     assert.equal(isFileVisible('tests/a.test.ts', state), false)
     assert.equal(isFileVisible('docs/a.md', state), true, 'a folder that is not an extra stays visible')
+})
+
+test('zoneLayout gives each system its own footprint, and no two zones overlap', () =>
+{
+    const files = [
+        ...Array.from({ length: 9 }, (_, i) => ({ path: `a/${i}.ts`, system: 'alpha', rank: i < 6 ? 0 : 2 })),
+        ...Array.from({ length: 4 }, (_, i) => ({ path: `b/${i}.ts`, system: 'beta', rank: 1 })),
+        { path: 'c.ts', system: '', rank: 3 },
+    ]
+    const zones = zoneLayout(files, ['beta', 'alpha'])
+    assert.deepEqual(zones.map((zone) => zone.name), ['beta', 'alpha', ''])
+    const alpha = zones.find((zone) => zone.name === 'alpha')!
+    assert.deepEqual(alpha.ranks, [0, 2])
+    assert.equal(alpha.files.size, 9)
+    // Sized by its busiest floor (6 files): 3 columns by 2 rows.
+    assert.equal(alpha.w, 3 * ZONE_CELL + ZONE_PAD * 2)
+    assert.equal(alpha.d, 2 * ZONE_CELL + ZONE_PAD * 2)
+    for (const zone of zones)
+    {
+        for (const spot of zone.files.values())
+        {
+            assert.ok(spot.x > zone.x && spot.x < zone.x + zone.w)
+            assert.ok(spot.z > zone.z && spot.z < zone.z + zone.d)
+        }
+        for (const other of zones)
+        {
+            if (other === zone) continue
+            const apart = zone.x + zone.w <= other.x || other.x + other.w <= zone.x || zone.z + zone.d <= other.z || other.z + other.d <= zone.z
+            assert.ok(apart, `${zone.name} overlaps ${other.name}`)
+        }
+    }
 })

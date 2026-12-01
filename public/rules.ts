@@ -812,3 +812,93 @@ export function conceptStems(names: readonly string[]): Map<string, string>
   }
   return stems;
 }
+
+// ---- zones: one bounded box per system, with the layers as its floors ----
+
+export interface IZoneFile
+{
+  path: string
+  system: string
+  rank: number
+}
+
+export interface IZoneSpot
+{
+  name: string
+  x: number
+  z: number
+  w: number
+  d: number
+  ranks: number[]
+  files: Map<string, { x: number; z: number }>
+}
+
+export const ZONE_CELL = 1.3, ZONE_PAD = 0.8, ZONE_GAP = 2.6;
+
+// Packs each system's files into its own footprint, sized by its busiest floor, then shelves the
+// zones into rows so no two footprints overlap. Zones keep the order given; files sort by path.
+export function zoneLayout(files: readonly IZoneFile[], order: readonly string[]): IZoneSpot[]
+{
+  const bySystem = new Map<string, IZoneFile[]>();
+  for (const file of files)
+  {
+    const list = bySystem.get(file.system) ?? [];
+    list.push(file);
+    bySystem.set(file.system, list);
+  }
+  const names = [...bySystem.keys()].sort((a, b) =>
+  {
+    const ia = order.indexOf(a), ib = order.indexOf(b);
+    return (ia < 0 ? Infinity : ia) - (ib < 0 ? Infinity : ib) || a.localeCompare(b);
+  });
+
+  const zones: IZoneSpot[] = names.map((name) =>
+  {
+    const floors = new Map<number, IZoneFile[]>();
+    for (const file of bySystem.get(name)!)
+    {
+      const floor = floors.get(file.rank) ?? [];
+      floor.push(file);
+      floors.set(file.rank, floor);
+    }
+    const busiest = Math.max(...[...floors.values()].map((floor) => floor.length));
+    const cols = Math.ceil(Math.sqrt(busiest));
+    const rows = Math.ceil(busiest / cols);
+    const zone: IZoneSpot = { name, x: 0, z: 0, w: cols * ZONE_CELL + ZONE_PAD * 2, d: rows * ZONE_CELL + ZONE_PAD * 2,
+      ranks: [...floors.keys()].sort((a, b) => a - b), files: new Map() };
+    for (const floor of floors.values())
+    {
+      floor.sort((a, b) => a.path.localeCompare(b.path));
+      floor.forEach((file, index) =>
+      {
+        zone.files.set(file.path, {
+          x: ZONE_PAD + (index % cols + 0.5) * ZONE_CELL,
+          z: ZONE_PAD + (Math.floor(index / cols) + 0.5) * ZONE_CELL,
+        });
+      });
+    }
+    return zone;
+  });
+
+  // Shelf the zones into rows about as wide as the whole set is deep, then centre on the origin.
+  const area = zones.reduce((sum, zone) => sum + (zone.w + ZONE_GAP) * (zone.d + ZONE_GAP), 0);
+  const rowWidth = Math.max(Math.sqrt(area) * 1.2, ...zones.map((zone) => zone.w));
+  let x = 0, z = 0, rowDepth = 0, maxX = 0;
+  for (const zone of zones)
+  {
+    if (x > 0 && x + zone.w > rowWidth) { x = 0; z += rowDepth + ZONE_GAP; rowDepth = 0; }
+    zone.x = x;
+    zone.z = z;
+    x += zone.w + ZONE_GAP;
+    rowDepth = Math.max(rowDepth, zone.d);
+    maxX = Math.max(maxX, zone.x + zone.w);
+  }
+  const shiftX = maxX / 2, shiftZ = (z + rowDepth) / 2;
+  for (const zone of zones)
+  {
+    zone.x -= shiftX;
+    zone.z -= shiftZ;
+    for (const spot of zone.files.values()) { spot.x += zone.x; spot.z += zone.z; }
+  }
+  return zones;
+}

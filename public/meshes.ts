@@ -2,6 +2,7 @@ import { S, V3, scene, camera, engine, DEFAULT_BETA, colorFor, materialFor, file
 import { resizeBoxes, paintBox, flushBoxes } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { resizePads } from "./pads.js";
+import { zoneMeshes } from "./zones.js";
 
 let gridMesh: BABYLON.Mesh | null = null;
 let plateMesh: BABYLON.Mesh | null = null;
@@ -286,7 +287,7 @@ export function updatePulses(now: number): void
 // The city's ground, which the concept zoom puts away while it is on.
 function sceneryMeshes(): BABYLON.Mesh[]
 {
-  return [gridMesh, plateMesh, plateLines].filter((mesh): mesh is BABYLON.Mesh => mesh !== null);
+  return [gridMesh, plateMesh, plateLines, ...zoneMeshes()].filter((mesh): mesh is BABYLON.Mesh => mesh !== null);
 }
 
 export { syncMeshes, buildLayerPlanes, setConceptBounds, centerView, recenterTarget, settleCamera, sceneryMeshes };
