@@ -1,6 +1,6 @@
 import { S, V3, scene, camera, colorForSystem, systemLabel, materialFor, glowMaterial, layerRank } from "./state.js";
 import { folderColor, folderGroups, folderOf } from "./rules.js";
-import type { PlannedFile } from "./types.js";
+import type { PlannedFile, PortDirection, WallPort } from "./types.js";
 import { ZONE_GAP, calmBridges, rayBox, zoneBreaches, zoneBridges, zoneLayout, zoneMisplaced, type IZoneBreach, type IZoneBridge, type IZoneSpot } from "./rules.js";
 
 // The zones view has two heights. The campus draws every zone as a glass block with no files,
@@ -443,11 +443,12 @@ export function drawZones(): void
         const color = BABYLON.Color3.FromHexString(CLEAN).toColor4(busy ? 0.1 : 0.45);
         const breached = BABYLON.Color3.FromHexString(UPWARD).toColor4(0.95);
         const ported = BABYLON.Color3.FromHexString(PORT).toColor4(0.9);
+        const portFiles = new Set((S.SYSTEM_PORT_CONTRACTS.get(local.name) ?? []).flatMap((contract) => contract.files));
         for (const path of doorways(local.name, zone.name))
         {
           const rec = S.fileRecords.get(path);
           if (!rec) continue;
-          const tint = breachedFrom(path, zone.name) ? breached : S.SYSTEM_PORTS.get(local.name)?.has(path) ? ported : color;
+          const tint = breachedFrom(path, zone.name) ? breached : portFiles.has(path) ? ported : color;
           threads.push([new V3(rec.target.x, rec.target.y + rec.targetSize.y / 2, rec.target.z), wall]);
           threadColors.push([tint, tint]);
         }
@@ -519,18 +520,23 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
     }
   }
   const local = S.localZone === null ? undefined : drawnZones()[0];
+  const portArrow = (direction: PortDirection) => direction === "out" ? "→" : direction === "both" ? "↔" : "←";
   if (local)
   {
     const y = (zoneSpan(local).low + zoneSpan(local).high) / 2;
+    const namedContracts = S.SYSTEM_NAMED_PORTS.has(local.name) ? (S.SYSTEM_PORT_CONTRACTS.get(local.name) ?? []) : [];
     for (const { zone, bridge } of neighbours(local.name))
     {
       const wall = wallPoint(local, centre(zone), y);
       const out = wall.subtract(new V3(centre(local).x, y, centre(local).z)).normalize().scale(2.1);
       const uses = local.name === bridge.from ? bridge.forward : bridge.backward;
       const usedBy = local.name === bridge.from ? bridge.backward : bridge.forward;
+      const doors = new Set(doorways(local.name, zone.name));
+      const matched = namedContracts.filter((contract) => contract.connectsTo.includes(zone.name) || contract.files.some((file) => doors.has(file)));
+      const contractText = matched.length > 0 ? " · " + matched.slice(0, 2).map((c) => portArrow(c.direction) + " " + c.name).join(", ") : "";
       labels.push({
         key: "s" + zone.name,
-        text: systemLabel(zone.name) + (uses > 0 ? "  uses " + uses : "") + (usedBy > 0 ? "  used by " + usedBy : ""),
+        text: systemLabel(zone.name) + (uses > 0 ? "  uses " + uses : "") + (usedBy > 0 ? "  used by " + usedBy : "") + contractText,
         pos: wall.add(out),
         color: bridgeColor(bridge),
       });
@@ -575,15 +581,18 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
       }
     }
     const ports = S.SYSTEM_PORTS.get(local.name);
+    const namedContracts = S.SYSTEM_NAMED_PORTS.has(local.name) ? (S.SYSTEM_PORT_CONTRACTS.get(local.name) ?? []) : [];
     for (const path of local.files.keys())
     {
       const rec = S.fileRecords.get(path);
       if (!rec) continue;
       const name = path.split("/").pop()!;
       const entered = [...new Set(breaches.filter((breach) => breach.imported === path).map((breach) => systemLabel(breach.from)))];
+      const contracts = namedContracts.filter((contract) => contract.files.includes(path));
       const toward = misplaced.get(path);
       let text = "", color = "";
       if (entered.length > 0) { text = name + " ⚠ entered from " + entered.join(", "); color = UPWARD; }
+      else if (contracts.length > 0) { text = name + " ◆ " + contracts.map((c) => portArrow(c.direction) + " " + c.name).join(", "); color = PORT; }
       else if (ports?.has(path)) { text = name + " ◆ port"; color = PORT; }
       else if (toward !== undefined) { text = name + " → " + systemLabel(toward) + "?"; color = TWO_WAY; }
       else continue;
@@ -688,6 +697,8 @@ export interface IZoneDetails
   layers: string[]
   locked: boolean
   ports: string[]
+  portContracts: WallPort[]
+  namedPorts: boolean
   breaches: { importer: string; imported: string; from: string }[]
   planned: PlannedFile[]
   ghost: boolean
@@ -717,6 +728,8 @@ export function zoneDetails(): IZoneDetails | null
     layers: [...new Set(files.map((file) => file.layer))].filter((layer) => layer !== ""),
     locked: S.LOCKED_SYSTEMS.has(zone.name),
     ports: [...(S.SYSTEM_PORTS.get(zone.name) ?? [])].sort(),
+    portContracts: S.SYSTEM_PORT_CONTRACTS.get(zone.name) ?? [],
+    namedPorts: S.SYSTEM_NAMED_PORTS.has(zone.name),
     breaches: breaches.filter((breach) => breach.into === zone.name).map((breach) => ({ importer: breach.importer, imported: breach.imported, from: systemLabel(breach.from) })),
     files,
     neighbours: neighbours(zone.name).map(({ zone: other, bridge }) => ({

@@ -1,8 +1,7 @@
 import { api } from "./endpoint.js";
 import { S, flashFiles } from "./state.js";
 import { folderOf } from "./rules.js";
-import type { PlannedFile } from "./types.js";
-import type { Graph, GraphNode } from "./types.js";
+import type { Graph, GraphNode, PlannedFile, PortDirection, WallPort } from "./types.js";
 import type { IBlocksReport } from "./blocks.js";
 
 // The layer and shelf rank for a folder: its top segment names the band, and its
@@ -254,12 +253,53 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
   }
   const systemSummaries = new Map<string, string>();
   const systemPorts = new Map<string, Set<string>>();
+  const systemPortContracts = new Map<string, WallPort[]>();
+  const systemNamedPorts = new Set<string>();
   const lockedSystems = new Set<string>();
-  for (const [name, system] of Object.entries(architecture.systems) as [string, { summary?: string; locked?: boolean; ports?: string[] }][])
+  for (const [name, system] of Object.entries(architecture.systems) as [string, {
+    summary?: string;
+    locked?: boolean;
+    ports?: string[] | Record<string, { direction?: PortDirection; summary?: string; files?: string[]; connectsTo?: string[] }>;
+  }][])
   {
     if (!system) continue;
     if (system.summary) systemSummaries.set(name, system.summary);
-    if (system.ports && system.ports.length > 0) systemPorts.set(name, new Set(system.ports));
+    if (Array.isArray(system.ports) && system.ports.length > 0)
+    {
+      systemPorts.set(name, new Set(system.ports));
+      systemPortContracts.set(name, system.ports.map((file) => ({
+        name: file.split("/").pop() ?? file,
+        direction: "in",
+        summary: "",
+        files: [file],
+        connectsTo: [],
+      })));
+    }
+    else if (system.ports && !Array.isArray(system.ports) && typeof system.ports === "object")
+    {
+      const entries = Object.entries(system.ports);
+      if (entries.length > 0)
+      {
+        systemNamedPorts.add(name);
+        const inbound = new Set<string>();
+        const contracts: WallPort[] = [];
+        for (const [portName, def] of entries)
+        {
+          const direction: PortDirection = def.direction === "out" || def.direction === "both" ? def.direction : "in";
+          const files = Array.isArray(def.files) ? [...def.files] : [];
+          if (direction === "in" || direction === "both") for (const file of files) inbound.add(file);
+          contracts.push({
+            name: portName,
+            direction,
+            summary: def.summary ?? "",
+            files,
+            connectsTo: Array.isArray(def.connectsTo) ? [...def.connectsTo] : [],
+          });
+        }
+        systemPorts.set(name, inbound);
+        systemPortContracts.set(name, contracts);
+      }
+    }
     if (system.locked) lockedSystems.add(name);
   }
   const notes = architecture.error ? [architecture.error] : architecture.warnings;
@@ -278,7 +318,7 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
     return [parts[0], parts[1], count];
   });
 
-  return { fingerprint: data.fingerprint, nodes, edges, fileEdges, lines, tags, layers, systems, systemOrder, systemSummaries, systemPorts, lockedSystems, planned, plannedZones, summaries, symbols, changes, layerOrder, notes, concepts };
+  return { fingerprint: data.fingerprint, nodes, edges, fileEdges, lines, tags, layers, systems, systemOrder, systemSummaries, systemPorts, systemPortContracts, systemNamedPorts, lockedSystems, planned, plannedZones, summaries, symbols, changes, layerOrder, notes, concepts };
 }
 // Reads one file's text from the server, refusing a stale cached copy.
 async function readSource(path: string): Promise<string>

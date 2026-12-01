@@ -399,3 +399,59 @@ test('A port follows its file when it is renamed, and is dropped when the file i
     }
     finally { await removeTemp(root) }
 })
+
+test('Named wall ports hold direction, summary, files, and peer systems, and follow renames', async () =>
+{
+    const root = await makeRepo(JSON.stringify({
+        layers: ['base'],
+        systems: { browser: {}, server: {} },
+        files: {
+            'src/a.ts': { system: 'browser', layer: 'base' },
+            'src/b.ts': { system: 'browser', layer: 'base' },
+            'src/s.ts': { system: 'server', layer: 'base' },
+        },
+    }))
+    const known = ['src/a.ts', 'src/b.ts', 'src/s.ts']
+    try
+    {
+        const added = await Architecture.UpdateAsync(root, known, {
+            systems: {
+                browser: {
+                    ports: {
+                        ApiClient: { direction: 'out', summary: 'Talks to server.', files: ['src/a.ts'], connectsTo: ['server'] },
+                        Entry: { files: ['src/b.ts'] },
+                    },
+                },
+            },
+        })
+        assert.deepEqual(added.architecture.systems.browser.ports, {
+            ApiClient: { direction: 'out', summary: 'Talks to server.', files: ['src/a.ts'], connectsTo: ['server'] },
+            Entry: { direction: 'in', files: ['src/b.ts'] },
+        })
+        await assert.rejects(Architecture.UpdateAsync(root, known, {
+            systems: { browser: { ports: { BadFile: { files: ['src/s.ts'] } } } },
+        }), /port "BadFile" file "src\/s\.ts" is not one of its files/)
+        await assert.rejects(Architecture.UpdateAsync(root, known, {
+            systems: { browser: { ports: { BadPeer: { files: ['src/a.ts'], connectsTo: ['nope'] } } } },
+        }), /connects to unknown system "nope"/)
+        await assert.rejects(Architecture.UpdateAsync(root, known, {
+            systems: { server: null },
+            files: { 'src/s.ts': { system: null } },
+        }), /port "ApiClient" in "browser" connects to it/)
+
+        const merged = await Architecture.UpdateAsync(root, known, {
+            systems: { browser: { ports: { Entry: null, ApiClient: { direction: 'both' } } } },
+        })
+        assert.deepEqual(merged.architecture.systems.browser.ports, {
+            ApiClient: { direction: 'both', summary: 'Talks to server.', files: ['src/a.ts'], connectsTo: ['server'] },
+        })
+
+        const renamed = await Architecture.UpdateAsync(root, ['src/c.ts', 'src/b.ts', 'src/s.ts'], { renames: [{ from: 'src/a.ts', to: 'src/c.ts' }] })
+        assert.deepEqual(renamed.architecture.systems.browser.ports, {
+            ApiClient: { direction: 'both', summary: 'Talks to server.', files: ['src/c.ts'], connectsTo: ['server'] },
+        })
+        const forgotten = await Architecture.UpdateAsync(root, ['src/b.ts', 'src/s.ts'], { forget: ['src/c.ts'] })
+        assert.equal(forgotten.architecture.systems.browser.ports, undefined)
+    }
+    finally { await removeTemp(root) }
+})

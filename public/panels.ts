@@ -8,7 +8,7 @@ import { displayName, readBlockSummaries, readBlocks, readSource } from "./repo.
 import { showNeighbourhood } from "./neighbourhood.js";
 import { changeView } from "./viewcall.js";
 import { blockColor, type BlockInfo, type IBlocksReport } from "./blocks.js";
-import type { FileSpot, GroupAxis } from "./types.js";
+import type { FileSpot, GroupAxis, PortDirection } from "./types.js";
 /* --------------------------------------------------------------- panels ---- */
 
 // Escapes the characters that would otherwise break the info panel's HTML.
@@ -532,13 +532,24 @@ async function placeFile(change: { layer?: string; system?: string }): Promise<v
   flashNote("This map is read only here, so the change was copied as a request for your agent.");
 }
 
+function portArrow(direction: PortDirection): string
+{
+  return direction === "out" ? "→" : direction === "both" ? "↔" : "←";
+}
+
 // A zone written out as context for a prompt, so a person can point an agent at it without naming paths.
 function scopeText(zone: IZoneDetails): string
 {
+  const portLines = zone.namedPorts && zone.portContracts.length > 0
+    ? "Ports:\n" + zone.portContracts.map((port) =>
+      "- " + port.name + " (" + port.direction + "): " + port.files.join(", ") +
+      (port.connectsTo.length > 0 ? " -> " + port.connectsTo.join(", ") : "") +
+      (port.summary ? " — " + port.summary : "")).join("\n") + "\n"
+    : zone.ports.length > 0 ? "Ports: " + zone.ports.join(", ") + "\n" : "";
   return "Zone \"" + zone.key + "\"" + (zone.summary ? ": " + zone.summary : "") + "\n" +
     "Floors: " + zone.layers.join(", ") + "\n" +
-    (zone.ports.length > 0 ? "Ports: " + zone.ports.join(", ") + "\n" : "") +
-    (zone.locked ? "Its walls are locked: other zones may only import its ports.\n" : "") +
+    portLines +
+    (zone.locked ? "Its walls are locked: other zones may only import its inbound ports.\n" : "") +
     "Talks to: " + zone.neighbours.map((other) => other.name + " (uses " + other.uses + ", used by " + other.usedBy + ")").join("; ") + "\n" +
     "Files:\n" + zone.files.map((file) => "- " + file.path).join("\n") + "\n";
 }
@@ -546,9 +557,10 @@ function scopeText(zone: IZoneDetails): string
 // A request for an agent to send one breaching import through a port instead.
 function rerouteRequest(zone: IZoneDetails, breach: IZoneDetails["breaches"][number]): string
 {
-  return "In the zone \"" + zone.key + "\", " + breach.importer + " imports " + breach.imported + ", which is not one of the zone's ports" +
-    (zone.ports.length > 0 ? " (" + zone.ports.join(", ") + ")" : "") + ". Change it to go through a port, adding what the port needs to offer, " +
-    "and keep the behaviour the same. Then update the architecture file.";
+  const portNames = zone.portContracts.filter((port) => port.direction !== "out").map((port) => port.name);
+  return "In the zone \"" + zone.key + "\", " + breach.importer + " imports " + breach.imported + ", which is not one of the zone's inbound ports" +
+    (portNames.length > 0 ? " (" + portNames.join(", ") + ")" : zone.ports.length > 0 ? " (" + zone.ports.join(", ") + ")" : "") +
+    ". Change it to go through a port, adding what the port needs to offer, and keep the behaviour the same. Then update the architecture file.";
 }
 
 // A request for an agent to move a file into the zone it leans toward.
@@ -564,14 +576,28 @@ async function makePort(path: string): Promise<void>
 {
   const zone = zoneDetails();
   if (!zone) return;
-  const ports = [...new Set([...zone.ports, path])];
+  let patchPorts: string[] | Record<string, { direction: "in"; summary?: string; files: string[] }>;
+  if (!zone.namedPorts && zone.ports.length > 0)
+  {
+    patchPorts = [...new Set([...zone.ports, path])];
+  }
+  else
+  {
+    const taken = new Set(zone.portContracts.map((port) => port.name));
+    const stem = (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "") || path;
+    let name = stem;
+    let n = 2;
+    while (taken.has(name)) { name = stem + "-" + n; n++; }
+    const summary = S.FILE_SUMMARIES.get(path);
+    patchPorts = { [name]: { direction: "in", ...(summary ? { summary: summary.slice(0, 2000) } : {}), files: [path] } };
+  }
   try
   {
-    const response = await fetch(api("architecture"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ systems: { [zone.key]: { ports } } }) });
+    const response = await fetch(api("architecture"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ systems: { [zone.key]: { ports: patchPorts } } }) });
     if (response.ok) return;
   }
   catch { /* a page that cannot reach the server falls back to the request below */ }
-  await copyText("Name " + path + " as a port of the zone \"" + zone.key + "\": apply {\"systems\": {\"" + zone.key + "\": {\"ports\": " + JSON.stringify(ports) + "}}}.");
+  await copyText("Name " + path + " as a port of the zone \"" + zone.key + "\": apply {\"systems\": {\"" + zone.key + "\": {\"ports\": " + JSON.stringify(patchPorts) + "}}}.");
   flashNote("This map is read only here, so the change was copied as a request for your agent.");
 }
 
@@ -605,8 +631,15 @@ function zoneHtml(zone: IZoneDetails): string
   const leaning = zone.files.filter((item) => item.leaning !== null).length;
   const fileLink = (path: string) => '<b class="open" data-openpath="' + escapeHtml(path) + '">' + escapeHtml(path.split("/").pop()!) + "</b>";
   const walls = "<h4>Walls</h4>" +
-    '<p class="hint">' + (zone.locked ? "Locked: other zones may only come in through its ports." : "Soft: nothing is enforced.") +
-    (zone.ports.length > 0 ? " Ports: " + zone.ports.map(fileLink).join(", ") + "." : " No ports named yet; ask your agent to name this zone's ports, or lock its walls.") + "</p>" +
+    '<p class="hint">' + (zone.locked ? "Locked: other zones may only come in through its inbound ports." : "Soft: nothing is enforced.") +
+    (zone.portContracts.length === 0 ? " No ports named yet; ask your agent to name this zone's ports, or lock its walls."
+      : !zone.namedPorts ? " Ports: " + zone.ports.map(fileLink).join(", ") + "."
+      : "") + "</p>" +
+    (zone.namedPorts && zone.portContracts.length > 0 ? '<ul class="portlist">' + zone.portContracts.map((contract) =>
+      '<li class="zone-link"><div class="zone-link-head"><span class="port-tag port-' + contract.direction + '">' + portArrow(contract.direction) + " " + escapeHtml(contract.name) + "</span>" +
+      '<span class="n">' + contract.direction + (contract.connectsTo.length > 0 ? " · to " + contract.connectsTo.map((peer) => escapeHtml(systemLabel(peer))).join(", ") : "") + "</span></div>" +
+      (contract.summary ? '<div class="sum">' + escapeHtml(contract.summary) + "</div>" : "") +
+      '<div class="sum">' + contract.files.map(fileLink).join(", ") + "</div></li>").join("") + "</ul>" : "") +
     (zone.breaches.length > 0 ? "<ul>" + zone.breaches.map((breach) => '<li class="zone-link"><div class="zone-link-head"><span>' + fileLink(breach.imported) + "</span>" +
       '<span class="n">entered from ' + escapeHtml(breach.from) + "</span></div>" + '<div class="sum">by ' + fileLink(breach.importer) + ", not through a port</div>" +
       '<div class="chosen-acts"><button type="button" class="chosen-act" data-zone-port="' + escapeHtml(breach.imported) + '" title="Name this file as one of the zone\'s ports, so the import goes through a doorway">Make it a port</button>' +

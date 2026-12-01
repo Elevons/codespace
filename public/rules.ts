@@ -998,7 +998,7 @@ export function zoneBreaches(edges: readonly (readonly [string, string])[], zone
     const from = zoneOf.get(importer), into = zoneOf.get(imported);
     if (from === undefined || into === undefined || from === into) continue;
     const doors = ports.get(into);
-    if ((doors === undefined || doors.size === 0) && !locked.has(into)) continue;
+    if (doors === undefined && !locked.has(into)) continue;
     if (doors !== undefined && doors.has(imported)) continue;
     breaches.push({ importer, imported, from, into });
   }

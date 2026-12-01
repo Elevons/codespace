@@ -9,6 +9,8 @@ export const MaxSummary = 2000
 /** The longest name a note may be kept under, in characters. */
 export const MaxNoteKey = 200
 
+const ValidDirections = new Set<PortDirection>(['in', 'out', 'both'])
+
 /** Whether a value is a plain JSON object, not null and not a list. */
 function IsObject(value: unknown): value is Record<string, unknown>
 {
@@ -34,6 +36,24 @@ interface IFileEntry
     notes?: Record<string, string>
 }
 
+export type PortDirection = 'in' | 'out' | 'both'
+
+export interface IWallPort
+{
+    direction: PortDirection
+    summary?: string
+    files: string[]
+    connectsTo?: string[]
+}
+
+export interface IWallPortPatch
+{
+    direction?: PortDirection | null
+    summary?: string | null
+    files?: string[] | null
+    connectsTo?: string[] | null
+}
+
 /** What the architecture file says about one system: a slice of the repository that shares layers. */
 interface ISystemEntry
 {
@@ -41,8 +61,8 @@ interface ISystemEntry
     summary?: string
     /** Whether the system's walls are locked: an import from another system into one of its files that is not a port is a breach. */
     locked?: boolean
-    /** The system's ports: its files that other systems are meant to import, its declared doorways. */
-    ports?: string[]
+    /** The system's ports: file paths or named directional contracts that declare its public doorways. */
+    ports?: string[] | Record<string, IWallPort>
 }
 
 export interface IDataEntry
@@ -122,8 +142,8 @@ export interface IArchitecturePatch
 {
     /** The new layer order, replacing the old one. Layers are shared by every system. */
     layers?: string[]
-    /** Systems to add, change, or remove. Null removes one that no file uses. */
-    systems?: Record<string, { summary?: string | null, locked?: boolean | null, ports?: string[] | null } | null>
+    /** Systems to add, change, or remove. Null removes one that no file or port uses. */
+    systems?: Record<string, { summary?: string | null, locked?: boolean | null, ports?: string[] | Record<string, IWallPortPatch | null> | null } | null>
     /** Changes to individual files by path. A field set to null is removed. */
     files?: Record<string, { system?: string | null, layer?: string | null, tags?: string[] | null, summary?: string | null,
         notes?: Record<string, string | null> | null, replaceNotes?: boolean }>
@@ -218,8 +238,24 @@ export class Architecture
                 else if (locked !== undefined && locked !== false) result.warnings.push(`The system "${name}": locked should be true or false.`)
                 const ports = (rawEntry as { ports?: unknown }).ports
                 if (Array.isArray(ports) && ports.every((port) => typeof port === 'string')) { if (ports.length > 0) entry.ports = [...new Set(ports as string[])] }
-                else if (ports !== undefined) result.warnings.push(`The system "${name}": ports should be a list of file paths.`)
+                else if (IsObject(ports))
+                {
+                    const named = Architecture.ReadPorts(ports, name, result.warnings)
+                    if (Object.keys(named).length > 0) entry.ports = named
+                }
+                else if (ports !== undefined) result.warnings.push(`The system "${name}": ports should be a list of file paths or named port contracts.`)
                 result.systems[name] = entry
+            }
+            for (const [sysName, sys] of Object.entries(result.systems))
+            {
+                if (!sys.ports || Array.isArray(sys.ports)) continue
+                for (const [portName, port] of Object.entries(sys.ports))
+                {
+                    for (const peer of port.connectsTo ?? [])
+                    {
+                        if (!(peer in result.systems)) result.warnings.push(`The system "${sysName}": port "${portName}" connects to unknown system "${peer}".`)
+                    }
+                }
             }
         }
         else if (sections.systems !== undefined) result.warnings.push('"systems" should be an object keyed by system name.')
@@ -481,6 +517,14 @@ export class Architecture
                 for (const system of Object.values(systems))
                 {
                     if (Array.isArray(system.ports)) system.ports = (system.ports as string[]).map((port) => (port === from ? to : port))
+                    else if (IsObject(system.ports))
+                    {
+                        for (const port of Object.values(system.ports))
+                        {
+                            if (IsObject(port) && Array.isArray(port.files))
+                                port.files = [...new Set((port.files as string[]).map((file) => (file === from ? to : file)))]
+                        }
+                    }
                 }
                 for (const operation of Object.values(concepts.operations)) Architecture.RenameInOperation(operation, from, to)
                 for (const datum of Object.values(concepts.data)) Architecture.RenameInOperation(datum, from, to)
@@ -496,10 +540,24 @@ export class Architecture
                 // A port whose file is gone is dropped, so a zone never names a doorway that is not there.
                 for (const system of Object.values(systems))
                 {
-                    if (!Array.isArray(system.ports)) continue
-                    const kept = (system.ports as string[]).filter((port) => port !== path)
-                    if (kept.length > 0) system.ports = kept
-                    else delete system.ports
+                    if (Array.isArray(system.ports))
+                    {
+                        const kept = (system.ports as string[]).filter((port) => port !== path)
+                        if (kept.length > 0) system.ports = kept
+                        else delete system.ports
+                    }
+                    else if (IsObject(system.ports))
+                    {
+                        const named = system.ports as Record<string, unknown>
+                        for (const [portName, rawPort] of Object.entries(named))
+                        {
+                            if (!IsObject(rawPort) || !Array.isArray(rawPort.files)) continue
+                            const kept = (rawPort.files as string[]).filter((file) => file !== path)
+                            if (kept.length > 0) rawPort.files = kept
+                            else delete named[portName]
+                        }
+                        if (Object.keys(named).length === 0) delete system.ports
+                    }
                 }
             }
         }
@@ -548,8 +606,15 @@ export class Architecture
             if (change.ports !== undefined)
             {
                 if (change.ports === null || (Array.isArray(change.ports) && change.ports.length === 0)) delete entry.ports
-                else if (!Array.isArray(change.ports) || change.ports.some((port) => typeof port !== 'string')) problems.push(`The system "${name}": ports must be a list of file paths.`)
-                else entry.ports = [...new Set(change.ports)]
+                else if (Array.isArray(change.ports)) entry.ports = [...new Set(change.ports)]
+                else if (IsObject(change.ports))
+                {
+                    const named = IsObject(entry.ports) ? { ...(entry.ports as Record<string, Record<string, unknown>>) } : {}
+                    Architecture.ApplyNamedPorts(name, change.ports, named, problems)
+                    if (Object.keys(named).length === 0) delete entry.ports
+                    else entry.ports = named
+                }
+                else problems.push(`The system "${name}": ports must be a list of file paths or named port contracts.`)
             }
             systems[name] = entry
         }
@@ -622,12 +687,48 @@ export class Architecture
         for (const [rawName, change] of Object.entries(patch.systems ?? {}))
         {
             const name = rawName.trim()
-            if (change === null || change?.ports === undefined || change.ports === null || !Array.isArray(change.ports)) continue
-            for (const port of change.ports)
+            if (change === null)
             {
-                if (typeof port !== 'string') continue
-                if (!exists.has(port)) problems.push(`The system "${name}": port "${port}" is not a file in the repository.`)
-                else if (files[port]?.system !== name) problems.push(`The system "${name}": port "${port}" is not one of its files.`)
+                for (const [otherName, other] of Object.entries(systems))
+                {
+                    if (!IsObject(other.ports)) continue
+                    for (const [portName, rawPort] of Object.entries(other.ports))
+                    {
+                        if (IsObject(rawPort) && Array.isArray(rawPort.connectsTo) && rawPort.connectsTo.includes(name))
+                            problems.push(`Cannot remove system "${name}": port "${portName}" in "${otherName}" connects to it.`)
+                    }
+                }
+                continue
+            }
+            if (change?.ports === undefined || change.ports === null) continue
+            const ports = systems[name]?.ports
+            if (Array.isArray(ports))
+            {
+                for (const port of ports)
+                {
+                    if (typeof port !== 'string') continue
+                    if (!exists.has(port)) problems.push(`The system "${name}": port "${port}" is not a file in the repository.`)
+                    else if (files[port]?.system !== name) problems.push(`The system "${name}": port "${port}" is not one of its files.`)
+                }
+            }
+            else if (IsObject(ports))
+            {
+                for (const [portName, rawPort] of Object.entries(ports))
+                {
+                    if (!IsObject(rawPort)) continue
+                    const portFiles = Array.isArray(rawPort.files) ? rawPort.files as string[] : []
+                    for (const file of portFiles)
+                    {
+                        if (!exists.has(file)) problems.push(`The system "${name}": port "${portName}" file "${file}" is not in the repository.`)
+                        else if (files[file]?.system !== name) problems.push(`The system "${name}": port "${portName}" file "${file}" is not one of its files.`)
+                    }
+                    const connectsTo = Array.isArray(rawPort.connectsTo) ? rawPort.connectsTo as string[] : []
+                    for (const peer of connectsTo)
+                    {
+                        if (peer === name) problems.push(`The system "${name}": port "${portName}" cannot connect to its own system.`)
+                        else if (!(peer in systems)) problems.push(`The system "${name}": port "${portName}" connects to unknown system "${peer}".`)
+                    }
+                }
             }
         }
         Architecture.ApplyConcepts(LegacyConcepts(patch.concepts) as IConceptsPatch | undefined, concepts, layers, exists, problems)
@@ -659,7 +760,9 @@ export class Architecture
                 // Notes are many and long, so each goes on its own line.
                 const value = (key: string): string => key === 'notes' && IsObject(entry[key])
                     ? Architecture.Block(entry[key] as Record<string, unknown>)
-                    : Architecture.Inline(entry[key])
+                    : key === 'ports' && IsObject(entry[key])
+                        ? Architecture.PortsBlock(entry[key] as Record<string, unknown>)
+                        : Architecture.Inline(entry[key])
                 const body = keys.length === 0 ? '{}' : `{\n${keys.map((key) => `      ${JSON.stringify(key)}: ${value(key)}`).join(',\n')}\n    }`
                 return `    ${JSON.stringify(path)}: ${body}`
             })
@@ -694,6 +797,30 @@ export class Architecture
                 if (change === null) continue
                 if (!IsObject(change)) { problems.push(`The system "${name}" must be an object with an optional summary.`); continue }
                 if (change.summary !== undefined && change.summary !== null && typeof change.summary !== 'string') problems.push(`The system "${name}": summary must be text.`)
+                if (change.locked !== undefined && change.locked !== null && typeof change.locked !== 'boolean') problems.push(`The system "${name}": locked must be true or false.`)
+                const ports = change.ports
+                if (ports === undefined || ports === null) continue
+                if (Array.isArray(ports))
+                {
+                    if (ports.some((port) => typeof port !== 'string')) problems.push(`The system "${name}": ports must be a list of file paths.`)
+                }
+                else if (IsObject(ports))
+                {
+                    for (const [portName, portChange] of Object.entries(ports))
+                    {
+                        if (portChange === null) continue
+                        if (!IsObject(portChange)) { problems.push(`The system "${name}": port "${portName}" must be an object or null.`); continue }
+                        if (portChange.direction !== undefined && portChange.direction !== null && !ValidDirections.has(portChange.direction as PortDirection))
+                            problems.push(`The system "${name}": port "${portName}" direction must be "in", "out", or "both".`)
+                        if (portChange.summary !== undefined && portChange.summary !== null && typeof portChange.summary !== 'string')
+                            problems.push(`The system "${name}": port "${portName}" summary must be text.`)
+                        if (portChange.files !== undefined && portChange.files !== null && (!Array.isArray(portChange.files) || portChange.files.some((file) => typeof file !== 'string')))
+                            problems.push(`The system "${name}": port "${portName}" files must be a list of paths.`)
+                        if (portChange.connectsTo !== undefined && portChange.connectsTo !== null && (!Array.isArray(portChange.connectsTo) || portChange.connectsTo.some((peer) => typeof peer !== 'string')))
+                            problems.push(`The system "${name}": port "${portName}" connectsTo must be a list of system names.`)
+                    }
+                }
+                else problems.push(`The system "${name}": ports must be a list of file paths or named port contracts.`)
             }
         }
 
@@ -938,6 +1065,98 @@ export class Architecture
     {
         const lines = Object.entries(notes).map(([key, note]) => `        ${JSON.stringify(key)}: ${JSON.stringify(note)}`)
         return lines.length === 0 ? '{}' : `{\n${lines.join(',\n')}\n      }`
+    }
+
+    private static PortsBlock(ports: Record<string, unknown>): string
+    {
+        const portOrder = ['direction', 'summary', 'files', 'connectsTo']
+        const lines = Object.entries(ports).map(([key, raw]) =>
+        {
+            if (!IsObject(raw)) return `        ${JSON.stringify(key)}: ${Architecture.Inline(raw)}`
+            const keys = [...portOrder.filter((field) => field in raw), ...Object.keys(raw).filter((field) => !portOrder.includes(field))]
+            const body = keys.map((field) => `${JSON.stringify(field)}: ${Architecture.Inline(raw[field])}`).join(', ')
+            return `        ${JSON.stringify(key)}: { ${body} }`
+        })
+        return lines.length === 0 ? '{}' : `{\n${lines.join(',\n')}\n      }`
+    }
+
+    private static ReadPorts(ports: Record<string, unknown>, systemName: string, warnings: string[]): Record<string, IWallPort>
+    {
+        const named: Record<string, IWallPort> = {}
+        for (const [rawPort, rawDef] of Object.entries(ports))
+        {
+            const portName = rawPort.trim()
+            if (portName === '') { warnings.push(`The system "${systemName}": a port needs a non-empty name.`); continue }
+            if (!IsObject(rawDef)) { warnings.push(`The system "${systemName}": port "${portName}" should be an object.`); continue }
+            let direction: PortDirection = 'in'
+            if (rawDef.direction !== undefined)
+            {
+                if (typeof rawDef.direction === 'string' && ValidDirections.has(rawDef.direction as PortDirection)) direction = rawDef.direction as PortDirection
+                else warnings.push(`The system "${systemName}": port "${portName}" direction should be "in", "out", or "both".`)
+            }
+            if (!Array.isArray(rawDef.files)) { warnings.push(`The system "${systemName}": port "${portName}" should list its files.`); continue }
+            const files = [...new Set(rawDef.files.filter((file): file is string => typeof file === 'string' && file.trim() !== '').map((file) => file.trim()))]
+            if (files.length === 0) { warnings.push(`The system "${systemName}": port "${portName}" should list at least one file.`); continue }
+            const port: IWallPort = { direction, files }
+            if (typeof rawDef.summary === 'string' && rawDef.summary.trim() !== '') port.summary = rawDef.summary.trim().slice(0, MaxSummary)
+            else if (rawDef.summary !== undefined) warnings.push(`The system "${systemName}": port "${portName}" should have a text summary.`)
+            if (Array.isArray(rawDef.connectsTo))
+            {
+                const peers = [...new Set(rawDef.connectsTo.filter((peer): peer is string => typeof peer === 'string' && peer.trim() !== '').map((peer) => peer.trim()))]
+                if (peers.length > 0) port.connectsTo = peers
+            }
+            else if (rawDef.connectsTo !== undefined) warnings.push(`The system "${systemName}": port "${portName}" connectsTo should be a list of system names.`)
+            named[portName] = port
+        }
+        return named
+    }
+
+    private static ApplyNamedPorts(systemName: string, changes: Record<string, unknown>, target: Record<string, Record<string, unknown>>, problems: string[]): void
+    {
+        for (const [rawPort, rawChange] of Object.entries(changes))
+        {
+            const portName = rawPort.trim()
+            if (portName === '') { problems.push(`The system "${systemName}": a port needs a non-empty name.`); continue }
+            if (rawChange === null) { delete target[portName]; continue }
+            if (!IsObject(rawChange)) continue
+            const entry = IsObject(target[portName]) ? { ...target[portName] } : {}
+            if (rawChange.direction !== undefined)
+                entry.direction = rawChange.direction === null ? 'in' : rawChange.direction
+            else if (entry.direction === undefined)
+                entry.direction = 'in'
+            if (rawChange.summary !== undefined)
+            {
+                if (rawChange.summary === null || typeof rawChange.summary !== 'string' || rawChange.summary.trim() === '') delete entry.summary
+                else if (rawChange.summary.length > MaxSummary) problems.push(`The system "${systemName}": port "${portName}" summary is over ${MaxSummary} characters.`)
+                else entry.summary = rawChange.summary.trim()
+            }
+            if (rawChange.files !== undefined)
+            {
+                if (rawChange.files === null || !Array.isArray(rawChange.files) || rawChange.files.length === 0)
+                    problems.push(`The system "${systemName}": port "${portName}" must list at least one file.`)
+                else
+                {
+                    const kept = [...new Set((rawChange.files as string[]).map((file) => file.trim()).filter((file) => file !== ''))]
+                    if (kept.length === 0) problems.push(`The system "${systemName}": port "${portName}" must list at least one file.`)
+                    else entry.files = kept
+                }
+            }
+            else if (!Array.isArray(entry.files) || entry.files.length === 0)
+            {
+                problems.push(`The system "${systemName}": port "${portName}" must list at least one file.`)
+            }
+            if (rawChange.connectsTo !== undefined)
+            {
+                if (rawChange.connectsTo === null || !Array.isArray(rawChange.connectsTo) || rawChange.connectsTo.length === 0) delete entry.connectsTo
+                else
+                {
+                    const peers = [...new Set((rawChange.connectsTo as string[]).map((peer) => peer.trim()).filter((peer) => peer !== ''))]
+                    if (peers.length === 0) delete entry.connectsTo
+                    else entry.connectsTo = peers
+                }
+            }
+            target[portName] = entry
+        }
     }
 
     /**

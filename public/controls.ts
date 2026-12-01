@@ -39,7 +39,9 @@ async function refreshGraph(force = false): Promise<void>
       JSON.stringify(graph.edges) + JSON.stringify(graph.fileEdges) + JSON.stringify([...graph.lines]) +
       JSON.stringify([...graph.tags]) + JSON.stringify([...graph.summaries]) + JSON.stringify([...graph.layers]) +
       JSON.stringify([...graph.systems]) + JSON.stringify(graph.systemOrder) + JSON.stringify([...graph.systemSummaries]) +
-      JSON.stringify([...graph.systemPorts].map(([name, ports]) => [name, [...ports]])) + JSON.stringify([...graph.lockedSystems]) + JSON.stringify(graph.planned) + JSON.stringify([...graph.plannedZones]) +
+      JSON.stringify([...graph.systemPorts].map(([name, ports]) => [name, [...ports]])) +
+      JSON.stringify([...graph.systemPortContracts]) + JSON.stringify([...graph.systemNamedPorts]) +
+      JSON.stringify([...graph.lockedSystems]) + JSON.stringify(graph.planned) + JSON.stringify([...graph.plannedZones]) +
       JSON.stringify([...graph.symbols]) + JSON.stringify([...graph.changes]) +
       JSON.stringify(graph.layerOrder) + JSON.stringify(graph.notes) + JSON.stringify(graph.concepts) +
       ":" + S.undescribed;
@@ -62,6 +64,8 @@ async function refreshGraph(force = false): Promise<void>
     S.FILE_SUMMARIES = graph.summaries;
     S.SYSTEM_SUMMARIES = graph.systemSummaries;
     S.SYSTEM_PORTS = graph.systemPorts;
+    S.SYSTEM_PORT_CONTRACTS = graph.systemPortContracts;
+    S.SYSTEM_NAMED_PORTS = graph.systemNamedPorts;
     S.LOCKED_SYSTEMS = graph.lockedSystems;
     S.PLANNED = graph.planned;
     S.PLANNED_ZONES = graph.plannedZones;

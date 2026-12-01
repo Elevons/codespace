@@ -266,6 +266,10 @@
   #info .place-chip.here { border-color: #58a6ff; color: #c9d1d9; cursor: default; }
   #info .place-chip.better { border-color: #2ea043; color: #7ee787; }
   #info .place-chip.worse { color: #ff7b72; }
+  #info .portlist { margin-top: 4px; }
+  #info .port-tag { font-weight: 600; color: #7ee787; }
+  #info .port-tag.port-out { color: #56d4dd; }
+  #info .port-tag.port-both { color: #d2a8ff; }
   #info .zone-link-head { display: flex; justify-content: space-between; gap: 10px; }
   #info .hint { color: #6e7681; font-style: italic; margin: 4px 0 0; }
   #info .filelist .tags { color: #8b91ad; font-size: 10.5px; }

@@ -67,13 +67,46 @@ const ConceptEntry = { type: ['object', 'null'] }
 /** A summary entry, for a system or a folder. Null removes it. */
 const SummaryEntry = { type: ['object', 'null'], properties: { summary: { type: ['string', 'null'] } }, additionalProperties: false }
 
+const WallPortEntry = {
+    type: ['object', 'null'],
+    properties: {
+        direction: {
+            type: ['string', 'null'],
+            enum: ['in', 'out', 'both', null],
+            description: 'The port flow direction: in, out, or both. The default is in.',
+        },
+        summary: {
+            type: ['string', 'null'],
+            description: 'One plain sentence on the contract this port exposes.',
+        },
+        files: {
+            type: ['array', 'null'],
+            items: { type: 'string' },
+            description: 'The paths of the files behind this port.',
+        },
+        connectsTo: {
+            type: ['array', 'null'],
+            items: { type: 'string' },
+            description: 'The peer system names this port connects to.',
+        },
+    },
+    additionalProperties: false,
+}
+
 /** A system's entry, as `apply` takes it: its summary, whether its walls are locked, and its ports. Null removes a field. */
 const SystemEntry = {
     type: ['object', 'null'],
     properties: {
         summary: { type: ['string', 'null'] },
         locked: { type: ['boolean', 'null'], description: 'When true, the map marks every import from another system into a file of this system that is not one of its ports as a breach.' },
-        ports: { type: ['array', 'null'], items: { type: 'string' }, description: 'The paths of the files of this system that other systems are meant to import: its declared doorways. The list replaces the old list.' },
+        ports: {
+            anyOf: [
+                { type: 'array', items: { type: 'string' } },
+                { type: 'object', additionalProperties: WallPortEntry },
+                { type: 'null' },
+            ],
+            description: 'System file paths, or named port contracts merged by name. Null removes the field or a named port.',
+        },
     },
     additionalProperties: false,
 }

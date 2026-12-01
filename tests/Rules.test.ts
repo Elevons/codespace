@@ -199,11 +199,11 @@ test('zoneMisplaced names a file that talks more to another zone than to its own
 
 test('zoneBreaches finds imports into a zone that miss its ports, only where walls are declared', () =>
 {
-    const zoneOf = new Map([['a1', 'A'], ['b1', 'B'], ['b2', 'B'], ['c1', 'C'], ['c2', 'C'], ['d1', 'D']])
-    const edges: [string, string][] = [['a1', 'b1'], ['a1', 'b2'], ['a1', 'c1'], ['a1', 'd1'], ['c2', 'c1']]
-    // B names b1 as its port; C is locked with none; D says nothing about its walls.
-    const breaches = zoneBreaches(edges, zoneOf, new Map([['B', new Set(['b1'])]]), new Set(['C']))
-    assert.deepEqual(breaches.map((breach) => breach.imported).sort(), ['b2', 'c1'])
+    const zoneOf = new Map([['a1', 'A'], ['b1', 'B'], ['b2', 'B'], ['c1', 'C'], ['c2', 'C'], ['d1', 'D'], ['e1', 'E']])
+    const edges: [string, string][] = [['a1', 'b1'], ['a1', 'b2'], ['a1', 'c1'], ['a1', 'd1'], ['a1', 'e1'], ['c2', 'c1']]
+    // B names b1 as its port; C is locked with none; D says nothing about its walls; E declared only an out port (so inbound set is empty, not absent).
+    const breaches = zoneBreaches(edges, zoneOf, new Map([['B', new Set(['b1'])], ['E', new Set()]]), new Set(['C']))
+    assert.deepEqual(breaches.map((breach) => breach.imported).sort(), ['b2', 'c1', 'e1'])
     assert.equal(breaches.find((breach) => breach.imported === 'c1')!.from, 'A')
 })
 

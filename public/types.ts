@@ -167,6 +167,17 @@ export interface CamGoal
     alpha?: number;
 }
 
+export type PortDirection = "in" | "out" | "both";
+
+export interface WallPort
+{
+    name: string;
+    direction: PortDirection;
+    summary: string;
+    files: string[];
+    connectsTo: string[];
+}
+
 /** The graph read from the server: nodes, edges, and the architecture's tags and layers. */
 export interface Graph
 {
@@ -182,6 +193,8 @@ export interface Graph
     systemOrder: string[];
     systemSummaries: Map<string, string>;
     systemPorts: Map<string, Set<string>>;
+    systemPortContracts: Map<string, WallPort[]>;
+    systemNamedPorts: Set<string>;
     lockedSystems: Set<string>;
     planned: PlannedFile[];
     plannedZones: Map<string, { summary: string; uses: string[] }>;
