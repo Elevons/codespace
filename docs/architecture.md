@@ -129,14 +129,19 @@ the two trees cannot drift.
   the upward bridges and the busiest few are drawn; pointing at a zone draws all of its bridges, with
   their counts, and hides the rest. A tap on a zone, or choosing one of its files from the Outliner or
   search, steps into it: only its files are drawn, on their floors, grouped into one outlined sub-zone per
-  folder (named by the part of its path the zone's folders do not share, with its file count), with a stub out of its wall toward
+  folder one step below the folder they all share (named by the part of its path they do not share,
+  with its file count). A zone, or a folder in it, holding more than 40 drawn files across several
+  folders is too crowded to show its files: each folder is a solid block instead, and a tap on one
+  drills into it, the roof and the details panel naming where the view stands ("domain › src"). It
+  has a stub out of its wall toward
   each zone it talks to, and a file that leans toward another zone (linked to it at least three times
   and at least twice as often as to its own) is named with that zone. The details panel then shows
   the zone's summary, its floors, who it talks to and through which of its files, and its files top
   floor first. Inside a zone, a thread runs from each of those doorway files to the stub it connects
   through; in a zone with more than 24 of them the ordinary threads fade, and ports and breaches stay bright. Picking a floor on the layer gauge (a double-click) peels every zone's roof off above that
   floor: zones that start higher lie flat, and inside a zone the files above it are taken away. `Esc`
-  steps back out. A zone that names ports or locks its walls (see `systems` above) wears them: a locked
+  steps up a folder, and from the top of a zone back out to the campus. Choosing a file from the
+  Outliner or search steps into its zone and its own folder. A zone that names ports or locks its walls (see `systems` above) wears them: a locked
   zone has an amber shield and "locked" on its roof, the roof counts breaches, a bridge carrying one
   turns red, and inside the zone each port says "◆ port" and each file entered around a port says
   where from, with its doorway thread in red. The details panel's Walls section lists the ports and
