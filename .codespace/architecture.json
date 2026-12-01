@@ -192,7 +192,7 @@
       "tags": ["core"],
       "summary": "Paints each file for the current choice, tinting the batched crowd, lighting every selected file, fading a file that was just edited, one the history scrubber's commit touched, or one the Changes tab lists, while stepping back every file no light marks, greying the layers left out when one is picked from the gauge, and drawing bright the plane pointed at on it.",
       "notes": {
-        "applyHighlight": "Gives each file its batch tint or, when it is chosen, hovered, shown, at the start of a route, freshly edited, lit by the commit under the history scrubber, or listed by the Changes tab, a mesh of its own with the glow its recency or its changed lines earn. While any of those lights is on, every file it does not mark goes grey and faint, and a file the user is on — chosen, hovered, or shown — never does."
+        "applyHighlight": "Gives each file its batch tint or, when it is chosen, hovered, shown, at the start of a route, freshly edited, lit by the commit under the history scrubber, or listed by the Changes tab, a mesh of its own with the glow its recency or its changed lines earn. While any of those lights is on, every file it does not mark goes grey and faint, and a file the user is on — chosen, hovered, or shown — never does. The panel's light button and the panel being off screen leave both insight lights out; a live edit still flashes."
       }
     },
     "public/history.ts": {
@@ -212,7 +212,7 @@
       "system": "browser",
       "layer": "shell",
       "tags": ["ui", "entry"],
-      "summary": "The page's HTML shell: the canvas, the left-docked tools bar and detail panels, the right-docked concepts/outliner/chat tabs, the insights panel and its phone tab, and the bootstrap request for the repository."
+      "summary": "The page's HTML shell: the canvas, the left-docked tools bar and detail panels, the right-docked concepts/outliner/chat tabs, the insights panel with its light button and its phone tab, and the bootstrap request for the repository."
     },
     "public/ingest.ts": {
       "system": "browser",
@@ -224,7 +224,7 @@
       "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The Insights panel and its bottom-bar buttons: the files changed since HEAD, the saved flows with the start-here tour, the commit history scrubber, and the health check — the list of changes and the scrubber each lighting the map while its tab is open.",
+      "summary": "The Insights panel and its bottom-bar buttons: the files changed since HEAD, the saved flows with the start-here tour, the commit history scrubber, and the health check — the list of changes and the scrubber each lighting the map while its tab is open, under the light button in the panel head.",
       "notes": {
         "renderHistory": "Reads /api/history, turns it into the highlight the map wears while this tab is open, rings the files of the newest commit, and draws the commit bars, the scrubber and the play button.",
         "paintHistory": "Updates the stats, the commit line and the bars for the commit the scrubber stands at, without redrawing the tab.",
@@ -232,7 +232,9 @@
         "leaveHistory": "Takes the history highlight off the map when the tab closes or another tab is chosen, so it never outlives its controls.",
         "pulseCommit": "Rings the files of the commit under the scrubber on their folders' floors, the way a live edit rings the file it touched.",
         "renderRecent": "Lists the files that differ from HEAD with their line counts, and lights them on the map by how much each one changed while the tab is open, with the rest of the map stepped back.",
-        "leaveChanges": "Takes the Changes tab's light off the map when the tab closes or another tab is chosen, so it never outlives its controls."
+        "leaveChanges": "Takes the Changes tab's light off the map when the tab closes or another tab is chosen, so it never outlives its controls.",
+        "paintLight": "Paints the panel head's light button from whether the Insights tabs are lighting the map, and the button flips that setting when pressed.",
+        "updateShown": "Watches whether the panel is really on screen — unfolded on a computer, its own sheet pane open on a phone — so the light its tabs cast never outlives them."
       }
     },
     "public/labels.ts": {
@@ -331,7 +333,7 @@
       "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "The page's mutable world and constants: the graph, the chosen file and block, the selection, import names, filters, the layer picked from or pointed at on the gauge, edit flashes, wire anchors, scene handles, the commit the history highlight stands at, whether the Changes tab is lighting the files that differ from HEAD, and camera framing for a file's block stack or a chosen floor.",
+      "summary": "The page's mutable world and constants: the graph, the chosen file and block, the selection, import names, filters, the layer picked from or pointed at on the gauge, edit flashes, wire anchors, scene handles, the commit the history highlight stands at, whether the Changes tab is lighting the files that differ from HEAD, whether the Insights light is on and on screen, and camera framing for a file's block stack or a chosen floor.",
       "notes": {
         "frameFile": "Glides the camera to a chosen file and its block stack; in the concept view it goes to the file's dot instead, and frameFolder does nothing there.",
         "revealFiles": "Brings files back from an eye that hid them, so a chosen concept or filter slice always draws its files. A file's own eye wins over its folder's, so it opens the folders above the file without showing the rest.",
@@ -345,7 +347,7 @@
       "system": "browser",
       "layer": "shell",
       "tags": ["ui"],
-      "summary": "The styles for the page, the left and right docks, the tools and bottom control bars, the outliner and its edge tab, the block rail, the insights panel, and the phone sheets."
+      "summary": "The styles for the page, the left and right docks, the tools and bottom control bars, the outliner and its edge tab, the block rail, the insights panel with its light button, and the phone sheets."
     },
     "public/symbols.ts": {
       "system": "browser",

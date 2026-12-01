@@ -25,6 +25,8 @@ const panel = byId<HTMLElement>("insight");
 const body = byId<HTMLElement>("insight-body");
 const closeButton = byId<HTMLButtonElement>("insight-close");
 const tabs = byId<HTMLElement>("insight-tabs");
+const lightButton = byId<HTMLButtonElement>("insight-light");
+const sheet = byId<HTMLElement>("msheet");
 
 let tab: Tab = "recent";
 let flowName = "";
@@ -87,6 +89,7 @@ export function openInsight(next: Tab = tab): void
   window.dispatchEvent(new CustomEvent("codespace:panel-open", { detail: "insight" }));
   tab = next;
   paintOpeners();
+  updateShown();
   if (document.body.classList.contains("phone")) window.dispatchEvent(new Event("codespace:open-insight"));
   void render();
 }
@@ -97,6 +100,7 @@ function close(): void
   leaveChanges();
   panel.hidden = true;
   paintOpeners();
+  updateShown();
   window.dispatchEvent(new CustomEvent("codespace:panel-closed", { detail: "insight" }));
 }
 
@@ -116,6 +120,26 @@ function paintTabs(): void
     element.classList.toggle("on", on);
     element.setAttribute("aria-selected", String(on));
   });
+}
+
+// The light button says whether the Changes and History tabs light the map as they open.
+function paintLight(): void
+{
+  lightButton.classList.toggle("on", S.insightLight);
+  lightButton.setAttribute("aria-pressed", String(S.insightLight));
+  lightButton.title = S.insightLight ? "Light the map for these tabs" : "These tabs leave the map alone";
+}
+
+/** Whether the panel is on screen: on a phone its sheet must be the open pane, and on a computer it
+ * must not be folded away. The light it casts follows, so it never outlives the tab that casts it. */
+function updateShown(): void
+{
+  const before = S.insightShown;
+  const phone = document.body.classList.contains("phone");
+  S.insightShown = phone
+    ? !sheet.hidden && sheet.dataset.pane === "insight"
+    : !panel.hidden && !panel.classList.contains("collapsed");
+  if (before !== S.insightShown) paintMap();
 }
 
 async function render(): Promise<void>
@@ -540,13 +564,28 @@ for (const opener of openers)
     openInsight(next);
   });
 }
-// On a phone the Insights tab opens the panel's sheet, so the panel shows whatever tab it was on.
-window.addEventListener("codespace:pane", (event) => { if ((event as CustomEvent).detail === "insight" && panel.hidden) openInsight(); });
-window.addEventListener("codespace:panels-changed", () => paintOpeners());
+// On a phone the Insights tab opens the panel's sheet, and moving the sheet to another tab carries
+// the panel off screen; either way the light follows what is on screen.
+window.addEventListener("codespace:pane", (event) =>
+{
+  const pane = (event as CustomEvent).detail as string | null;
+  if (pane === "insight" && panel.hidden) openInsight();
+  else updateShown();
+});
+window.addEventListener("codespace:panels-changed", () => { paintOpeners(); updateShown(); });
 // The repository's first panel offers the tour too.
 window.addEventListener("codespace:open-history", () => { openInsight("history"); });
 window.addEventListener("codespace:tour", () => { openInsight("flows"); void showTour(); });
 closeButton.addEventListener("click", close);
+// The light button is the one switch for both lights: it leaves the colouring alone and only stops
+// the two insight tabs from lighting and stepping back the map.
+lightButton.addEventListener("click", () =>
+{
+  S.insightLight = !S.insightLight;
+  paintLight();
+  paintMap();
+});
+paintLight();
 tabs.addEventListener("click", (event) =>
 {
   const chosen = (event.target as HTMLElement).closest("[data-itab]") as HTMLElement | null;

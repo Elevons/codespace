@@ -83,6 +83,8 @@ export const S = {
   history: null as ITimeline | null,           // the git history the map highlights by, or null while no scrubber is open
   historyAt: 0,                                // the commit the history highlight stands at
   changesOn: false,                            // whether the Changes tab is lighting the files that differ from HEAD
+  insightLight: true,                          // whether the Insights tabs light the map at all: the panel head's light button switches it
+  insightShown: false,                         // whether the Insights panel is on screen, so its light never outlives the tab that casts it
   tagFilter: null as string | null,            // the tag the tag filter is set to, or null for none
   spotLayer: null as string | null,           // the layer picked from the gauge: it stays bright and every other layer fades in place
   gaugeLayer: null as string | null,          // the layer pointed at or tapped on the gauge: its plane's outline is drawn bright

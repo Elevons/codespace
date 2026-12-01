@@ -10,8 +10,10 @@ function applyHighlight(): void
   // A traced route keeps its first file brightest; the rest of the route stays shown.
   const start = S.trace !== null && S.trace.trace ? S.trace.paths[0] : null;
   // A live edit, the history scrubber, or the Changes tab lights a few files, and every other file
-  // steps back while it does, so the change reads at a glance instead of being hunted for.
-  const spotlight = S.flashes.size > 0 || S.history !== null || S.changesOn;
+  // steps back while it does, so the change reads at a glance instead of being hunted for. The
+  // panel's light button leaves the two insight tabs out of it; a live edit still flashes.
+  const insight = S.insightLight && S.insightShown;
+  const spotlight = S.flashes.size > 0 || (insight && (S.history !== null || S.changesOn));
   for (const rec of S.fileRecords.values())
   {
     const chosen = (rec.node === S.selected && rec.file === S.selectedFile) || S.extraFiles.has(rec.path);
@@ -22,8 +24,8 @@ function applyHighlight(): void
     // A file edited on disk flashes at full brightness, then fades back to how it sat. The history
     // scrubber's commit and the Changes tab light a file by how recently, and how much, it changed.
     const flash = S.flashes.get(rec.path) ?? 0;
-    const mark = historyMark(rec.path);
-    const change = S.changesOn ? changeWeight(rec.path) : 0;
+    const mark = insight ? historyMark(rec.path) : 0;
+    const change = insight && S.changesOn ? changeWeight(rec.path) : 0;
     const light = Math.max(flash, mark, change);
     // Nothing the user is on steps back: a file chosen, hovered, on a shown route, or at the start
     // of one keeps its colour and its brightness wherever the spotlight is.

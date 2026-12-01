@@ -193,6 +193,14 @@
   #insight-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px 8px 14px; border-bottom: 1px solid #30363d; }
   #insight-head .panel-title { margin: 0; flex: none; }
   #insight-head .panel-fold { margin-left: auto; }
+  /* The light button: whether the Changes and History tabs light the map as they open. */
+  #insight-head .hicon { flex: none; display: grid; place-items: center; width: 24px; height: 22px; padding: 0;
+    background: none; border: 1px solid transparent; color: #8b949e; border-radius: 6px; cursor: pointer; }
+  #insight-head .hicon svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.4;
+    stroke-linecap: round; stroke-linejoin: round; }
+  #insight-head .hicon:hover { background: #21262d; border-color: #30363d; color: #e6edf3; }
+  #insight-head .hicon.on { color: #e3b341; }
+  #insight-head .hicon:not(.on) svg { opacity: 0.45; }
   #insight-tabs { display: flex; gap: 2px; flex: 1 0 100%; order: 3; min-width: 0; }
   #insight-tabs button { background: none; border: 1px solid transparent; color: #8b949e; border-radius: 6px;
     padding: 2px 7px; font-size: 11px; cursor: pointer; }
@@ -940,8 +948,11 @@
   #mpane-insight .irow { padding: 10px 0; font-size: 13.5px; }
   #mpane-insight #flow-name { min-height: 40px; font-size: 16px; }
   #mpane-insight .hint { font-size: 13px; }
-  /* The sheet is the panel's chrome on a phone, so its fold buttons and own titles step aside. */
+  /* The sheet is the panel's chrome on a phone, so its fold buttons and own titles step aside. The
+     light button stays, sized for a finger. */
   #mpane-details #info-head, #mpane-details .panel-fold, #mpane-insight .panel-fold { display: none; }
+  #mpane-insight #insight-head .hicon { width: 44px; height: 40px; border: 1px solid #30363d; border-radius: 11px; background: #21262d; }
+  #mpane-insight #insight-head .hicon svg { width: 18px; height: 18px; }
   body.phone #codeblock .panel-fold { display: none; }
   body.phone #info.collapsed #info-body, body.phone #showing.collapsed #showing-body,
   body.phone #insight.collapsed #insight-body { display: block; }
