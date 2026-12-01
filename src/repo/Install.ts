@@ -71,6 +71,9 @@ change to the code carries its entry along. **Whoever changes a file updates its
   as \`Class.member\`, and a function's steps in order as \`Name:1\`, \`Name:2\`. The map shows them with the file's
   blocks. Each note is at most 2000 characters.
 - Use a layer and a system that already exist. Add a new one only when nothing fits, and declare it first.
+- A system may also name \`ports\` (its own files that other systems are meant to import) and set \`locked: true\`.
+  Once it does, an import from another system into any of its other files shows on the map as a breach. Moving or
+  deleting a port's file updates the list on its own; when a file stops being a doorway, take it off the list.
 
 Every ordinary file entry needs a summary, a system, a layer, and tags. A generated or vendored file is the
 exception: its entry may be a summary alone.

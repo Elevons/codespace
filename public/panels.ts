@@ -496,10 +496,17 @@ function zoneHtml(zone: IZoneDetails): string
     (item.leaning ? ' <span class="tags" title="It talks more to this zone than to its own">→ ' + escapeHtml(item.leaning) + "?</span>" : "") +
     (S.FILE_SUMMARIES.get(item.path) ? '<div class="sum">' + escapeHtml(S.FILE_SUMMARIES.get(item.path)!) + "</div>" : "") + "</li>";
   const leaning = zone.files.filter((item) => item.leaning !== null).length;
+  const fileLink = (path: string) => '<b class="open" data-openpath="' + escapeHtml(path) + '">' + escapeHtml(path.split("/").pop()!) + "</b>";
+  const walls = "<h4>Walls</h4>" +
+    '<p class="hint">' + (zone.locked ? "Locked: other zones may only come in through its ports." : "Soft: nothing is enforced.") +
+    (zone.ports.length > 0 ? " Ports: " + zone.ports.map(fileLink).join(", ") + "." : " No ports named yet; ask your agent to name this zone's ports, or lock its walls.") + "</p>" +
+    (zone.breaches.length > 0 ? "<ul>" + zone.breaches.map((breach) => '<li class="zone-link"><div class="zone-link-head"><span>' + fileLink(breach.imported) + "</span>" +
+      '<span class="n">entered from ' + escapeHtml(breach.from) + "</span></div>" + '<div class="sum">by ' + fileLink(breach.importer) + ", not through a port</div></li>").join("") + "</ul>" : "");
   return "<h3 style=\"color:" + zone.color + "\">" + escapeHtml(zone.name) + "</h3>" +
     '<p class="hint how">A zone. <kbd>Esc</kbd> goes back to the campus.</p>' +
     (zone.summary ? '<div class="chosen-sum">' + escapeHtml(zone.summary) + "</div>" : "") +
     '<div class="layer">' + zone.layers.map((layer) => '<span style="color:' + colorFor(layer) + '">' + escapeHtml(labelFor(layer)) + "</span>").join(" · ") + "</div>" +
+    walls +
     "<h4>Talks to (" + zone.neighbours.length + ")</h4>" +
     (zone.neighbours.length ? "<ul>" + zone.neighbours.map(neighbour).join("") + "</ul>" : '<p class="hint">no other zone</p>') +
     "<h4>Files (" + zone.files.length + (leaning > 0 ? ", " + leaning + " leaning away" : "") + ")</h4>" +

@@ -331,7 +331,8 @@
         "zoneLayout": "Packs each system's files into a footprint sized by its busiest layer (a near-square grid per layer, sorted by path), then shelves the zones into rows about as wide as the set is deep, in the given system order, and centres them on the origin.",
         "zoneBridges": "Bundles every import between two zones into one bridge per pair, counting each direction and the imports whose importer sits on a lower layer than what it imports; imports inside one zone are left out.",
         "calmBridges": "The bridges the campus draws at rest: every one with an upward import, then the busiest others up to a limit.",
-        "zoneMisplaced": "Files linked to one other zone at least three times and at least twice as often as to their own, each with the zone it leans toward."
+        "zoneMisplaced": "Files linked to one other zone at least three times and at least twice as often as to their own, each with the zone it leans toward.",
+        "zoneBreaches": "Imports that cross into a zone somewhere other than its ports, counted only for a zone that names ports or locks its walls; a locked zone with no ports is breached by every import from outside."
       }
     },
     "public/shown.ts": {
@@ -409,10 +410,12 @@
         "shownBridges": "The bridges the campus draws: the pointed-at zone's own, or at rest the calm set.",
         "stressNote": "A zone's roof stress: imports to or from it that point up a layer, and how many of its files lean away.",
         "zoneHover": "Points at the campus zone under the pointer, redrawing the bridges when it changes.",
-        "zoneDetails": "The zone stepped into, for the details panel: summary, colour, floors, files top floor first with any lean, and neighbours by traffic.",
+        "zoneDetails": "The zone stepped into, for the details panel: summary, colour, floors, walls (locked, ports, breaches), files top floor first with any lean, and neighbours by traffic with their doorway files.",
         "doorways": "A zone's files that import from one neighbour or are imported by it: the files a connection really runs through.",
         "peelRank": "The floor picked on the layer gauge, which peels every zone's roof off above it, or -1 for none.",
-        "zoneSpan": "A zone's glass from just under its lowest floor to above its highest, cut to the peeled floor; a zone starting above that floor lies flat."
+        "zoneSpan": "A zone's glass from just under its lowest floor to above its highest, cut to the peeled floor; a zone starting above that floor lies flat.",
+        "bridgeBreaches": "How many imports between a bridge's two zones land on a file that is not a declared port.",
+        "breachedFrom": "Whether a file is entered from one neighbour other than through a port."
       }
     },
     "src/agent/BlockSummaries.ts": {
@@ -461,7 +464,8 @@
       "summary": "Reads, validates, and writes a repository's architecture file and the batches applied to it.",
       "notes": {
         "Architecture.ReadConcepts": "Reads the optional concepts section: data by name, and operations with the files they live in and the data they read and write. A file that does not exist or a thing that is not declared is dropped with a warning.",
-        "LegacyConcepts": "Reads a file or patch written when data was called \"things\" as data, so older maps keep working."
+        "LegacyConcepts": "Reads a file or patch written when data was called \"things\" as data, so older maps keep working.",
+        "ISystemEntry": "What the architecture file says about one system: its summary, and optionally its locked walls and ports (its own files other systems are meant to import). Ports follow a renamed file and drop a forgotten one."
       }
     },
     "src/repo/Blocks.ts": {
@@ -638,7 +642,10 @@
       "system": "server",
       "layer": "api",
       "tags": ["data"],
-      "summary": "The one list of what an agent can do with the map, including its neighbours, history, health check, saved flows and tour, and the concepts pass, each as an HTTP call for hosts and the built-in chat."
+      "summary": "The one list of what an agent can do with the map, including its neighbours, history, health check, saved flows and tour, and the concepts pass, each as an HTTP call for hosts and the built-in chat.",
+      "notes": {
+        "SystemEntry": "A system's entry as apply takes it: summary, locked, and ports, each null to remove."
+      }
     },
     "src/server/View.ts": {
       "system": "server",

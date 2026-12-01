@@ -52,6 +52,8 @@ export const S = {
   LAYERS: [] as string[],                      // the layer names, bottom plane first
   SYSTEMS: [] as string[],                     // the declared system names, in deck order
   SYSTEM_SUMMARIES: new Map<string, string>(), // system name -> what the architecture file says it is for
+  SYSTEM_PORTS: new Map<string, Set<string>>(), // system name -> its declared ports, the files other systems are meant to import
+  LOCKED_SYSTEMS: new Set<string>(),           // the systems whose walls are locked
   outliner: {
     query: "",
     systems: new Set<string>(),

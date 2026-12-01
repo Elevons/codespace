@@ -171,6 +171,8 @@ export interface Graph
     systems: Map<string, string>;
     systemOrder: string[];
     systemSummaries: Map<string, string>;
+    systemPorts: Map<string, Set<string>>;
+    lockedSystems: Set<string>;
     summaries: Map<string, string>;
     symbols: Map<string, string[]>;
     changes: Map<string, number>;

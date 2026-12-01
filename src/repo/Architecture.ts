@@ -39,6 +39,10 @@ interface ISystemEntry
 {
     /** What the system is for, in a sentence. */
     summary?: string
+    /** Whether the system's walls are locked: an import from another system into one of its files that is not a port is a breach. */
+    locked?: boolean
+    /** The system's ports: its files that other systems are meant to import, its declared doorways. */
+    ports?: string[]
 }
 
 export interface IDataEntry
@@ -119,7 +123,7 @@ export interface IArchitecturePatch
     /** The new layer order, replacing the old one. Layers are shared by every system. */
     layers?: string[]
     /** Systems to add, change, or remove. Null removes one that no file uses. */
-    systems?: Record<string, { summary?: string | null } | null>
+    systems?: Record<string, { summary?: string | null, locked?: boolean | null, ports?: string[] | null } | null>
     /** Changes to individual files by path. A field set to null is removed. */
     files?: Record<string, { system?: string | null, layer?: string | null, tags?: string[] | null, summary?: string | null,
         notes?: Record<string, string | null> | null, replaceNotes?: boolean }>
@@ -209,6 +213,12 @@ export class Architecture
                 const summary = (rawEntry as { summary?: unknown }).summary
                 if (typeof summary === 'string' && summary.trim() !== '') entry.summary = summary.trim().slice(0, MaxSummary)
                 else if (summary !== undefined) result.warnings.push(`The system "${name}" should have a text summary.`)
+                const locked = (rawEntry as { locked?: unknown }).locked
+                if (locked === true) entry.locked = true
+                else if (locked !== undefined && locked !== false) result.warnings.push(`The system "${name}": locked should be true or false.`)
+                const ports = (rawEntry as { ports?: unknown }).ports
+                if (Array.isArray(ports) && ports.every((port) => typeof port === 'string')) { if (ports.length > 0) entry.ports = [...new Set(ports as string[])] }
+                else if (ports !== undefined) result.warnings.push(`The system "${name}": ports should be a list of file paths.`)
                 result.systems[name] = entry
             }
         }
@@ -467,6 +477,11 @@ export class Architecture
             else
             {
                 files[to] = files[from]!; delete files[from]
+                // A port follows its file to the new path.
+                for (const system of Object.values(systems))
+                {
+                    if (Array.isArray(system.ports)) system.ports = (system.ports as string[]).map((port) => (port === from ? to : port))
+                }
                 for (const operation of Object.values(concepts.operations)) Architecture.RenameInOperation(operation, from, to)
                 for (const datum of Object.values(concepts.data)) Architecture.RenameInOperation(datum, from, to)
             }
@@ -475,7 +490,18 @@ export class Architecture
         for (const path of patch.forget ?? [])
         {
             if (exists.has(path) || Architecture.Folders(known).has(path)) problems.push(`Cannot forget "${path}": it is still in the repository.`)
-            else { delete files[path]; delete folders[path] }
+            else
+            {
+                delete files[path]; delete folders[path]
+                // A port whose file is gone is dropped, so a zone never names a doorway that is not there.
+                for (const system of Object.values(systems))
+                {
+                    if (!Array.isArray(system.ports)) continue
+                    const kept = (system.ports as string[]).filter((port) => port !== path)
+                    if (kept.length > 0) system.ports = kept
+                    else delete system.ports
+                }
+            }
         }
 
         if (patch.layers !== undefined)
@@ -512,6 +538,18 @@ export class Architecture
                 if (change.summary === null || change.summary.trim() === '') delete entry.summary
                 else if (change.summary.length > MaxSummary) problems.push(`The system "${name}": summary is over ${MaxSummary} characters.`)
                 else entry.summary = change.summary.trim()
+            }
+            if (change.locked !== undefined)
+            {
+                if (change.locked === true) entry.locked = true
+                else if (change.locked === null || change.locked === false) delete entry.locked
+                else problems.push(`The system "${name}": locked must be true or false.`)
+            }
+            if (change.ports !== undefined)
+            {
+                if (change.ports === null || (Array.isArray(change.ports) && change.ports.length === 0)) delete entry.ports
+                else if (!Array.isArray(change.ports) || change.ports.some((port) => typeof port !== 'string')) problems.push(`The system "${name}": ports must be a list of file paths.`)
+                else entry.ports = [...new Set(change.ports)]
             }
             systems[name] = entry
         }
@@ -579,6 +617,18 @@ export class Architecture
             if (summary === null || summary.trim() === '') delete folders[path]
             else if (summary.length > MaxSummary) problems.push(`"${path}": summary is over ${MaxSummary} characters.`)
             else folders[path] = { ...folders[path], summary: summary.trim() }
+        }
+        // A port is one of its own system's files, checked once every file in this patch has its system.
+        for (const [rawName, change] of Object.entries(patch.systems ?? {}))
+        {
+            const name = rawName.trim()
+            if (change === null || change?.ports === undefined || change.ports === null || !Array.isArray(change.ports)) continue
+            for (const port of change.ports)
+            {
+                if (typeof port !== 'string') continue
+                if (!exists.has(port)) problems.push(`The system "${name}": port "${port}" is not a file in the repository.`)
+                else if (files[port]?.system !== name) problems.push(`The system "${name}": port "${port}" is not one of its files.`)
+            }
         }
         Architecture.ApplyConcepts(LegacyConcepts(patch.concepts) as IConceptsPatch | undefined, concepts, layers, exists, problems)
         if (problems.length > 0) throw new Error(problems.join('\n'))

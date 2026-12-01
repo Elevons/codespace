@@ -1,5 +1,5 @@
 import { S, V3, scene, camera, colorForSystem, systemLabel, materialFor, glowMaterial, layerRank } from "./state.js";
-import { calmBridges, rayBox, zoneBridges, zoneLayout, zoneMisplaced, type IZoneBridge, type IZoneSpot } from "./rules.js";
+import { calmBridges, rayBox, zoneBreaches, zoneBridges, zoneLayout, zoneMisplaced, type IZoneBreach, type IZoneBridge, type IZoneSpot } from "./rules.js";
 
 // The zones view has two heights. The campus draws every zone as a glass block with no files,
 // joined by one bridge per pair of zones that import each other. Stepping into a zone draws only
@@ -8,6 +8,8 @@ let zones: IZoneSpot[] = [];
 let bridges: IZoneBridge[] = [];
 // Files that talk more to another zone than to their own, with the zone each leans toward.
 let misplaced = new Map<string, string>();
+// Imports into a zone that miss its declared ports.
+let breaches: IZoneBreach[] = [];
 // Which zone each laid-out file sits in.
 let zoneOf = new Map<string, string>();
 let meshes: BABYLON.Mesh[] = [];
@@ -16,7 +18,7 @@ let hovered: string | null = null;
 
 // The tallest a file box grows, so a zone's roof clears its top floor's files.
 const ROOF = 2.1;
-const CLEAN = "#56d4dd", TWO_WAY = "#e3b341", UPWARD = "#ff5c5c";
+const CLEAN = "#56d4dd", TWO_WAY = "#e3b341", UPWARD = "#ff5c5c", SHIELD = "#ffb020", PORT = "#7ee787";
 
 // Lays out the zones from every laid-out box, then keeps only the boxes the current height
 // draws: none on the campus, the chosen zone's inside it. Retires the folder tiles either way.
@@ -35,6 +37,7 @@ export function placeZones(): void
   for (const zone of zones) for (const path of zone.files.keys()) zoneOf.set(path, zone.name);
   bridges = zoneBridges(S.FILE_EDGES, zoneOf, rankOf);
   misplaced = zoneMisplaced(S.FILE_EDGES, zoneOf);
+  breaches = zoneBreaches(S.FILE_EDGES, zoneOf, S.SYSTEM_PORTS, S.LOCKED_SYSTEMS);
   if (S.localZone !== null && !zones.some((zone) => zone.name === S.localZone)) S.localZone = null;
 
   // Inside a zone, a peeled floor takes away the files above it, so the floors below read clearly.
@@ -57,6 +60,7 @@ export function clearZones(): void
   zones = [];
   bridges = [];
   misplaced.clear();
+  breaches = [];
   zoneOf.clear();
   S.localZone = null;
   drawZones();
@@ -95,9 +99,15 @@ function drawnZones(): IZoneSpot[]
   return S.localZone === null ? zones : zones.filter((zone) => zone.name === S.localZone);
 }
 
+// How many imports between a bridge's two zones miss a declared port.
+function bridgeBreaches(bridge: IZoneBridge): number
+{
+  return breaches.filter((breach) => (breach.from === bridge.from && breach.into === bridge.to) || (breach.from === bridge.to && breach.into === bridge.from)).length;
+}
+
 function bridgeColor(bridge: IZoneBridge): string
 {
-  if (bridge.upward > 0) return UPWARD;
+  if (bridge.upward > 0 || bridgeBreaches(bridge) > 0) return UPWARD;
   return bridge.forward > 0 && bridge.backward > 0 ? TWO_WAY : CLEAN;
 }
 
@@ -159,6 +169,12 @@ function doorways(zone: string, neighbour: string): string[]
   return [...found].sort();
 }
 
+// Whether a file is entered from one neighbour other than through a port.
+function breachedFrom(path: string, neighbour: string): boolean
+{
+  return breaches.some((breach) => breach.imported === path && breach.from === neighbour);
+}
+
 // The other zones one zone talks to, each with its bridge.
 function neighbours(name: string): { zone: IZoneSpot; bridge: IZoneBridge }[]
 {
@@ -204,6 +220,17 @@ export function drawZones(): void
       lines.push([new V3(x, low, z), new V3(x, high, z)]);
       colors.push([edge, edge]);
     }
+    // A locked zone wears an amber shield: a second outline just outside its glass.
+    if (S.LOCKED_SYSTEMS.has(zone.name))
+    {
+      const shield = BABYLON.Color3.FromHexString(SHIELD).toColor4(0.9);
+      const pad = 0.25;
+      for (const y of [low, high + pad, (low + high) / 2])
+      {
+        lines.push(rectangle(x0 - pad, z0 - pad, x1 + pad, z1 + pad, y));
+        colors.push([shield, shield, shield, shield, shield]);
+      }
+    }
     // A floor line for each layer the zone holds, so its own stack reads through the glass.
     for (const rank of zone.ranks)
     {
@@ -246,13 +273,16 @@ export function drawZones(): void
         meshes.push(tube);
         // A thread from each doorway file to the port, so the wall shows which files the
         // connection really runs through.
-        const color = BABYLON.Color3.FromHexString(bridgeColor(bridge)).toColor4(0.45);
+        const color = BABYLON.Color3.FromHexString(CLEAN).toColor4(0.45);
+        const breached = BABYLON.Color3.FromHexString(UPWARD).toColor4(0.95);
+        const ported = BABYLON.Color3.FromHexString(PORT).toColor4(0.9);
         for (const path of doorways(local.name, zone.name))
         {
           const rec = S.fileRecords.get(path);
           if (!rec) continue;
+          const tint = breachedFrom(path, zone.name) ? breached : S.SYSTEM_PORTS.get(local.name)?.has(path) ? ported : color;
           threads.push([new V3(rec.target.x, rec.target.y + rec.targetSize.y / 2, rec.target.z), wall]);
-          threadColors.push([color, color]);
+          threadColors.push([tint, tint]);
         }
       }
     }
@@ -281,7 +311,7 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
       const points = arcFor(bridge);
       labels.push({
         key: "b" + other,
-        text: (uses > 0 ? "uses " + uses : "") + (uses > 0 && usedBy > 0 ? " · " : "") + (usedBy > 0 ? "used by " + usedBy : "") + (bridge.upward > 0 ? " · " + bridge.upward + " up" : ""),
+        text: (uses > 0 ? "uses " + uses : "") + (uses > 0 && usedBy > 0 ? " · " : "") + (usedBy > 0 ? "used by " + usedBy : "") + (bridge.upward > 0 ? " · " + bridge.upward + " up" : "") + (bridgeBreaches(bridge) > 0 ? " · " + bridgeBreaches(bridge) + " breach" : ""),
         pos: points[Math.floor(points.length / 2)],
         color: bridgeColor(bridge),
       });
@@ -305,20 +335,24 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
       });
     }
   }
-  // Inside a zone, each file that leans toward another zone says so above its box.
+  // Inside a zone, a file says so above its box when it is a port, is entered around one, or leans
+  // toward another zone.
   if (local)
   {
+    const ports = S.SYSTEM_PORTS.get(local.name);
     for (const path of local.files.keys())
     {
-      const toward = misplaced.get(path);
       const rec = S.fileRecords.get(path);
-      if (toward === undefined || !rec) continue;
-      labels.push({
-        key: "m" + path,
-        text: path.split("/").pop() + " → " + systemLabel(toward) + "?",
-        pos: new V3(rec.shape.position.x, rec.shape.position.y + rec.shape.scaling.y / 2 + 0.5, rec.shape.position.z),
-        color: TWO_WAY,
-      });
+      if (!rec) continue;
+      const name = path.split("/").pop()!;
+      const entered = [...new Set(breaches.filter((breach) => breach.imported === path).map((breach) => systemLabel(breach.from)))];
+      const toward = misplaced.get(path);
+      let text = "", color = "";
+      if (entered.length > 0) { text = name + " ⚠ entered from " + entered.join(", "); color = UPWARD; }
+      else if (ports?.has(path)) { text = name + " ◆ port"; color = PORT; }
+      else if (toward !== undefined) { text = name + " → " + systemLabel(toward) + "?"; color = TWO_WAY; }
+      else continue;
+      labels.push({ key: "m" + path, text, pos: new V3(rec.shape.position.x, rec.shape.position.y + rec.shape.scaling.y / 2 + 0.5, rec.shape.position.z), color });
     }
   }
   return labels;
@@ -330,7 +364,9 @@ function stressNote(zone: IZoneSpot): string
   const upward = bridges.reduce((sum, bridge) => sum + (bridge.from === zone.name || bridge.to === zone.name ? bridge.upward : 0), 0);
   let leaning = 0;
   for (const path of zone.files.keys()) if (misplaced.has(path)) leaning++;
-  return (upward > 0 ? " · ↑" + upward : "") + (leaning > 0 ? " · " + leaning + " leaning" : "");
+  const breached = breaches.filter((breach) => breach.into === zone.name).length;
+  return (S.LOCKED_SYSTEMS.has(zone.name) ? " · locked" : "") + (upward > 0 ? " · ↑" + upward : "") +
+    (breached > 0 ? " · " + breached + " breach" + (breached === 1 ? "" : "es") : "") + (leaning > 0 ? " · " + leaning + " leaning" : "");
 }
 
 // The campus zone under a screen point, the nearest along the pick ray, or null off the campus.
@@ -401,6 +437,9 @@ export interface IZoneDetails
   summary: string
   color: string
   layers: string[]
+  locked: boolean
+  ports: string[]
+  breaches: { importer: string; imported: string; from: string }[]
   files: { path: string; layer: string; leaning: string | null }[]
   neighbours: { name: string; color: string; uses: number; usedBy: number; upward: number; doorways: string[] }[]
 }
@@ -420,6 +459,9 @@ export function zoneDetails(): IZoneDetails | null
     summary: S.SYSTEM_SUMMARIES.get(zone.name) ?? "",
     color: colorForSystem(zone.name),
     layers: [...new Set(files.map((file) => file.layer))].filter((layer) => layer !== ""),
+    locked: S.LOCKED_SYSTEMS.has(zone.name),
+    ports: [...(S.SYSTEM_PORTS.get(zone.name) ?? [])].sort(),
+    breaches: breaches.filter((breach) => breach.into === zone.name).map((breach) => ({ importer: breach.importer, imported: breach.imported, from: systemLabel(breach.from) })),
     files,
     neighbours: neighbours(zone.name).map(({ zone: other, bridge }) => ({
       name: systemLabel(other.name),

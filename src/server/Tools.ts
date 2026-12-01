@@ -67,6 +67,17 @@ const ConceptEntry = { type: ['object', 'null'] }
 /** A summary entry, for a system or a folder. Null removes it. */
 const SummaryEntry = { type: ['object', 'null'], properties: { summary: { type: ['string', 'null'] } }, additionalProperties: false }
 
+/** A system's entry, as `apply` takes it: its summary, whether its walls are locked, and its ports. Null removes a field. */
+const SystemEntry = {
+    type: ['object', 'null'],
+    properties: {
+        summary: { type: ['string', 'null'] },
+        locked: { type: ['boolean', 'null'], description: 'When true, the map marks every import from another system into a file of this system that is not one of its ports as a breach.' },
+        ports: { type: ['array', 'null'], items: { type: 'string' }, description: 'The paths of the files of this system that other systems are meant to import: its declared doorways. The list replaces the old list.' },
+    },
+    additionalProperties: false,
+}
+
 /** One file's entry, as `apply` takes it. A field set to null is removed. */
 const FileEntry = {
     type: 'object',
@@ -310,7 +321,7 @@ The answer has the full architecture file and a list of notes.`,
             type: 'object',
             properties: {
                 layers: { type: 'array', items: { type: 'string' }, description: 'All layers, from the bottom layer to the top layer. This list replaces the old list.' },
-                systems: { type: 'object', additionalProperties: SummaryEntry, description: 'The systems to declare or change, by name. Null removes a system that no file uses.' },
+                systems: { type: 'object', additionalProperties: SystemEntry, description: 'The systems to declare or change, by name: a summary, and optionally locked walls and ports. Null removes a system that no file uses.' },
                 files: { type: 'object', additionalProperties: FileEntry, description: 'The entry changes, by file path.' },
                 folders: { type: 'object', additionalProperties: SummaryEntry, description: 'The folder summaries, by folder path. Null removes a summary.' },
                 concepts: {

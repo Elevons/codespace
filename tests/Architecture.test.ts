@@ -359,3 +359,43 @@ test('The server vocabulary and the browser colours are one ordered set', () =>
     assert.deepEqual(Object.keys(TAG_COLORS), [...TAG_VOCABULARY])
     assert.ok(TAG_VOCABULARY.length > 0)
 })
+
+test('A system may lock its walls and name its ports, which must be its own files', async () =>
+{
+    const root = await makeRepo(JSON.stringify({
+        layers: ['base'],
+        systems: { browser: {}, server: {} },
+        files: { 'src/a.ts': { system: 'browser', layer: 'base' }, 'src/b.ts': { system: 'server', layer: 'base' } },
+    }))
+    const known = ['src/a.ts', 'src/b.ts']
+    try
+    {
+        const updated = await Architecture.UpdateAsync(root, known, { systems: { browser: { locked: true, ports: ['src/a.ts'] } } })
+        assert.deepEqual(updated.architecture.systems.browser, { locked: true, ports: ['src/a.ts'] })
+        await assert.rejects(Architecture.UpdateAsync(root, known, { systems: { browser: { ports: ['src/b.ts'] } } }), /port "src\/b.ts" is not one of its files/)
+        await assert.rejects(Architecture.UpdateAsync(root, known, { systems: { browser: { ports: ['src/nope.ts'] } } }), /is not a file in the repository/)
+        // A port can be named in the same patch that moves the file into the system.
+        const moved = await Architecture.UpdateAsync(root, known, { systems: { browser: { ports: ['src/a.ts', 'src/b.ts'] } }, files: { 'src/b.ts': { system: 'browser' } } })
+        assert.deepEqual(moved.architecture.systems.browser.ports, ['src/a.ts', 'src/b.ts'])
+        const unlocked = await Architecture.UpdateAsync(root, known, { systems: { browser: { locked: null, ports: null } } })
+        assert.deepEqual(unlocked.architecture.systems.browser, {})
+    }
+    finally { await removeTemp(root) }
+})
+
+test('A port follows its file when it is renamed, and is dropped when the file is forgotten', async () =>
+{
+    const root = await makeRepo(JSON.stringify({
+        layers: ['base'],
+        systems: { browser: { ports: ['src/a.ts', 'src/b.ts'] } },
+        files: { 'src/a.ts': { system: 'browser', layer: 'base' }, 'src/b.ts': { system: 'browser', layer: 'base' } },
+    }))
+    try
+    {
+        const renamed = await Architecture.UpdateAsync(root, ['src/c.ts', 'src/b.ts'], { renames: [{ from: 'src/a.ts', to: 'src/c.ts' }] })
+        assert.deepEqual(renamed.architecture.systems.browser.ports, ['src/c.ts', 'src/b.ts'])
+        const forgotten = await Architecture.UpdateAsync(root, ['src/c.ts'], { forget: ['src/b.ts'] })
+        assert.deepEqual(forgotten.architecture.systems.browser.ports, ['src/c.ts'])
+    }
+    finally { await removeTemp(root) }
+})

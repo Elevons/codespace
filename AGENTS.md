@@ -27,7 +27,10 @@ The file has:
 
 - `layers` — bottom plane first (`config`, `docs`, `model`, `repo`, `api`, `render`,
   `panels`, `shell`, `entry`, `tests` here). Layers are shared, so one layer can hold files from several systems.
-- `systems` — keyed by name (`browser`, `server`, `meta` here), each with an optional `summary`.
+- `systems` — keyed by name (`browser`, `server`, `meta` here), each with an optional `summary`, and optionally
+  `ports` (the system's files other systems are meant to import) and `locked: true`. The zones view draws each
+  system as a zone; once a system names ports or locks its walls, an import from another system into one of its
+  files that is not a port is drawn as a breach. A port must be one of the system's own files.
   A system groups files; it does not own a private layer list.
 - A layer is a file's level or role in the stack — its job — not its system and not its folder.
   One system's files normally land on several layers. If every file in a system lands on one

@@ -241,9 +241,14 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
   const layerOrder = architecture.layers.length > 0 ? architecture.layers : null;
   const systemOrder = Object.keys(architecture.systems);
   const systemSummaries = new Map<string, string>();
-  for (const [name, system] of Object.entries(architecture.systems) as [string, { summary?: string }][])
+  const systemPorts = new Map<string, Set<string>>();
+  const lockedSystems = new Set<string>();
+  for (const [name, system] of Object.entries(architecture.systems) as [string, { summary?: string; locked?: boolean; ports?: string[] }][])
   {
-    if (system && system.summary) systemSummaries.set(name, system.summary);
+    if (!system) continue;
+    if (system.summary) systemSummaries.set(name, system.summary);
+    if (system.ports && system.ports.length > 0) systemPorts.set(name, new Set(system.ports));
+    if (system.locked) lockedSystems.add(name);
   }
   const notes = architecture.error ? [architecture.error] : architecture.warnings;
   const concepts = architecture.concepts ?? { data: {}, operations: {} };
@@ -261,7 +266,7 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
     return [parts[0], parts[1], count];
   });
 
-  return { fingerprint: data.fingerprint, nodes, edges, fileEdges, lines, tags, layers, systems, systemOrder, systemSummaries, summaries, symbols, changes, layerOrder, notes, concepts };
+  return { fingerprint: data.fingerprint, nodes, edges, fileEdges, lines, tags, layers, systems, systemOrder, systemSummaries, systemPorts, lockedSystems, summaries, symbols, changes, layerOrder, notes, concepts };
 }
 // Reads one file's text from the server, refusing a stale cached copy.
 async function readSource(path: string): Promise<string>

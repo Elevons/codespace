@@ -52,7 +52,7 @@ panel can delete this folder whole, so a repository can be described again from 
 | Field | Means |
 | --- | --- |
 | `layers` | The layer names, bottom plane first. Each is drawn as a plane. Layers are shared. |
-| `systems` | An object keyed by system name, each with a `summary`. A system groups files; it does not own layers. Optional. |
+| `systems` | An object keyed by system name, each with a `summary`, and optionally `ports` (a list of the system's own files that other systems are meant to import) and `locked` (`true` to lock its walls). A system groups files; it does not own layers. The zones view draws each system as a zone; once a system names ports or is locked, an import from another system into one of its files that is not a port is a breach. Optional. |
 | `files` | An object keyed by repository-relative path, with forward slashes. |
 | `folders` | An object keyed by folder path, each with a `summary`. The repository root is not one. Optional. |
 | `concepts` | An object with `data` (what is kept or passed, keyed by name, each with a `summary`, the `layer` it is held on, the few `files` that define or hold it, and `rules`) and `operations` (keyed by a plain name, each with a `summary`, the `files` it lives in, the data it `reads` and `writes`, ordered `steps` of `{text, files}` in plain words, and `rules`). An older file's `things` key is read as `data`. The map's concept zoom (Space) draws them: each data entry is a hexagon below the files, wired to the operations that read (dashed) and write (solid) it, and an operation opens as a process sheet. The zoom also collapses the layer gap to its narrowest and restores the previous gap on the way back. Optional. `apply` edits it with the same all-or-nothing validation (merged by name, `null` removes one, a list replaces the old list); the `concepts` command hands out what is left to write: first an overview of every described file, paged with `--page N`, then the operations and data still incomplete (data needs files too), then every described file no operation or data entry names, until all are placed, then the operations and data whose files changed since they were written (`reason: "changed"`, with the changed paths and the current entry; `apply` records each file an entry names in `.codespace/ingested.json`, and an entry written before that has no stamps and counts as current), then a review that also flags data holding more than 15 files. Choosing a data entry in the concept view traces it: its writers and readers stay lit, its links draw bright, and its sheet lists "Comes from" and "Goes to" with the steps that touch its files. Choosing an operation or data entry also brings back any of its files an eye hid, so the sheet and the map agree. The Outliner's system and layer filters narrow the design too: an operation with no drawn file and data no remaining operation touches fade to ghosts (they keep their places, so the layout does not jump) and drop out of the folded index, which says "showing 4 of 17 operations". |
@@ -135,7 +135,11 @@ the two trees cannot drift.
   floor first. Inside a zone, a thread runs from each of those doorway files to the stub it connects
   through. Picking a floor on the layer gauge (a double-click) peels every zone's roof off above that
   floor: zones that start higher lie flat, and inside a zone the files above it are taken away. `Esc`
-  steps back out. Folder tiles are not drawn while Zones is on, and the concept zoom puts the zones away.
+  steps back out. A zone that names ports or locks its walls (see `systems` above) wears them: a locked
+  zone has an amber shield and "locked" on its roof, the roof counts breaches, a bridge carrying one
+  turns red, and inside the zone each port says "◆ port" and each file entered around a port says
+  where from, with its doorway thread in red. The details panel's Walls section lists the ports and
+  each breach. Folder tiles are not drawn while Zones is on, and the concept zoom puts the zones away.
   Where this is heading is `docs/SPATIAL-STUDIO.md`.
 - The Outliner is a filter strip over one tree. The strip lists every system and layer with a
   live count; clicking a chip hides or shows that value (double-click or double-tap shows only it,

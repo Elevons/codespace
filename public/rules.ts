@@ -977,3 +977,30 @@ export function zoneMisplaced(edges: readonly (readonly [string, string])[], zon
   }
   return misplaced;
 }
+
+export interface IZoneBreach
+{
+  importer: string
+  imported: string
+  from: string
+  into: string
+}
+
+// Imports that cross into a zone somewhere other than its ports. Only a zone that has declared
+// ports, or locked its walls, can be breached: one that has said nothing about its doorways has no
+// walls to cross yet. A locked zone with no ports is breached by every import from outside.
+export function zoneBreaches(edges: readonly (readonly [string, string])[], zoneOf: ReadonlyMap<string, string>,
+  ports: ReadonlyMap<string, ReadonlySet<string>>, locked: ReadonlySet<string>): IZoneBreach[]
+{
+  const breaches: IZoneBreach[] = [];
+  for (const [importer, imported] of edges)
+  {
+    const from = zoneOf.get(importer), into = zoneOf.get(imported);
+    if (from === undefined || into === undefined || from === into) continue;
+    const doors = ports.get(into);
+    if ((doors === undefined || doors.size === 0) && !locked.has(into)) continue;
+    if (doors !== undefined && doors.has(imported)) continue;
+    breaches.push({ importer, imported, from, into });
+  }
+  return breaches;
+}
