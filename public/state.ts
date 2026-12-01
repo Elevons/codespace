@@ -4,7 +4,7 @@ import { historyHeat, type ITimeline } from "./history.js";
 import { passesSliceValues } from "./filter.js";
 import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, nodeMatchesFilters as nodeMatches } from "./rules.js";
 import { TAG_COLORS, type Tag } from "./tags.js";
-import type { Box, CamGoal, ColorBy, Concepts, FileRecord, FileSpot, GraphNode, GroupAxis, OutlinerState, Trace } from "./types.js";
+import type { Box, CamGoal, PlannedFile, ColorBy, Concepts, FileRecord, FileSpot, GraphNode, GroupAxis, OutlinerState, Trace } from "./types.js";
 
 // ---- constants ----
 export const V3 = BABYLON.Vector3;
@@ -54,6 +54,8 @@ export const S = {
   SYSTEM_SUMMARIES: new Map<string, string>(), // system name -> what the architecture file says it is for
   SYSTEM_PORTS: new Map<string, Set<string>>(), // system name -> its declared ports, the files other systems are meant to import
   LOCKED_SYSTEMS: new Set<string>(),           // the systems whose walls are locked
+  PLANNED: [] as PlannedFile[],                // the files the blueprint plans, each marked built once it exists
+  PLANNED_ZONES: new Map<string, { summary: string; uses: string[] }>(), // the zones the blueprint plans or adds to
   outliner: {
     query: "",
     systems: new Set<string>(),

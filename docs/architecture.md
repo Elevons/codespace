@@ -146,6 +146,12 @@ the two trees cannot drift.
   turns red, and inside the zone each port says "◆ port" and each file entered around a port says
   where from, with its doorway thread in red. The details panel's Walls section lists the ports and
   each breach. Folder tiles are not drawn while Zones is on, and the concept zoom puts the zones away.
+  Planned work from `.codespace/blueprint.json` (written with the `plan` tool) is drawn as ghosts: a
+  zone planned from nothing is a faint glass ghost laid out after the real zones ("Exports · planned
+  3"), with faint bridges to the zones it will use; a real zone with planned files says "+n planned"
+  on its roof. Inside a zone, each planned file is a wire box on its layer's floor named "+ name",
+  each zone it plans to use has a ghost stub ("will use …"), and the details panel lists the planned
+  files with their layers and purposes, marking any that now exist as built.
   Where this is heading is `docs/SPATIAL-STUDIO.md`.
 - The Outliner is a filter strip over one tree. The strip lists every system and layer with a
   live count; clicking a chip hides or shows that value (double-click or double-tap shows only it,

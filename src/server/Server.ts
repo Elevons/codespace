@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http'
+import { ReadBlueprintAsync, type IBlueprint } from '../repo/Blueprint.ts'
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
@@ -237,11 +238,16 @@ export class Server
         ])
         // The declarations' notes are read with a file's blocks, not with the whole map.
         for (const entry of Object.values(architecture.files)) delete entry.notes
+        // What is planned but not built yet; a broken plan is reported beside the map, not drawn.
+        let blueprint: IBlueprint = { zones: {} }
+        try { blueprint = await ReadBlueprintAsync(repo.Root) }
+        catch (error) { architecture.warnings.push((error as Error).message) }
         SendJson(response, 200, {
             repo: this.InfoOf(workspace),
             fingerprint: snapshot.fingerprint,
             files: snapshot.files,
             architecture,
+            blueprint,
             edges: snapshot.edges,
             lines: snapshot.lines,
             symbols: snapshot.symbols,

@@ -1,6 +1,7 @@
 import { S, V3, scene, camera, colorForSystem, systemLabel, materialFor, glowMaterial, layerRank } from "./state.js";
 import { folderColor, folderGroups, folderOf } from "./rules.js";
-import { calmBridges, rayBox, zoneBreaches, zoneBridges, zoneLayout, zoneMisplaced, type IZoneBreach, type IZoneBridge, type IZoneSpot } from "./rules.js";
+import type { PlannedFile } from "./types.js";
+import { ZONE_GAP, calmBridges, rayBox, zoneBreaches, zoneBridges, zoneLayout, zoneMisplaced, type IZoneBreach, type IZoneBridge, type IZoneSpot } from "./rules.js";
 
 // The zones view has two heights. The campus draws every zone as a glass block with no files,
 // joined by one bridge per pair of zones that import each other. Stepping into a zone draws only
@@ -22,6 +23,8 @@ let drill: { folder: string; exact: boolean }[] = [];
 // folder instead, and a tap on a block drills into it.
 let crowded = false;
 const CROWD = 40;
+// The planned files not built yet, by path: drawn as wire ghosts where they will go.
+let ghosts = new Map<string, PlannedFile>();
 // Which zone each laid-out file sits in.
 let zoneOf = new Map<string, string>();
 let meshes: BABYLON.Mesh[] = [];
@@ -32,7 +35,7 @@ let hoveredSub: string | null = null;
 
 // The tallest a file box grows, so a zone's roof clears its top floor's files.
 const ROOF = 2.1;
-const CLEAN = "#56d4dd", TWO_WAY = "#e3b341", UPWARD = "#ff5c5c", SHIELD = "#ffb020", PORT = "#7ee787";
+const CLEAN = "#56d4dd", TWO_WAY = "#e3b341", UPWARD = "#ff5c5c", SHIELD = "#ffb020", PORT = "#7ee787", GHOST = "#b4c8ff";
 
 // Lays out the zones from every laid-out box, then keeps only the boxes the current height
 // draws: none on the campus, the chosen zone's inside it. Retires the folder tiles either way.
@@ -46,7 +49,27 @@ export function placeZones(): void
     rankOf.set(box.path, rank);
     return { path: box.path, system: S.FILE_SYSTEMS.get(box.path) ?? "", rank };
   });
-  zones = zoneLayout(files, S.SYSTEMS);
+  // Planned files not built yet take their place in their zone too, so a ghost zone has a footprint
+  // and a real zone makes room for what is coming. A zone planned from nothing is laid out after the
+  // real ones, so planning never moves the zones already there.
+  ghosts = new Map(S.PLANNED.filter((file) => !file.built).map((file) => [file.path, file]));
+  for (const file of ghosts.values()) rankOf.set(file.path, layerRank(file.layer));
+  const planned = [...ghosts.values()].map((file) => ({ path: file.path, system: file.zone, rank: layerRank(file.layer) }));
+  const real = new Set(files.map((file) => file.system));
+  zones = zoneLayout([...files, ...planned.filter((file) => real.has(file.system))], S.SYSTEMS);
+  const fresh = zoneLayout(planned.filter((file) => !real.has(file.system)), [...S.PLANNED_ZONES.keys()]);
+  if (fresh.length > 0)
+  {
+    const right = zones.reduce((edge, zone) => Math.max(edge, zone.x + zone.w), -Infinity);
+    const left = fresh.reduce((edge, zone) => Math.min(edge, zone.x), Infinity);
+    const shift = (zones.length > 0 ? right + ZONE_GAP * 2 : 0) - left;
+    for (const zone of fresh)
+    {
+      zone.x += shift;
+      for (const spot of zone.files.values()) spot.x += shift;
+    }
+    zones.push(...fresh);
+  }
   zoneOf = new Map<string, string>();
   for (const zone of zones) for (const path of zone.files.keys()) zoneOf.set(path, zone.name);
   bridges = zoneBridges(S.FILE_EDGES, zoneOf, rankOf);
@@ -58,10 +81,12 @@ export function placeZones(): void
   // Inside a zone, a peeled floor takes away the files above it, so the floors below read clearly,
   // and only the folder drilled into is drawn.
   const peel = peelRank();
-  const inside = S.boxes.filter((box) => S.localZone !== null && zoneOf.get(box.path) === S.localZone && underDrill(box.path) && (peel < 0 || (rankOf.get(box.path) ?? -1) <= peel));
-  const groups = folderGroups(inside.map((box) => box.path));
-  crowded = inside.length > CROWD && new Set(groups.values()).size > 1;
-  placeSubZones(inside.map((box) => ({ path: box.path, system: groups.get(box.path)!, rank: rankOf.get(box.path) ?? -1 })));
+  const shown = (path: string) => S.localZone !== null && zoneOf.get(path) === S.localZone && underDrill(path) && (peel < 0 || (rankOf.get(path) ?? -1) <= peel);
+  const inside = S.boxes.filter((box) => shown(box.path));
+  const insidePaths = [...inside.map((box) => box.path), ...[...ghosts.keys()].filter(shown)];
+  const groups = folderGroups(insidePaths);
+  crowded = insidePaths.length > CROWD && new Set(groups.values()).size > 1;
+  placeSubZones(insidePaths.map((path) => ({ path, system: groups.get(path)!, rank: rankOf.get(path) ?? -1 })));
   const kept = crowded ? [] : inside;
   const spots = new Map<string, { x: number; z: number }>();
   for (const sub of subZones) for (const [path, spot] of sub.files) spots.set(path, spot);
@@ -140,6 +165,7 @@ export function clearZones(): void
   bridges = [];
   subZones = [];
   localRect = null;
+  ghosts = new Map();
   drill = [];
   crowded = false;
   misplaced.clear();
@@ -293,16 +319,18 @@ export function drawZones(): void
   {
     const { low, high } = zoneSpan(zone);
     const x0 = zone.x, z0 = zone.z, x1 = zone.x + zone.w, z1 = zone.z + zone.d;
+    const ghost = isGhostZone(zone);
     const shell = BABYLON.MeshBuilder.CreateBox("zone:" + zone.name, { width: zone.w, height: high - low, depth: zone.d }, scene);
     shell.position.set(x0 + zone.w / 2, (low + high) / 2, z0 + zone.d / 2);
-    const glass = materialFor(colorForSystem(zone.name), campus ? 0.22 : 0.04, campus ? 0.35 : 0.05);
+    // A zone that is only planned is a faint ghost of glass, so it never reads as built.
+    const glass = ghost ? materialFor(GHOST, 0.05, 0.2) : materialFor(colorForSystem(zone.name), campus ? 0.22 : 0.04, campus ? 0.35 : 0.05);
     glass.backFaceCulling = !campus;
     shell.material = glass;
     shell.isPickable = false;
     parts.push(shell);
 
-    const hex = colorForSystem(zone.name);
-    const edge = BABYLON.Color3.FromHexString(hex).toColor4(0.8);
+    const hex = ghost ? GHOST : colorForSystem(zone.name);
+    const edge = BABYLON.Color3.FromHexString(hex).toColor4(ghost ? 0.55 : 0.8);
     const floor = BABYLON.Color3.FromHexString(hex).toColor4(campus ? 0.5 : 0.35);
     lines.push(rectangle(x0, z0, x1, z1, low), rectangle(x0, z0, x1, z1, high));
     colors.push([edge, edge, edge, edge, edge], [edge, edge, edge, edge, edge]);
@@ -375,6 +403,22 @@ export function drawZones(): void
       tube.material = glowMaterial(bridgeColor(bridge));
       meshes.push(tube);
     }
+    // Each planned zone's planned use of another zone is a faint ghost bridge.
+    for (const [name, plan] of S.PLANNED_ZONES)
+    {
+      const from = zones.find((zone) => zone.name === name);
+      for (const use of plan.uses)
+      {
+        const to = zones.find((zone) => zone.name === use);
+        if (!from || !to) continue;
+        const start = centre(from), end = centre(to);
+        const tube = BABYLON.MeshBuilder.CreateTube("planned-bridge", {
+          path: arc(new V3(start.x, zoneSpan(from).high, start.z), new V3(end.x, zoneSpan(to).high, end.z)), radius: 0.05, tessellation: 6,
+        }, scene);
+        tube.material = materialFor(GHOST, 0.45, 0.6);
+        meshes.push(tube);
+      }
+    }
   }
   else
   {
@@ -409,7 +453,40 @@ export function drawZones(): void
         }
       }
     }
+    // A stub in ghost colour toward each zone this one plans to use and does not use yet.
+    if (local)
+    {
+      const y = (zoneSpan(local).low + zoneSpan(local).high) / 2;
+      for (const zone of plannedUses(local.name))
+      {
+        const wall = wallPoint(local, centre(zone), y);
+        const out = wall.subtract(new V3(centre(local).x, y, centre(local).z)).normalize().scale(1.6);
+        const tube = BABYLON.MeshBuilder.CreateTube("planned-stub", { path: [wall, wall.add(out)], radius: 0.05, tessellation: 6 }, scene);
+        tube.material = materialFor(GHOST, 0.6, 0.6);
+        meshes.push(tube);
+      }
+    }
     if (threads.length > 0) meshes.push(BABYLON.MeshBuilder.CreateLineSystem("doorways", { lines: threads, colors: threadColors, useVertexAlpha: true }, scene));
+    // Each planned file drawn here is a wire ghost on its floor, where it will go.
+    if (!crowded)
+    {
+      const wires: BABYLON.Vector3[][] = [], wireColors: BABYLON.Color4[][] = [];
+      const tint = BABYLON.Color3.FromHexString(GHOST).toColor4(0.85);
+      for (const sub of subZones)
+      {
+        for (const [path, spot] of sub.files)
+        {
+          const plan = ghosts.get(path);
+          if (!plan) continue;
+          for (const line of boxEdges(spot.x, floorY(layerRank(plan.layer)), spot.z, 0.36, 0.8))
+          {
+            wires.push(line);
+            wireColors.push(line.map(() => tint));
+          }
+        }
+      }
+      if (wires.length > 0) meshes.push(BABYLON.MeshBuilder.CreateLineSystem("planned-files", { lines: wires, colors: wireColors, useVertexAlpha: true }, scene));
+    }
   }
   for (const mesh of meshes) mesh.isPickable = false;
 }
@@ -420,10 +497,10 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
   if (S.conceptZoom) return [];
   const labels = drawnZones().map((zone) => ({
     key: "z" + zone.name,
-    text: S.localZone === null ? systemLabel(zone.name) + " · " + zone.files.size + stressNote(zone)
+    text: S.localZone === null ? (isGhostZone(zone) ? zone.name + " · planned " + zone.files.size : systemLabel(zone.name) + " · " + (zone.files.size - plannedIn(zone)) + stressNote(zone))
       : whereLabel() + (drill.length > 0 ? "  (Esc: up)" : " · " + zone.files.size + stressNote(zone) + "  (Esc: back to campus)"),
     pos: new V3(centre(zone).x, zoneSpan(zone).high + 0.3, centre(zone).z),
-    color: colorForSystem(zone.name),
+    color: isGhostZone(zone) ? GHOST : colorForSystem(zone.name),
   }));
   if (S.localZone === null && hovered !== null)
   {
@@ -473,10 +550,30 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
       });
     }
   }
+  // Inside a zone, each zone it plans to use is named at the end of its ghost stub.
+  if (local)
+  {
+    const y = (zoneSpan(local).low + zoneSpan(local).high) / 2;
+    for (const zone of plannedUses(local.name))
+    {
+      const wall = wallPoint(local, centre(zone), y);
+      const out = wall.subtract(new V3(centre(local).x, y, centre(local).z)).normalize().scale(2.1);
+      labels.push({ key: "u" + zone.name, text: "will use " + systemLabel(zone.name), pos: wall.add(out), color: GHOST });
+    }
+  }
   // Inside a zone, a file says so above its box when it is a port, is entered around one, or leans
   // toward another zone.
   if (local && !crowded)
   {
+    for (const sub of subZones)
+    {
+      for (const [path, spot] of sub.files)
+      {
+        const plan = ghosts.get(path);
+        if (!plan) continue;
+        labels.push({ key: "p" + path, text: "+ " + path.split("/").pop(), pos: new V3(spot.x, floorY(layerRank(plan.layer)) + 1.2, spot.z), color: GHOST });
+      }
+    }
     const ports = S.SYSTEM_PORTS.get(local.name);
     for (const path of local.files.keys())
     {
@@ -503,7 +600,8 @@ function stressNote(zone: IZoneSpot): string
   let leaning = 0;
   for (const path of zone.files.keys()) if (misplaced.has(path)) leaning++;
   const breached = breaches.filter((breach) => breach.into === zone.name).length;
-  return (S.LOCKED_SYSTEMS.has(zone.name) ? " · locked" : "") + (upward > 0 ? " · ↑" + upward : "") +
+  const coming = plannedIn(zone);
+  return (coming > 0 ? " · +" + coming + " planned" : "") + (S.LOCKED_SYSTEMS.has(zone.name) ? " · locked" : "") + (upward > 0 ? " · ↑" + upward : "") +
     (breached > 0 ? " · " + breached + " breach" + (breached === 1 ? "" : "es") : "") + (leaning > 0 ? " · " + leaning + " leaning" : "");
 }
 
@@ -589,6 +687,8 @@ export interface IZoneDetails
   locked: boolean
   ports: string[]
   breaches: { importer: string; imported: string; from: string }[]
+  planned: PlannedFile[]
+  ghost: boolean
   files: { path: string; layer: string; leaning: string | null }[]
   neighbours: { name: string; color: string; uses: number; usedBy: number; upward: number; doorways: string[] }[]
 }
@@ -600,14 +700,16 @@ export function zoneDetails(): IZoneDetails | null
   const zone = S.localZone === null ? undefined : zones.find((candidate) => candidate.name === S.localZone);
   if (!zone) return null;
   const layerOf = (path: string) => S.FILE_LAYERS.get(path) ?? "";
-  const files = [...zone.files.keys()].filter(underDrill)
+  const files = [...zone.files.keys()].filter((path) => underDrill(path) && !ghosts.has(path))
     .map((path) => ({ path, layer: layerOf(path), leaning: misplaced.get(path) ?? null }))
     .sort((a, b) => layerRank(b.layer) - layerRank(a.layer) || a.path.localeCompare(b.path));
   return {
     name: systemLabel(zone.name),
     where: whereLabel(),
     drilled: drill.length > 0,
-    summary: S.SYSTEM_SUMMARIES.get(zone.name) ?? "",
+    summary: S.SYSTEM_SUMMARIES.get(zone.name) || S.PLANNED_ZONES.get(zone.name)?.summary || "",
+    planned: S.PLANNED.filter((file) => file.zone === zone.name),
+    ghost: isGhostZone(zone),
     color: colorForSystem(zone.name),
     layers: [...new Set(files.map((file) => file.layer))].filter((layer) => layer !== ""),
     locked: S.LOCKED_SYSTEMS.has(zone.name),
@@ -629,4 +731,39 @@ export function zoneDetails(): IZoneDetails | null
 export function zoneMeshes(): BABYLON.Mesh[]
 {
   return meshes;
+}
+
+// The zones a zone's plan says it will use and that it does not use already.
+function plannedUses(name: string): IZoneSpot[]
+{
+  const talking = new Set(neighbours(name).map(({ zone }) => zone.name));
+  return (S.PLANNED_ZONES.get(name)?.uses ?? []).filter((use) => !talking.has(use))
+    .map((use) => zones.find((zone) => zone.name === use)).filter((zone): zone is IZoneSpot => zone !== undefined);
+}
+
+// Whether a zone is only planned: none of its files exist yet.
+function isGhostZone(zone: IZoneSpot): boolean
+{
+  for (const path of zone.files.keys()) if (!ghosts.has(path)) return false;
+  return true;
+}
+
+// How many of a zone's files are planned and not built.
+function plannedIn(zone: IZoneSpot): number
+{
+  let count = 0;
+  for (const path of zone.files.keys()) if (ghosts.has(path)) count++;
+  return count;
+}
+
+// The twelve edges of a box, for drawing a planned file as a wire ghost.
+function boxEdges(x: number, y: number, z: number, half: number, height: number): BABYLON.Vector3[][]
+{
+  const x0 = x - half, x1 = x + half, z0 = z - half, z1 = z + half, y1 = y + height;
+  return [
+    [new V3(x0, y, z0), new V3(x1, y, z0), new V3(x1, y, z1), new V3(x0, y, z1), new V3(x0, y, z0)],
+    [new V3(x0, y1, z0), new V3(x1, y1, z0), new V3(x1, y1, z1), new V3(x0, y1, z1), new V3(x0, y1, z0)],
+    [new V3(x0, y, z0), new V3(x0, y1, z0)], [new V3(x1, y, z0), new V3(x1, y1, z0)],
+    [new V3(x1, y, z1), new V3(x1, y1, z1)], [new V3(x0, y, z1), new V3(x0, y1, z1)],
+  ];
 }

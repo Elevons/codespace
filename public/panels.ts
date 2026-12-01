@@ -500,14 +500,18 @@ function zoneHtml(zone: IZoneDetails): string
     (zone.breaches.length > 0 ? "<ul>" + zone.breaches.map((breach) => '<li class="zone-link"><div class="zone-link-head"><span>' + fileLink(breach.imported) + "</span>" +
       '<span class="n">entered from ' + escapeHtml(breach.from) + "</span></div>" + '<div class="sum">by ' + fileLink(breach.importer) + ", not through a port</div></li>").join("") + "</ul>" : "");
   return "<h3 style=\"color:" + zone.color + "\">" + escapeHtml(zone.where) + "</h3>" +
-    '<p class="hint how">A zone. <kbd>Esc</kbd> ' + (zone.drilled ? "goes up a folder." : "goes back to the campus.") + "</p>" +
+    '<p class="hint how">' + (zone.ghost ? "A planned zone: nothing is built yet." : "A zone.") + ' <kbd>Esc</kbd> ' + (zone.drilled ? "goes up a folder." : "goes back to the campus.") + "</p>" +
     (zone.summary ? '<div class="chosen-sum">' + escapeHtml(zone.summary) + "</div>" : "") +
     '<div class="layer">' + zone.layers.map((layer) => '<span style="color:' + colorFor(layer) + '">' + escapeHtml(labelFor(layer)) + "</span>").join(" · ") + "</div>" +
-    walls +
+    (zone.planned.length > 0 ? "<h4>Planned (" + zone.planned.length + ")</h4>" + '<ul class="filelist">' + zone.planned.map((file) =>
+      '<li class="fileref"><b' + (file.built ? ' class="open" data-openpath="' + escapeHtml(file.path) + '"' : "") + ">" + escapeHtml(file.path) + "</b>" +
+      ' <span class="tags" style="color:' + colorFor(file.layer) + '">' + escapeHtml(labelFor(file.layer)) + "</span>" +
+      (file.built ? ' <span class="tags">built</span>' : "") + '<div class="sum">' + escapeHtml(file.summary) + "</div></li>").join("") + "</ul>" : "") +
+    (zone.ghost ? "" : walls +
     "<h4>Talks to (" + zone.neighbours.length + ")</h4>" +
     (zone.neighbours.length ? "<ul>" + zone.neighbours.map(neighbour).join("") + "</ul>" : '<p class="hint">no other zone</p>') +
     "<h4>Files (" + zone.files.length + (leaning > 0 ? ", " + leaning + " leaning away" : "") + ")</h4>" +
-    '<ul class="filelist">' + zone.files.map(file).join("") + "</ul>";
+    '<ul class="filelist">' + zone.files.map(file).join("") + "</ul>");
 }
 
 function select(i: number, outline = true): void

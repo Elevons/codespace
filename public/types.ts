@@ -63,6 +63,16 @@ export interface Entry
     d: number;
 }
 
+/** One file the blueprint plans: its zone, layer, and purpose, and whether a file of that path exists yet. */
+export interface PlannedFile
+{
+    path: string;
+    zone: string;
+    layer: string;
+    summary: string;
+    built: boolean;
+}
+
 /** One visible file's resting spot: where its box sits and how big it starts. */
 export interface Box
 {
@@ -173,6 +183,8 @@ export interface Graph
     systemSummaries: Map<string, string>;
     systemPorts: Map<string, Set<string>>;
     lockedSystems: Set<string>;
+    planned: PlannedFile[];
+    plannedZones: Map<string, { summary: string; uses: string[] }>;
     summaries: Map<string, string>;
     symbols: Map<string, string[]>;
     changes: Map<string, number>;

@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
+import { ReadBlueprintAsync, UpdateBlueprintAsync, type IBlueprintPatch } from '../repo/Blueprint.ts'
 import type { Chat } from '../agent/Chat.ts'
 import { Architecture, type IArchitecturePatch } from '../repo/Architecture.ts'
 import { ConceptsGuide } from '../repo/ConceptsGuide.ts'
@@ -150,6 +151,11 @@ export class Api
             }
             catch (error) { SendJson(response, 400, { error: (error as Error).message }) }
         }
+        else if (path === '/api/blueprint' && reading)
+        {
+            try { SendJson(response, 200, { ok: true, blueprint: await ReadBlueprintAsync(workspace.repo.Root) }) }
+            catch (error) { SendJson(response, 400, { error: (error as Error).message }) }
+        }
         else if (path === '/api/view' && reading) SendJson(response, 200, { shown: view.Shown, isolated: view.Isolated, selected: view.Selected })
         else if (path === '/api/view/events' && reading) view.Subscribe(response, RefuseOutside(request, this.allowWrites) === null)
         else if (path === '/api/chat' && (this.chat === null || workspace.pinned)) SendJson(response, 404, { error: this.chat === null ? 'This server was started without the chat.' : "The chat reads only the server's own repository, not one opened with ?repo=." })
@@ -164,7 +170,7 @@ export class Api
             try { await this.ChangeChatAsync(chat, await ReadJsonAsync(request)); SendJson(response, 200, { ok: true }) }
             catch (error) { SendJson(response, 400, { error: (error as Error).message }) }
         }
-        else if ((path === '/api/architecture' || path === '/api/view' || path === '/api/flows' || path === '/api/ingest/next') && request.method === 'POST')
+        else if ((path === '/api/architecture' || path === '/api/view' || path === '/api/flows' || path === '/api/ingest/next' || path === '/api/blueprint') && request.method === 'POST')
         {
             const refusal = RefuseWrite(request, this.allowWrites)
             if (refusal !== null) { SendJson(response, 403, { error: refusal }); return true }
@@ -175,6 +181,7 @@ export class Api
             {
                 if (path === '/api/architecture') await this.UpdateArchitectureAsync(response, body, workspace)
                 else if (path === '/api/flows') await this.ChangeFlowsAsync(response, body, workspace)
+                else if (path === '/api/blueprint') await this.ChangeBlueprintAsync(response, body, workspace)
                 else if (path === '/api/ingest/next') await this.SendNextAsync(response, body, workspace)
                 else await this.ChangeViewAsync(response, body, workspace)
             }
@@ -210,6 +217,22 @@ export class Api
         await RecordAppliedAsync(repo, body as IArchitecturePatch, updated.architecture)
         workspace.view.ArchitectureChanged()
         SendJson(response, 200, updated)
+    }
+
+    /**
+     * Changes the blueprint, checked against the architecture's layers and systems, and tells the pages
+     * to draw it again.
+     * @param response the response to write
+     * @param body the change, as sent
+     * @param workspace the repository it plans for
+     */
+    private async ChangeBlueprintAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
+    {
+        const repo = workspace.repo
+        const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
+        const blueprint = await UpdateBlueprintAsync(repo.Root, architecture.layers, Object.keys(architecture.systems), body as IBlueprintPatch)
+        workspace.view.ArchitectureChanged()
+        SendJson(response, 200, { ok: true, blueprint })
     }
 
     /**

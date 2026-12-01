@@ -311,6 +311,44 @@ Write each entry with apply. Do this again until remaining is 0.`,
         parameters: { type: 'object', properties: { size: SizeArgument(DefaultBatch) }, additionalProperties: false },
     },
     {
+        name: 'blueprint', method: 'GET', path: '/api/blueprint', writes: false, parameters: NoArguments,
+        description: 'Returns the blueprint: the zones and files that are planned but not built yet. The map draws them as ghosts beside the real code.',
+    },
+    {
+        name: 'plan', method: 'POST', path: '/api/blueprint', writes: true,
+        description: `Writes to the blueprint, the plan the map draws as ghosts before any code is written. It writes all changes or none.
+Use it before you build a new feature: plan the zone (a system) the work belongs to, the files it will hold with the layer and purpose of each, and the zones it will use. Then the person can see and steer the shape before you write code.
+A zone may be a new one or an existing system, to plan files inside it. Zones merge by name and files by path; null removes one. Set clear to start again.
+A planned file that now exists on disk is drawn as built. Remove a zone from the blueprint, and describe its files with apply, once it is built.`,
+        parameters: {
+            type: 'object',
+            properties: {
+                clear: { type: 'boolean', description: 'When true, the blueprint is emptied before the zones are written.' },
+                zones: {
+                    type: 'object', description: 'The planned zones, by name.',
+                    additionalProperties: {
+                        type: ['object', 'null'], additionalProperties: false,
+                        properties: {
+                            summary: { type: ['string', 'null'], description: 'One plain sentence on what the zone will be for.' },
+                            uses: { type: ['array', 'null'], items: { type: 'string' }, description: 'The zones it will use: systems or other planned zones.' },
+                            files: {
+                                type: 'object', description: 'The planned files, by repository-relative path. Null removes one.',
+                                additionalProperties: {
+                                    type: ['object', 'null'], additionalProperties: false, required: ['layer', 'summary'],
+                                    properties: {
+                                        layer: { type: 'string', description: 'A layer that the architecture file declares.' },
+                                        summary: { type: 'string', description: 'One plain sentence on what the file will be for.' },
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+            },
+            additionalProperties: false,
+        },
+    },
+    {
         name: 'apply', method: 'POST', path: '/api/architecture', writes: true,
         description: `Writes entries to the architecture file. It writes all entries or no entries. If there is a problem, the answer lists each reason.
 Each usual file entry needs a summary, a system, a layer, and tags. Declare a system or a layer before an entry uses it.

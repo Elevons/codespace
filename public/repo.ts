@@ -1,6 +1,7 @@
 import { api } from "./endpoint.js";
 import { S, flashFiles } from "./state.js";
 import { folderOf } from "./rules.js";
+import type { PlannedFile } from "./types.js";
 import type { Graph, GraphNode } from "./types.js";
 import type { IBlocksReport } from "./blocks.js";
 
@@ -63,6 +64,7 @@ interface Bootstrap
   unchanged?: boolean;
   files: string[];
   architecture: any;
+  blueprint?: { zones: Record<string, { summary?: string; uses?: string[]; files: Record<string, { layer: string; summary: string }> }> };
   edges: [string, string][];
   lines: Record<string, number>;
   symbols: Record<string, string[]>;
@@ -240,6 +242,16 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
   }
   const layerOrder = architecture.layers.length > 0 ? architecture.layers : null;
   const systemOrder = Object.keys(architecture.systems);
+  // What is planned but not built: each planned file, built once a file of that path exists, and each
+  // planned zone's purpose and the zones it will use.
+  const knownFiles = new Set(known);
+  const planned: PlannedFile[] = [];
+  const plannedZones = new Map<string, { summary: string; uses: string[] }>();
+  for (const [zone, entry] of Object.entries(data.blueprint?.zones ?? {}))
+  {
+    plannedZones.set(zone, { summary: entry.summary ?? "", uses: entry.uses ?? [] });
+    for (const [path, file] of Object.entries(entry.files ?? {})) planned.push({ path, zone, layer: file.layer, summary: file.summary, built: knownFiles.has(path) });
+  }
   const systemSummaries = new Map<string, string>();
   const systemPorts = new Map<string, Set<string>>();
   const lockedSystems = new Set<string>();
@@ -266,7 +278,7 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
     return [parts[0], parts[1], count];
   });
 
-  return { fingerprint: data.fingerprint, nodes, edges, fileEdges, lines, tags, layers, systems, systemOrder, systemSummaries, systemPorts, lockedSystems, summaries, symbols, changes, layerOrder, notes, concepts };
+  return { fingerprint: data.fingerprint, nodes, edges, fileEdges, lines, tags, layers, systems, systemOrder, systemSummaries, systemPorts, lockedSystems, planned, plannedZones, summaries, symbols, changes, layerOrder, notes, concepts };
 }
 // Reads one file's text from the server, refusing a stale cached copy.
 async function readSource(path: string): Promise<string>

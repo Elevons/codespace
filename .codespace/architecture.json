@@ -423,7 +423,11 @@
         "whereLabel": "Where the view stands, for the roof and the panel: the zone, then the folder drilled into.",
         "stepToFile": "Steps into a chosen file's zone and its own folder so the file is drawn; answers whether the view moved.",
         "subSpan": "A folder block's height inside a zone, from just over its lowest floor to the top of its highest files.",
-        "pickZone": "The block a tap would step into: a zone on the campus, or a folder block inside a crowded zone, nearest along the pick ray."
+        "pickZone": "The block a tap would step into: a zone on the campus, or a folder block inside a crowded zone, nearest along the pick ray.",
+        "isGhostZone": "Whether a zone is only planned: none of its files exist yet.",
+        "plannedIn": "How many of a zone's files are planned and not built.",
+        "plannedUses": "The zones a zone's plan says it will use and does not use already, drawn as ghost stubs inside it.",
+        "boxEdges": "The edges of a box, for drawing a planned file as a wire ghost."
       }
     },
     "src/agent/BlockSummaries.ts": {
@@ -481,6 +485,17 @@
       "layer": "repo",
       "tags": ["core"],
       "summary": "Reads the blocks a file is made of, with a summary, their references, exported names, and the files their own text imports."
+    },
+    "src/repo/Blueprint.ts": {
+      "system": "server",
+      "layer": "repo",
+      "tags": ["data", "core"],
+      "summary": "Reads and changes a repository's blueprint, the zones and files planned but not built, kept apart from the architecture file.",
+      "notes": {
+        "ReadBlueprintAsync": "Reads the blueprint; a missing file is empty, and one of the wrong shape is refused rather than drawn half.",
+        "UpdateBlueprintAsync": "Changes the blueprint all or nothing: zones merge by name and files by path, null removes, clear starts again; each planned file needs a declared layer and a summary, each use a system or planned zone.",
+        "plainPath": "Whether a planned path is a plain repository-relative file path that cannot climb out."
+      }
     },
     "src/repo/Concepts.ts": {
       "system": "server",
@@ -690,6 +705,12 @@
       "layer": "tests",
       "tags": ["test"],
       "summary": "Tests reading a file's blocks, their summaries, references, exports, and imported files, and the floor stack they make."
+    },
+    "tests/Blueprint.test.ts": {
+      "system": "meta",
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Checks that a blueprint merges zones and files and refuses bad layers, paths, and uses without writing anything."
     },
     "tests/Chat.test.ts": {
       "system": "meta",

@@ -72,6 +72,14 @@ The file has:
   it: Ingest Codebase (and Update Map) writes the files, refines the layers, then runs this pass, and the
   Repo panel's status counts what is left of the design.
 
+`.codespace/blueprint.json` is the plan: zones and files that are planned but not built, kept apart from the
+architecture file. `{"zones": {"<name>": {"summary", "uses": [zones], "files": {"<path>": {"layer", "summary"}}}}}`;
+a zone is a new one or an existing system (to plan files inside it). Write it with the `plan` tool
+(`POST /api/blueprint`, merged by name and path, `null` removes one, `clear` starts again), checked against the
+declared layers and systems. The zones view draws planned zones and files as ghosts; a planned file that now
+exists is drawn as built. **Before building a new feature, plan it** so the person can see and steer its shape;
+once it is built, describe its files with `apply` and remove it from the blueprint.
+
 Tags come only from: `entry`, `orchestrate`, `core`, `data`, `io`, `ui`, `config`,
 `test`. Other tags are accepted and stored, but drawn grey. Summaries are one plain sentence
 about what a thing is *for*, not how it works.
@@ -261,6 +269,8 @@ Reading, for finding the right files and steps before you show them:
 | `GET /api/history` | the repository's last 400 commits, oldest first, with the files each touched |
 | `GET /api/health` | the codebase's size, largest files, layer breaks, undescribed files, and key-shaped values |
 | `GET /api/flows` | the saved flows; `?draft=1` drafts a start-here tour instead |
+| `GET /api/blueprint` | the blueprint: the zones and files planned but not built |
+| `POST /api/blueprint` | `{"zones": {...}}` plans zones and files (merged; `null` removes; `"clear": true` starts again) |
 | `POST /api/flows` | `{"action":"save","flow"}`, `{"action":"show","name"}`, or `{"action":"delete","name"}` |
 | `GET /api/ingest/status` | how much is left to describe and to refine |
 | `POST /api/ingest/next` | `{"size": n}`: the CLI's `next` over HTTP (it can settle generated files, so it is a write) |
