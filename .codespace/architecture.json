@@ -332,7 +332,8 @@
         "zoneBridges": "Bundles every import between two zones into one bridge per pair, counting each direction and the imports whose importer sits on a lower layer than what it imports; imports inside one zone are left out.",
         "calmBridges": "The bridges the campus draws at rest: every one with an upward import, then the busiest others up to a limit.",
         "zoneMisplaced": "Files linked to one other zone at least three times and at least twice as often as to their own, each with the zone it leans toward.",
-        "zoneBreaches": "Imports that cross into a zone somewhere other than its ports, counted only for a zone that names ports or locks its walls; a locked zone with no ports is breached by every import from outside."
+        "zoneBreaches": "Imports that cross into a zone somewhere other than its ports, counted only for a zone that names ports or locks its walls; a locked zone with no ports is breached by every import from outside.",
+        "folderGroups": "Groups files by folder one step below the folder they all share, so a zone opens on its main folders; a file in the shared folder itself groups under it."
       }
     },
     "public/shown.ts": {
@@ -404,12 +405,12 @@
         "drawZones": "Rebuilds the glass, the floor outlines, and on the campus the bridges it shows (cyan one way, amber both ways, red with an upward import), or inside a zone a stub toward each neighbour; the layer gap sets their heights, so the restack calls it too.",
         "zoneLabels": "Each drawn zone's name, count, and stress on its roof; the pointed-at zone's bridge counts; inside a zone each stub's neighbour and each leaning file's zone.",
         "zoneMeshes": "The zone meshes, handed to the scenery list so the concept zoom hides them with the ground.",
-        "zoneTap": "Steps into the zone under a tap on the campus, the nearest one along the pick ray.",
-        "leaveZone": "Steps back out to the campus; Esc calls it.",
+        "zoneTap": "On the campus steps into the zone under the tap; inside a crowded zone drills into the folder block under it.",
+        "leaveZone": "Steps up one folder, or from the top of a zone out to the campus; Esc calls it.",
         "zoneBounds": "The space the drawn zones take, so the camera can frame a campus with no files on it.",
         "shownBridges": "The bridges the campus draws: the pointed-at zone's own, or at rest the calm set.",
         "stressNote": "A zone's roof stress: imports to or from it that point up a layer, and how many of its files lean away.",
-        "zoneHover": "Points at the campus zone under the pointer, redrawing the bridges when it changes.",
+        "zoneHover": "Points at the block under the pointer: on the campus its bridges show, inside a crowded zone the folder block brightens.",
         "zoneDetails": "The zone stepped into, for the details panel: summary, colour, floors, walls (locked, ports, breaches), files top floor first with any lean, and neighbours by traffic with their doorway files.",
         "doorways": "A zone's files that import from one neighbour or are imported by it: the files a connection really runs through.",
         "peelRank": "The floor picked on the layer gauge, which peels every zone's roof off above it, or -1 for none.",
@@ -417,7 +418,12 @@
         "bridgeBreaches": "How many imports between a bridge's two zones land on a file that is not a declared port.",
         "breachedFrom": "Whether a file is entered from one neighbour other than through a port.",
         "placeSubZones": "Packs the stepped-in zone's files into one sub-zone per folder around the zone's campus centre, and sizes the zone's glass to hold them.",
-        "subZoneNames": "Names each sub-zone by its folder, less the leading part every folder in the zone shares."
+        "subZoneNames": "Names each sub-zone by its folder, less the leading part every folder in the zone shares.",
+        "underDrill": "Whether a file sits in the folder drilled into, or below it unless the step is exact (a file chosen from the tree drills to its own folder only).",
+        "whereLabel": "Where the view stands, for the roof and the panel: the zone, then the folder drilled into.",
+        "stepToFile": "Steps into a chosen file's zone and its own folder so the file is drawn; answers whether the view moved.",
+        "subSpan": "A folder block's height inside a zone, from just over its lowest floor to the top of its highest files.",
+        "pickZone": "The block a tap would step into: a zone on the campus, or a folder block inside a crowded zone, nearest along the pick ray."
       }
     },
     "src/agent/BlockSummaries.ts": {

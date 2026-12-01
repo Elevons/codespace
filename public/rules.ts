@@ -1004,3 +1004,15 @@ export function zoneBreaches(edges: readonly (readonly [string, string])[], zone
   }
   return breaches;
 }
+
+// Groups files by folder one step below the folder they all share, so a zone opens on its main
+// folders rather than on every leaf. A file sitting in the shared folder itself is grouped under it.
+export function folderGroups(paths: readonly string[]): Map<string, string>
+{
+  const folders = paths.map((path) => { const slash = path.lastIndexOf("/"); return slash < 0 ? [] : path.slice(0, slash).split("/"); });
+  let shared = 0;
+  while (folders.length > 0 && folders.every((folder) => folder.length > shared && folder[shared] === folders[0]![shared])) shared++;
+  const groups = new Map<string, string>();
+  paths.forEach((path, index) => groups.set(path, folders[index]!.slice(0, Math.min(folders[index]!.length, shared + 1)).join("/")));
+  return groups;
+}

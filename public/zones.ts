@@ -1,5 +1,5 @@
 import { S, V3, scene, camera, colorForSystem, systemLabel, materialFor, glowMaterial, layerRank } from "./state.js";
-import { folderColor, folderOf } from "./rules.js";
+import { folderColor, folderGroups, folderOf } from "./rules.js";
 import { calmBridges, rayBox, zoneBreaches, zoneBridges, zoneLayout, zoneMisplaced, type IZoneBreach, type IZoneBridge, type IZoneSpot } from "./rules.js";
 
 // The zones view has two heights. The campus draws every zone as a glass block with no files,
@@ -15,11 +15,20 @@ let breaches: IZoneBreach[] = [];
 // footprint grown or shrunk to hold them. Empty on the campus.
 let subZones: IZoneSpot[] = [];
 let localRect: IZoneSpot | null = null;
+// How far into the zone the view has drilled: each step a folder, the last the one drawn. A step
+// marked exact holds only that folder's own files, for when a file was chosen from the tree.
+let drill: { folder: string; exact: boolean }[] = [];
+// Whether the drawn part of the zone is too crowded to show its files: it is drawn as one block per
+// folder instead, and a tap on a block drills into it.
+let crowded = false;
+const CROWD = 40;
 // Which zone each laid-out file sits in.
 let zoneOf = new Map<string, string>();
 let meshes: BABYLON.Mesh[] = [];
 // The zone the pointer rests on, on the campus: its bridges are drawn and named, the rest hidden.
 let hovered: string | null = null;
+// The folder block the pointer rests on inside a crowded zone.
+let hoveredSub: string | null = null;
 
 // The tallest a file box grows, so a zone's roof clears its top floor's files.
 const ROOF = 2.1;
@@ -45,10 +54,15 @@ export function placeZones(): void
   breaches = zoneBreaches(S.FILE_EDGES, zoneOf, S.SYSTEM_PORTS, S.LOCKED_SYSTEMS);
   if (S.localZone !== null && !zones.some((zone) => zone.name === S.localZone)) S.localZone = null;
 
-  // Inside a zone, a peeled floor takes away the files above it, so the floors below read clearly.
+  if (S.localZone === null) drill = [];
+  // Inside a zone, a peeled floor takes away the files above it, so the floors below read clearly,
+  // and only the folder drilled into is drawn.
   const peel = peelRank();
-  const kept = S.boxes.filter((box) => S.localZone !== null && zoneOf.get(box.path) === S.localZone && (peel < 0 || (rankOf.get(box.path) ?? -1) <= peel));
-  placeSubZones(kept.map((box) => ({ path: box.path, system: folderOf(box.path), rank: rankOf.get(box.path) ?? -1 })));
+  const inside = S.boxes.filter((box) => S.localZone !== null && zoneOf.get(box.path) === S.localZone && underDrill(box.path) && (peel < 0 || (rankOf.get(box.path) ?? -1) <= peel));
+  const groups = folderGroups(inside.map((box) => box.path));
+  crowded = inside.length > CROWD && new Set(groups.values()).size > 1;
+  placeSubZones(inside.map((box) => ({ path: box.path, system: groups.get(box.path)!, rank: rankOf.get(box.path) ?? -1 })));
+  const kept = crowded ? [] : inside;
   const spots = new Map<string, { x: number; z: number }>();
   for (const sub of subZones) for (const [path, spot] of sub.files) spots.set(path, spot);
   for (const box of kept)
@@ -60,6 +74,15 @@ export function placeZones(): void
   S.boxes.length = 0;
   S.boxes.push(...kept);
   for (const n of S.NODES) n.cx = undefined;
+}
+
+// Whether a file sits in the folder drilled into (or below it, unless the step is exact).
+function underDrill(path: string): boolean
+{
+  const step = drill[drill.length - 1];
+  if (step === undefined) return true;
+  const folder = folderOf(path);
+  return folder === step.folder || (!step.exact && (step.folder === "" || folder.startsWith(step.folder + "/")));
 }
 
 // Packs the stepped-in zone's files into one sub-zone per folder, centred where the zone stands on the
@@ -91,6 +114,25 @@ function subZoneNames(): Map<string, string>
   return new Map(subZones.map((sub, index) => [sub.name, parts[index]!.slice(shared).join("/") || "(top)"]));
 }
 
+// Where the view stands inside the zone, for the roof and the panel: the zone, then the folder drilled into.
+function whereLabel(): string
+{
+  const step = drill[drill.length - 1];
+  return systemLabel(S.localZone ?? "") + (step ? " › " + (step.folder || "(top)") : "");
+}
+
+// Steps into a chosen file's zone and folder, so it is drawn. Answers whether the view moved.
+export function stepToFile(path: string): boolean
+{
+  if (!S.zones || S.SYSTEMS.length === 0) return false;
+  const zone = S.FILE_SYSTEMS.get(path) ?? "";
+  if (S.localZone === zone && underDrill(path) && !crowded) return false;
+  S.localZone = zone;
+  hovered = null;
+  drill = [{ folder: folderOf(path), exact: true }];
+  return true;
+}
+
 // Forgets the zones, for when the view goes back to folders.
 export function clearZones(): void
 {
@@ -98,6 +140,8 @@ export function clearZones(): void
   bridges = [];
   subZones = [];
   localRect = null;
+  drill = [];
+  crowded = false;
   misplaced.clear();
   breaches = [];
   zoneOf.clear();
@@ -114,6 +158,12 @@ function floorY(rank: number): number
 function peelRank(): number
 {
   return S.spotLayer === null ? -1 : layerRank(S.spotLayer);
+}
+
+// A folder's sub-zone from just over its lowest floor to the top of its highest files.
+function subSpan(sub: IZoneSpot): { low: number; high: number }
+{
+  return { low: floorY(sub.ranks[0]) - 0.1, high: floorY(sub.ranks[sub.ranks.length - 1]) + ROOF * 0.8 };
 }
 
 // The zone's glass from just under its lowest floor to above its highest, cut down to the peeled
@@ -285,7 +335,18 @@ export function drawZones(): void
   {
     for (const sub of subZones)
     {
-      const low = floorY(sub.ranks[0]) + 0.02, high = floorY(sub.ranks[sub.ranks.length - 1]) + ROOF * 0.8;
+      const { low: blockLow, high: blockHigh } = subSpan(sub);
+      const low = blockLow + 0.12, high = blockHigh;
+      // A crowded zone draws each folder as a solid block to drill into, as the campus draws zones.
+      if (crowded)
+      {
+        const block = BABYLON.MeshBuilder.CreateBox("sub:" + sub.name, { width: sub.w - 0.2, height: high - low, depth: sub.d - 0.2 }, scene);
+        block.position.set(sub.x + sub.w / 2, (low + high) / 2, sub.z + sub.d / 2);
+        const glass = materialFor(folderColor(sub.name + "/x"), sub.name === hoveredSub ? 0.4 : 0.22, 0.35);
+        glass.backFaceCulling = false;
+        block.material = glass;
+        parts.push(block);
+      }
       const tint = BABYLON.Color3.FromHexString(folderColor(sub.name + "/x")).toColor4(0.55);
       const x0 = sub.x + 0.1, z0 = sub.z + 0.1, x1 = sub.x + sub.w - 0.1, z1 = sub.z + sub.d - 0.1;
       lines.push(rectangle(x0, z0, x1, z1, low), rectangle(x0, z0, x1, z1, high));
@@ -359,7 +420,8 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
   if (S.conceptZoom) return [];
   const labels = drawnZones().map((zone) => ({
     key: "z" + zone.name,
-    text: systemLabel(zone.name) + " · " + zone.files.size + stressNote(zone) + (S.localZone === null ? "" : "  (Esc: back to campus)"),
+    text: S.localZone === null ? systemLabel(zone.name) + " · " + zone.files.size + stressNote(zone)
+      : whereLabel() + (drill.length > 0 ? "  (Esc: up)" : " · " + zone.files.size + stressNote(zone) + "  (Esc: back to campus)"),
     pos: new V3(centre(zone).x, zoneSpan(zone).high + 0.3, centre(zone).z),
     color: colorForSystem(zone.name),
   }));
@@ -398,7 +460,7 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
     }
   }
   // Inside a zone, each folder's sub-zone is named on its roof.
-  if (local && subZones.length > 1)
+  if (local && (subZones.length > 1 || crowded))
   {
     const names = subZoneNames();
     for (const sub of subZones)
@@ -406,14 +468,14 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
       labels.push({
         key: "f" + sub.name,
         text: names.get(sub.name)! + "/ · " + sub.files.size,
-        pos: new V3(sub.x + sub.w / 2, floorY(sub.ranks[sub.ranks.length - 1]) + ROOF * 0.8 + 0.2, sub.z + sub.d / 2),
+        pos: new V3(sub.x + sub.w / 2, subSpan(sub).high + 0.2, sub.z + sub.d / 2),
         color: folderColor(sub.name + "/x"),
       });
     }
   }
   // Inside a zone, a file says so above its box when it is a port, is entered around one, or leans
   // toward another zone.
-  if (local)
+  if (local && !crowded)
   {
     const ports = S.SYSTEM_PORTS.get(local.name);
     for (const path of local.files.keys())
@@ -445,48 +507,57 @@ function stressNote(zone: IZoneSpot): string
     (breached > 0 ? " · " + breached + " breach" + (breached === 1 ? "" : "es") : "") + (leaning > 0 ? " · " + leaning + " leaning" : "");
 }
 
-// The campus zone under a screen point, the nearest along the pick ray, or null off the campus.
+// The block under a screen point that a tap would step into: a zone on the campus, or a folder block
+// inside a crowded zone; the nearest along the pick ray, or null.
 function pickZone(x: number, y: number): IZoneSpot | null
 {
-  if (!S.zones || S.localZone !== null || S.conceptZoom || zones.length === 0) return null;
+  if (!S.zones || S.conceptZoom) return null;
+  const candidates = S.localZone === null ? zones : crowded ? subZones : [];
+  if (candidates.length === 0) return null;
   const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
   let best: IZoneSpot | null = null, bestT = Infinity;
-  for (const zone of zones)
+  for (const zone of candidates)
   {
-    const { low, high } = zoneSpan(zone);
+    const { low, high } = S.localZone === null ? zoneSpan(zone) : subSpan(zone);
     const t = rayBox(ray.origin, ray.direction, zone.x, zone.x + zone.w, low, high, zone.z, zone.z + zone.d);
     if (t !== null && t < bestT) { bestT = t; best = zone; }
   }
   return best;
 }
 
-// A tap on the campus steps into the zone under it. Answers whether it took the tap.
+// A tap on the campus steps into the zone under it; inside a crowded zone, into the folder block under
+// it. Answers whether it took the tap.
 export function zoneTap(x: number, y: number): boolean
 {
-  const zone = pickZone(x, y);
-  if (zone === null) return false;
-  S.localZone = zone.name;
+  const block = pickZone(x, y);
+  if (block === null) return false;
+  if (S.localZone === null) { S.localZone = block.name; drill = []; }
+  else drill.push({ folder: block.name, exact: false });
   hovered = null;
+  hoveredSub = null;
   return true;
 }
 
-// Points at the campus zone under the pointer, redrawing its bridges when that changes.
-// Answers whether a zone is under the pointer, for the cursor.
+// Points at the block under the pointer, redrawing when that changes: on the campus a zone's bridges
+// show, inside a crowded zone the folder block brightens. Answers whether a block is under it, for the cursor.
 export function zoneHover(x: number, y: number): boolean
 {
   const name = pickZone(x, y)?.name ?? null;
-  if (name !== hovered)
+  const campus = S.localZone === null;
+  if (campus ? name !== hovered : name !== hoveredSub)
   {
-    hovered = name;
+    if (campus) hovered = name;
+    else hoveredSub = name;
     drawZones();
   }
   return name !== null;
 }
 
-// Steps back out to the campus. Answers whether there was a zone to leave.
+// Steps back up one folder, or out to the campus from the top of a zone. Answers whether it moved.
 export function leaveZone(): boolean
 {
   if (S.localZone === null) return false;
+  if (drill.length > 0) { drill.pop(); return true; }
   S.localZone = null;
   return true;
 }
@@ -510,6 +581,8 @@ export function zoneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | n
 export interface IZoneDetails
 {
   name: string
+  where: string
+  drilled: boolean
   summary: string
   color: string
   layers: string[]
@@ -527,11 +600,13 @@ export function zoneDetails(): IZoneDetails | null
   const zone = S.localZone === null ? undefined : zones.find((candidate) => candidate.name === S.localZone);
   if (!zone) return null;
   const layerOf = (path: string) => S.FILE_LAYERS.get(path) ?? "";
-  const files = [...zone.files.keys()]
+  const files = [...zone.files.keys()].filter(underDrill)
     .map((path) => ({ path, layer: layerOf(path), leaning: misplaced.get(path) ?? null }))
     .sort((a, b) => layerRank(b.layer) - layerRank(a.layer) || a.path.localeCompare(b.path));
   return {
     name: systemLabel(zone.name),
+    where: whereLabel(),
+    drilled: drill.length > 0,
     summary: S.SYSTEM_SUMMARIES.get(zone.name) ?? "",
     color: colorForSystem(zone.name),
     layers: [...new Set(files.map((file) => file.layer))].filter((layer) => layer !== ""),

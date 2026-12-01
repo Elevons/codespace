@@ -1,6 +1,6 @@
 import { S, camera, colorFor, colorForSystem, copyText, frameFile, frameFolder, hasFilters, inScene as isInScene, isFileVisible, matchesFilters, matchesTagFilter, passesSlice, sliceValue, systemLabel, filePath, pathIndex, render, renderEdges } from "./state.js";
 import { build } from "./city.js";
-import { zoneDetails, type IZoneDetails } from "./zones.js";
+import { stepToFile, zoneDetails, type IZoneDetails } from "./zones.js";
 import { folderColor, folderOf, labelFor } from "./rules.js";
 import { ancestorFolders, foldersToKeepOpen, matchesQueryTerms, queryTerms } from "./filter.js";
 import { displayName, readBlockSummaries, readBlocks, readSource } from "./repo.js";
@@ -180,12 +180,8 @@ function selectFile(nodeIndex: number, fileIndex: number): void
 
   const path = filePath(nodeIndex, fileIndex);
   syncHash(path);
-  // In the zones view a file is only drawn inside its zone, so choosing one steps into that zone.
-  if (S.zones && S.SYSTEMS.length > 0)
-  {
-    const zone = S.FILE_SYSTEMS.get(path) ?? "";
-    if (S.localZone !== zone) { S.localZone = zone; build(); }
-  }
+  // In the zones view a file is only drawn inside its zone and folder, so choosing one steps there.
+  if (stepToFile(path)) build();
   const rec = S.fileRecords.get(path);
   if (rec) frameFile(rec);
   const uses = S.FILE_EDGES.filter(([from]) => from === path).length;
@@ -503,8 +499,8 @@ function zoneHtml(zone: IZoneDetails): string
     (zone.ports.length > 0 ? " Ports: " + zone.ports.map(fileLink).join(", ") + "." : " No ports named yet; ask your agent to name this zone's ports, or lock its walls.") + "</p>" +
     (zone.breaches.length > 0 ? "<ul>" + zone.breaches.map((breach) => '<li class="zone-link"><div class="zone-link-head"><span>' + fileLink(breach.imported) + "</span>" +
       '<span class="n">entered from ' + escapeHtml(breach.from) + "</span></div>" + '<div class="sum">by ' + fileLink(breach.importer) + ", not through a port</div></li>").join("") + "</ul>" : "");
-  return "<h3 style=\"color:" + zone.color + "\">" + escapeHtml(zone.name) + "</h3>" +
-    '<p class="hint how">A zone. <kbd>Esc</kbd> goes back to the campus.</p>' +
+  return "<h3 style=\"color:" + zone.color + "\">" + escapeHtml(zone.where) + "</h3>" +
+    '<p class="hint how">A zone. <kbd>Esc</kbd> ' + (zone.drilled ? "goes up a folder." : "goes back to the campus.") + "</p>" +
     (zone.summary ? '<div class="chosen-sum">' + escapeHtml(zone.summary) + "</div>" : "") +
     '<div class="layer">' + zone.layers.map((layer) => '<span style="color:' + colorFor(layer) + '">' + escapeHtml(labelFor(layer)) + "</span>").join(" · ") + "</div>" +
     walls +

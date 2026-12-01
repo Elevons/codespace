@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, calmBridges, zoneMisplaced, zoneBreaches, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
+import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, calmBridges, zoneMisplaced, zoneBreaches, folderGroups, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
 
 test('folderOf names the folder a path lives in, and nothing for the root', () =>
 {
@@ -205,4 +205,16 @@ test('zoneBreaches finds imports into a zone that miss its ports, only where wal
     const breaches = zoneBreaches(edges, zoneOf, new Map([['B', new Set(['b1'])]]), new Set(['C']))
     assert.deepEqual(breaches.map((breach) => breach.imported).sort(), ['b2', 'c1'])
     assert.equal(breaches.find((breach) => breach.imported === 'c1')!.from, 'A')
+})
+
+test('folderGroups groups files one folder below the folder they all share', () =>
+{
+    const groups = folderGroups(['src/a/x.ts', 'src/a/deep/y.ts', 'src/b/z.ts', 'src/top.ts'])
+    assert.equal(groups.get('src/a/x.ts'), 'src/a')
+    assert.equal(groups.get('src/a/deep/y.ts'), 'src/a')
+    assert.equal(groups.get('src/b/z.ts'), 'src/b')
+    assert.equal(groups.get('src/top.ts'), 'src')
+    // Files that all share one deep folder group by the next step below it.
+    assert.equal(folderGroups(['a/b/c/1.ts', 'a/b/c/d/2.ts']).get('a/b/c/d/2.ts'), 'a/b/c/d')
+    assert.equal(folderGroups(['README.md', 'src/a.ts']).get('README.md'), '')
 })
