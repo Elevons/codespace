@@ -902,3 +902,33 @@ export function zoneLayout(files: readonly IZoneFile[], order: readonly string[]
   }
   return zones;
 }
+
+export interface IZoneBridge
+{
+  from: string
+  to: string
+  forward: number
+  backward: number
+  upward: number
+}
+
+// Bundles every import between two zones into one bridge per pair: how many go each way, and how
+// many point up the layers (an importer below what it imports). Imports inside one zone are left out.
+export function zoneBridges(edges: readonly (readonly [string, string])[], zoneOf: ReadonlyMap<string, string>, rankOf: ReadonlyMap<string, number>): IZoneBridge[]
+{
+  const pairs = new Map<string, IZoneBridge>();
+  for (const [importer, imported] of edges)
+  {
+    const fromZone = zoneOf.get(importer), toZone = zoneOf.get(imported);
+    if (fromZone === undefined || toZone === undefined || fromZone === toZone) continue;
+    const forwardPair = fromZone < toZone;
+    const [low, high] = forwardPair ? [fromZone, toZone] : [toZone, fromZone];
+    const key = low + "\u0000" + high;
+    const bridge = pairs.get(key) ?? { from: low, to: high, forward: 0, backward: 0, upward: 0 };
+    if (forwardPair) bridge.forward++;
+    else bridge.backward++;
+    if ((rankOf.get(importer) ?? -1) < (rankOf.get(imported) ?? -1)) bridge.upward++;
+    pairs.set(key, bridge);
+  }
+  return [...pairs.values()];
+}

@@ -1,31 +1,44 @@
-import { S, V3, scene, colorForSystem, systemLabel, materialFor, layerRank } from "./state.js";
-import { zoneLayout, type IZoneSpot } from "./rules.js";
+import { S, V3, scene, camera, colorForSystem, systemLabel, materialFor, glowMaterial, layerRank } from "./state.js";
+import { rayBox, zoneBridges, zoneLayout, type IZoneBridge, type IZoneSpot } from "./rules.js";
 
-// What the zones view draws: a glass box per system, a floor outline per layer it holds.
+// The zones view has two heights. The campus draws every zone as a glass block with no files,
+// joined by one bridge per pair of zones that import each other. Stepping into a zone draws only
+// its files, on their floors, with a stub on its wall for each zone it talks to.
 let zones: IZoneSpot[] = [];
-let shells: BABYLON.Mesh | null = null;
-let outlines: BABYLON.Mesh | null = null;
+let bridges: IZoneBridge[] = [];
+let meshes: BABYLON.Mesh[] = [];
 
 // The tallest a file box grows, so a zone's roof clears its top floor's files.
 const ROOF = 2.1;
+const CLEAN = "#56d4dd", TWO_WAY = "#e3b341", UPWARD = "#ff5c5c";
 
-// Moves every laid-out box into its system's zone, keeping its layer height, and retires the
-// folder tiles so the zones are the only ground. Called by the city build when the view is on.
+// Lays out the zones from every laid-out box, then keeps only the boxes the current height
+// draws: none on the campus, the chosen zone's inside it. Retires the folder tiles either way.
 export function placeZones(): void
 {
+  const rankOf = new Map<string, number>();
   const files = S.boxes.map((box) =>
   {
     const layer = S.FILE_LAYERS.get(box.path);
-    return { path: box.path, system: S.FILE_SYSTEMS.get(box.path) ?? "", rank: layer === undefined ? -1 : layerRank(layer) };
+    const rank = layer === undefined ? -1 : layerRank(layer);
+    rankOf.set(box.path, rank);
+    return { path: box.path, system: S.FILE_SYSTEMS.get(box.path) ?? "", rank };
   });
   zones = zoneLayout(files, S.SYSTEMS);
-  const spots = new Map<string, { x: number; z: number }>();
-  for (const zone of zones) for (const [path, spot] of zone.files) spots.set(path, spot);
-  for (const box of S.boxes)
+  const zoneOf = new Map<string, string>();
+  for (const zone of zones) for (const path of zone.files.keys()) zoneOf.set(path, zone.name);
+  bridges = zoneBridges(S.FILE_EDGES, zoneOf, rankOf);
+  if (S.localZone !== null && !zones.some((zone) => zone.name === S.localZone)) S.localZone = null;
+
+  const kept = S.boxes.filter((box) => S.localZone !== null && zoneOf.get(box.path) === S.localZone);
+  for (const box of kept)
   {
-    const spot = spots.get(box.path);
-    if (spot) { box.terrace.x = spot.x; box.terrace.z = spot.z; }
+    const spot = zones.find((zone) => zone.name === S.localZone)!.files.get(box.path)!;
+    box.terrace.x = spot.x;
+    box.terrace.z = spot.z;
   }
+  S.boxes.length = 0;
+  S.boxes.push(...kept);
   for (const n of S.NODES) n.cx = undefined;
 }
 
@@ -33,6 +46,8 @@ export function placeZones(): void
 export function clearZones(): void
 {
   zones = [];
+  bridges = [];
+  S.localZone = null;
   drawZones();
 }
 
@@ -47,30 +62,92 @@ function zoneSpan(zone: IZoneSpot): { low: number; high: number }
   return { low: floorY(zone.ranks[0]) - 0.1, high: floorY(zone.ranks[zone.ranks.length - 1]) + ROOF };
 }
 
+function centre(zone: IZoneSpot): { x: number; z: number }
+{
+  return { x: zone.x + zone.w / 2, z: zone.z + zone.d / 2 };
+}
+
+// The zones this height draws: all of them on the campus, only the chosen one inside it.
+function drawnZones(): IZoneSpot[]
+{
+  return S.localZone === null ? zones : zones.filter((zone) => zone.name === S.localZone);
+}
+
+function bridgeColor(bridge: IZoneBridge): string
+{
+  if (bridge.upward > 0) return UPWARD;
+  return bridge.forward > 0 && bridge.backward > 0 ? TWO_WAY : CLEAN;
+}
+
 function rectangle(x0: number, z0: number, x1: number, z1: number, y: number): BABYLON.Vector3[]
 {
   return [new V3(x0, y, z0), new V3(x1, y, z0), new V3(x1, y, z1), new V3(x0, y, z1), new V3(x0, y, z0)];
 }
 
-// Rebuilds the glass and outlines; the layer gap changes their heights, so restack calls this too.
+// Where a line from the zone's middle toward a point leaves its wall, at the given height.
+function wallPoint(zone: IZoneSpot, toward: { x: number; z: number }, y: number): BABYLON.Vector3
+{
+  const mid = centre(zone);
+  const dx = toward.x - mid.x, dz = toward.z - mid.z;
+  const scale = Math.min(Math.abs(dx) > 1e-6 ? zone.w / 2 / Math.abs(dx) : Infinity, Math.abs(dz) > 1e-6 ? zone.d / 2 / Math.abs(dz) : Infinity);
+  return new V3(mid.x + dx * scale, y, mid.z + dz * scale);
+}
+
+// A bridge's arc from one roof to the other, rising with the distance it covers.
+function arc(from: BABYLON.Vector3, to: BABYLON.Vector3): BABYLON.Vector3[]
+{
+  const lift = 1.2 + V3.Distance(from, to) * 0.18;
+  const mid = new V3((from.x + to.x) / 2, Math.max(from.y, to.y) + lift, (from.z + to.z) / 2);
+  const points: BABYLON.Vector3[] = [];
+  for (let step = 0; step <= 20; step++)
+  {
+    const t = step / 20, u = 1 - t;
+    points.push(new V3(
+      u * u * from.x + 2 * u * t * mid.x + t * t * to.x,
+      u * u * from.y + 2 * u * t * mid.y + t * t * to.y,
+      u * u * from.z + 2 * u * t * mid.z + t * t * to.z));
+  }
+  return points;
+}
+
+// The other zones one zone talks to, each with its bridge.
+function neighbours(name: string): { zone: IZoneSpot; bridge: IZoneBridge }[]
+{
+  const found: { zone: IZoneSpot; bridge: IZoneBridge }[] = [];
+  for (const bridge of bridges)
+  {
+    const other = bridge.from === name ? bridge.to : bridge.to === name ? bridge.from : null;
+    const zone = other === null ? undefined : zones.find((candidate) => candidate.name === other);
+    if (zone) found.push({ zone, bridge });
+  }
+  return found;
+}
+
+// Rebuilds the glass, floors, bridges, and stubs; the layer gap changes their heights, so restack
+// calls this too.
 export function drawZones(): void
 {
-  if (shells) { shells.dispose(); shells = null; }
-  if (outlines) { outlines.dispose(); outlines = null; }
+  for (const mesh of meshes) mesh.dispose();
+  meshes = [];
   if (zones.length === 0 || S.conceptZoom) return;
+  const campus = S.localZone === null;
   const parts: BABYLON.Mesh[] = [];
   const lines: BABYLON.Vector3[][] = [], colors: BABYLON.Color4[][] = [];
-  for (const zone of zones)
+  for (const zone of drawnZones())
   {
     const { low, high } = zoneSpan(zone);
     const x0 = zone.x, z0 = zone.z, x1 = zone.x + zone.w, z1 = zone.z + zone.d;
     const shell = BABYLON.MeshBuilder.CreateBox("zone:" + zone.name, { width: zone.w, height: high - low, depth: zone.d }, scene);
     shell.position.set(x0 + zone.w / 2, (low + high) / 2, z0 + zone.d / 2);
+    const glass = materialFor(colorForSystem(zone.name), campus ? 0.22 : 0.04, campus ? 0.35 : 0.05);
+    glass.backFaceCulling = !campus;
+    shell.material = glass;
+    shell.isPickable = false;
     parts.push(shell);
 
     const hex = colorForSystem(zone.name);
-    const edge = BABYLON.Color3.FromHexString(hex).toColor4(0.7);
-    const floor = BABYLON.Color3.FromHexString(hex).toColor4(0.35);
+    const edge = BABYLON.Color3.FromHexString(hex).toColor4(0.8);
+    const floor = BABYLON.Color3.FromHexString(hex).toColor4(campus ? 0.5 : 0.35);
     lines.push(rectangle(x0, z0, x1, z1, low), rectangle(x0, z0, x1, z1, high));
     colors.push([edge, edge, edge, edge, edge], [edge, edge, edge, edge, edge]);
     for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
@@ -78,40 +155,125 @@ export function drawZones(): void
       lines.push([new V3(x, low, z), new V3(x, high, z)]);
       colors.push([edge, edge]);
     }
-    // One faint floor per layer the zone holds, so its own stack reads inside the glass.
+    // A floor line for each layer the zone holds, so its own stack reads through the glass.
     for (const rank of zone.ranks)
     {
       lines.push(rectangle(x0 + 0.15, z0 + 0.15, x1 - 0.15, z1 - 0.15, floorY(rank) + 0.01));
       colors.push([floor, floor, floor, floor, floor]);
     }
   }
-  shells = BABYLON.Mesh.MergeMeshes(parts, true, true);
-  if (shells)
+  meshes.push(...parts);
+  meshes.push(BABYLON.MeshBuilder.CreateLineSystem("zone-outlines", { lines, colors, useVertexAlpha: true }, scene));
+
+  if (campus)
   {
-    shells.name = "zones";
-    const material = materialFor("#9fd8ff", 0.045, 0.05);
-    material.backFaceCulling = false;
-    shells.material = material;
-    shells.isPickable = false;
+    // One bridge per pair, thicker the more imports it carries.
+    for (const bridge of bridges)
+    {
+      const from = zones.find((zone) => zone.name === bridge.from)!, to = zones.find((zone) => zone.name === bridge.to)!;
+      const start = centre(from), end = centre(to);
+      const count = bridge.forward + bridge.backward;
+      const tube = BABYLON.MeshBuilder.CreateTube("bridge", {
+        path: arc(new V3(start.x, zoneSpan(from).high, start.z), new V3(end.x, zoneSpan(to).high, end.z)),
+        radius: Math.min(0.28, 0.035 + Math.sqrt(count) * 0.03), tessellation: 8,
+      }, scene);
+      tube.material = glowMaterial(bridgeColor(bridge));
+      meshes.push(tube);
+    }
   }
-  outlines = BABYLON.MeshBuilder.CreateLineSystem("zone-outlines", { lines, colors, useVertexAlpha: true }, scene);
-  outlines.isPickable = false;
+  else
+  {
+    // A short stub out of the wall toward each zone this one talks to, where that zone lies.
+    const local = drawnZones()[0];
+    if (local)
+    {
+      const y = (zoneSpan(local).low + zoneSpan(local).high) / 2;
+      for (const { zone, bridge } of neighbours(local.name))
+      {
+        const wall = wallPoint(local, centre(zone), y);
+        const out = wall.subtract(new V3(centre(local).x, y, centre(local).z)).normalize().scale(1.6);
+        const tube = BABYLON.MeshBuilder.CreateTube("stub", { path: [wall, wall.add(out)], radius: 0.07, tessellation: 8 }, scene);
+        tube.material = glowMaterial(bridgeColor(bridge));
+        meshes.push(tube);
+      }
+    }
+  }
+  for (const mesh of meshes) mesh.isPickable = false;
 }
 
-// Each zone's name and file count, set on its roof, for the label pass.
+// Each drawn zone's name and file count on its roof, and inside a zone, each stub's neighbour.
 export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3; color: string }[]
 {
   if (S.conceptZoom) return [];
-  return zones.map((zone) => ({
+  const labels = drawnZones().map((zone) => ({
     key: "z" + zone.name,
-    text: systemLabel(zone.name) + " · " + zone.files.size,
-    pos: new V3(zone.x + zone.w / 2, zoneSpan(zone).high + 0.3, zone.z + zone.d / 2),
+    text: systemLabel(zone.name) + " · " + zone.files.size + (S.localZone === null ? "" : "  (Esc: back to campus)"),
+    pos: new V3(centre(zone).x, zoneSpan(zone).high + 0.3, centre(zone).z),
     color: colorForSystem(zone.name),
   }));
+  const local = S.localZone === null ? undefined : drawnZones()[0];
+  if (local)
+  {
+    const y = (zoneSpan(local).low + zoneSpan(local).high) / 2;
+    for (const { zone, bridge } of neighbours(local.name))
+    {
+      const wall = wallPoint(local, centre(zone), y);
+      const out = wall.subtract(new V3(centre(local).x, y, centre(local).z)).normalize().scale(2.1);
+      const uses = local.name === bridge.from ? bridge.forward : bridge.backward;
+      const usedBy = local.name === bridge.from ? bridge.backward : bridge.forward;
+      labels.push({
+        key: "s" + zone.name,
+        text: systemLabel(zone.name) + (uses > 0 ? "  uses " + uses : "") + (usedBy > 0 ? "  used by " + usedBy : ""),
+        pos: wall.add(out),
+        color: bridgeColor(bridge),
+      });
+    }
+  }
+  return labels;
+}
+
+// A tap on the campus steps into the zone under it. Answers whether it took the tap.
+export function zoneTap(x: number, y: number): boolean
+{
+  if (!S.zones || S.localZone !== null || S.conceptZoom || zones.length === 0) return false;
+  const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
+  let best: IZoneSpot | null = null, bestT = Infinity;
+  for (const zone of zones)
+  {
+    const { low, high } = zoneSpan(zone);
+    const t = rayBox(ray.origin, ray.direction, zone.x, zone.x + zone.w, low, high, zone.z, zone.z + zone.d);
+    if (t !== null && t < bestT) { bestT = t; best = zone; }
+  }
+  if (best === null) return false;
+  S.localZone = best.name;
+  return true;
+}
+
+// Steps back out to the campus. Answers whether there was a zone to leave.
+export function leaveZone(): boolean
+{
+  if (S.localZone === null) return false;
+  S.localZone = null;
+  return true;
+}
+
+// The space the drawn zones take, so the camera can frame a campus that has no files on it.
+export function zoneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
+{
+  const drawn = drawnZones();
+  if (drawn.length === 0 || S.conceptZoom) return null;
+  const min = new V3(Infinity, Infinity, Infinity), max = new V3(-Infinity, -Infinity, -Infinity);
+  for (const zone of drawn)
+  {
+    const { low, high } = zoneSpan(zone);
+    min.set(Math.min(min.x, zone.x), Math.min(min.y, low), Math.min(min.z, zone.z));
+    max.set(Math.max(max.x, zone.x + zone.w), Math.max(max.y, high), Math.max(max.z, zone.z + zone.d));
+  }
+  return { min, max };
 }
 
 // The zones' meshes, so the concept zoom can put them away with the rest of the ground.
 export function zoneMeshes(): BABYLON.Mesh[]
 {
-  return [shells, outlines].filter((mesh): mesh is BABYLON.Mesh => mesh !== null);
+  return meshes;
 }

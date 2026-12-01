@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
+import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
 
 test('folderOf names the folder a path lives in, and nothing for the root', () =>
 {
@@ -159,4 +159,19 @@ test('zoneLayout gives each system its own footprint, and no two zones overlap',
             assert.ok(apart, `${zone.name} overlaps ${other.name}`)
         }
     }
+})
+
+test('zoneBridges bundles imports between zones and counts the ones that point up', () =>
+{
+    const zoneOf = new Map([['a1', 'A'], ['a2', 'A'], ['b1', 'B'], ['c1', 'C']])
+    const rankOf = new Map([['a1', 2], ['a2', 0], ['b1', 1], ['c1', 0]])
+    const bridges = zoneBridges([['a1', 'b1'], ['a2', 'b1'], ['b1', 'a1'], ['a1', 'a2'], ['c1', 'b1']], zoneOf, rankOf)
+    const ab = bridges.find((bridge) => bridge.from === 'A' && bridge.to === 'B')!
+    assert.equal(ab.forward, 2)
+    assert.equal(ab.backward, 1)
+    // a2 (floor 0) importing b1 (floor 1) and b1 (floor 1) importing a1 (floor 2) both point up.
+    assert.equal(ab.upward, 2)
+    const bc = bridges.find((bridge) => bridge.from === 'B' && bridge.to === 'C')!
+    assert.deepEqual([bc.forward, bc.backward, bc.upward], [0, 1, 1])
+    assert.equal(bridges.length, 2)
 })

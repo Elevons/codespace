@@ -45,6 +45,12 @@
       "tags": ["config"],
       "summary": "The words the map uses for a file and its parts, the selection, the block rail, the flows and the health check, and the wires a block names."
     },
+    "docs/SPATIAL-STUDIO.md": {
+      "system": "meta",
+      "layer": "docs",
+      "tags": ["config"],
+      "summary": "The plan Codespace is growing toward, an architecture-first studio of glass concept zones, with a running list of what is built so far."
+    },
     "docs/architecture.md": {
       "system": "meta",
       "layer": "docs",
@@ -321,7 +327,8 @@
         "conceptFilterView": "Which operations and data stay under the Outliner's filters: an operation with a drawn file, and data a remaining operation reads or writes.",
         "conceptFraming": "The camera aim and distance that hold a set of points, never closer than the camera already is.",
         "conceptStems": "Gives each operation a quiet one-word stem for its resting badge, adding a distinguishing word only when two operations open with the same verb.",
-        "zoneLayout": "Packs each system's files into a footprint sized by its busiest layer (a near-square grid per layer, sorted by path), then shelves the zones into rows about as wide as the set is deep, in the given system order, and centres them on the origin."
+        "zoneLayout": "Packs each system's files into a footprint sized by its busiest layer (a near-square grid per layer, sorted by path), then shelves the zones into rows about as wide as the set is deep, in the given system order, and centres them on the origin.",
+        "zoneBridges": "Bundles every import between two zones into one bridge per pair, counting each direction and the imports whose importer sits on a lower layer than what it imports; imports inside one zone are left out."
       }
     },
     "public/shown.ts": {
@@ -387,12 +394,15 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core", "ui"],
-      "summary": "Draws the zones view: moves each file box into its system's glass zone and draws the zones, their floors, and their roof names.",
+      "summary": "Draws the zones view: the campus of glass zones joined by bridges, and the inside of one zone with stubs toward its neighbours, and steps in and out of a zone.",
       "notes": {
-        "placeZones": "Hands the laid-out boxes to the zone rule and moves each one onto its zone spot, keeping its layer height; clears every folder's tile centre so no folder tile, label, or folder wire is drawn.",
-        "drawZones": "Rebuilds the merged glass boxes and one line system of edges and per-layer floor outlines; the layer gap sets their heights, so the restack calls it too.",
-        "zoneLabels": "Each zone's name and file count, placed above its roof for the label pass.",
-        "zoneMeshes": "The zone meshes, handed to the scenery list so the concept zoom hides them with the ground."
+        "placeZones": "Lays out every laid-out box into its system's zone and works out the bridges, then keeps only the boxes the current height draws: none on the campus, the chosen zone's inside it; clears every folder's tile centre so no folder tile, label, or folder wire is drawn.",
+        "drawZones": "Rebuilds the glass, the floor outlines, and on the campus the arched bridges (cyan one way, amber both ways, red with an upward import), or inside a zone a stub toward each neighbour; the layer gap sets their heights, so the restack calls it too.",
+        "zoneLabels": "Each drawn zone's name and file count on its roof, and inside a zone each stub's neighbour with how many imports go each way.",
+        "zoneMeshes": "The zone meshes, handed to the scenery list so the concept zoom hides them with the ground.",
+        "zoneTap": "Steps into the zone under a tap on the campus, the nearest one along the pick ray.",
+        "leaveZone": "Steps back out to the campus; Esc calls it.",
+        "zoneBounds": "The space the drawn zones take, so the camera can frame a campus with no files on it."
       }
     },
     "src/agent/BlockSummaries.ts": {

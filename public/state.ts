@@ -46,6 +46,7 @@ export const S = {
   CONCEPTS: { data: {}, operations: {} } as Concepts, // the operations and data the architecture file declares
   conceptZoom: false,                          // whether the map is zoomed out to operations and data
   zones: false,                                // whether files are grouped into one glass zone per system instead of folder tiles
+  localZone: null as string | null,            // the zone stepped into, whose files alone are drawn, or null for the whole campus
   FILE_LAYERS: new Map<string, string>(),      // path -> the layer the architecture file puts it in
   FILE_SYSTEMS: new Map<string, string>(),     // path -> the system the architecture file puts it in
   LAYERS: [] as string[],                      // the layer names, bottom plane first

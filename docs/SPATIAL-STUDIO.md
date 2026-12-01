@@ -1,0 +1,195 @@
+# Spatial Architecture Studio — Specification
+
+The direction Codespace is growing in. This is a plan, not a description of what exists:
+`docs/architecture.md` and `AGENTS.md` say what the map does today. "Built so far" at the end
+tracks which parts are real.
+
+## 1. Vision & Core Principles
+
+### The Core Shift
+Traditional editors treat raw source text as the primary workspace and force the developer to reconstruct system architecture in their head. In an assistant-driven workflow, reading walls of generated code is slow, noisy, and overwhelming.
+
+This system flips the workspace around: **the three-dimensional architectural model is the primary steering surface**, while source files act like compiled output underneath. You act as a **director and sculptor** — prompting high-level ideas, watching the system grow, reviewing live data flows like a movie, and nudging boundaries without opening individual files.
+
+### Unifying Two Halves
+- **Intent & authoring** from the two-dimensional architecture designer (Vibe Architect: hierarchical grouping, strict shared edit rules with refusals, custom domain palettes, and structured build-brief compilation).
+- **Living reality** from the three-dimensional code map (Codespace: vertical dependency layers, bounded glass zones, live repository watching, import graphs, open block stacks, health checks, and commit history).
+
+### Four Non-Negotiable Rules
+1. **Zero busywork:** Every visual gesture must be faster or clearer than typing a paragraph. Prompting is the default way to create structure; spatial controls exist to *understand*, *focus scope*, and *nudge architecture*, never to hand-draft boilerplate boxes or tidy coordinates.
+2. **Reconcile territory and behavior without compromising either:** Organization (*where files live and who owns what*) stays fixed in space so you build lasting spatial muscle memory; behavior (*how data moves and transforms over time*) plays as an overlay lens or temporary unfold across that same geography.
+3. **Calm at every scale:** A 15-file prototype and a 1,500-file production codebase must read with equal clarity. Pulling back changes *what* is drawn rather than shrinking hundreds of tiny boxes into noise.
+4. **Intent never erodes silently:** Architectural boundaries represent human design intent. When generated code crosses a boundary unexpectedly, the system exposes structural stress visually and offers targeted repairs — it never silently alters or merges your architecture behind your back.
+
+### Explicit Non-Goals
+- **Not a visual programming language.** Nodes never represent individual loops, conditionals, or syntax statements; they represent architectural roles and contracts.
+- **Not a replacement text editor.** Code remains accessible through a quick read-only peek for audits, never as the primary editing surface.
+- **Not manual diagramming.** Positions auto-pack deterministically; users steer structure and boundaries, not pixel coordinates.
+
+## 2. Spatial Grammar: The Glass Campus
+
+The world is a **campus of translucent glass buildings sharing a horizontal floor grid**.
+
+### 2.1 Concept Zones (3D Bounded Containers)
+A **Concept Zone** is a space-restricted glass volume containing one cohesive idea or domain capability.
+- **Outer walls define scope and ownership.** Anything entering or leaving a zone must cross its outer envelope.
+- **Variable height matches reality:** cross-cutting features rise as **multi-story towers** from Data through Logic to Interface; foundational capabilities sit as **low pavilions** on the lower shelves.
+- **Recursive nesting:** a zone can subdivide into nested sub-zones as you drill deeper.
+- **Deterministic auto-packing:** each zone's footprint is sized from its busiest floor and shelved onto the campus with no overlapping footprints.
+- **Lifecycle states:** *Solid* (backed by code on disk) or *Ghost* (a proposed blueprint, not yet on disk).
+
+### 2.2 Layers (Dependency Gravity Shelves)
+**Global Layers** are horizontal planes shared across the campus, bottom to top.
+- **One global law:** dependencies point downward or sideways. An import pointing up is a **gravity violation**, drawn as a crimson arc.
+- **Local sub-layers:** a complex zone may declare dashed sub-floors inside its own walls without imposing them on the rest of the campus.
+- **Layer management:** shelves can be added, renamed, reordered, or split; reordering updates gravity across the campus live.
+
+### 2.3 Wall Ports (Declared Public Contracts)
+Cross-zone communication flows through explicit **Wall Ports** on a zone's walls.
+- **Bundled bridges:** connections between two buildings bundle into one bridge, port to port.
+- **Contract metadata:** each port has a plain name, a direction (in, out, or both), a purpose, and the boundary modules behind it.
+
+### 2.4 Wall Piercing & Structural Stress (No Auto-Merge)
+Code that crosses a zone boundary without a declared port is **visible structural stress**, never a silent merge.
+
+| Stress Pattern | Visual Signal | Meaning | One-Tap Remedies |
+| :--- | :--- | :--- | :--- |
+| **Isolated leak** | Crimson wire puncturing glass with a fracture starburst | Code reached straight into another zone's internals | **Reroute through port** |
+| **Undeclared contract** | Clean one-way puncture between appropriate tiers | A legitimate dependency not yet declared | **Promote to port** |
+| **Misplaced module** | One module in Zone A talks mostly to Zone B | Wrong home zone, not wrong boundary | **Move piece** |
+| **Heavy two-way coupling** | Facing walls of two zones warp and crack inward | Two zones are tightly entangled | **Extract shared foundation** or **Merge zones** (human choice only) |
+
+- **Wall policy (per zone):** *Soft* (default): crossings are allowed and light up as stress. *Locked* (Boundary Shield): an amber perimeter; prompts receive the walls as hard constraints and violations are flagged as blocked.
+
+### 2.5 Role Silhouettes (Architectural Map Symbols)
+| Role | Form | Meaning |
+| :--- | :--- | :--- |
+| **Entry** | Wedge / portal | External entry point (UI, route, command, hook) |
+| **Gate / Router** | Diamond | Validates, authorizes, checks rules, or branches |
+| **Engine / Transform** | Hexagon | Pure computation, planning, scoring, parsing, simulation |
+| **Coordinator** | Stacked column | Drives a multi-step lifecycle, loop, tick, or workflow |
+| **Store / Vault** | Cylinder | Holds persistent or in-memory state |
+| **Bridge** | Twin pylons | Crosses out to an external system (model, network, OS, hardware) |
+| **Composite** | Neutral prism | Honest catch-all for mixed or irregular logic |
+
+Projects may attach custom domain palettes that extend the set.
+
+### 2.6 Shared Modules
+Modules relied on by several zones wear a count badge (`3×`). Moving one previews the ripple across every zone that depends on it before committing.
+
+## 3. Three Altitudes & Semantic Zoom
+
+### Altitude 0 — Strategic Campus (`Space`)
+- Files disappear. The repository is **5–20 zone hulls** with roof names and counts, and port-to-port bridges.
+- Four signals stand out: upward-layer arcs, stressed walls, locked shields, and active assistant work.
+- Actions: box-select zones for a prompt, add and wire ghost zones, switch lenses, step into a zone.
+
+### Altitude 1 — Concept Local View (`/`)
+- Stepping into a zone hides the rest of the campus and frames only its **5–15 modules or sub-zones** on their real layer shelves.
+- External connections appear as labelled **port stubs** on the zone's walls.
+- After an assistant finishes a prompt, untouched zones flatten and only changed modules, ghosts, and broken wires lift into view.
+- Plumbing (type-only files, constants, logging, generic helpers) is hidden by default.
+
+### Altitude 2 — Module Edit Mode (`Tab`)
+- Surrounding modules ghost into X-ray glass (`Alt+Z` anywhere); the chosen module opens into its **block stack**.
+- **Separate (`P`)** peels a slab into a new module on a chosen shelf; **Join** folds a small module into another.
+- A docked **Contract Sheet** shows purpose, inputs and outputs, rules, and a read-only **Peek Code** drawer. Dense text never floats in 3D.
+
+## 4. Swappable Lenses on One Fixed Geography
+1. **Concept Zones (default):** glass buildings with internal shelves, ports, and bridges.
+2. **Territory / Folders:** a smooth morph between zones and on-disk folder plates. A concept stretched over four folders shows as drift.
+3. **Wall Stress & Health:** healthy glass dims so punctures, warped walls, upward breaks, hotspots, and shields stand out.
+4. **Flow Movie:** unrelated zones turn to dark shells and one behavioral story lights up.
+
+## 5. The Flow Movie
+- **Causal flow, never raw imports:** plumbing is stripped.
+- **Hierarchical:** flows open at 4–8 station hops; sub-steps open on demand.
+- **Text budget:** each station shows its silhouette, name, a 2–4 word verb, and payload chips (`+user identity`, `status: paid`).
+- **Happy-path spine** by default; failure branches as stubs at gates, expanded on demand.
+- **Playback:** an animated packet, a transport bar (play, pause, step, scrub), an optional follow-cam, and an optional ~400 ms unfold into a left-to-right pipeline that snaps back on `Esc`.
+- **Ground truth:** ghost blueprints play synthetic dry-run pulses; built code plays real test and runtime traces when available, green through passing paths and red where a test fails.
+
+## 6. Two-Way Workflows
+### 6.1 Greenfield (Progressive Subdivision)
+1. **Blockout:** a concept prompt makes a ghost zone spanning its shelves; wire ports to neighbours.
+2. **Plan:** the assistant fills the ghost with floors, role silhouettes, ports, and a dry-run pulse. Step in, nudge, lock walls, refine.
+3. **Build:** mechanical edits apply at once; semantic changes go as a compact ordered brief to builders. Ghosts solidify and tests drive the movie.
+
+### 6.2 Existing Repository (Reverse Subdivision)
+1. **Ingest upward:** read files, folders, and imports; refine layers; strip plumbing; cluster into 5–20 zones; deduce ports; flag stress; distil flows.
+2. **Calm landing** at Altitude 0.
+3. **Incremental evolution** works like greenfield: a ghost zone beside real ones.
+4. **Live upkeep:** edits flash their module, recompute imports and stress, and mark only touched summaries stale.
+
+## 7. Interaction
+- **Point-and-prompt:** clicking a zone, floor, port, puncture, module, or slab pins scope chips into the prompt bar.
+- **Axis-locked moves:** vertical (layer) or horizontal (zone or folder) only, with live green and red wire previews; one-tap moves on the layer gauge.
+- **Roof-peeling:** a shelf on the layer gauge hides everything above it.
+- **Radial pie menus** on zones, punctures, warped walls, and modules.
+- **Touch parity:** no hover-only actions; side sheets fold into one bottom drawer.
+
+## 8. Data Model & Architecture
+### 8.1 Ledger (`.codespace/`)
+| Entity | Responsibility |
+| :--- | :--- |
+| **Global Layers** | Ordered list defining dependency gravity. |
+| **Concept Zones** | Identity, summary, optional parent, layer span, optional local sub-layers, wall policy, solid or ghost, optional palette. |
+| **Wall Ports** | Named contracts: direction, summary, boundary modules, bridges to peer ports. |
+| **Wall Stress** | Computed live from imports against zones and ports; never hand-edited. |
+| **Modules & Block Notes** | Home zone, layer, role, purpose, declaration notes. |
+| **Flows & Data** | Ordered stations (target, verb, payload chips, failure stub), data read and written, optional trace bindings. |
+| **Staged Blueprint** | Queued ghost additions, moves, extractions, merges, port changes, and locks, kept apart from disk until built. |
+
+### 8.2 One Edit Core
+Every structural change passes through one pure operation engine shared by gestures, the CLI, and assistant tools, with all-or-nothing refusals (nesting cycles, invalid spans, unknown shelves, duplicate or dangling ports) and one graph revision that keeps every view in step.
+
+### 8.3 Diff Compiler
+| Change | Path |
+| :--- | :--- |
+| Move modules between folders | Instant: move files, rewrite imports, rekey the ledger. |
+| Rename, or a non-breaking layer or zone change | Instant. |
+| Create an empty zone, folder, shelf, or promote a port | Instant, no model call. |
+| Fix an upward break, reroute a puncture, invert a dependency | Assistant brief, verified by typecheck and tests. |
+| Peel a slab into a module, or join modules | Assistant brief. |
+| Build a ghost zone | Assistant brief respecting locked walls, ports, and gravity. |
+
+### 8.4 Verification
+File watching flashes changed modules and recomputes imports, gravity, and stress within a second. Test hooks record pass and fail per zone and, optionally, step traces for the movie.
+
+## 9. Phases
+### Phase 1 — Calm Glass Campus, Ports & Strategic View
+Concept zones with nesting, local sub-floors, ports, and bundled bridges; live wall stress without auto-merge; locked shields; Altitude 0, Altitude 1 with port stubs, roof-peeling, and the zones/folders morph; ingestion that lands large repositories at Altitude 0 with plumbing hidden.
+*Done when* a 500-file repository opens at Altitude 0 in under 2 seconds with at most 20 zones, stepping into a zone shows at most 15 modules, and every cross-zone breach is classified.
+
+### Phase 2 — Edit Core, Ghost Blueprints & Diff Builds
+The shared edit core; ghost zones, silhouettes, ports, and dry-run pulses; point-and-prompt chips; axis-locked moves and pie menus; the diff compiler; automatic review after each prompt.
+*Done when* a user can prompt a feature, see its ghost zone, lower a misplaced module with one tap, fix a puncture, build, and review without opening a file.
+
+### Phase 3 — Flow Movie, Test Traces & Edit Mode
+The flow movie with its transport, follow-cam, and unfold; live test traces; Edit Mode slab separation and joining; editable contract sheets; palette imports.
+*Done when* running tests plays a real movie across lit zones, a failing station is obvious, and a bloated module's slab can be peeled onto a lower layer.
+
+## 10. Decisions (settled 2026-12-01)
+1. **Home:** grow Codespace itself, on the `concept-zones` branch, sharing a pure edit core rather than starting a new repository.
+2. **Commit rhythm:** zero-risk mechanical moves apply at once; semantic and assistant work queues as a blueprint until Build.
+3. **Wall policy:** soft walls with bright stress by default; lock walls per zone.
+4. **Language:** TypeScript and JavaScript first.
+
+## 11. Where It Maps Today
+- Zones, bridges, and stepping into a zone = `public/zones.ts`, with the pure layout and bridge rules in `public/rules.ts` (`zoneLayout`, `zoneBridges`).
+- The layered city, folder plates, and boxes = `public/city.ts`, `public/meshes.ts`, `public/edges.ts`.
+- Role tags (the seed of silhouettes) = `public/tags.ts`.
+- Operations and data (`Space` today) = `public/concepts.ts`, `src/repo/Concepts.ts`.
+- Block stacks (Altitude 2) = `public/floors.ts`.
+- Isolation and neighbourhoods = `public/filter.ts`, `public/neighbours.ts`, `src/server/View.ts`.
+- The ledger = `.codespace/architecture.json`, `src/repo/Architecture.ts`, `docs/architecture.md`.
+- Upward imports and health (the base for wall stress) = `src/repo/Refine.ts`, `src/repo/Health.ts`.
+- Flows, history, chat = `src/repo/Flows.ts`, `src/repo/History.ts`, `src/agent/`.
+- Vibe Architect's edit core, refusals, palettes, and brief compiler = its `src/core.ts`, `src/lib/operations.ts`, `src/lib/plugins.ts`, `src/lib/prompt.ts`.
+
+Planned ledger additions: `zones` (extending `systems` with parent, layer span, local layers, wall policy, status, ports, palette), `IWallPort` (direction, summary, files, connections), step fields for the movie (verb, payload chips, failure branch), and `.codespace/blueprint.json` for staged changes.
+
+## Built so far
+- **Zones from systems:** the Zones button regroups files into one glass zone per system, packed with no overlap, each layer a floor inside it.
+- **Altitude 0 (campus):** with Zones on, files are hidden; each zone is a solid glass block with its name and file count, and one arched bridge per pair of zones that import each other, thicker for more imports: cyan one way, amber both ways, red when any of its imports points up a layer.
+- **Altitude 1 (inside a zone):** a tap on a zone steps into it: only its files are drawn, on their floors, with a stub out of the wall toward each zone it talks to, labelled with how many imports go each way. `Esc` steps back out. Taps and `Esc` stand in for `/` for now, since `/` opens search.

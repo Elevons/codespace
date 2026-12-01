@@ -1,5 +1,7 @@
 import { S, V3, scene, camera, canvas, engine, loadingNote, render } from "./state.js";
-import { settleCamera, updatePulses } from "./meshes.js";
+import { centerView, settleCamera, updatePulses } from "./meshes.js";
+import { build } from "./city.js";
+import { zoneTap } from "./zones.js";
 import { pickFile, placeBox, flushBoxes } from "./boxes.js";
 import { rayBox } from "./rules.js";
 import { applyHighlight } from "./highlight.js";
@@ -63,6 +65,8 @@ scene.onPointerObservable.add((info) =>
   }
   if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || event.button === 2) return;
   if (conceptTap()) return;
+  // On the zones campus a tap steps into the zone under it, and the camera frames its inside.
+  if (zoneTap(scene.pointerX, scene.pointerY)) { select(-1); build(); centerView(false); return; }
 
   // An open file's floors win over its cube, so a tap lands on the block it looks like it does.
   const blockHit = pickFloor(scene.pointerX, scene.pointerY);

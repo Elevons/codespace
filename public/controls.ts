@@ -2,6 +2,7 @@ import { S, camera, canvas, DEFAULT_ALPHA, filePath, frameBlock, frameFile, fram
 import { api } from "./endpoint.js";
 import { build, restack } from "./city.js";
 import { centerView, recenterTarget, pulseFile } from "./meshes.js";
+import { leaveZone } from "./zones.js";
 import { collapseAllOutliner, folderNode, select, selectFile, setOutlinerFocus, openSymbol, openFile, renderOutliner, renderSelection, revealOutliner, sliceSet, toggleFileSelection, toggleFold } from "./panels.js";
 import { buildChanged, loadGraph } from "./repo.js";
 import { lightLayerPlanes } from "./highlight.js";
@@ -360,6 +361,7 @@ document.addEventListener("keydown", (event) =>
   if (event.key === "Escape")
   {
     setHelp(false);
+    if (leaveZone()) { select(-1); build(); centerView(false); return; }
     if (hasFilters()) { clearOutliner(false); return; }
     select(-1);
   }

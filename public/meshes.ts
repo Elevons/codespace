@@ -2,7 +2,7 @@ import { S, V3, scene, camera, engine, DEFAULT_BETA, colorFor, materialFor, file
 import { resizeBoxes, paintBox, flushBoxes } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { resizePads } from "./pads.js";
-import { zoneMeshes } from "./zones.js";
+import { zoneMeshes, zoneBounds } from "./zones.js";
 
 let gridMesh: BABYLON.Mesh | null = null;
 let plateMesh: BABYLON.Mesh | null = null;
@@ -167,6 +167,12 @@ function sceneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
     const info = plateMesh.getBoundingInfo().boundingBox;
     min = min ? V3.Minimize(min, info.minimumWorld) : info.minimumWorld.clone();
     max = max ? V3.Maximize(max, info.maximumWorld) : info.maximumWorld.clone();
+  }
+  const zoned = zoneBounds();
+  if (zoned)
+  {
+    min = min ? V3.Minimize(min, zoned.min) : zoned.min.clone();
+    max = max ? V3.Maximize(max, zoned.max) : zoned.max.clone();
   }
   if (extraBounds)
   {
