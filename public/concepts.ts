@@ -684,7 +684,7 @@ function hops(parent: HTMLElement, items: IConceptTraceHop[]): void
   parent.appendChild(rows);
 }
 
-function head(name: string, color: string, open: (() => void) | null): void
+function head(name: string, color: string, open: (() => void) | null, play: (() => void) | null = null): void
 {
   const header = el("header");
   const back = el("button", "\u2190", "cl-back");
@@ -696,6 +696,14 @@ function head(name: string, color: string, open: (() => void) | null): void
   const title = el("strong", name);
   title.style.setProperty("--op", color);
   header.appendChild(title);
+  if (play)
+  {
+    const movie = el("button", "Movie");
+    movie.type = "button";
+    movie.title = "Play this operation as a Flow Movie across the campus";
+    movie.addEventListener("click", play);
+    header.appendChild(movie);
+  }
   if (open)
   {
     const show = el("button", "Show in city");
@@ -869,7 +877,11 @@ function renderOperation(spot: Spot): void
 {
   const op = S.CONCEPTS.operations[spot.name];
   const color = cssColor(spot.color);
-  head(spot.name, color, () => openOperation(spot));
+  head(spot.name, color, () => openOperation(spot), spot.unmapped ? null : () =>
+  {
+    setZoom(false);
+    window.dispatchEvent(new CustomEvent("codespace:play-movie", { detail: spot.name }));
+  });
   if (op?.summary) listBody.appendChild(el("p", op.summary));
   if (op && op.reads.length > 0) chips(section("In"), "datum", op.reads);
 

@@ -15,6 +15,7 @@ import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
 import { syncPads } from "./pads.js";
 import { consumePieTap, studioTap } from "./studio.js";
+import { movieTap, stopMovie, updateMovie } from "./movie.js";
 import "./view.js";
 import "./repo-switch.js";
 import "./chat.js";
@@ -67,9 +68,10 @@ scene.onPointerObservable.add((info) =>
   if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || event.button === 2) return;
   if (consumePieTap()) return;
   if (conceptTap()) return;
+  if (movieTap(scene.pointerX, scene.pointerY)) return;
   if (event.altKey && studioTap(scene.pointerX, scene.pointerY)) return;
   // On the zones campus a tap steps into the zone under it, and the camera frames its inside.
-  if (zoneTap(scene.pointerX, scene.pointerY)) { select(-1); build(); centerView(false); return; }
+  if (zoneTap(scene.pointerX, scene.pointerY)) { stopMovie(false); select(-1); build(); centerView(false); return; }
 
   // An open file's floors win over its cube, so a tap lands on the block it looks like it does.
   const blockHit = pickFloor(scene.pointerX, scene.pointerY);
@@ -178,6 +180,7 @@ engine.runRenderLoop(() =>
   wasMoving = moving;
 
   updateFlow(seconds);
+  updateMovie(seconds);
   updatePulses(now / 1000);
 
   loadingNote.style.display = S.NODES.length > 0 ? "none" : "";

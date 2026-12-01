@@ -28,10 +28,11 @@ The file has:
 - `layers` — bottom plane first (`config`, `docs`, `model`, `repo`, `api`, `render`,
   `panels`, `shell`, `entry`, `tests` here). Layers are shared, so one layer can hold files from several systems.
 - `systems` — keyed by name (`browser`, `server`, `meta` here), each with an optional `summary`, and optionally
-  `ports` (the system's files other systems are meant to import) and `locked: true`. The zones view draws each
-  system as a zone; once a system names ports or locks its walls, an import from another system into one of its
-  files that is not a port is drawn as a breach. A port must be one of the system's own files.
-  A system groups files; it does not own a private layer list.
+  `ports` (either file paths or named directional port contracts `{ direction, summary, files, connectsTo }`) and
+  `locked: true`. The zones view draws each system as a zone; once a system names ports or locks its walls, an
+  import from another system into one of its files that is not an allowed port (or enters an `out`-only port's
+  files) is drawn as a breach. Every port file must be one of the system's own files, and `connectsTo` must name
+  declared systems. A system groups files; it does not own a private layer list.
 - A layer is a file's level or role in the stack — its job — not its system and not its folder.
   One system's files normally land on several layers. If every file in a system lands on one
   layer, or a layer's name repeats a system's name, the layering is wrong. The map groups and filters by
@@ -344,10 +345,12 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
 - `src/server/` — the HTTP server, the endpoints, the tool list (`Tools.ts`), the view stream,
   the write guard, and the switchable workspace.
 - `src/agent/` — the built-in chat: its pi agent, what that agent is told, and which model it uses.
-- `public/` — the browser side: the 3D city, the Outliner with its system/layer filters,
-  the panels and controls, the chat, and the phone sheet. `insight.ts` is the Insights panel
+- `public/` — the browser side: the 3D city and Zones campus (`zones.ts`, `boxes.ts` with per-role 3D silhouettes),
+  the Outliner with its system/layer filters, the panels and controls (`studio.ts` for the point-and-prompt
+  scope bar and 4-slice radial pie menus, `movie.ts` for the Flow Movie lens over the glass campus), the chat,
+  and the phone sheet. `insight.ts` is the Insights panel
   (recent work, flows, health), `viewcall.ts` makes the page's own view changes, and `neighbourhood.ts` isolates the files around one file. `public/endpoint.ts` builds every API address. `public/filter.ts`, `public/rules.ts`, and
-  `public/symbols.ts` hold the pure filter, layout/visibility, and symbol rules; `public/blocks.ts` holds
+  `public/symbols.ts` hold the pure filter, layout/visibility/role-shape/movie-station, and symbol rules; `public/blocks.ts` holds
   the block kinds, colours, and the rule that stacks blocks into floors, and `public/floors.ts` draws them;
   `public/flows.ts`, `public/health.ts`, and `public/neighbours.ts` hold the shapes and limits the page and
   the server share; `public/tags.ts` is the one tag vocabulary the server shares.

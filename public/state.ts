@@ -4,7 +4,7 @@ import { historyHeat, type ITimeline } from "./history.js";
 import { passesSliceValues } from "./filter.js";
 import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, nodeMatchesFilters as nodeMatches } from "./rules.js";
 import { TAG_COLORS, type Tag } from "./tags.js";
-import type { Box, CamGoal, PlannedFile, ColorBy, Concepts, FileRecord, FileSpot, GraphNode, GroupAxis, OutlinerState, Trace, WallPort } from "./types.js";
+import type { Box, CamGoal, PlannedFile, ColorBy, Concepts, FileRecord, FileSpot, GraphNode, GroupAxis, MovieState, OutlinerState, Trace, WallPort } from "./types.js";
 
 // ---- constants ----
 export const V3 = BABYLON.Vector3;
@@ -45,6 +45,7 @@ export const S = {
   ARCH_NOTES: [] as string[],                  // problems found in the architecture file, to show
   CONCEPTS: { data: {}, operations: {} } as Concepts, // the operations and data the architecture file declares
   conceptZoom: false,                          // whether the map is zoomed out to operations and data
+  movie: null as MovieState | null,            // active Flow Movie playback across the glass campus, or null
   zones: false,                                // whether files are grouped into one glass zone per system instead of folder tiles
   localZone: null as string | null,            // the zone stepped into, whose files alone are drawn, or null for the whole campus
   FILE_LAYERS: new Map<string, string>(),      // path -> the layer the architecture file puts it in

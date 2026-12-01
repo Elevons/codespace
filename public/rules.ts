@@ -1032,6 +1032,20 @@ export function layerBreaksAt(path: string, rank: number, edges: readonly (reado
 
 export type RoleShape = "wedge" | "diamond" | "hex" | "column" | "cylinder" | "pylons" | "box";
 
+export interface IMovieStation
+{
+  step: number
+  verb: string
+  text: string
+  primaryFile: string
+  files: string[]
+  zone: string
+  layer: string
+  role: RoleShape
+  reads: string[]
+  writes: string[]
+}
+
 export function roleShape(tags: readonly string[] | undefined): RoleShape
 {
   const primary = tags?.[0];
@@ -1055,4 +1069,75 @@ export function isPlumbingFile(path: string, tags: readonly string[] | undefined
   if (tags.every((tag) => tag === "config")) return true;
   const base = path.split("/").pop() ?? path;
   return tags.every((tag) => tag === "data") && PLUMBING_DATA_NAME.test(base);
+}
+
+const LEAD_SUBJECT = /^(?:the|each|every|an?)\s+(?:agent|page|open\s+page|server|client|user|person|caller|tool|map|browser|worker)\s+/i;
+const TRAILING_GLUE = new Set(["a", "an", "and", "by", "for", "from", "in", "into", "of", "on", "or", "the", "to", "with"]);
+
+export function stepVerb(text: string): string
+{
+  const clause = text.trim().split(/[,;:.—(]/)[0]?.trim() ?? "";
+  const stripped = clause.replace(LEAD_SUBJECT, "").trim();
+  const rawWords = stripped.split(/\s+/).filter(Boolean);
+  if (rawWords.length === 0) return "Step";
+  const kept: string[] = [];
+  for (let i = 0; i < rawWords.length && kept.length < 4; i++)
+  {
+    const word = rawWords[i]!;
+    if (i > 0 && /^(the|a|an)$/i.test(word) && rawWords.length > 2) continue;
+    kept.push(word);
+  }
+  while (kept.length > 2 && TRAILING_GLUE.has(kept[kept.length - 1]!.toLowerCase())) kept.pop();
+  const phrase = kept.join(" ");
+  return phrase.charAt(0).toUpperCase() + phrase.slice(1);
+}
+
+export function movieStations(
+  operation: {
+    files: readonly string[];
+    reads: readonly string[];
+    writes: readonly string[];
+    steps: readonly { text: string; files: readonly string[] }[];
+  },
+  data: Record<string, { files?: readonly string[] }>,
+  fileZones: ReadonlyMap<string, string>,
+  fileLayers: ReadonlyMap<string, string>,
+  fileTags: ReadonlyMap<string, readonly string[]>,
+): IMovieStation[]
+{
+  const stepSource = operation.steps.some((step) => step.files.length > 0)
+    ? operation.steps.filter((step) => step.files.length > 0)
+    : operation.files.map((file) => ({ text: file.split("/").pop() ?? file, files: [file] }));
+  if (stepSource.length === 0) return [];
+
+  const stations: IMovieStation[] = stepSource.map((entry, index) =>
+  {
+    const primaryFile = entry.files[0]!;
+    return {
+      step: index + 1,
+      verb: stepVerb(entry.text),
+      text: entry.text,
+      primaryFile,
+      files: [...entry.files],
+      zone: fileZones.get(primaryFile) ?? "",
+      layer: fileLayers.get(primaryFile) ?? "",
+      role: roleShape(fileTags.get(primaryFile)),
+      reads: [],
+      writes: [],
+    };
+  });
+
+  const attach = (list: readonly string[], field: "reads" | "writes", fallbackIndex: number): void =>
+  {
+    for (const datum of list)
+    {
+      const held = new Set(data[datum]?.files ?? []);
+      const hits = stations.filter((station) => station.files.some((file) => held.has(file)));
+      const targets = hits.length > 0 ? hits : [stations[fallbackIndex]!];
+      for (const target of targets) if (!target[field].includes(datum)) target[field].push(datum);
+    }
+  };
+  attach(operation.reads, "reads", 0);
+  attach(operation.writes, "writes", stations.length - 1);
+  return stations;
 }

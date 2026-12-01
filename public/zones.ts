@@ -342,6 +342,10 @@ export function drawZones(): void
   meshes = [];
   if (zones.length === 0 || S.conceptZoom) return;
   const campus = S.localZone === null;
+  const movie = S.movie;
+  const activeMovieZone = movie && movie.stations.length > 0
+    ? movie.stations[Math.min(movie.stations.length - 1, Math.floor(movie.at))]?.zone ?? ""
+    : "";
   const parts: BABYLON.Mesh[] = [];
   const lines: BABYLON.Vector3[][] = [], colors: BABYLON.Color4[][] = [];
   for (const zone of drawnZones())
@@ -349,18 +353,22 @@ export function drawZones(): void
     const { low, high } = zoneSpan(zone);
     const x0 = zone.x, z0 = zone.z, x1 = zone.x + zone.w, z1 = zone.z + zone.d;
     const ghost = isGhostZone(zone);
+    const movieDim = campus && movie !== null && !movie.activeZones.has(zone.name);
+    const movieHot = campus && movie !== null && activeMovieZone === zone.name;
     const shell = BABYLON.MeshBuilder.CreateBox("zone:" + zone.name, { width: zone.w, height: high - low, depth: zone.d }, scene);
     shell.position.set(x0 + zone.w / 2, (low + high) / 2, z0 + zone.d / 2);
     // A zone that is only planned is a faint ghost of glass, so it never reads as built.
-    const glass = ghost ? materialFor(GHOST, 0.05, 0.2) : materialFor(colorForSystem(zone.name), campus ? 0.22 : 0.04, campus ? 0.35 : 0.05);
+    const glass = movieDim ? materialFor("#18202c", 0.025, 0.02)
+      : ghost ? materialFor(GHOST, 0.05, 0.2)
+      : materialFor(colorForSystem(zone.name), campus ? (movieHot ? 0.26 : movie ? 0.14 : 0.22) : 0.04, campus ? (movieHot ? 0.56 : movie ? 0.28 : 0.35) : 0.05);
     glass.backFaceCulling = !campus;
     shell.material = glass;
     shell.isPickable = false;
     parts.push(shell);
 
-    const hex = ghost ? GHOST : colorForSystem(zone.name);
-    const edge = BABYLON.Color3.FromHexString(hex).toColor4(ghost ? 0.55 : 0.8);
-    const floor = BABYLON.Color3.FromHexString(hex).toColor4(campus ? 0.5 : 0.35);
+    const hex = movieDim ? "#2b3749" : ghost ? GHOST : colorForSystem(zone.name);
+    const edge = BABYLON.Color3.FromHexString(hex).toColor4(movieDim ? 0.14 : ghost ? 0.55 : 0.8);
+    const floor = BABYLON.Color3.FromHexString(hex).toColor4(movieDim ? 0.08 : campus ? 0.5 : 0.35);
     lines.push(rectangle(x0, z0, x1, z1, low), rectangle(x0, z0, x1, z1, high));
     colors.push([edge, edge, edge, edge, edge], [edge, edge, edge, edge, edge]);
     for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
@@ -369,7 +377,7 @@ export function drawZones(): void
       colors.push([edge, edge]);
     }
     // A locked zone wears an amber shield: a second outline just outside its glass.
-    if (S.LOCKED_SYSTEMS.has(zone.name))
+    if (S.LOCKED_SYSTEMS.has(zone.name) && !movieDim)
     {
       const shield = BABYLON.Color3.FromHexString(SHIELD).toColor4(0.9);
       const pad = 0.25;
@@ -420,32 +428,35 @@ export function drawZones(): void
 
   if (campus)
   {
-    // One bridge per pair, thicker the more imports it carries. At rest only the upward ones and
-    // the busiest few are drawn; pointing at a zone draws all of its bridges and none of the rest.
-    for (const bridge of shownBridges())
+    if (movie === null)
     {
-      const count = bridge.forward + bridge.backward;
-      const tube = BABYLON.MeshBuilder.CreateTube("bridge", {
-        path: arcFor(bridge),
-        radius: Math.min(0.28, 0.035 + Math.sqrt(count) * 0.03), tessellation: 8,
-      }, scene);
-      tube.material = glowMaterial(bridgeColor(bridge));
-      meshes.push(tube);
-    }
-    // Each planned zone's planned use of another zone is a faint ghost bridge.
-    for (const [name, plan] of S.PLANNED_ZONES)
-    {
-      const from = zones.find((zone) => zone.name === name);
-      for (const use of plan.uses)
+      // One bridge per pair, thicker the more imports it carries. At rest only the upward ones and
+      // the busiest few are drawn; pointing at a zone draws all of its bridges and none of the rest.
+      for (const bridge of shownBridges())
       {
-        const to = zones.find((zone) => zone.name === use);
-        if (!from || !to) continue;
-        const start = centre(from), end = centre(to);
-        const tube = BABYLON.MeshBuilder.CreateTube("planned-bridge", {
-          path: arc(new V3(start.x, zoneSpan(from).high, start.z), new V3(end.x, zoneSpan(to).high, end.z)), radius: 0.05, tessellation: 6,
+        const count = bridge.forward + bridge.backward;
+        const tube = BABYLON.MeshBuilder.CreateTube("bridge", {
+          path: arcFor(bridge),
+          radius: Math.min(0.28, 0.035 + Math.sqrt(count) * 0.03), tessellation: 8,
         }, scene);
-        tube.material = materialFor(GHOST, 0.45, 0.6);
+        tube.material = glowMaterial(bridgeColor(bridge));
         meshes.push(tube);
+      }
+      // Each planned zone's planned use of another zone is a faint ghost bridge.
+      for (const [name, plan] of S.PLANNED_ZONES)
+      {
+        const from = zones.find((zone) => zone.name === name);
+        for (const use of plan.uses)
+        {
+          const to = zones.find((zone) => zone.name === use);
+          if (!from || !to) continue;
+          const start = centre(from), end = centre(to);
+          const tube = BABYLON.MeshBuilder.CreateTube("planned-bridge", {
+            path: arc(new V3(start.x, zoneSpan(from).high, start.z), new V3(end.x, zoneSpan(to).high, end.z)), radius: 0.05, tessellation: 6,
+          }, scene);
+          tube.material = materialFor(GHOST, 0.45, 0.6);
+          meshes.push(tube);
+        }
       }
     }
   }
@@ -525,14 +536,19 @@ export function drawZones(): void
 export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3; color: string }[]
 {
   if (S.conceptZoom) return [];
-  const labels = drawnZones().map((zone) => ({
-    key: "z" + zone.name,
-    text: S.localZone === null ? (isGhostZone(zone) ? zone.name + " · planned " + zone.files.size : systemLabel(zone.name) + " · " + (zone.files.size - plannedIn(zone)) + stressNote(zone))
-      : whereLabel() + (drill.length > 0 ? "  (Esc: up)" : " · " + Math.max(0, zone.files.size - hiddenPlumbing) + (hiddenPlumbing > 0 ? " (+" + hiddenPlumbing + " plumbing hidden)" : "") + stressNote(zone) + "  (Esc: back to campus)"),
-    pos: new V3(centre(zone).x, zoneSpan(zone).high + 0.3, centre(zone).z),
-    color: isGhostZone(zone) ? GHOST : colorForSystem(zone.name),
-  }));
-  if (S.localZone === null && hovered !== null)
+  const movie = S.movie;
+  const labels = drawnZones()
+    .filter((zone) => S.localZone !== null || movie === null || movie.activeZones.has(zone.name))
+    .map((zone) => ({
+      key: "z" + zone.name,
+      text: S.localZone === null
+        ? (movie !== null ? systemLabel(zone.name)
+          : isGhostZone(zone) ? zone.name + " · planned " + zone.files.size : systemLabel(zone.name) + " · " + (zone.files.size - plannedIn(zone)) + stressNote(zone))
+        : whereLabel() + (drill.length > 0 ? "  (Esc: up)" : " · " + Math.max(0, zone.files.size - hiddenPlumbing) + (hiddenPlumbing > 0 ? " (+" + hiddenPlumbing + " plumbing hidden)" : "") + stressNote(zone) + "  (Esc: back to campus)"),
+      pos: new V3(centre(zone).x, zoneSpan(zone).high + 0.3, centre(zone).z),
+      color: isGhostZone(zone) ? GHOST : colorForSystem(zone.name),
+    }));
+  if (S.localZone === null && hovered !== null && movie === null)
   {
     for (const bridge of shownBridges())
     {
@@ -689,6 +705,23 @@ export function stepIntoZone(name: string): boolean
   hovered = null;
   hoveredSub = null;
   return true;
+}
+
+export function zoneFileSpot(path: string): { x: number; y: number; z: number } | null
+{
+  const zoneName = zoneOf.get(path);
+  if (zoneName !== undefined)
+  {
+    const spot = zones.find((candidate) => candidate.name === zoneName)?.files.get(path);
+    if (spot)
+    {
+      const layer = S.FILE_LAYERS.get(path);
+      const rank = layer === undefined ? -1 : layerRank(layer);
+      return { x: spot.x, y: floorY(rank) + 0.55, z: spot.z };
+    }
+  }
+  const rec = S.fileRecords.get(path);
+  return rec ? { x: rec.terrace.x, y: rec.terrace.y, z: rec.terrace.z } : null;
 }
 
 export function fileBreaches(path: string): IZoneBreach[]

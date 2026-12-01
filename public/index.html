@@ -14,6 +14,7 @@
 <body>
 <canvas id="scene"></canvas>
 <div id="labels"></div>
+<div id="movie-labels" hidden></div>
 <div id="loading">Reading the repository…</div>
 
 <div class="panel" id="codeblock" hidden>
@@ -149,6 +150,18 @@
 <button id="outliner-show" type="button" hidden title="Show the outliner" aria-label="Show the outliner">Outliner</button>
 
 <div id="dock-bottom">
+  <div class="panel bar" id="movie-bar" hidden>
+    <label class="sr-only" for="movie-op">Flow to play</label>
+    <select id="movie-op" title="Operation or route to play"></select>
+    <button id="movie-prev" type="button" title="Previous station (Left)">|&lt;</button>
+    <button id="movie-play" type="button" title="Play or pause">Pause</button>
+    <button id="movie-step" type="button" title="Next station (Right)">&gt;|</button>
+    <input id="movie-scrub" type="range" min="0" max="1" step="0.01" value="0" title="Scrub along stations">
+    <span id="movie-count">1 / 1</span>
+    <button id="movie-follow" type="button" title="Follow active station with camera">Follow</button>
+    <button id="movie-unfold" type="button" title="Unfold into a left-to-right pipeline strip (U)">Unfold</button>
+    <button id="movie-close" type="button" title="Exit Flow Movie (Esc)">Close</button>
+  </div>
   <form class="panel bar" id="studio-bar" autocomplete="off">
     <div id="studio-chips" hidden></div>
     <label class="sr-only" for="studio-input">Prompt or steer</label>
@@ -173,6 +186,8 @@
     <input id="spread" type="range" min="0.3" max="6" step="0.1" value="1.2" title="Layer gap">
     <span class="bar-sep" aria-hidden="true"></span>
     <button id="zones" title="Group the files into one glass zone per system, with the layers as its floors">Zones<span class="state">off</span></button>
+    <span class="bar-sep" aria-hidden="true"></span>
+    <button id="movie-btn" hidden title="Play an operation as a Flow Movie across the glass campus">Movie<span class="state">off</span></button>
     <span class="bar-sep" aria-hidden="true"></span>
     <button id="glow" class="on" title="Bloom, the only post-processing pass">Glow<span class="state">on</span></button>
   </div>

@@ -5,7 +5,8 @@
  */
 
 import type { GroupAxis } from "./filter.js";
-export type { GroupAxis };
+import type { IMovieStation, RoleShape } from "./rules.js";
+export type { GroupAxis, RoleShape, IMovieStation as MovieStation };
 
 /** One folder node in the live graph, keyed by its repository-relative path. */
 export interface GraphNode
@@ -176,6 +177,19 @@ export interface WallPort
     summary: string;
     files: string[];
     connectsTo: string[];
+}
+
+export interface MovieState
+{
+    name: string;
+    summary: string;
+    stations: IMovieStation[];
+    activeZones: Set<string>;
+    at: number;
+    playing: boolean;
+    unfold: number;
+    unfolded: boolean;
+    follow: boolean;
 }
 
 /** The graph read from the server: nodes, edges, and the architecture's tags and layers. */

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, calmBridges, zoneMisplaced, zoneBreaches, folderGroups, layerBreaksAt, roleShape, isPlumbingFile, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
+import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, calmBridges, zoneMisplaced, zoneBreaches, folderGroups, layerBreaksAt, roleShape, isPlumbingFile, stepVerb, movieStations, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
 
 test('folderOf names the folder a path lives in, and nothing for the root', () =>
 {
@@ -256,4 +256,32 @@ test('isPlumbingFile identifies pure stubs, config modules, and wire/type defini
     assert.equal(isPlumbingFile('src/repo/History.ts', ['data', 'core']), false)
     assert.equal(isPlumbingFile('package.json', ['config']), false)
     assert.equal(isPlumbingFile('docs/SPATIAL-STUDIO.md', ['config']), false)
+})
+
+test('stepVerb extracts concise action phrases and movieStations binds data chips to stations', () =>
+{
+    assert.equal(stepVerb('The agent reads the architecture file, leaving the rest unchanged.'), 'Reads architecture file')
+    assert.equal(stepVerb('List the readable text files from disk.'), 'List readable text files')
+    const op = {
+        files: ['src/entry.ts', 'src/core.ts'],
+        reads: ['Config'],
+        writes: ['Snapshot'],
+        steps: [
+            { text: 'Read configuration from the folder.', files: ['src/entry.ts'] },
+            { text: 'Build the snapshot for callers.', files: ['src/core.ts'] },
+        ],
+    }
+    const data = { Config: { files: [] }, Snapshot: { files: ['src/core.ts'] } }
+    const stations = movieStations(
+        op,
+        data,
+        new Map([['src/entry.ts', 'server'], ['src/core.ts', 'server']]),
+        new Map([['src/entry.ts', 'entry'], ['src/core.ts', 'core']]),
+        new Map([['src/entry.ts', ['entry']], ['src/core.ts', ['core']]]),
+    )
+    assert.equal(stations.length, 2)
+    assert.equal(stations[0]!.role, 'wedge')
+    assert.deepEqual(stations[0]!.reads, ['Config'])
+    assert.equal(stations[1]!.role, 'hex')
+    assert.deepEqual(stations[1]!.writes, ['Snapshot'])
 })
