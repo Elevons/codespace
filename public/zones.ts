@@ -1,4 +1,5 @@
 import { S, V3, scene, camera, colorForSystem, systemLabel, materialFor, glowMaterial, layerRank } from "./state.js";
+import { folderColor, folderOf } from "./rules.js";
 import { calmBridges, rayBox, zoneBreaches, zoneBridges, zoneLayout, zoneMisplaced, type IZoneBreach, type IZoneBridge, type IZoneSpot } from "./rules.js";
 
 // The zones view has two heights. The campus draws every zone as a glass block with no files,
@@ -10,6 +11,10 @@ let bridges: IZoneBridge[] = [];
 let misplaced = new Map<string, string>();
 // Imports into a zone that miss its declared ports.
 let breaches: IZoneBreach[] = [];
+// Inside a zone, its folders as sub-zones, packed around the zone's own centre; and the zone's
+// footprint grown or shrunk to hold them. Empty on the campus.
+let subZones: IZoneSpot[] = [];
+let localRect: IZoneSpot | null = null;
 // Which zone each laid-out file sits in.
 let zoneOf = new Map<string, string>();
 let meshes: BABYLON.Mesh[] = [];
@@ -43,9 +48,12 @@ export function placeZones(): void
   // Inside a zone, a peeled floor takes away the files above it, so the floors below read clearly.
   const peel = peelRank();
   const kept = S.boxes.filter((box) => S.localZone !== null && zoneOf.get(box.path) === S.localZone && (peel < 0 || (rankOf.get(box.path) ?? -1) <= peel));
+  placeSubZones(kept.map((box) => ({ path: box.path, system: folderOf(box.path), rank: rankOf.get(box.path) ?? -1 })));
+  const spots = new Map<string, { x: number; z: number }>();
+  for (const sub of subZones) for (const [path, spot] of sub.files) spots.set(path, spot);
   for (const box of kept)
   {
-    const spot = zones.find((zone) => zone.name === S.localZone)!.files.get(box.path)!;
+    const spot = spots.get(box.path)!;
     box.terrace.x = spot.x;
     box.terrace.z = spot.z;
   }
@@ -54,11 +62,42 @@ export function placeZones(): void
   for (const n of S.NODES) n.cx = undefined;
 }
 
+// Packs the stepped-in zone's files into one sub-zone per folder, centred where the zone stands on the
+// campus, and sizes the zone's glass to hold them. Nothing inside a zone on the campus.
+function placeSubZones(files: { path: string; system: string; rank: number }[]): void
+{
+  const zone = zones.find((candidate) => candidate.name === S.localZone);
+  if (!zone || files.length === 0) { subZones = []; localRect = null; return; }
+  subZones = zoneLayout(files, [], 1.1);
+  const centreX = zone.x + zone.w / 2, centreZ = zone.z + zone.d / 2;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const sub of subZones)
+  {
+    sub.x += centreX; sub.z += centreZ;
+    for (const spot of sub.files.values()) { spot.x += centreX; spot.z += centreZ; }
+    minX = Math.min(minX, sub.x); maxX = Math.max(maxX, sub.x + sub.w);
+    minZ = Math.min(minZ, sub.z); maxZ = Math.max(maxZ, sub.z + sub.d);
+  }
+  const pad = 0.6;
+  localRect = { ...zone, x: minX - pad, z: minZ - pad, w: maxX - minX + pad * 2, d: maxZ - minZ + pad * 2 };
+}
+
+// The words a sub-zone is named by: its folder, less the part every folder in the zone shares.
+function subZoneNames(): Map<string, string>
+{
+  const parts = subZones.map((sub) => sub.name.split("/"));
+  let shared = 0;
+  while (parts.length > 1 && parts.every((part) => part.length > shared + 1 && part[shared] === parts[0]![shared])) shared++;
+  return new Map(subZones.map((sub, index) => [sub.name, parts[index]!.slice(shared).join("/") || "(top)"]));
+}
+
 // Forgets the zones, for when the view goes back to folders.
 export function clearZones(): void
 {
   zones = [];
   bridges = [];
+  subZones = [];
+  localRect = null;
   misplaced.clear();
   breaches = [];
   zoneOf.clear();
@@ -96,7 +135,9 @@ function centre(zone: IZoneSpot): { x: number; z: number }
 // The zones this height draws: all of them on the campus, only the chosen one inside it.
 function drawnZones(): IZoneSpot[]
 {
-  return S.localZone === null ? zones : zones.filter((zone) => zone.name === S.localZone);
+  if (S.localZone === null) return zones;
+  if (localRect !== null) return [localRect];
+  return zones.filter((zone) => zone.name === S.localZone);
 }
 
 // How many imports between a bridge's two zones miss a declared port.
@@ -238,6 +279,24 @@ export function drawZones(): void
       colors.push([floor, floor, floor, floor, floor]);
     }
   }
+  // Inside a zone, each folder is a sub-zone: a footprint on its lowest floor and a roof line, in the
+  // folder's own colour, so the files read as grouped where they live on disk.
+  if (!campus)
+  {
+    for (const sub of subZones)
+    {
+      const low = floorY(sub.ranks[0]) + 0.02, high = floorY(sub.ranks[sub.ranks.length - 1]) + ROOF * 0.8;
+      const tint = BABYLON.Color3.FromHexString(folderColor(sub.name + "/x")).toColor4(0.55);
+      const x0 = sub.x + 0.1, z0 = sub.z + 0.1, x1 = sub.x + sub.w - 0.1, z1 = sub.z + sub.d - 0.1;
+      lines.push(rectangle(x0, z0, x1, z1, low), rectangle(x0, z0, x1, z1, high));
+      colors.push([tint, tint, tint, tint, tint], [tint, tint, tint, tint, tint]);
+      for (const [x, z] of [[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
+      {
+        lines.push([new V3(x, low, z), new V3(x, high, z)]);
+        colors.push([tint, tint]);
+      }
+    }
+  }
   meshes.push(...parts);
   meshes.push(BABYLON.MeshBuilder.CreateLineSystem("zone-outlines", { lines, colors, useVertexAlpha: true }, scene));
 
@@ -261,6 +320,9 @@ export function drawZones(): void
     // A short stub out of the wall toward each zone this one talks to, where that zone lies.
     const local = drawnZones()[0];
     const threads: BABYLON.Vector3[][] = [], threadColors: BABYLON.Color4[][] = [];
+    // A busy zone has dozens of doorways; then the ordinary threads fade to a trace and only
+    // breaches and ports stay bright, so the wall stays readable.
+    const busy = local !== undefined && neighbours(local.name).reduce((sum, { zone }) => sum + doorways(local.name, zone.name).length, 0) > 24;
     if (local)
     {
       const y = (zoneSpan(local).low + zoneSpan(local).high) / 2;
@@ -273,7 +335,7 @@ export function drawZones(): void
         meshes.push(tube);
         // A thread from each doorway file to the port, so the wall shows which files the
         // connection really runs through.
-        const color = BABYLON.Color3.FromHexString(CLEAN).toColor4(0.45);
+        const color = BABYLON.Color3.FromHexString(CLEAN).toColor4(busy ? 0.1 : 0.45);
         const breached = BABYLON.Color3.FromHexString(UPWARD).toColor4(0.95);
         const ported = BABYLON.Color3.FromHexString(PORT).toColor4(0.9);
         for (const path of doorways(local.name, zone.name))
@@ -332,6 +394,20 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
         text: systemLabel(zone.name) + (uses > 0 ? "  uses " + uses : "") + (usedBy > 0 ? "  used by " + usedBy : ""),
         pos: wall.add(out),
         color: bridgeColor(bridge),
+      });
+    }
+  }
+  // Inside a zone, each folder's sub-zone is named on its roof.
+  if (local && subZones.length > 1)
+  {
+    const names = subZoneNames();
+    for (const sub of subZones)
+    {
+      labels.push({
+        key: "f" + sub.name,
+        text: names.get(sub.name)! + "/ · " + sub.files.size,
+        pos: new V3(sub.x + sub.w / 2, floorY(sub.ranks[sub.ranks.length - 1]) + ROOF * 0.8 + 0.2, sub.z + sub.d / 2),
+        color: folderColor(sub.name + "/x"),
       });
     }
   }

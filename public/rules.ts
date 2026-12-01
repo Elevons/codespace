@@ -837,7 +837,7 @@ export const ZONE_CELL = 1.3, ZONE_PAD = 0.8, ZONE_GAP = 2.6;
 
 // Packs each system's files into its own footprint, sized by its busiest floor, then shelves the
 // zones into rows so no two footprints overlap. Zones keep the order given; files sort by path.
-export function zoneLayout(files: readonly IZoneFile[], order: readonly string[]): IZoneSpot[]
+export function zoneLayout(files: readonly IZoneFile[], order: readonly string[], gap = ZONE_GAP): IZoneSpot[]
 {
   const bySystem = new Map<string, IZoneFile[]>();
   for (const file of files)
@@ -881,15 +881,15 @@ export function zoneLayout(files: readonly IZoneFile[], order: readonly string[]
   });
 
   // Shelf the zones into rows about as wide as the whole set is deep, then centre on the origin.
-  const area = zones.reduce((sum, zone) => sum + (zone.w + ZONE_GAP) * (zone.d + ZONE_GAP), 0);
+  const area = zones.reduce((sum, zone) => sum + (zone.w + gap) * (zone.d + gap), 0);
   const rowWidth = Math.max(Math.sqrt(area) * 1.2, ...zones.map((zone) => zone.w));
   let x = 0, z = 0, rowDepth = 0, maxX = 0;
   for (const zone of zones)
   {
-    if (x > 0 && x + zone.w > rowWidth) { x = 0; z += rowDepth + ZONE_GAP; rowDepth = 0; }
+    if (x > 0 && x + zone.w > rowWidth) { x = 0; z += rowDepth + gap; rowDepth = 0; }
     zone.x = x;
     zone.z = z;
-    x += zone.w + ZONE_GAP;
+    x += zone.w + gap;
     rowDepth = Math.max(rowDepth, zone.d);
     maxX = Math.max(maxX, zone.x + zone.w);
   }

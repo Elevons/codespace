@@ -415,7 +415,9 @@
         "peelRank": "The floor picked on the layer gauge, which peels every zone's roof off above it, or -1 for none.",
         "zoneSpan": "A zone's glass from just under its lowest floor to above its highest, cut to the peeled floor; a zone starting above that floor lies flat.",
         "bridgeBreaches": "How many imports between a bridge's two zones land on a file that is not a declared port.",
-        "breachedFrom": "Whether a file is entered from one neighbour other than through a port."
+        "breachedFrom": "Whether a file is entered from one neighbour other than through a port.",
+        "placeSubZones": "Packs the stepped-in zone's files into one sub-zone per folder around the zone's campus centre, and sizes the zone's glass to hold them.",
+        "subZoneNames": "Names each sub-zone by its folder, less the leading part every folder in the zone shares."
       }
     },
     "src/agent/BlockSummaries.ts": {
