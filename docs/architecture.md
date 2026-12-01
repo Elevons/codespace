@@ -120,13 +120,18 @@ the two trees cannot drift.
 - Each layer is a translucent plane with a coloured outline; files rise to their layer, and a
   vertical line ties each lifted file to its folder. Because layers are shared, one plane can
   hold files from several systems.
-- The Zones button (shown when systems are declared) regroups the map by system instead of by
-  folder, and opens on the campus: no files are drawn; each system is one glass block on its own
-  patch of floor, no two overlapping, spanning from its lowest layer to its highest, with its name
-  and file count on the roof. One arched bridge joins each pair of zones that import each other,
-  thicker for more imports: cyan one way, amber both ways, red when any of its imports points up a
-  layer. A tap on a zone steps into it: only its files are drawn, on their floors, with a stub out of
-  its wall toward each zone it talks to, labelled with how many imports go each way; `Esc` steps back
+- Zones is the default view when systems are declared (its button switches it off, remembered per
+  browser). It opens on the campus: no files are drawn; each system is one glass block on its own
+  patch of floor, no two overlapping, spanning from its lowest layer to its highest, with its name,
+  file count, and stress on the roof (`↑n` for imports to or from it that point up a layer, and how
+  many of its files lean toward another zone). Bridges join zones that import each other, thicker for
+  more imports: cyan one way, amber both ways, red when any import points up a layer. At rest only
+  the upward bridges and the busiest few are drawn; pointing at a zone draws all of its bridges, with
+  their counts, and hides the rest. A tap on a zone, or choosing one of its files from the Outliner or
+  search, steps into it: only its files are drawn, on their floors, with a stub out of its wall toward
+  each zone it talks to, and a file that leans toward another zone (linked to it at least three times
+  and at least twice as often as to its own) is named with that zone. The details panel then shows
+  the zone's summary, its floors, who it talks to, and its files top floor first. `Esc` steps back
   out. Folder tiles are not drawn while Zones is on, and the concept zoom puts the zones away.
   Where this is heading is `docs/SPATIAL-STUDIO.md`.
 - The Outliner is a filter strip over one tree. The strip lists every system and layer with a

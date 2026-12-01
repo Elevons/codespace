@@ -51,6 +51,7 @@ export const S = {
   FILE_SYSTEMS: new Map<string, string>(),     // path -> the system the architecture file puts it in
   LAYERS: [] as string[],                      // the layer names, bottom plane first
   SYSTEMS: [] as string[],                     // the declared system names, in deck order
+  SYSTEM_SUMMARIES: new Map<string, string>(), // system name -> what the architecture file says it is for
   outliner: {
     query: "",
     systems: new Set<string>(),

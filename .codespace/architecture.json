@@ -291,7 +291,8 @@
       "tags": ["ui", "core"],
       "summary": "The outliner, the info panel with its block rail and start-here link, the neighbourhood action, and the selected files with their actions, and everything a person can click, select, fold, or search.",
       "notes": {
-        "renderFilterStrip": "Draws one switch per system and layer with a live count. A value is selectable when it holds any file that passes the tag filter, even if an eye hid them all, since switching it on brings them back; only a value with no such file is empty."
+        "renderFilterStrip": "Draws one switch per system and layer with a live count. A value is selectable when it holds any file that passes the tag filter, even if an eye hid them all, since switching it on brings them back; only a value with no such file is empty.",
+        "zoneHtml": "The details panel for the zone stepped into: what it is for, its floors, who it talks to with the imports each way, and its files top floor first, marking any that lean away."
       }
     },
     "public/repo-switch.ts": {
@@ -328,7 +329,9 @@
         "conceptFraming": "The camera aim and distance that hold a set of points, never closer than the camera already is.",
         "conceptStems": "Gives each operation a quiet one-word stem for its resting badge, adding a distinguishing word only when two operations open with the same verb.",
         "zoneLayout": "Packs each system's files into a footprint sized by its busiest layer (a near-square grid per layer, sorted by path), then shelves the zones into rows about as wide as the set is deep, in the given system order, and centres them on the origin.",
-        "zoneBridges": "Bundles every import between two zones into one bridge per pair, counting each direction and the imports whose importer sits on a lower layer than what it imports; imports inside one zone are left out."
+        "zoneBridges": "Bundles every import between two zones into one bridge per pair, counting each direction and the imports whose importer sits on a lower layer than what it imports; imports inside one zone are left out.",
+        "calmBridges": "The bridges the campus draws at rest: every one with an upward import, then the busiest others up to a limit.",
+        "zoneMisplaced": "Files linked to one other zone at least three times and at least twice as often as to their own, each with the zone it leans toward."
       }
     },
     "public/shown.ts": {
@@ -394,15 +397,19 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core", "ui"],
-      "summary": "Draws the zones view: the campus of glass zones joined by bridges, and the inside of one zone with stubs toward its neighbours, and steps in and out of a zone.",
+      "summary": "Draws the zones view: the campus of glass zones and their bridges, the inside of one zone with stubs and leaning files, and steps in and out; describes the zone stepped into for the details panel.",
       "notes": {
-        "placeZones": "Lays out every laid-out box into its system's zone and works out the bridges, then keeps only the boxes the current height draws: none on the campus, the chosen zone's inside it; clears every folder's tile centre so no folder tile, label, or folder wire is drawn.",
-        "drawZones": "Rebuilds the glass, the floor outlines, and on the campus the arched bridges (cyan one way, amber both ways, red with an upward import), or inside a zone a stub toward each neighbour; the layer gap sets their heights, so the restack calls it too.",
-        "zoneLabels": "Each drawn zone's name and file count on its roof, and inside a zone each stub's neighbour with how many imports go each way.",
+        "placeZones": "Lays out every laid-out box into its system's zone, works out the bridges and the files leaning away, then keeps only the boxes the current height draws: none on the campus, the chosen zone's inside it; clears every folder's tile centre so no folder tile, label, or folder wire is drawn.",
+        "drawZones": "Rebuilds the glass, the floor outlines, and on the campus the bridges it shows (cyan one way, amber both ways, red with an upward import), or inside a zone a stub toward each neighbour; the layer gap sets their heights, so the restack calls it too.",
+        "zoneLabels": "Each drawn zone's name, count, and stress on its roof; the pointed-at zone's bridge counts; inside a zone each stub's neighbour and each leaning file's zone.",
         "zoneMeshes": "The zone meshes, handed to the scenery list so the concept zoom hides them with the ground.",
         "zoneTap": "Steps into the zone under a tap on the campus, the nearest one along the pick ray.",
         "leaveZone": "Steps back out to the campus; Esc calls it.",
-        "zoneBounds": "The space the drawn zones take, so the camera can frame a campus with no files on it."
+        "zoneBounds": "The space the drawn zones take, so the camera can frame a campus with no files on it.",
+        "shownBridges": "The bridges the campus draws: the pointed-at zone's own, or at rest the calm set.",
+        "stressNote": "A zone's roof stress: imports to or from it that point up a layer, and how many of its files lean away.",
+        "zoneHover": "Points at the campus zone under the pointer, redrawing the bridges when it changes.",
+        "zoneDetails": "The zone stepped into, for the details panel: summary, colour, floors, files top floor first with any lean, and neighbours by traffic."
       }
     },
     "src/agent/BlockSummaries.ts": {

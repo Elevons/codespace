@@ -59,6 +59,7 @@ async function refreshGraph(force = false): Promise<void>
     S.FILE_LAYERS = graph.layers;
     S.FILE_SYSTEMS = graph.systems;
     S.FILE_SUMMARIES = graph.summaries;
+    S.SYSTEM_SUMMARIES = graph.systemSummaries;
     S.SYSTEMS = graph.systemOrder.length > 0 ? graph.systemOrder : [...new Set(graph.systems.values())].sort();
     S.FILE_SYMBOLS = graph.symbols;
     S.FILE_CHANGES = graph.changes;
@@ -434,19 +435,29 @@ function setZones(on: boolean): void
   setToggleText(zonesButton, "Zones", on ? "on" : "off");
   zonesButton.classList.toggle("on", on);
 }
+// Zones is the default view; switching it off is remembered on this browser.
+const ZonesOffKey = "codespace.zonesOff";
 zonesButton.addEventListener("click", () =>
 {
   setZones(!S.zones);
+  zonesWanted = S.zones;
+  try { localStorage.setItem(ZonesOffKey, S.zones ? "0" : "1"); }
+  catch { /* a private window may refuse storage; the choice then lasts only this visit */ }
+  select(-1);
   build();
   centerView(false);
 });
-setZones(false);
+let zonesWanted = true;
+try { zonesWanted = localStorage.getItem(ZonesOffKey) !== "1"; }
+catch { /* no storage: keep the default */ }
+setZones(zonesWanted);
 
 /** Shows the Zones button only for a repository that declares systems. */
 function syncZonesButton(): void
 {
   zonesButton.hidden = S.SYSTEMS.length === 0;
-  if (zonesButton.hidden && S.zones) setZones(false);
+  // A repository without systems has no zones; one that gains them gets the view the person chose.
+  setZones(!zonesButton.hidden && zonesWanted);
 }
 
 /* --------------------------------------------------------- outliner ---- */

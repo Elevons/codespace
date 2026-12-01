@@ -1,7 +1,7 @@
 import { S, V3, scene, camera, canvas, engine, loadingNote, render } from "./state.js";
 import { centerView, settleCamera, updatePulses } from "./meshes.js";
 import { build } from "./city.js";
-import { zoneTap } from "./zones.js";
+import { zoneHover, zoneTap } from "./zones.js";
 import { pickFile, placeBox, flushBoxes } from "./boxes.js";
 import { rayBox } from "./rules.js";
 import { applyHighlight } from "./highlight.js";
@@ -131,7 +131,8 @@ engine.runRenderLoop(() =>
     conceptHover(scene.pointerX, scene.pointerY);
     const hit = pickFile(scene.pointerX, scene.pointerY);
     const path = hit ? hit.path : null;
-    canvas.style.cursor = path ? "pointer" : "";
+    const onZone = zoneHover(scene.pointerX, scene.pointerY);
+    canvas.style.cursor = path || onZone ? "pointer" : "";
     if (path !== S.hoveredPath)
     {
       S.hoveredPath = path;

@@ -932,3 +932,48 @@ export function zoneBridges(edges: readonly (readonly [string, string])[], zoneO
   }
   return [...pairs.values()];
 }
+
+// The bridges the campus draws at rest: every one carrying an upward import, then the busiest
+// others up to `limit`, so a tangle of small links stays out of the way until a zone is pointed at.
+export function calmBridges(bridges: readonly IZoneBridge[], limit: number): Set<IZoneBridge>
+{
+  const kept = new Set(bridges.filter((bridge) => bridge.upward > 0));
+  const rest = bridges.filter((bridge) => bridge.upward === 0)
+    .sort((a, b) => (b.forward + b.backward) - (a.forward + a.backward) || a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+  for (const bridge of rest.slice(0, Math.max(0, limit - kept.size))) kept.add(bridge);
+  return kept;
+}
+
+// Files that look misplaced: linked (importing or imported) to one other zone at least three times
+// and at least twice as often as to their own. Each is named with the zone it leans toward. Small
+// zones talk outward by nature, so the bar is high enough that only a clear lean is named.
+export function zoneMisplaced(edges: readonly (readonly [string, string])[], zoneOf: ReadonlyMap<string, string>): Map<string, string>
+{
+  const links = new Map<string, Map<string, number>>();
+  const count = (path: string, zone: string) =>
+  {
+    const tally = links.get(path) ?? new Map<string, number>();
+    tally.set(zone, (tally.get(zone) ?? 0) + 1);
+    links.set(path, tally);
+  };
+  for (const [importer, imported] of edges)
+  {
+    const fromZone = zoneOf.get(importer), toZone = zoneOf.get(imported);
+    if (fromZone === undefined || toZone === undefined || importer === imported) continue;
+    count(importer, toZone);
+    count(imported, fromZone);
+  }
+  const misplaced = new Map<string, string>();
+  for (const [path, tally] of links)
+  {
+    const home = zoneOf.get(path)!;
+    const own = tally.get(home) ?? 0;
+    let best = "", bestCount = 0;
+    for (const [zone, links] of tally)
+    {
+      if (zone !== home && (links > bestCount || (links === bestCount && zone < best))) { best = zone; bestCount = links; }
+    }
+    if (bestCount >= 3 && bestCount >= 2 * own) misplaced.set(path, best);
+  }
+  return misplaced;
+}

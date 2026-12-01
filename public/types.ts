@@ -170,6 +170,7 @@ export interface Graph
     layers: Map<string, string>;
     systems: Map<string, string>;
     systemOrder: string[];
+    systemSummaries: Map<string, string>;
     summaries: Map<string, string>;
     symbols: Map<string, string[]>;
     changes: Map<string, number>;

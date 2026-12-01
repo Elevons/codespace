@@ -1,4 +1,6 @@
 import { S, camera, colorFor, colorForSystem, copyText, frameFile, frameFolder, hasFilters, inScene as isInScene, isFileVisible, matchesFilters, matchesTagFilter, passesSlice, sliceValue, systemLabel, filePath, pathIndex, render, renderEdges } from "./state.js";
+import { build } from "./city.js";
+import { zoneDetails, type IZoneDetails } from "./zones.js";
 import { folderColor, folderOf, labelFor } from "./rules.js";
 import { ancestorFolders, foldersToKeepOpen, matchesQueryTerms, queryTerms } from "./filter.js";
 import { displayName, readBlockSummaries, readBlocks, readSource } from "./repo.js";
@@ -178,6 +180,12 @@ function selectFile(nodeIndex: number, fileIndex: number): void
 
   const path = filePath(nodeIndex, fileIndex);
   syncHash(path);
+  // In the zones view a file is only drawn inside its zone, so choosing one steps into that zone.
+  if (S.zones && S.SYSTEMS.length > 0)
+  {
+    const zone = S.FILE_SYSTEMS.get(path) ?? "";
+    if (S.localZone !== zone) { S.localZone = zone; build(); }
+  }
   const rec = S.fileRecords.get(path);
   if (rec) frameFile(rec);
   const uses = S.FILE_EDGES.filter(([from]) => from === path).length;
@@ -474,6 +482,29 @@ function statsHtml(): string
     "<span><kbd>F</kbd> frame</span><span><kbd>R</kbd> reset</span><span><kbd>?</kbd> keys</span></div>";
 }
 
+// The zone stepped into: what it is for, its floors, who it talks to, and its files top floor first,
+// with any file that leans toward another zone marked. Esc goes back to the campus.
+function zoneHtml(zone: IZoneDetails): string
+{
+  const neighbour = (other: IZoneDetails["neighbours"][number]) => '<li><span style="color:' + other.color + '">' + escapeHtml(other.name) + "</span>" +
+    '<span class="n">' + (other.uses > 0 ? "uses " + other.uses : "") + (other.uses > 0 && other.usedBy > 0 ? " · " : "") +
+    (other.usedBy > 0 ? "used by " + other.usedBy : "") + (other.upward > 0 ? " · ↑" + other.upward : "") + "</span></li>";
+  const file = (item: IZoneDetails["files"][number]) => '<li class="fileref"><b class="open" data-openpath="' + escapeHtml(item.path) + '">' +
+    escapeHtml(item.path.split("/").pop()!) + "</b>" +
+    ' <span class="tags" style="color:' + colorFor(item.layer) + '">' + escapeHtml(labelFor(item.layer)) + "</span>" +
+    (item.leaning ? ' <span class="tags" title="It talks more to this zone than to its own">→ ' + escapeHtml(item.leaning) + "?</span>" : "") +
+    (S.FILE_SUMMARIES.get(item.path) ? '<div class="sum">' + escapeHtml(S.FILE_SUMMARIES.get(item.path)!) + "</div>" : "") + "</li>";
+  const leaning = zone.files.filter((item) => item.leaning !== null).length;
+  return "<h3 style=\"color:" + zone.color + "\">" + escapeHtml(zone.name) + "</h3>" +
+    '<p class="hint how">A zone. <kbd>Esc</kbd> goes back to the campus.</p>' +
+    (zone.summary ? '<div class="chosen-sum">' + escapeHtml(zone.summary) + "</div>" : "") +
+    '<div class="layer">' + zone.layers.map((layer) => '<span style="color:' + colorFor(layer) + '">' + escapeHtml(labelFor(layer)) + "</span>").join(" · ") + "</div>" +
+    "<h4>Talks to (" + zone.neighbours.length + ")</h4>" +
+    (zone.neighbours.length ? "<ul>" + zone.neighbours.map(neighbour).join("") + "</ul>" : '<p class="hint">no other zone</p>') +
+    "<h4>Files (" + zone.files.length + (leaning > 0 ? ", " + leaning + " leaning away" : "") + ")</h4>" +
+    '<ul class="filelist">' + zone.files.map(file).join("") + "</ul>";
+}
+
 function select(i: number, outline = true): void
 {
   S.selected = i;
@@ -490,7 +521,8 @@ function select(i: number, outline = true): void
   if (i < 0)
   {
     syncHash(null);
-    document.getElementById("info-body")!.innerHTML = statsHtml();
+    const zone = zoneDetails();
+    document.getElementById("info-body")!.innerHTML = zone ? zoneHtml(zone) : statsHtml();
     renderEdges();
     renderOutliner();
     return;

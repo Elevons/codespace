@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
+import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, calmBridges, zoneMisplaced, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
 
 test('folderOf names the folder a path lives in, and nothing for the root', () =>
 {
@@ -174,4 +174,25 @@ test('zoneBridges bundles imports between zones and counts the ones that point u
     const bc = bridges.find((bridge) => bridge.from === 'B' && bridge.to === 'C')!
     assert.deepEqual([bc.forward, bc.backward, bc.upward], [0, 1, 1])
     assert.equal(bridges.length, 2)
+})
+
+test('calmBridges keeps every upward bridge, then the busiest others up to the limit', () =>
+{
+    const bridge = (from: string, to: string, forward: number, upward = 0) => ({ from, to, forward, backward: 0, upward })
+    const all = [bridge('A', 'B', 1, 1), bridge('A', 'C', 9), bridge('B', 'C', 4), bridge('C', 'D', 2), bridge('A', 'D', 1, 1)]
+    const kept = calmBridges(all, 3)
+    assert.deepEqual([...kept].map((b) => b.from + b.to).sort(), ['AB', 'AC', 'AD'])
+    assert.equal(calmBridges(all, 0).size, 2)
+})
+
+test('zoneMisplaced names a file that talks more to another zone than to its own', () =>
+{
+    const zoneOf = new Map([['a1', 'A'], ['a2', 'A'], ['a3', 'A'], ['b1', 'B'], ['b2', 'B']])
+    const misplaced = zoneMisplaced([['a3', 'b1'], ['b2', 'a3'], ['a3', 'b2'], ['a1', 'a2'], ['a1', 'b1'], ['a2', 'a1']], zoneOf)
+    // a3 links three times to B and never to A.
+    assert.equal(misplaced.get('a3'), 'B')
+    // a1 links twice to its own zone and once to B; b1 links twice to A, under the bar of three.
+    assert.equal(misplaced.has('a1'), false)
+    assert.equal(misplaced.has('b1'), false)
+    assert.equal(misplaced.size, 1)
 })

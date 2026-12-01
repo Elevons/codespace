@@ -1,12 +1,16 @@
 import { S, V3, scene, camera, colorForSystem, systemLabel, materialFor, glowMaterial, layerRank } from "./state.js";
-import { rayBox, zoneBridges, zoneLayout, type IZoneBridge, type IZoneSpot } from "./rules.js";
+import { calmBridges, rayBox, zoneBridges, zoneLayout, zoneMisplaced, type IZoneBridge, type IZoneSpot } from "./rules.js";
 
 // The zones view has two heights. The campus draws every zone as a glass block with no files,
 // joined by one bridge per pair of zones that import each other. Stepping into a zone draws only
 // its files, on their floors, with a stub on its wall for each zone it talks to.
 let zones: IZoneSpot[] = [];
 let bridges: IZoneBridge[] = [];
+// Files that talk more to another zone than to their own, with the zone each leans toward.
+let misplaced = new Map<string, string>();
 let meshes: BABYLON.Mesh[] = [];
+// The zone the pointer rests on, on the campus: its bridges are drawn and named, the rest hidden.
+let hovered: string | null = null;
 
 // The tallest a file box grows, so a zone's roof clears its top floor's files.
 const ROOF = 2.1;
@@ -28,6 +32,7 @@ export function placeZones(): void
   const zoneOf = new Map<string, string>();
   for (const zone of zones) for (const path of zone.files.keys()) zoneOf.set(path, zone.name);
   bridges = zoneBridges(S.FILE_EDGES, zoneOf, rankOf);
+  misplaced = zoneMisplaced(S.FILE_EDGES, zoneOf);
   if (S.localZone !== null && !zones.some((zone) => zone.name === S.localZone)) S.localZone = null;
 
   const kept = S.boxes.filter((box) => S.localZone !== null && zoneOf.get(box.path) === S.localZone);
@@ -47,6 +52,7 @@ export function clearZones(): void
 {
   zones = [];
   bridges = [];
+  misplaced.clear();
   S.localZone = null;
   drawZones();
 }
@@ -110,6 +116,21 @@ function arc(from: BABYLON.Vector3, to: BABYLON.Vector3): BABYLON.Vector3[]
   return points;
 }
 
+// The bridges the campus draws: the hovered zone's own, or at rest the calm set.
+function shownBridges(): IZoneBridge[]
+{
+  if (hovered !== null) return bridges.filter((bridge) => bridge.from === hovered || bridge.to === hovered);
+  const calm = calmBridges(bridges, zones.length);
+  return bridges.filter((bridge) => calm.has(bridge));
+}
+
+function arcFor(bridge: IZoneBridge): BABYLON.Vector3[]
+{
+  const from = zones.find((zone) => zone.name === bridge.from)!, to = zones.find((zone) => zone.name === bridge.to)!;
+  const start = centre(from), end = centre(to);
+  return arc(new V3(start.x, zoneSpan(from).high, start.z), new V3(end.x, zoneSpan(to).high, end.z));
+}
+
 // The other zones one zone talks to, each with its bridge.
 function neighbours(name: string): { zone: IZoneSpot; bridge: IZoneBridge }[]
 {
@@ -167,14 +188,13 @@ export function drawZones(): void
 
   if (campus)
   {
-    // One bridge per pair, thicker the more imports it carries.
-    for (const bridge of bridges)
+    // One bridge per pair, thicker the more imports it carries. At rest only the upward ones and
+    // the busiest few are drawn; pointing at a zone draws all of its bridges and none of the rest.
+    for (const bridge of shownBridges())
     {
-      const from = zones.find((zone) => zone.name === bridge.from)!, to = zones.find((zone) => zone.name === bridge.to)!;
-      const start = centre(from), end = centre(to);
       const count = bridge.forward + bridge.backward;
       const tube = BABYLON.MeshBuilder.CreateTube("bridge", {
-        path: arc(new V3(start.x, zoneSpan(from).high, start.z), new V3(end.x, zoneSpan(to).high, end.z)),
+        path: arcFor(bridge),
         radius: Math.min(0.28, 0.035 + Math.sqrt(count) * 0.03), tessellation: 8,
       }, scene);
       tube.material = glowMaterial(bridgeColor(bridge));
@@ -207,10 +227,26 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
   if (S.conceptZoom) return [];
   const labels = drawnZones().map((zone) => ({
     key: "z" + zone.name,
-    text: systemLabel(zone.name) + " · " + zone.files.size + (S.localZone === null ? "" : "  (Esc: back to campus)"),
+    text: systemLabel(zone.name) + " · " + zone.files.size + stressNote(zone) + (S.localZone === null ? "" : "  (Esc: back to campus)"),
     pos: new V3(centre(zone).x, zoneSpan(zone).high + 0.3, centre(zone).z),
     color: colorForSystem(zone.name),
   }));
+  if (S.localZone === null && hovered !== null)
+  {
+    for (const bridge of shownBridges())
+    {
+      const other = bridge.from === hovered ? bridge.to : bridge.from;
+      const uses = hovered === bridge.from ? bridge.forward : bridge.backward;
+      const usedBy = hovered === bridge.from ? bridge.backward : bridge.forward;
+      const points = arcFor(bridge);
+      labels.push({
+        key: "b" + other,
+        text: (uses > 0 ? "uses " + uses : "") + (uses > 0 && usedBy > 0 ? " · " : "") + (usedBy > 0 ? "used by " + usedBy : "") + (bridge.upward > 0 ? " · " + bridge.upward + " up" : ""),
+        pos: points[Math.floor(points.length / 2)],
+        color: bridgeColor(bridge),
+      });
+    }
+  }
   const local = S.localZone === null ? undefined : drawnZones()[0];
   if (local)
   {
@@ -229,13 +265,38 @@ export function zoneLabels(): { key: string; text: string; pos: BABYLON.Vector3;
       });
     }
   }
+  // Inside a zone, each file that leans toward another zone says so above its box.
+  if (local)
+  {
+    for (const path of local.files.keys())
+    {
+      const toward = misplaced.get(path);
+      const rec = S.fileRecords.get(path);
+      if (toward === undefined || !rec) continue;
+      labels.push({
+        key: "m" + path,
+        text: path.split("/").pop() + " → " + systemLabel(toward) + "?",
+        pos: new V3(rec.shape.position.x, rec.shape.position.y + rec.shape.scaling.y / 2 + 0.5, rec.shape.position.z),
+        color: TWO_WAY,
+      });
+    }
+  }
   return labels;
 }
 
-// A tap on the campus steps into the zone under it. Answers whether it took the tap.
-export function zoneTap(x: number, y: number): boolean
+// A zone's stress on its roof: imports from it or into it that point up, and files that lean away.
+function stressNote(zone: IZoneSpot): string
 {
-  if (!S.zones || S.localZone !== null || S.conceptZoom || zones.length === 0) return false;
+  const upward = bridges.reduce((sum, bridge) => sum + (bridge.from === zone.name || bridge.to === zone.name ? bridge.upward : 0), 0);
+  let leaning = 0;
+  for (const path of zone.files.keys()) if (misplaced.has(path)) leaning++;
+  return (upward > 0 ? " · ↑" + upward : "") + (leaning > 0 ? " · " + leaning + " leaning" : "");
+}
+
+// The campus zone under a screen point, the nearest along the pick ray, or null off the campus.
+function pickZone(x: number, y: number): IZoneSpot | null
+{
+  if (!S.zones || S.localZone !== null || S.conceptZoom || zones.length === 0) return null;
   const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
   let best: IZoneSpot | null = null, bestT = Infinity;
   for (const zone of zones)
@@ -244,9 +305,30 @@ export function zoneTap(x: number, y: number): boolean
     const t = rayBox(ray.origin, ray.direction, zone.x, zone.x + zone.w, low, high, zone.z, zone.z + zone.d);
     if (t !== null && t < bestT) { bestT = t; best = zone; }
   }
-  if (best === null) return false;
-  S.localZone = best.name;
+  return best;
+}
+
+// A tap on the campus steps into the zone under it. Answers whether it took the tap.
+export function zoneTap(x: number, y: number): boolean
+{
+  const zone = pickZone(x, y);
+  if (zone === null) return false;
+  S.localZone = zone.name;
+  hovered = null;
   return true;
+}
+
+// Points at the campus zone under the pointer, redrawing its bridges when that changes.
+// Answers whether a zone is under the pointer, for the cursor.
+export function zoneHover(x: number, y: number): boolean
+{
+  const name = pickZone(x, y)?.name ?? null;
+  if (name !== hovered)
+  {
+    hovered = name;
+    drawZones();
+  }
+  return name !== null;
 }
 
 // Steps back out to the campus. Answers whether there was a zone to leave.
@@ -270,6 +352,43 @@ export function zoneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | n
     max.set(Math.max(max.x, zone.x + zone.w), Math.max(max.y, high), Math.max(max.z, zone.z + zone.d));
   }
   return { min, max };
+}
+
+/** What the details panel shows for the zone stepped into. */
+export interface IZoneDetails
+{
+  name: string
+  summary: string
+  color: string
+  layers: string[]
+  files: { path: string; layer: string; leaning: string | null }[]
+  neighbours: { name: string; color: string; uses: number; usedBy: number; upward: number }[]
+}
+
+// The zone stepped into, described for the details panel: its files top floor first, and each
+// neighbour with the imports going each way. Null on the campus.
+export function zoneDetails(): IZoneDetails | null
+{
+  const zone = S.localZone === null ? undefined : zones.find((candidate) => candidate.name === S.localZone);
+  if (!zone) return null;
+  const layerOf = (path: string) => S.FILE_LAYERS.get(path) ?? "";
+  const files = [...zone.files.keys()]
+    .map((path) => ({ path, layer: layerOf(path), leaning: misplaced.get(path) ?? null }))
+    .sort((a, b) => layerRank(b.layer) - layerRank(a.layer) || a.path.localeCompare(b.path));
+  return {
+    name: systemLabel(zone.name),
+    summary: S.SYSTEM_SUMMARIES.get(zone.name) ?? "",
+    color: colorForSystem(zone.name),
+    layers: [...new Set(files.map((file) => file.layer))].filter((layer) => layer !== ""),
+    files,
+    neighbours: neighbours(zone.name).map(({ zone: other, bridge }) => ({
+      name: systemLabel(other.name),
+      color: bridgeColor(bridge),
+      uses: zone.name === bridge.from ? bridge.forward : bridge.backward,
+      usedBy: zone.name === bridge.from ? bridge.backward : bridge.forward,
+      upward: bridge.upward,
+    })).sort((a, b) => (b.uses + b.usedBy) - (a.uses + a.usedBy)),
+  };
 }
 
 // The zones' meshes, so the concept zoom can put them away with the rest of the ground.
