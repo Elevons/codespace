@@ -674,6 +674,67 @@ export function zoneTap(x: number, y: number): boolean
   return true;
 }
 
+export function zoneAt(x: number, y: number): string | null
+{
+  if (!S.zones || S.conceptZoom || S.localZone !== null) return null;
+  return pickZone(x, y)?.name ?? null;
+}
+
+export function stepIntoZone(name: string): boolean
+{
+  if (!S.zones || S.SYSTEMS.length === 0) return false;
+  if (!zones.some((zone) => zone.name === name)) return false;
+  S.localZone = name;
+  drill = [];
+  hovered = null;
+  hoveredSub = null;
+  return true;
+}
+
+export function fileBreaches(path: string): IZoneBreach[]
+{
+  return breaches.filter((breach) => breach.imported === path);
+}
+
+export function fileLeaning(path: string): string | null
+{
+  return misplaced.get(path) ?? null;
+}
+
+export function zoneBrief(name: string): string
+{
+  const zone = zones.find((candidate) => candidate.name === name);
+  const files = zone ? [...zone.files.keys()].filter((path) => !ghosts.has(path)).sort()
+    : [...S.FILE_SYSTEMS.entries()].filter(([, sys]) => sys === name).map(([path]) => path).sort();
+  const layers = [...new Set(files.map((path) => S.FILE_LAYERS.get(path) ?? "").filter((layer) => layer !== ""))];
+  const contracts = S.SYSTEM_PORT_CONTRACTS.get(name) ?? [];
+  const named = S.SYSTEM_NAMED_PORTS.has(name);
+  const ports = [...(S.SYSTEM_PORTS.get(name) ?? [])].sort();
+  const summary = S.SYSTEM_SUMMARIES.get(name) || S.PLANNED_ZONES.get(name)?.summary || "";
+  const locked = S.LOCKED_SYSTEMS.has(name);
+  const portLines = named && contracts.length > 0
+    ? "Ports:\n" + contracts.map((port) =>
+      "- " + port.name + " (" + port.direction + "): " + port.files.join(", ") +
+      (port.connectsTo.length > 0 ? " -> " + port.connectsTo.join(", ") : "") +
+      (port.summary ? " — " + port.summary : "")).join("\n") + "\n"
+    : ports.length > 0 ? "Ports: " + ports.join(", ") + "\n" : "";
+  const talks = neighbours(name).map(({ zone: other, bridge }) =>
+  {
+    const uses = name === bridge.from ? bridge.forward : bridge.backward;
+    const usedBy = name === bridge.from ? bridge.backward : bridge.forward;
+    return systemLabel(other.name) + " (uses " + uses + ", used by " + usedBy + ")";
+  });
+  const zoneBreachList = breaches.filter((breach) => breach.into === name);
+  return "Zone \"" + name + "\"" + (summary ? ": " + summary : "") + "\n" +
+    (layers.length > 0 ? "Floors: " + layers.join(", ") + "\n" : "") +
+    portLines +
+    (locked ? "Its walls are locked: other zones may only import its inbound ports.\n" : "") +
+    (zoneBreachList.length > 0 ? "Breaches:\n" + zoneBreachList.map((b) => "- " + b.importer + " -> " + b.imported).join("\n") + "\n" : "") +
+    (talks.length > 0 ? "Talks to: " + talks.join("; ") + "\n" : "") +
+    "Files (" + files.length + "):\n" + files.slice(0, 30).map((file) => "- " + file).join("\n") +
+    (files.length > 30 ? "\n- ...and " + (files.length - 30) + " more" : "") + "\n";
+}
+
 // Points at the block under the pointer, redrawing when that changes: on the campus a zone's bridges
 // show, inside a crowded zone the folder block brightens. Answers whether a block is under it, for the cursor.
 export function zoneHover(x: number, y: number): boolean

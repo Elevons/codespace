@@ -358,7 +358,7 @@ document.addEventListener("keydown", (event) =>
   }
   if (isTyping(event.target))
   {
-    if (event.key === "Escape") searchInput.blur();
+    if (event.key === "Escape") (event.target as HTMLElement).blur();
     return;
   }
   if (event.key === "/") { event.preventDefault(); openSearch(); return; }

@@ -149,6 +149,14 @@
 <button id="outliner-show" type="button" hidden title="Show the outliner" aria-label="Show the outliner">Outliner</button>
 
 <div id="dock-bottom">
+  <form class="panel bar" id="studio-bar" autocomplete="off">
+    <div id="studio-chips" hidden></div>
+    <label class="sr-only" for="studio-input">Prompt or steer</label>
+    <input id="studio-input" type="text" placeholder="Steer pinned scope (Alt-click or right-click map)…" spellcheck="true">
+    <button id="studio-send" type="submit" hidden title="Send prompt and pinned scope to the built-in chat">Ask chat</button>
+    <button id="studio-copy" type="button" title="Copy prompt with scoped context">Copy</button>
+    <button id="studio-clear" type="button" hidden title="Clear pinned scope and prompt">Clear</button>
+  </form>
   <div class="panel bar" id="controls">
     <label for="colorby">Colour</label>
     <select id="colorby">
@@ -261,6 +269,14 @@
     <dt>drag</dt><dd>orbit · right-drag to pan · wheel to zoom</dd>
   </dl>
   <p class="hint key-only">Filter the map from the Outliner's strip (<kbd>Alt</kbd>-click solos a chip); an eye hides a row in the scene. Double-click a layer's name beside the map to pick it out (the other layers fade grey in place), another layer's name to move straight to it, and the same name again, or a double-click on the map, to bring them all back. In search, <kbd>↑</kbd> <kbd>↓</kbd> pick a match, <kbd>Enter</kbd> chooses it, <kbd>Esc</kbd> empties it. In the tree, arrows move and fold, <kbd>Enter</kbd> chooses, <kbd>Shift</kbd><kbd>Enter</kbd> or a double-click opens the source, <kbd>Space</kbd> flips the eye.</p>
+</div>
+
+<div id="pie-menu" hidden role="menu" aria-label="Zone and file actions">
+  <div id="pie-center"></div>
+  <button type="button" class="pie-slice pie-n" data-pie="0"></button>
+  <button type="button" class="pie-slice pie-e" data-pie="1"></button>
+  <button type="button" class="pie-slice pie-s" data-pie="2"></button>
+  <button type="button" class="pie-slice pie-w" data-pie="3"></button>
 </div>
 
 <script src="vendor/babylon.js"></script>

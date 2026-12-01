@@ -345,3 +345,30 @@ window.addEventListener("codespace:pane", (event) =>
 
 // Knowing early whether a reply is under way lets the button say so before the panel is opened.
 load();
+
+export function isChatAvailable(): boolean
+{
+  return available && !document.body.classList.contains("no-chat");
+}
+
+export async function sendPromptToChat(text: string): Promise<boolean>
+{
+  const trimmed = text.trim();
+  if (!trimmed || !isChatAvailable() || busy) return false;
+  if (document.body.classList.contains("phone")) window.dispatchEvent(new Event("codespace:open-chat"));
+  else setOpen(true);
+  lines.push({ role: "user", text: trimmed });
+  busy = true;
+  startedAt = Date.now();
+  doing = "";
+  renderControls();
+  renderLog();
+  if (!(await post({ action: "send", text: trimmed })))
+  {
+    busy = false;
+    renderControls();
+    renderLog();
+    return false;
+  }
+  return true;
+}

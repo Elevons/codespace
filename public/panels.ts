@@ -1,7 +1,7 @@
 import { S, camera, colorFor, colorForSystem, copyText, frameFile, frameFolder, hasFilters, inScene as isInScene, isFileVisible, matchesFilters, matchesTagFilter, passesSlice, sliceValue, systemLabel, filePath, pathIndex, render, renderEdges } from "./state.js";
 import { api } from "./endpoint.js";
 import { build } from "./city.js";
-import { stepToFile, zoneDetails, type IZoneDetails } from "./zones.js";
+import { stepToFile, zoneBrief, zoneDetails, type IZoneDetails } from "./zones.js";
 import { folderColor, folderOf, labelFor, layerBreaksAt } from "./rules.js";
 import { ancestorFolders, foldersToKeepOpen, matchesQueryTerms, queryTerms } from "./filter.js";
 import { displayName, readBlockSummaries, readBlocks, readSource } from "./repo.js";
@@ -196,7 +196,8 @@ function selectFile(nodeIndex: number, fileIndex: number): void
       '<div class="chosen-name open" data-openpath="' + escapeHtml(path) + '">' + escapeHtml(path.split("/").pop()!) + "</div>" +
       '<div class="chosen-meta">' + (lines ? lines + " lines · " : "") +
       "uses " + uses + " · used by " + usedBy + "</div>" +
-      '<div class="chosen-acts"><button type="button" class="chosen-act" data-neighbourhood="' + escapeHtml(path) + '" title="Keep only this file and what it imports or is imported by">Neighbourhood</button></div>' +
+      '<div class="chosen-acts"><button type="button" class="chosen-act" data-neighbourhood="' + escapeHtml(path) + '" title="Keep only this file and what it imports or is imported by">Neighbourhood</button>' +
+      '<button type="button" class="chosen-act" data-pin-file="' + escapeHtml(path) + '" title="Pin this file into the in-map prompt bar">+ Prompt scope</button></div>' +
       (tags ? '<div class="chosen-tags">' + escapeHtml(tags.join(" · ")) + "</div>" : "") +
       (summary ? '<div class="chosen-sum">' + escapeHtml(summary) + "</div>" : "") +
     "</div>" +
@@ -525,12 +526,10 @@ function placeHtml(path: string): string
     (S.SYSTEMS.length > 0 ? "<h4>Zone</h4><div class=\"place-chips\">" + zones + "</div>" : "") + "</div>";
 }
 
-// Re-files the chosen file on another layer or in another zone, straight to the architecture file when the
+// Re-files any path on another layer or in another zone, straight to the architecture file when the
 // page may write, or copied as a request for the agent when it is read only.
-async function placeFile(change: { layer?: string; system?: string }): Promise<void>
+export async function placeFilePath(path: string, change: { layer?: string; system?: string }): Promise<void>
 {
-  const path = chosenFilePath();
-  if (path === null) return;
   const patch = { files: { [path]: change } };
   try
   {
@@ -542,6 +541,13 @@ async function placeFile(change: { layer?: string; system?: string }): Promise<v
   flashNote("This map is read only here, so the change was copied as a request for your agent.");
 }
 
+async function placeFile(change: { layer?: string; system?: string }): Promise<void>
+{
+  const path = chosenFilePath();
+  if (path === null) return;
+  await placeFilePath(path, change);
+}
+
 function portArrow(direction: PortDirection): string
 {
   return direction === "out" ? "→" : direction === "both" ? "↔" : "←";
@@ -550,18 +556,7 @@ function portArrow(direction: PortDirection): string
 // A zone written out as context for a prompt, so a person can point an agent at it without naming paths.
 function scopeText(zone: IZoneDetails): string
 {
-  const portLines = zone.namedPorts && zone.portContracts.length > 0
-    ? "Ports:\n" + zone.portContracts.map((port) =>
-      "- " + port.name + " (" + port.direction + "): " + port.files.join(", ") +
-      (port.connectsTo.length > 0 ? " -> " + port.connectsTo.join(", ") : "") +
-      (port.summary ? " — " + port.summary : "")).join("\n") + "\n"
-    : zone.ports.length > 0 ? "Ports: " + zone.ports.join(", ") + "\n" : "";
-  return "Zone \"" + zone.key + "\"" + (zone.summary ? ": " + zone.summary : "") + "\n" +
-    "Floors: " + zone.layers.join(", ") + "\n" +
-    portLines +
-    (zone.locked ? "Its walls are locked: other zones may only import its inbound ports.\n" : "") +
-    "Talks to: " + zone.neighbours.map((other) => other.name + " (uses " + other.uses + ", used by " + other.usedBy + ")").join("; ") + "\n" +
-    "Files:\n" + zone.files.map((file) => "- " + file.path).join("\n") + "\n";
+  return zoneBrief(zone.key);
 }
 
 // A request for an agent to send one breaching import through a port instead.
@@ -582,18 +577,22 @@ function moveRequest(zone: IZoneDetails, path: string, toward: string): string
 
 // Names a file as one of its zone's ports. Written straight to the architecture file when the page may
 // write; a read-only page copies the same change as a request for the agent instead.
-async function makePort(path: string): Promise<void>
+export async function makePort(path: string): Promise<void>
 {
   const zone = zoneDetails();
-  if (!zone) return;
+  const key = zone?.key ?? S.FILE_SYSTEMS.get(path);
+  if (!key) return;
+  const contracts = S.SYSTEM_PORT_CONTRACTS.get(key) ?? [];
+  const namedPorts = S.SYSTEM_NAMED_PORTS.has(key);
+  const existingPorts = [...(S.SYSTEM_PORTS.get(key) ?? [])].sort();
   let patchPorts: string[] | Record<string, { direction: "in"; summary?: string; files: string[] }>;
-  if (!zone.namedPorts && zone.ports.length > 0)
+  if (!namedPorts && existingPorts.length > 0)
   {
-    patchPorts = [...new Set([...zone.ports, path])];
+    patchPorts = [...new Set([...existingPorts, path])];
   }
   else
   {
-    const taken = new Set(zone.portContracts.map((port) => port.name));
+    const taken = new Set(contracts.map((port) => port.name));
     const stem = (path.split("/").pop() ?? path).replace(/\.[^.]+$/, "") || path;
     let name = stem;
     let n = 2;
@@ -603,16 +602,16 @@ async function makePort(path: string): Promise<void>
   }
   try
   {
-    const response = await fetch(api("architecture"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ systems: { [zone.key]: { ports: patchPorts } } }) });
+    const response = await fetch(api("architecture"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ systems: { [key]: { ports: patchPorts } } }) });
     if (response.ok) return;
   }
   catch { /* a page that cannot reach the server falls back to the request below */ }
-  await copyText("Name " + path + " as a port of the zone \"" + zone.key + "\": apply {\"systems\": {\"" + zone.key + "\": {\"ports\": " + JSON.stringify(patchPorts) + "}}}.");
+  await copyText("Name " + path + " as a port of the zone \"" + key + "\": apply {\"systems\": {\"" + key + "\": {\"ports\": " + JSON.stringify(patchPorts) + "}}}.");
   flashNote("This map is read only here, so the change was copied as a request for your agent.");
 }
 
 // A short note at the top of the details panel that fades, for what a button just did.
-function flashNote(text: string): void
+export function flashNote(text: string): void
 {
   const body = document.getElementById("info-body");
   if (!body) return;
@@ -653,7 +652,8 @@ function zoneHtml(zone: IZoneDetails): string
     (zone.breaches.length > 0 ? "<ul>" + zone.breaches.map((breach) => '<li class="zone-link"><div class="zone-link-head"><span>' + fileLink(breach.imported) + "</span>" +
       '<span class="n">entered from ' + escapeHtml(breach.from) + "</span></div>" + '<div class="sum">by ' + fileLink(breach.importer) + ", not through a port</div>" +
       '<div class="chosen-acts"><button type="button" class="chosen-act" data-zone-port="' + escapeHtml(breach.imported) + '" title="Name this file as one of the zone\'s ports, so the import goes through a doorway">Make it a port</button>' +
-      '<button type="button" class="chosen-act" data-zone-copy="' + escapeHtml(rerouteRequest(zone, breach)) + '" title="Copy a request for your agent to send this import through an existing port">Copy reroute request</button></div></li>').join("") + "</ul>" : "");
+      '<button type="button" class="chosen-act" data-zone-copy="' + escapeHtml(rerouteRequest(zone, breach)) + '" title="Copy a request for your agent to send this import through an existing port">Copy reroute request</button>' +
+      '<button type="button" class="chosen-act" data-pin-breach="' + escapeHtml(zone.key + "\u0000" + breach.importer + "\u0000" + breach.imported) + '" title="Pin this breach to the prompt bar">+ Prompt</button></div></li>').join("") + "</ul>" : "");
   const plumbingBtn = zone.hiddenPlumbing > 0
     ? '<button type="button" class="chosen-act" data-toggle-plumbing title="Show pure config, stub, and wire type files inside this zone">Show ' + zone.hiddenPlumbing + " plumbing</button>"
     : zone.totalPlumbing > 0 && S.showPlumbing
@@ -663,7 +663,8 @@ function zoneHtml(zone: IZoneDetails): string
   return "<h3 style=\"color:" + zone.color + "\">" + escapeHtml(zone.where) + "</h3>" +
     '<p class="hint how">' + (zone.ghost ? "A planned zone: nothing is built yet." : "A zone.") + ' <kbd>Esc</kbd> ' + (zone.drilled ? "goes up a folder." : "goes back to the campus.") + "</p>" +
     (zone.summary ? '<div class="chosen-sum">' + escapeHtml(zone.summary) + "</div>" : "") +
-    '<div class="chosen-acts"><button type="button" class="chosen-act" data-zone-copy="' + escapeHtml(scopeText(zone)) + '" title="Copy this zone as context for a prompt: its purpose, floors, ports, neighbours, and files">Copy scope</button>' + plumbingBtn + "</div>" +
+    '<div class="chosen-acts"><button type="button" class="chosen-act" data-pin-zone="' + escapeHtml(zone.key) + '" title="Pin this zone to the in-map prompt bar">+ Prompt scope</button>' +
+    '<button type="button" class="chosen-act" data-zone-copy="' + escapeHtml(scopeText(zone)) + '" title="Copy this zone as context for a prompt: its purpose, floors, ports, neighbours, and files">Copy scope</button>' + plumbingBtn + "</div>" +
     '<div class="layer">' + zone.layers.map((layer) => '<span style="color:' + colorFor(layer) + '">' + escapeHtml(labelFor(layer)) + "</span>").join(" · ") + "</div>" +
     legend +
     (zone.planned.length > 0 ? "<h4>Planned (" + zone.planned.length + ")</h4>" + '<ul class="filelist">' + zone.planned.map((file) =>

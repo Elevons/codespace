@@ -14,6 +14,7 @@ import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
 import { syncPads } from "./pads.js";
+import { consumePieTap, studioTap } from "./studio.js";
 import "./view.js";
 import "./repo-switch.js";
 import "./chat.js";
@@ -64,7 +65,9 @@ scene.onPointerObservable.add((info) =>
     return;
   }
   if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || event.button === 2) return;
+  if (consumePieTap()) return;
   if (conceptTap()) return;
+  if (event.altKey && studioTap(scene.pointerX, scene.pointerY)) return;
   // On the zones campus a tap steps into the zone under it, and the camera frames its inside.
   if (zoneTap(scene.pointerX, scene.pointerY)) { select(-1); build(); centerView(false); return; }
 
