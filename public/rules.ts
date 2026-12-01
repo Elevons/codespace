@@ -1016,3 +1016,16 @@ export function folderGroups(paths: readonly string[]): Map<string, string>
   paths.forEach((path, index) => groups.set(path, folders[index]!.slice(0, Math.min(folders[index]!.length, shared + 1)).join("/")));
   return groups;
 }
+
+// How many imports touching one file would point up the layers if it sat on a given rank: the files it
+// imports that sit higher, and the files importing it that sit lower. Used to preview a layer move.
+export function layerBreaksAt(path: string, rank: number, edges: readonly (readonly [string, string])[], rankOf: ReadonlyMap<string, number>): number
+{
+  let breaks = 0;
+  for (const [importer, imported] of edges)
+  {
+    if (importer === path && imported !== path && (rankOf.get(imported) ?? -1) > rank) breaks++;
+    if (imported === path && importer !== path && (rankOf.get(importer) ?? Infinity) < rank) breaks++;
+  }
+  return breaks;
+}

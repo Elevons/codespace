@@ -297,7 +297,9 @@
         "rerouteRequest": "A request for an agent to send one breaching import through a port, keeping behaviour the same.",
         "moveRequest": "A request for an agent to decide whether a leaning file belongs in the zone it talks to most, and move it if so.",
         "makePort": "Names a file as one of its zone's ports through the architecture endpoint; a read-only page copies the same change as a request instead.",
-        "flashNote": "A short note at the top of the details panel that fades, saying what a button just did."
+        "flashNote": "A short note at the top of the details panel that fades, saying what a button just did.",
+        "placeHtml": "A chosen file's layers and zones as one-tap chips: each layer previews the upward imports the file would have there, green for fewer and red for more; the zone it leans toward is marked.",
+        "placeFile": "Re-files the chosen file on another layer or in another zone through the architecture endpoint, or copies the change as a request where the page is read only."
       }
     },
     "public/repo-switch.ts": {
@@ -338,7 +340,8 @@
         "calmBridges": "The bridges the campus draws at rest: every one with an upward import, then the busiest others up to a limit.",
         "zoneMisplaced": "Files linked to one other zone at least three times and at least twice as often as to their own, each with the zone it leans toward.",
         "zoneBreaches": "Imports that cross into a zone somewhere other than its ports, counted only for a zone that names ports or locks its walls; a locked zone with no ports is breached by every import from outside.",
-        "folderGroups": "Groups files by folder one step below the folder they all share, so a zone opens on its main folders; a file in the shared folder itself groups under it."
+        "folderGroups": "Groups files by folder one step below the folder they all share, so a zone opens on its main folders; a file in the shared folder itself groups under it.",
+        "layerBreaksAt": "How many of one file's imports would point up the layers if it sat on a given rank: what it imports from higher, and what imports it from lower."
       }
     },
     "public/shown.ts": {

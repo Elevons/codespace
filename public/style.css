@@ -260,6 +260,12 @@
   #info li { padding: 2px 0; color: #c9d1d9; display: flex; justify-content: space-between; gap: 10px; overflow-wrap: anywhere; }
   #info li span.n { color: #6e7681; }
   #info li.zone-link { display: block; }
+  #info .place-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+  #info .place-chip { font: inherit; font-size: 11px; padding: 2px 7px; border-radius: 10px; border: 1px solid #30363d; background: #161b22; color: #8b949e; cursor: pointer; }
+  #info .place-chip:hover { border-color: #58a6ff; color: #c9d1d9; }
+  #info .place-chip.here { border-color: #58a6ff; color: #c9d1d9; cursor: default; }
+  #info .place-chip.better { border-color: #2ea043; color: #7ee787; }
+  #info .place-chip.worse { color: #ff7b72; }
   #info .zone-link-head { display: flex; justify-content: space-between; gap: 10px; }
   #info .hint { color: #6e7681; font-style: italic; margin: 4px 0 0; }
   #info .filelist .tags { color: #8b91ad; font-size: 10.5px; }

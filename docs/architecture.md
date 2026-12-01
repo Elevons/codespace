@@ -149,7 +149,11 @@ the two trees cannot drift.
   file as a port in the architecture file (a read-only page, such as Bartleby's framed board, copies
   the change as a request for the agent instead), its "Copy reroute request" and a leaning file's "Copy
   move request" copy a ready request for an agent, and "Copy scope" copies the zone — purpose, floors,
-  ports, neighbours, files — as context for a prompt. Folder tiles are not drawn while Zones is on, and the concept zoom puts the zones away.
+  ports, neighbours, files — as context for a prompt. A chosen file's panel offers its layers and
+  zones as chips: each layer chip previews how many of the file's imports would point up from there
+  (green for fewer than now, red for more), the zone it leans toward is marked green, and a tap
+  re-files it in the architecture file (or, read only, copies the change as a request); the code is not
+  touched. Folder tiles are not drawn while Zones is on, and the concept zoom puts the zones away.
   Planned work from `.codespace/blueprint.json` (written with the `plan` tool) is drawn as ghosts: a
   zone planned from nothing is a faint glass ghost laid out after the real zones ("Exports · planned
   3"), with faint bridges to the zones it will use; a real zone with planned files says "+n planned"

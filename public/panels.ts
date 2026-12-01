@@ -2,7 +2,7 @@ import { S, camera, colorFor, colorForSystem, copyText, frameFile, frameFolder, 
 import { api } from "./endpoint.js";
 import { build } from "./city.js";
 import { stepToFile, zoneDetails, type IZoneDetails } from "./zones.js";
-import { folderColor, folderOf, labelFor } from "./rules.js";
+import { folderColor, folderOf, labelFor, layerBreaksAt } from "./rules.js";
 import { ancestorFolders, foldersToKeepOpen, matchesQueryTerms, queryTerms } from "./filter.js";
 import { displayName, readBlockSummaries, readBlocks, readSource } from "./repo.js";
 import { showNeighbourhood } from "./neighbourhood.js";
@@ -200,6 +200,7 @@ function selectFile(nodeIndex: number, fileIndex: number): void
       (tags ? '<div class="chosen-tags">' + escapeHtml(tags.join(" · ")) + "</div>" : "") +
       (summary ? '<div class="chosen-sum">' + escapeHtml(summary) + "</div>" : "") +
     "</div>" +
+    placeHtml(path) +
     '<div id="selection">' + selectionHtml() + "</div>" +
     '<div id="symbols"><p class="hint">reading…</p></div>';
   showBlocks(path);
@@ -428,6 +429,10 @@ document.getElementById("info")!.addEventListener("click", (event) =>
     select(S.NODES.findIndex((n) => n.id === id));
     return;
   }
+  const layerChip = target.closest("[data-place-layer]") as HTMLElement | null;
+  if (layerChip) { if (!layerChip.classList.contains("here")) void placeFile({ layer: layerChip.dataset.placeLayer! }); return; }
+  const systemChip = target.closest("[data-place-system]") as HTMLElement | null;
+  if (systemChip) { if (!systemChip.classList.contains("here")) void placeFile({ system: systemChip.dataset.placeSystem! }); return; }
   const port = target.closest("[data-zone-port]") as HTMLElement | null;
   if (port) { void makePort(port.dataset.zonePort!); return; }
   const copy = target.closest("[data-zone-copy]") as HTMLElement | null;
@@ -481,6 +486,50 @@ function statsHtml(): string
     stat(String(S.FILE_EDGES.length), "imports") + "</div>" +
     '<div class="keys key-only"><span><kbd>Space</kbd> concepts</span><span><kbd>/</kbd> search</span>' +
     "<span><kbd>F</kbd> frame</span><span><kbd>R</kbd> reset</span><span><kbd>?</kbd> keys</span></div>";
+}
+
+// Where a file sits, as one-tap chips: each layer, with how many of its imports would point up from
+// there (green for fewer than now, red for more), and each zone, the one it leans toward marked. A tap
+// re-files it in the architecture file; the code is not touched.
+function placeHtml(path: string): string
+{
+  if (S.LAYERS.length === 0) return "";
+  const rankOf = new Map<string, number>();
+  for (const [file, layer] of S.FILE_LAYERS) rankOf.set(file, S.LAYERS.indexOf(layer));
+  const current = S.FILE_LAYERS.get(path);
+  const now = layerBreaksAt(path, rankOf.get(path) ?? -1, S.FILE_EDGES, rankOf);
+  const layerChip = (layer: string, rank: number) =>
+  {
+    const breaks = layerBreaksAt(path, rank, S.FILE_EDGES, rankOf);
+    const tone = layer === current ? "" : breaks < now ? " better" : breaks > now ? " worse" : "";
+    return '<button type="button" class="place-chip' + tone + (layer === current ? " here" : "") + '" data-place-layer="' + escapeHtml(layer) + '" title="' +
+      (layer === current ? "Where it sits now" : "Move it to this layer") + ": " + breaks + " upward import" + (breaks === 1 ? "" : "s") + '">' +
+      escapeHtml(labelFor(layer)) + (breaks > 0 ? " ↑" + breaks : "") + "</button>";
+  };
+  const layers = [...S.LAYERS].map((layer, rank) => layerChip(layer, rank)).reverse().join("");
+  const system = S.FILE_SYSTEMS.get(path);
+  const leaning = S.zones ? zoneDetails()?.files.find((file) => file.path === path)?.leaning ?? null : null;
+  const zones = S.SYSTEMS.map((name) => '<button type="button" class="place-chip' + (name === system ? " here" : "") + (systemLabel(name) === leaning ? " better" : "") +
+    '" data-place-system="' + escapeHtml(name) + '" title="' + (name === system ? "The zone it is in" : "Move it to this zone") + '">' + escapeHtml(systemLabel(name)) + "</button>").join("");
+  return '<div class="place"><h4>Layer</h4><div class="place-chips">' + layers + "</div>" +
+    (S.SYSTEMS.length > 0 ? "<h4>Zone</h4><div class=\"place-chips\">" + zones + "</div>" : "") + "</div>";
+}
+
+// Re-files the chosen file on another layer or in another zone, straight to the architecture file when the
+// page may write, or copied as a request for the agent when it is read only.
+async function placeFile(change: { layer?: string; system?: string }): Promise<void>
+{
+  const path = chosenFilePath();
+  if (path === null) return;
+  const patch = { files: { [path]: change } };
+  try
+  {
+    const response = await fetch(api("architecture"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) });
+    if (response.ok) return;
+  }
+  catch { /* a page that cannot reach the server falls back to the request below */ }
+  await copyText("Re-file " + path + " in the architecture file: apply " + JSON.stringify(patch) + ". If it now sits on the wrong layer for its imports, fix them too.");
+  flashNote("This map is read only here, so the change was copied as a request for your agent.");
 }
 
 // A zone written out as context for a prompt, so a person can point an agent at it without naming paths.

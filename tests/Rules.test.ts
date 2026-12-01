@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, calmBridges, zoneMisplaced, zoneBreaches, folderGroups, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
+import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, zoneLayout, zoneBridges, calmBridges, zoneMisplaced, zoneBreaches, folderGroups, layerBreaksAt, ZONE_CELL, ZONE_PAD } from '../public/rules.ts'
 
 test('folderOf names the folder a path lives in, and nothing for the root', () =>
 {
@@ -217,4 +217,17 @@ test('folderGroups groups files one folder below the folder they all share', () 
     // Files that all share one deep folder group by the next step below it.
     assert.equal(folderGroups(['a/b/c/1.ts', 'a/b/c/d/2.ts']).get('a/b/c/d/2.ts'), 'a/b/c/d')
     assert.equal(folderGroups(['README.md', 'src/a.ts']).get('README.md'), '')
+})
+
+test('layerBreaksAt counts the upward imports a file would have on each rank', () =>
+{
+    const rankOf = new Map([['low', 0], ['mid', 1], ['high', 2]])
+    const edges: [string, string][] = [['mid', 'low'], ['high', 'mid'], ['mid', 'high']]
+    // On its own rank, mid importing high points up.
+    assert.equal(layerBreaksAt('mid', 1, edges, rankOf), 1)
+    // Lifted to the top it imports nothing higher, but high now imports it from below.
+    assert.equal(layerBreaksAt('mid', 3, edges, rankOf), 1)
+    // Dropped to the floor, it imports low and high from below them.
+    assert.equal(layerBreaksAt('mid', 0, edges, rankOf), 1)
+    assert.equal(layerBreaksAt('mid', 2, edges, rankOf), 0)
 })
