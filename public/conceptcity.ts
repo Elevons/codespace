@@ -1,4 +1,4 @@
-import { S, V3, scene, glowMaterial, materialFor, colorForSystem, hasFilters, historyMark, linesOf, changeWeight } from "./state.js";
+import { S, V3, scene, glowMaterial, materialFor, colorForSystem, hasFilters, matchesTagFilter, historyMark, linesOf, changeWeight } from "./state.js";
 import { pulseAt } from "./meshes.js";
 import { actualChangedSet, hasVerifyDiff } from "./verify.js";
 import { ReliefBoundsOf, ReliefField, ReliefHeightAt, ReliefLayout, ReliefVertical } from "./relief.js";
@@ -626,6 +626,21 @@ export function placeConceptCity(): void
   drawLinks();
 }
 
+// A concept passes the filter strip by its own system and layer, not its files': picking a layer keeps
+// the concepts standing on it and fades the rest. A tag filter or an isolation keeps a concept when one
+// of its files survives.
+function conceptPasses(name: string): boolean
+{
+  if (S.outliner.systems.size > 0 && !S.outliner.systems.has(conceptSystem(name))) return false;
+  const layer = conceptLayer(name);
+  if (S.outliner.layers.size > 0 && (layer === undefined || !S.outliner.layers.has(layer))) return false;
+  if (S.tagFilter !== null || S.isolatedFiles !== null)
+  {
+    return conceptFiles(name).some((path) => matchesTagFilter(path) && (S.isolatedFiles === null || S.isolatedFiles.has(path)));
+  }
+  return true;
+}
+
 function isLit(name: string, near: Set<string> | null): boolean
 {
   return opened.length === 0 ? near === null || near.has(name) : wired.has(name);
@@ -646,7 +661,7 @@ export function repaintConceptCity(): void
 
   for (const cube of cubes)
   {
-    if (isolatedWithoutOpen)
+    if (isolatedWithoutOpen && !conceptPasses(cube.name))
     {
       paintCube(cube, materialFor("#6e7681", 0.08, 0.04));
       continue;
@@ -1440,7 +1455,6 @@ export function conceptFiles(name: string): string[]
 // and the open rows' names, station headings, and data.
 export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.Vector3; cls: string; caption: string; priority: number; color: string; opacity: number }[]
 {
-  if (opened.length === 0 && hasFilters()) return [];
   const near = partners();
   const actualChanged = actualChangedSet(S.VERIFY, S.FILE_CHANGES);
   const labels: { key: string; text: string; pos: BABYLON.Vector3; cls: string; caption: string; priority: number; color: string; opacity: number }[] = [];
@@ -1470,7 +1484,7 @@ export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.V
       priority: cube.name === hovered || wired.has(cube.name) || st.unmentionedCount > 0 || st.newBreakCount > 0 ? 0
         : alertPriority || near?.has(cube.name) ? 1 : 3,
       color: "",
-      opacity: !lit ? 0.35 : (S.trace !== null && actualChanged.size > 0 && !st.claimedMatch && st.unmentionedCount === 0) ? 0.3 : 1,
+      opacity: !lit || (opened.length === 0 && !conceptPasses(cube.name)) ? 0.2 : (S.trace !== null && actualChanged.size > 0 && !st.claimedMatch && st.unmentionedCount === 0) ? 0.3 : 1,
     });
   }
 
@@ -1522,14 +1536,21 @@ export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.V
 
   if (hovered !== null && opened.length === 0)
   {
+    // Each data name is said once per direction, at the hovered cube where its arcs meet, so four writers
+    // of one file read as one "← Architecture file", not four copies.
+    const said = new Set<string>();
     for (const link of links)
     {
       if (link.from !== hovered && link.to !== hovered) continue;
       const from = cubes.find((cube) => cube.name === link.from), to = cubes.find((cube) => cube.name === link.to);
       if (!from || !to) continue;
+      const out = link.from === hovered;
+      const fresh = link.data.filter((name) => !said.has((out ? ">" : "<") + name));
+      if (fresh.length === 0) continue;
+      for (const name of fresh) said.add((out ? ">" : "<") + name);
       const points = arc(topOf(from), topOf(to));
-      labels.push({ key: "l:" + link.from + ":" + link.to, text: link.data.join(", "), pos: points[8]!, cls: "conceptcube data link",
-        caption: "", priority: 2, color: "", opacity: 1 });
+      labels.push({ key: "l:" + hovered + (out ? ":>" : ":<") + fresh.join(","), text: (out ? "\u2192 " : "\u2190 ") + fresh.join(", "),
+        pos: out ? points[3]! : points[points.length - 4]!, cls: "conceptcube data link", caption: "", priority: 2, color: "", opacity: 1 });
     }
   }
   for (const mark of rowMarks) labels.push({ key: mark.key, text: mark.text, pos: mark.pos, cls: mark.cls, caption: "", priority: 1, color: "", opacity: 1 });

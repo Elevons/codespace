@@ -66,7 +66,9 @@ function lightLayerPlanes(): void
   for (const plane of S.layerPlanes)
   {
     const meta = plane.metadata as { layer: string; border: ReturnType<typeof BABYLON.MeshBuilder.CreateLines> };
-    const faded = (spot !== null && meta.layer !== spot && meta.layer !== lit) || (lit !== null && meta.layer !== lit && meta.layer !== spot);
+    // Layers chosen as a filter keep their planes; every other plane fades the same way.
+    const unpicked = S.outliner.layers.size > 0 && !S.outliner.layers.has(meta.layer);
+    const faded = unpicked || (spot !== null && meta.layer !== spot && meta.layer !== lit) || (lit !== null && meta.layer !== lit && meta.layer !== spot);
     plane.visibility = meta.layer === lit ? 4 : faded ? 0.2 : 1;
     meta.border.visibility = faded ? 0.3 : 1;
     meta.border.alpha = meta.layer === lit ? 1 : 0.38;
