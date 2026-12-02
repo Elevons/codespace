@@ -73,6 +73,19 @@ function isolateConcept(name: string): void
   renderEdges();
 }
 
+// Double-clicking empty space backs out of an opened concept, the way Escape does: only a file or a
+// concept cube counts as a hit, so the ground, the folder tiles, and the layers all read as empty.
+function backOut(): void
+{
+  if (S.isolatedFiles === null) return;
+  if (pickConceptCube(scene.pointerX, scene.pointerY) !== null) return;
+  if (pickFile(scene.pointerX, scene.pointerY)) return;
+  S.isolatedFiles = null;
+  build();
+  renderOutliner();
+  renderEdges();
+}
+
 // A pointer move only marks a pick as wanted; the frame loop does one pick at most per frame,
 // so a fast mouse does not cost a scene-wide hit test on every event.
 let pickWanted = false;
@@ -92,6 +105,11 @@ scene.onPointerObservable.add((info) =>
   {
     if (event.buttons) { setSpin(false); pickWanted = false; return; }
     pickWanted = true;
+    return;
+  }
+  if (info.type === BABYLON.PointerEventTypes.POINTERDOUBLETAP)
+  {
+    if (event.button !== 2) backOut();
     return;
   }
   if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || event.button === 2) return;

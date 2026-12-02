@@ -217,6 +217,7 @@ declare namespace BABYLON
         POINTERMOVE: number;
         POINTERWHEEL: number;
         POINTERTAP: number;
+        POINTERDOUBLETAP: number;
     };
 
     class MeshBuilder
