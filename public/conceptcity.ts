@@ -17,13 +17,17 @@ interface IConceptCube
 }
 
 let cubes: IConceptCube[] = [];
-// The concept whose workspace is open, so its cube is drawn squashed to a base the layers sit on.
+// The concept whose workspace is open, so its cube is left out and its footprint drives the layers
+// and the file layout. Its centre is kept here, since its cube is not drawn once it is open.
 let opened: string | null = null;
+let openedScope: { cx: number; cz: number; size: number } | null = null;
 
-/** Names the concept whose workspace is open, or null when none is, so its cube draws flattened. */
+/** Names the concept whose workspace is open, or null when none is, keeping its footprint. */
 export function setOpenedConcept(name: string | null): void
 {
   opened = name;
+  const cube = name === null ? undefined : cubes.find((candidate) => candidate.name === name);
+  openedScope = cube ? { cx: cube.x, cz: cube.z, size: CUBE } : null;
 }
 
 const CUBE = 4;
@@ -53,15 +57,14 @@ export function placeConceptCity(): void
   const spanZ = rows * (CUBE + GAP);
   entries.forEach((entry, i) =>
   {
+    // The open concept's cube is not drawn: it sank away when it opened.
+    if (entry.name === opened) return;
     const col = i % cols, row = Math.floor(i / cols);
     const x = -spanX / 2 + col * (CUBE + GAP) + CUBE / 2;
     const z = -spanZ / 2 + row * (CUBE + GAP) + CUBE / 2;
     const color = entry.kind === "operation" ? OP_COLOR : DATA_COLOR;
-    // The opened concept's cube stays as a squashed base under its workspace; the rest stand tall.
-    const tall = entry.name === opened ? 0.03 : 1;
     const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + entry.kind + ":" + entry.name, { size: CUBE }, scene);
-    mesh.scaling.set(1, tall, 1);
-    mesh.position.set(x, CUBE * tall / 2, z);
+    mesh.position.set(x, CUBE / 2, z);
     mesh.material = materialFor(color, 0.8, 0.4);
     mesh.isPickable = true;
     mesh.metadata = { concept: entry.name, kind: entry.kind };
@@ -109,12 +112,10 @@ export function conceptCubeCenter(name: string): { x: number; y: number; z: numb
 }
 
 // The footprint of the concept whose workspace is open: its cube's size and centre, so the layer
-// planes match the cube that spawned them rather than the spread of the files beneath.
+// planes and the file layout match the cube that spawned them rather than the spread of the files.
 export function openedFootprint(): { cx: number; cz: number; size: number } | null
 {
-  if (opened === null) return null;
-  const cube = cubes.find((candidate) => candidate.name === opened);
-  return cube ? { cx: cube.x, cz: cube.z, size: CUBE } : null;
+  return openedScope;
 }
 
 /* --------------------------------------------------- opening a concept ---- */

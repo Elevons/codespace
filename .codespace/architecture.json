@@ -105,7 +105,7 @@
       "tags": ["core"],
       "summary": "Lays the repository's folder tree out as a treemap and feeds the shapes that draw it.",
       "notes": {
-        "build": "Lays the folder tree out as a treemap and hands it to the shapes; when the architecture file declares concepts it draws one large cube per concept (conceptcity.ts), and when nothing is filtered it stops there. Stepping into a concept keeps those cubes on screen and lays the isolated files out below, centred where the concept's cube stood.",
+        "build": "Lays the folder tree out as a treemap and hands it to the shapes; when the architecture file declares concepts it draws one large cube per concept (conceptcity.ts), and when nothing is filtered it stops there. Stepping into a concept keeps those cubes on screen and lays the isolated files out below, centred on the concept's cube and fitting its footprint.",
         "setLayoutOrigin": "Where the file layout is centred: the origin on the campus, or the concept cube a dive went into.",
         "restack": "Re-heights the file boxes and layer planes when the spread slider moves the layer gap, without laying the treemap out again, so only a file's height changes. `snap` false moves only the resting heights, so leaving the concept view can glide back."
       }
@@ -117,14 +117,14 @@
       "summary": "Draws the concepts city: one large cube per operation and per data entry, laid out in a grid, with its bounds and its on-screen labels.",
       "notes": {
         "conceptCityOn": "Whether the architecture file declares any concept to draw, so the city knows to show the concepts and not the files.",
-        "placeConceptCity": "Lays out one large cube per concept, operations first then data, in a grid centred on the origin, and disposes the last set. The concept whose workspace is open is drawn squashed to a base the layers sit on.",
-        "setOpenedConcept": "Names the concept whose workspace is open, or null, so its cube draws flattened while the rest of the campus stands.",
-        "openedFootprint": "The opened concept's cube size and centre, so its layer planes match the cube that spawned them.",
+        "placeConceptCity": "Lays out one large cube per concept, operations first then data, in a grid centred on the origin, and disposes the last set. The open concept is left out: its cube sank away when it opened.",
+        "setOpenedConcept": "Names the concept whose workspace is open, or null, and keeps that cube's footprint for the layers and the file layout, since its cube is not drawn once open.",
+        "openedFootprint": "The open concept's cube size and centre, kept when it opened, so its layer planes and its file layout match the cube that spawned them.",
         "conceptCityBounds": "The space the concept cubes take, so the camera and the ground grid frame them.",
         "conceptCityLabels": "One label over each concept cube, naming it.",
         "pickConceptCube": "The concept cube under a screen point, by name, so a tap can step into the workspace that concept stands for.",
         "conceptCubeCenter": "Where a concept cube stands, so the camera can frame it before its workspace opens.",
-        "sinkConcept": "Starts the tapped concept cube squashing down to its base, straight down on the vertical alone, the first beat of the opening.",
+        "sinkConcept": "Starts the tapped concept cube squashing down to its base, straight down on the vertical alone, the first beat of the opening; its cube is then left out, so it disappears.",
         "growLayers": "Grows the layer planes up from the cube's spot once the workspace is drawn, the second beat.",
         "stepConceptOpen": "Advances the concept opening one frame: shrinks the cube and reports the moment it is down, then grows the layer planes. The files wait a beat on top, so layers lead and files follow.",
         "conceptFileWait": "How long the files wait before rising, on top of their own staggered build-in.",
