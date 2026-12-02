@@ -83,9 +83,6 @@ function row(name: string, datum: boolean): HTMLElement
   button.type = "button";
   button.append(el("span", name), el("small", countLabel(name)));
   button.addEventListener("click", () => openConcept(name));
-  // Pointing at a row points the map at its concept too, so the list and the map stay linked.
-  button.addEventListener("pointerenter", () => window.dispatchEvent(new CustomEvent("codespace:concept-hover", { detail: name })));
-  button.addEventListener("pointerleave", () => window.dispatchEvent(new CustomEvent("codespace:concept-hover", { detail: null })));
   return button;
 }
 
@@ -97,16 +94,8 @@ function openConcept(name: string): void
   else renderSheet(name);
 }
 
-// The list is redrawn under the pointer, so a row it removes never hears the pointer leave: let go of
-// any concept a row was pointing the map at.
-function releaseHover(): void
-{
-  window.dispatchEvent(new CustomEvent("codespace:concept-hover", { detail: null }));
-}
-
 function renderList(): void
 {
-  releaseHover();
   opened = null;
   head.replaceChildren(el("h2", "Concepts", "panel-title"));
   body.replaceChildren();
@@ -117,7 +106,6 @@ function renderList(): void
     body.appendChild(el("p", "This repository declares no concepts yet.", "cc-line"));
     return;
   }
-  body.appendChild(key());
   body.appendChild(group("Operations"));
   for (const name of operations) body.appendChild(row(name, false));
   if (data.length > 0)
@@ -125,18 +113,6 @@ function renderList(): void
     body.appendChild(group("Data"));
     for (const name of data) body.appendChild(row(name, true));
   }
-}
-
-// The map's legend: which shape is which kind, and which line is a read or a write.
-function key(): HTMLElement
-{
-  const block = el("div", "", "cc-key");
-  const item = (mark: string, text: string): void => { const span = el("span", text); span.prepend(el("i", "", mark)); block.appendChild(span); };
-  item("op", "operation");
-  item("hex", "data");
-  item("write", "writes");
-  item("read", "reads");
-  return block;
 }
 
 function rules(list: readonly string[] | undefined): HTMLElement | null
@@ -152,7 +128,6 @@ function rules(list: readonly string[] | undefined): HTMLElement | null
 
 function renderSheet(name: string): void
 {
-  releaseHover();
   opened = name;
   head.replaceChildren();
   const back = el("button", "\u2190", "cc-back");
