@@ -1,7 +1,7 @@
 import { S, V3, FILE_SIZE, FILE_H, TILE_GAP, MARGIN, PLATE_H, FLOOR_STEP, AREA_PER_WEIGHT, isCode, inScene, layerRank, linesOf, renderEdges, filePath, hiddenByExtras, hasFilters, pathIndex } from "./state.js";
 import { ancestorFolders } from "./filter.js";
 import { syncMeshes } from "./meshes.js";
-import { conceptCityOn, placeConceptCity, clearConceptCity, setOpenedConcept, openedConcept, conceptLayers, conceptRow } from "./conceptcity.js";
+import { conceptCityOn, placeConceptCity, clearConceptCity, clearOpenedConcepts, openedConcepts, conceptLayers, conceptRows } from "./conceptcity.js";
 import type { Entry, GraphNode } from "./types.js";
 
 // Lays the repository's folder tree out as a treemap and feeds the shapes that draw it.
@@ -17,7 +17,7 @@ function build(): void
     S.boxes.length = 0;
     // The layers belong to the concepts now: each plane is one a concept stands on.
     S.shownLayers = conceptLayers();
-    setOpenedConcept(null);
+    clearOpenedConcepts();
     for (const n of S.NODES) n.cx = undefined;
     syncMeshes();
     renderEdges();
@@ -25,16 +25,15 @@ function build(): void
     window.dispatchEvent(new Event("codespace:concept-close"));
     return;
   }
-  // An opened concept lays its files out in the order it runs, on its own layer's plane, with no folder
+  // Each open concept lays its files out in the order it runs, on its own layer's plane, with no folder
   // tiles: the order tells how it works, and each file's folder is named when it is pointed at.
-  const openedName = openedConcept();
-  if (conceptCityOn() && openedName !== null)
+  if (conceptCityOn() && openedConcepts().length > 0)
   {
     S.boxes.length = 0;
     S.shownLayers = conceptLayers();
     for (const n of S.NODES) n.cx = undefined;
     const index = pathIndex();
-    for (const spot of conceptRow(openedName))
+    for (const spot of conceptRows())
     {
       const at = index.files.get(spot.path);
       if (!at) continue;

@@ -1152,6 +1152,8 @@ body.rtab-concepts:not(.phone) #outliner-hide { display: none; }
 #city-concepts button { font: inherit; text-align: left; padding: 7px 9px; border-radius: 6px; border: 1px solid #30363d; background: #21262d; color: #c9d1d9; cursor: pointer; }
 #city-concepts button:hover { background: #30363d; color: #e6edf3; }
 #city-concepts .cc-back { padding: 2px 9px; font-weight: 600; }
+#city-concepts .cc-close { margin-left: auto; padding: 2px 8px; }
+#city-concepts .cc-row.cc-open { box-shadow: inset 3px 0 0 #5ad1c8; }
 #city-concepts .cc-row { display: flex; align-items: center; gap: 8px; width: 100%; margin-bottom: 3px; }
 #city-concepts .cc-row span { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #city-concepts .cc-row small { flex: none; font-size: 10.5px; color: #6e7681; font-variant-numeric: tabular-nums; }

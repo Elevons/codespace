@@ -1,11 +1,12 @@
 import { S, pathIndex } from "./state.js";
-import { conceptFiles } from "./conceptcity.js";
+import { conceptFiles, openedConcepts } from "./conceptcity.js";
 import { focusPath } from "./view.js";
 
 /**
  * The concepts list, brought into the City view. It sits in the right dock's Concepts tab and lists
  * every operation and data entry; clicking one opens its workspace on the map — the same opening a
- * concept cube has — and shows its sheet: what it reads and writes, its steps, and its rules.
+ * concept cube has, beside any already open — and shows its sheet: what it reads and writes, its steps,
+ * and its rules.
  */
 
 const panel = document.createElement("section");
@@ -79,7 +80,9 @@ function countLabel(name: string): string
 // One clickable row for an operation or a data entry.
 function row(name: string, datum: boolean): HTMLElement
 {
-  const button = el("button", "", "cc-row" + (datum ? " cc-datum" : ""));
+  // A concept open on the map is marked, so the list shows which rows are out.
+  const open = !datum && openedConcepts().includes(name);
+  const button = el("button", "", "cc-row" + (datum ? " cc-datum" : "") + (open ? " cc-open" : ""));
   button.type = "button";
   button.append(el("span", name), el("small", countLabel(name)));
   button.addEventListener("click", () => openConcept(name));
@@ -132,15 +135,25 @@ function renderSheet(name: string): void
 {
   opened = name;
   head.replaceChildren();
+  // Back returns to the list and leaves the concept open, so another can be opened beside it; the
+  // close button on an open concept's sheet closes that one alone.
   const back = el("button", "\u2190", "cc-back");
   back.type = "button";
   back.title = "All concepts";
-  back.addEventListener("click", () =>
-  {
-    window.dispatchEvent(new Event("codespace:close-concept"));
-    renderList();
-  });
+  back.addEventListener("click", () => renderList());
   head.append(back, el("h2", name, "panel-title"));
+  if (openedConcepts().includes(name))
+  {
+    const shut = el("button", "\u2715", "cc-close");
+    shut.type = "button";
+    shut.title = "Close this concept on the map";
+    shut.addEventListener("click", () =>
+    {
+      window.dispatchEvent(new CustomEvent("codespace:close-concept", { detail: name }));
+      renderList();
+    });
+    head.appendChild(shut);
+  }
   body.replaceChildren();
 
   const operation = S.CONCEPTS.operations[name];
@@ -174,9 +187,12 @@ function renderSheet(name: string): void
   if (block) body.appendChild(block);
 }
 
-// The map's own opening and closing drive the panel: the sheet shows while a concept is open, and
-// the list returns when it closes.
+// The map's own opening and closing drive the panel: the sheet shows while a concept is open, and the
+// list returns (with its open marks redrawn) when one closes, unless the sheet shown is still open.
 window.addEventListener("codespace:concept-open", (event) => renderSheet((event as CustomEvent<string>).detail));
-window.addEventListener("codespace:concept-close", () => { if (opened !== null) renderList(); });
+window.addEventListener("codespace:concept-close", () =>
+{
+  if (opened === null || (S.CONCEPTS.operations[opened] && !openedConcepts().includes(opened))) renderList();
+});
 window.addEventListener("codespace:built", () => { if (opened === null) renderList(); });
 renderList();

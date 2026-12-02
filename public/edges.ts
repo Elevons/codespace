@@ -1,7 +1,7 @@
 import { S, V3, scene, glowMaterial, materialFor, filePath, matchesFilters, hasFilters, inScene, inSpotLayer, layerRank } from "./state.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import type { FileRecord } from "./types.js";
-import { openedConcept } from "./conceptcity.js";
+import { openedConcepts, conceptCubeFor, wireConcepts } from "./conceptcity.js";
 
 /** The width of a folder's bus, the corridor its traces to one other folder share. */
 const STRIP_WIDTH = 1.25;
@@ -203,13 +203,32 @@ function collectEdges(): Edge[]
   const onUsedAnchor = chosenBlock !== undefined && chosenBlock === usedAnchor;
   // The bus each chosen folder's wire joins: its direction and the folder at its other end.
   const busOf: string[] = [];
-  // An opened concept draws its files in a row with no folder tiles, so there its wires need only
-  // both files to be in the row.
-  const row = openedConcept() !== null ? new Set(S.boxes.map((box) => box.path)) : null;
+  // Open concepts draw their files in rows with no folder tiles, so there a wire needs only both files
+  // to be in the rows; a wire whose other file is not lands on the closed concept cube that names it.
+  const row = openedConcepts().length > 0 ? new Set(S.boxes.map((box) => box.path)) : null;
+  const wired = new Set<string>();
   if (folderChosen || chosen !== null)
   {
     for (const [from, to] of S.FILE_EDGES)
     {
+      if (row !== null && chosen !== null && (!row.has(from) || !row.has(to)))
+      {
+        if (S.trace !== null) continue;
+        const inside = row.has(from) ? from : to, outside = inside === from ? to : from;
+        if (!row.has(inside) || !chosen.has(inside) || !inScene(inside)) continue;
+        const rec = S.fileRecords.get(inside);
+        const cube = rec ? conceptCubeFor(outside) : null;
+        if (!rec || cube === null) continue;
+        wired.add(cube.name);
+        const end = inside === from ? WireEnd(rec, "user") : WireEnd(rec, "used", from);
+        result.push({
+          user: inside === from ? end : cube.point,
+          used: inside === to ? end : cube.point,
+          broken: S.LAYERS.length > 0 && pointsUp(from, to),
+          state: inside === from ? "out" : "in",
+        });
+        continue;
+      }
       const userRec = S.fileRecords.get(from), usedRec = S.fileRecords.get(to);
       if (!userRec || !usedRec || !inScene(from) || !inScene(to)) continue;
       // A folder's wires are the imports crossing its edge; a file's are its own, inside its folder too.
@@ -255,6 +274,7 @@ function collectEdges(): Edge[]
     }
     if (folderChosen) routeTraces(result, busOf);
   }
+  wireConcepts(wired);
 
   // The files on a shown route also keep the imports between them, so the route reads as a
   // line graph, not only a chain. The blue wires sit under the green steps of the route.

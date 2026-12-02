@@ -116,16 +116,21 @@
       "system": "browser",
       "layer": "render",
       "tags": ["ui", "core"],
-      "summary": "Draws the concepts city: one cube per concept (an operation) standing on its own layer's plane, faint links where one concept's output is another's input, and an opened concept's files laid out in the order it runs.",
+      "summary": "Draws the concepts city: one cube per concept (an operation) standing on its own layer's plane, faint links where one concept's output is another's input, and each open concept's files laid out in the order it runs; several can be open at once.",
       "notes": {
-        "openedConcept": "The concept whose workspace is open, or null, so the layout knows to lay out its row.",
+        "addOpenedConcept": "Adds a concept to the open ones, kept in the order they were opened.",
+        "clearOpenedConcepts": "Closes every concept at once, with no closing to play, when the map goes back to the campus.",
+        "openedConcepts": "The concepts whose workspaces are open, in the order they were opened, so the layout lays out their rows.",
+        "openedFiles": "Every file the open concepts name, the set the map is narrowed to, or null when none is open.",
+        "grid": "Where each concept's cube stands: a grid centred on the origin, ordered by layer, each raised to its own plane. It ignores what is open, so a closed cube comes back to the spot its row was laid out on.",
         "conceptCityOn": "Whether the architecture file declares any concept (operation) to draw.",
         "conceptLayer": "The layer a concept stands on: the one it declares, or, until it declares one, the layer most of its files sit on.",
         "conceptLayers": "The layers some concept stands on, bottom first: the planes the concepts city draws, which the layout hands to the layer planes.",
         "cubeHeight": "How tall a cube stands: a full cube where the layers leave room, flatter when they sit close, so a cube never pokes through the plane above.",
         "collectLinks": "Every hand-off between two concepts: the data one writes that the other reads, grouped by the pair.",
-        "placeConceptCity": "Lays out one cube per concept in a grid centred on the origin, ordered by layer so each layer's concepts sit together, each raised to its own plane. The open concept's cube is left out; a cube rising back up after a close is drawn from its base.",
-        "paint": "Colours the cubes: while a workspace is open the others fade back; at rest the hovered concept and its partners stay bright and the rest dim.",
+        "placeConceptCity": "Draws one cube per closed concept on its grid spot. Open concepts' cubes are left out; a cube rising back up after a close is drawn from its base.",
+        "isLit": "Whether a cube is drawn bright: at rest unless something else is hovered; while workspaces are open, only when a chosen file's wires reach it.",
+        "paint": "Colours the cubes: while a workspace is open the others fade back, except those a chosen file's wires reach; at rest the hovered concept and its partners stay bright and the rest dim.",
         "partners": "The hovered concept and every concept it shares a hand-off with.",
         "arc": "The path a link follows from one cube's top to another's, bowed upward so it clears the cubes between.",
         "drawLinks": "Draws every hand-off as a faint arc; the hovered concept's brighten, teal for what it hands on and gold for what it takes in. Hidden while a workspace is open.",
@@ -134,16 +139,18 @@
         "conceptCityBounds": "The space the cubes take, so the camera, the ground grid, and the layer planes frame them.",
         "pickConceptCube": "The cube under a screen point, by name, so a double-click can open it.",
         "conceptCubeCenter": "Where a cube's middle stands, on its own layer, so the camera can frame it.",
-        "openedFootprint": "Where the open concept's cube stood, and its layer's height, so its row is laid out there.",
-        "conceptRow": "Lays the open concept's files out in the order it runs, along a row where its cube stood: the data it reads as named gold tiles, then one numbered station per step holding the files that step names first, then any files no step names, then the data it writes. A file a later step uses again stays at its first station, with a faint line to it from the later one.",
-        "clearRow": "Puts away the opened row's data tiles, reuse lines, and headings.",
+        "wireConcepts": "Names the closed concepts a chosen file's wires reach, so their cubes light up while the rest stay faded.",
+        "conceptCubeFor": "Where a wire to a file outside the open rows lands: the top of the first declared closed concept that names it, or null when no drawn cube does.",
+        "conceptRows": "Lays each open concept's files out in the order it runs, along a row where its cube stood: the data it reads as named gold tiles, then one numbered station per step holding the files that step names first, then any files no step names, then the data it writes, with the concept's name at the row's start. A file stands once, at the first station that names it in the first concept opened; a later station that uses it again, in its own row or another, draws a faint line to it. Rows on the same plane and grid row are set side by side so they never overlap.",
+        "columnsOf": "How many columns a station needs to keep at most four items deep.",
+        "clearRow": "Puts away the open rows' data tiles, reuse lines, and headings.",
         "sinkConcept": "Starts the double-clicked cube squashing down onto its plane, the first beat of the opening.",
         "stepConceptOpen": "Advances the opening one frame and reports the moment the cube is down, so the row can be drawn.",
         "conceptFileWait": "How long the files wait before rising along the row, on top of their own staggered build-in.",
-        "startConceptClose": "Begins the closing: tells every file to shrink to a point.",
-        "stepConceptClose": "Advances the closing one frame: waits for the files to retract, asks for the campus to be redrawn, then grows the cube back up on its plane.",
+        "startConceptClose": "Begins closing one open concept, or every one: tells the files only the closing concepts name to shrink to a point.",
+        "stepConceptClose": "Advances the closing one frame: waits for the files to retract, drops the closing concepts from the open ones and asks for the map to be redrawn, then grows their cubes back up on their planes.",
         "conceptFiles": "The files a concept names: an operation's own files and its steps' files, or a data entry's files.",
-        "conceptCityLabels": "The names on the concepts map: each cube's plate, the data on the hovered concept's links, and the opened row's station headings and data."
+        "conceptCityLabels": "The names on the concepts map: each cube's plate, the data on the hovered concept's links, and the open rows' names, station headings, and data."
       }
     },
     "public/conceptpanel.ts": {
@@ -152,8 +159,8 @@
       "tags": ["ui"],
       "summary": "The concepts list in the City view: every operation and data entry in the right dock's Concepts tab, with a process sheet for the chosen one.",
       "notes": {
-        "renderList": "Lists every operation, then every data entry, each naming how many files it holds; a concept with no files shows its sheet here instead of opening on the map.",
-        "renderSheet": "The chosen concept's sheet: an operation's summary, what it reads and writes, its files, its steps with the files each touches, and its rules; a data entry's summary, layer, files, and rules.",
+        "renderList": "Lists every operation, then every data entry, each naming how many files it holds, with the concepts open on the map marked; a concept with no files shows its sheet here instead of opening on the map.",
+        "renderSheet": "The chosen concept's sheet. Back returns to the list and leaves the concept open, so another can be opened beside it; an open concept's sheet has a close button that closes that one alone. The sheet shows an operation's summary, what it reads and writes, its files, its steps with the files each touches, and its rules; a data entry's summary, layer, files, and rules.",
         "fileButton": "One file as a button that points the map at it, named by its last path segment with the full path on hover; a path the map does not know is left inert.",
         "fileButtons": "A run of file buttons, one per file a step or an operation names.",
         "openConcept": "Clicking a concept's row asks the map to open it, the same opening a cube has. A data entry is what concepts hand each other, so its row only opens its sheet here."
@@ -204,7 +211,7 @@
       "layer": "render",
       "tags": ["core"],
       "summary": "Draws import edges, tethers, route strands, a route's import graph, and block wires, landing an incoming wire on the exported block the importer names.",
-      "notes": "collectEdges: inside an opened concept there are no folder tiles, so a chosen file's wires there need only both files to be in the concept's row; elsewhere both folders must be drawn."
+      "notes": "collectEdges: inside open concepts there are no folder tiles, so a chosen file's wires there need only both files to be in the rows, and a wire whose other file is in no open row lands on the top of the closed concept cube that names it, which lights up; elsewhere both folders must be drawn."
     },
     "public/endpoint.ts": {
       "system": "browser",
@@ -302,10 +309,10 @@
       "tags": ["entry"],
       "summary": "Boots the page: pointer interaction that picks files, folders, and floors, shift-click selection, the render loop with the edit flash, and the first load.",
       "notes": {
-        "openConcept": "Opens a concept cube: moves the camera to it, keeping its distance, and starts the cube squashing at once rather than waiting for the camera, then lets the layers rise and the files rise where it stood, so a tap reads as the cube opening one level up.",
-        "backOut": "Double-clicking empty space backs out of an opened concept by reversing the opening: the files retract, the layers sink, and the cube grows back up. Only a file or a concept cube counts as a hit, so the ground, the folder tiles, and the layers read as empty.",
+        "openConcept": "Opens a concept cube beside any already open (one at a time; an open one just shows its sheet again): moves the camera to it, keeping its distance, and starts the cube squashing at once rather than waiting for the camera, then lets the layers rise and the files rise where it stood, so a tap reads as the cube opening one level up.",
+        "backOut": "Double-clicking empty space backs out of every open concept by reversing the opening: the files retract and the cubes grow back up. Only a file or a concept cube counts as a hit, so the ground, the folder tiles, and the layers read as empty.",
         "conceptPanel": "The concepts list in the right dock opens and closes concepts through the same opening: a row asks the map to open its concept, and the panel's Back asks it to close.",
-        "isolateConcept": "Marks the concept open and narrows the map to its files, which rise along its run-order row where its cube stood."
+        "isolateConcept": "Adds the concept to the open ones and narrows the map to every open concept's files; its own rise along its run-order row where its cube stood."
       }
     },
     "public/meshes.ts": {

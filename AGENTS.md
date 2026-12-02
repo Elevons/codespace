@@ -50,10 +50,12 @@ The file has:
   declares concepts, the map draws them instead of the file city: one cube per concept standing on its layer's
   plane (a concept with no layer yet stands on the layer most of its files are on), with faint arcs where one
   concept writes data another reads; pointing at a cube brightens its arcs and names the data on them. A
-  double-click opens a cube. An opened concept lays its files out in the order it
+  double-click opens a cube, beside any already open. An opened concept lays its files out in the order it
   runs, where its cube stood: the data it reads, one numbered station per step holding the files that step names
-  first, any files no step names, then the data it writes; the other cubes fade back. Data entries are not drawn
-  as cubes: in the Concepts list a data row opens only its sheet. Double-clicking empty space backs out.
+  first, any files no step names, then the data it writes; the other cubes fade back. A chosen file's import
+  wires reach the files in the open rows, and land on the cube of a closed concept that names the other file,
+  lighting it. Data entries are not drawn as cubes: in the Concepts list a data row opens only its sheet. A
+  sheet's close button closes that concept; double-clicking empty space closes them all.
   `apply` edits the section
   (merged by name, `null` removes, same validation), and `concepts` hands out the work, like `next`: first
   every described file, paged (`--page N`), with nothing picked out, so the agent decides what the data and

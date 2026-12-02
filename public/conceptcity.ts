@@ -4,7 +4,7 @@ import { S, V3, scene, materialFor } from "./state.js";
  * The concepts city: one cube per concept (an operation), standing on the layer it belongs to, so the
  * map at rest shows the design as a stack. Faint links join a concept that writes data to each concept
  * that reads it. Opening a concept lays its files out in the order it runs: the data it reads, then
- * each step's files, then the data it writes.
+ * each step's files, then the data it writes. Several concepts can be open at once, each in its own row.
  */
 
 interface IConceptCube
@@ -52,11 +52,13 @@ let rowMeshes: BABYLON.Mesh[] = [];
 let rowMarks: IRowMark[] = [];
 // The concept the pointer is on, so its links and the data they carry can be named.
 let hovered: string | null = null;
-// The concept whose workspace is open, so its cube is left out and its row is laid out where it stood.
-let opened: string | null = null;
-let openedScope: { cx: number; cz: number; base: number } | null = null;
-// The concept whose cube is growing back up as the map closes its workspace.
-let rising: string | null = null;
+// The concepts whose workspaces are open, in the order they were opened: their cubes are left out and
+// each one's row is laid out where its cube stood.
+let opened: string[] = [];
+// The concepts whose cubes are growing back up as the map closes their workspaces.
+let rising = new Set<string>();
+// The closed concepts a chosen file's wires reach, so their cubes stand out while the rest are faded.
+let wired = new Set<string>();
 
 const CUBE = 4;
 const GAP = 3;
@@ -65,19 +67,31 @@ const DATA_COLOR = "#d1a24a";
 // The opened row: each file's cell, the box inside it, the most files a station stacks deep, and the
 // space between stations.
 const CELL = 1.6, BOX = 1.15, STATION_DEPTH = 4, STATION_GAP = 1.2;
+// The space between two open rows set side by side.
+const ROW_GAP = 3;
 
-/** Names the concept whose workspace is open, or null when none is, keeping where its cube stood. */
-export function setOpenedConcept(name: string | null): void
+/** Adds a concept to the open ones. */
+export function addOpenedConcept(name: string): void
 {
-  opened = name;
-  const cube = name === null ? undefined : cubes.find((candidate) => candidate.name === name);
-  openedScope = cube ? { cx: cube.x, cz: cube.z, base: cube.base } : null;
+  if (!opened.includes(name)) opened.push(name);
 }
 
-/** The concept whose workspace is open, or null. */
-export function openedConcept(): string | null
+/** Closes every concept at once, with no closing to play: the map is going back to the campus. */
+export function clearOpenedConcepts(): void
+{
+  opened = [];
+}
+
+/** The concepts whose workspaces are open, in the order they were opened. */
+export function openedConcepts(): readonly string[]
 {
   return opened;
+}
+
+/** Every file the open concepts name, or null when none is open. */
+export function openedFiles(): Set<string> | null
+{
+  return opened.length === 0 ? null : new Set(opened.flatMap(conceptFiles));
 }
 
 // Whether the architecture file declares any concept to draw.
@@ -139,54 +153,74 @@ function collectLinks(): IConceptLink[]
   return [...byPair.values()];
 }
 
-// Lays out one cube per concept in a grid centred on the origin, ordered by layer so each layer's
-// concepts sit together, each raised to its own layer's plane.
-export function placeConceptCity(): void
+// Where each concept's cube stands: a grid centred on the origin, ordered by layer so each layer's
+// concepts sit together, each raised to its own layer's plane. It does not depend on what is open, so
+// a cube always comes back to the spot its row was laid out on.
+function grid(): Map<string, { x: number; z: number; base: number }>
 {
-  for (const cube of cubes) cube.mesh.dispose();
-  cubes = [];
-  // Back on the campus, the last opened row's tiles and headings go with it.
-  if (opened === null) clearRow();
-  links = collectLinks();
   const layers = conceptLayers();
   const rank = (name: string): number => { const layer = conceptLayer(name); return layer === undefined ? -1 : layers.indexOf(layer); };
   const names = Object.keys(S.CONCEPTS.operations).map((name, order) => ({ name, order, rank: rank(name) }))
     .sort((a, b) => a.rank - b.rank || a.order - b.order);
-  if (names.length === 0) { drawLinks(); return; }
-  const cols = Math.ceil(Math.sqrt(names.length));
+  const cols = Math.max(1, Math.ceil(Math.sqrt(names.length)));
   const rows = Math.ceil(names.length / cols);
   const spanX = cols * (CUBE + GAP);
   const spanZ = rows * (CUBE + GAP);
-  const height = cubeHeight();
+  const spots = new Map<string, { x: number; z: number; base: number }>();
   names.forEach((entry, i) =>
   {
-    // The open concept's cube is not drawn: it sank away when it opened. A cube that is rising back
-    // up is drawn from its base, so the closing can grow it in.
-    if (entry.name === opened) return;
     const col = i % cols, row = Math.floor(i / cols);
-    const x = -spanX / 2 + col * (CUBE + GAP) + CUBE / 2;
-    const z = -spanZ / 2 + row * (CUBE + GAP) + CUBE / 2;
-    const base = Math.max(0, entry.rank) * S.layerGap;
-    const start = entry.name === rising ? 0.03 : 1;
-    const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + entry.name, { width: CUBE, depth: CUBE, height }, scene);
-    mesh.scaling.set(1, start, 1);
-    mesh.position.set(x, base + height * start / 2, z);
-    mesh.isPickable = true;
-    mesh.metadata = { concept: entry.name };
-    cubes.push({ name: entry.name, x, z, base, height, mesh });
+    spots.set(entry.name, {
+      x: -spanX / 2 + col * (CUBE + GAP) + CUBE / 2,
+      z: -spanZ / 2 + row * (CUBE + GAP) + CUBE / 2,
+      base: Math.max(0, entry.rank) * S.layerGap,
+    });
   });
+  return spots;
+}
+
+// Draws one cube per closed concept on its grid spot.
+export function placeConceptCity(): void
+{
+  for (const cube of cubes) cube.mesh.dispose();
+  cubes = [];
+  // Back on the campus, the last opened rows' tiles and headings go with them.
+  if (opened.length === 0) clearRow();
+  links = collectLinks();
+  const height = cubeHeight();
+  for (const [name, spot] of grid())
+  {
+    // An open concept's cube is not drawn: it sank away when it opened. A cube that is rising back
+    // up is drawn from its base, so the closing can grow it in.
+    if (opened.includes(name)) continue;
+    const start = rising.has(name) ? 0.03 : 1;
+    const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + name, { width: CUBE, depth: CUBE, height }, scene);
+    mesh.scaling.set(1, start, 1);
+    mesh.position.set(spot.x, spot.base + height * start / 2, spot.z);
+    mesh.isPickable = true;
+    mesh.metadata = { concept: name };
+    cubes.push({ name, x: spot.x, z: spot.z, base: spot.base, height, mesh });
+  }
   paint();
   drawLinks();
 }
 
-// Colours the cubes: while a concept's workspace is open the others fade back, so they never stand in
-// front of it; at rest the hovered concept and the ones it hands work to or from stay bright.
+// Whether a cube is drawn bright: at rest, unless something else is hovered; while workspaces are open,
+// only when a chosen file's wires reach it.
+function isLit(name: string, near: Set<string> | null): boolean
+{
+  return opened.length === 0 ? near === null || near.has(name) : wired.has(name);
+}
+
+// Colours the cubes: while a workspace is open the others fade back, so they never stand in front of
+// it, except the ones its chosen file's wires reach; at rest the hovered concept and the ones it hands
+// work to or from stay bright.
 function paint(): void
 {
   const near = partners();
   for (const cube of cubes)
   {
-    const lit = opened === null && (near === null || near.has(cube.name));
+    const lit = isLit(cube.name, near);
     cube.mesh.material = lit ? materialFor(OP_COLOR, cube.name === hovered ? 0.95 : 0.8, cube.name === hovered ? 0.7 : 0.4) : materialFor(OP_COLOR, 0.1, 0.12);
   }
 }
@@ -230,7 +264,7 @@ function arc(from: BABYLON.Vector3, to: BABYLON.Vector3): BABYLON.Vector3[]
 function drawLinks(): void
 {
   if (linkMesh) { linkMesh.dispose(); linkMesh = null; }
-  if (opened !== null) return;
+  if (opened.length > 0) return;
   const lines: BABYLON.Vector3[][] = [];
   const colors: BABYLON.Color4[][] = [];
   for (const link of links)
@@ -302,10 +336,26 @@ export function conceptCubeCenter(name: string): { x: number; y: number; z: numb
   return cube ? { x: cube.x, y: cube.base + cube.height / 2, z: cube.z } : null;
 }
 
-// Where the open concept's cube stood, so its row is laid out there, or null when none is open.
-export function openedFootprint(): { cx: number; cz: number; base: number } | null
+/** Names the closed concepts a chosen file's wires reach, so their cubes light up. */
+export function wireConcepts(names: Set<string>): void
 {
-  return openedScope;
+  if (names.size === wired.size && [...names].every((name) => wired.has(name))) return;
+  wired = names;
+  paint();
+}
+
+/**
+ * Where a wire to a file outside the open rows lands: the top of the closed concept that names it, the
+ * first one declared, or null when no drawn cube does.
+ */
+export function conceptCubeFor(path: string): { name: string; point: BABYLON.Vector3 } | null
+{
+  for (const name of Object.keys(S.CONCEPTS.operations))
+  {
+    const cube = cubes.find((candidate) => candidate.name === name);
+    if (cube && conceptFiles(name).includes(path)) return { name, point: topOf(cube) };
+  }
+  return null;
 }
 
 /* ------------------------------------------------- the opened row ---- */
@@ -319,82 +369,107 @@ function clearRow(): void
 }
 
 /**
- * Lays the open concept's files out in the order it runs, along a row where its cube stood: first the
+ * Lays each open concept's files out in the order it runs, along a row where its cube stood: first the
  * data it reads, then one station per step holding the files that step names first, then any files no
- * step names, then the data it writes. A file a later step uses again stays at its first station, and a
- * faint line runs to it from the later one. Answers each file's spot; draws the data and the lines.
+ * step names, then the data it writes. A file stands once, at the first station that names it, in the
+ * first concept opened; a later station that uses it again draws a faint line to it. Rows on the same
+ * plane and grid row sit side by side, so they never overlap. Answers each file's spot; draws the data,
+ * the lines, the headings, and each row's name.
  */
-export function conceptRow(name: string): IRowSpot[]
+export function conceptRows(): IRowSpot[]
 {
   clearRow();
-  const operation = S.CONCEPTS.operations[name];
-  const scope = openedScope;
-  if (!operation || !scope) return [];
-  type Station = { key: string; heading: string; files: string[]; data: string[]; cls: string };
-  const stations: Station[] = [];
-  if ((operation.reads ?? []).length > 0) stations.push({ key: "in", heading: "Reads", files: [], data: operation.reads, cls: "station in" });
+  type Station = { key: string; heading: string; files: string[]; data: string[]; cls: string; reused: string[] };
+  type Row = { name: string; x: number; z: number; base: number; stations: Station[]; width: number; left: number };
+  const spots = grid();
   const placed = new Set<string>();
-  const reused: { station: number; path: string }[] = [];
-  (operation.steps ?? []).forEach((step, index) =>
+  const rows: Row[] = [];
+  for (const name of opened)
   {
-    const fresh: string[] = [];
-    for (const path of step.files ?? [])
+    const operation = S.CONCEPTS.operations[name];
+    const spot = spots.get(name);
+    if (!operation || !spot) continue;
+    const stations: Station[] = [];
+    const station = (key: string, heading: string, cls: string, paths: readonly string[], data: readonly string[] = []): void =>
     {
-      if (placed.has(path)) { reused.push({ station: stations.length, path }); continue; }
-      placed.add(path);
-      fresh.push(path);
-    }
-    stations.push({ key: "step" + index, heading: String(index + 1), files: fresh, data: [], cls: "station" });
-  });
-  const loose = conceptFiles(name).filter((path) => !placed.has(path));
-  if (loose.length > 0) stations.push({ key: "loose", heading: "Not in a step", files: loose, data: [], cls: "station loose" });
-  if ((operation.writes ?? []).length > 0) stations.push({ key: "out", heading: "Writes", files: [], data: operation.writes, cls: "station out" });
-
-  // Each station is as many columns as it needs to keep at most STATION_DEPTH items deep.
-  const columnsOf = (station: Station): number => Math.max(1, Math.ceil((station.files.length + station.data.length) / STATION_DEPTH));
-  const width = stations.reduce((sum, station) => sum + columnsOf(station) * CELL, 0) + Math.max(0, stations.length - 1) * STATION_GAP;
-  const floor = scope.base + 0.06;
-  const spots: IRowSpot[] = [];
-  const centres: BABYLON.Vector3[] = [];
-  const spotOf = new Map<string, IRowSpot>();
-  let left = scope.cx - width / 2;
-  stations.forEach((station) =>
-  {
-    const columns = columnsOf(station);
-    const items = [...station.data.map((data) => ({ data })), ...station.files.map((path) => ({ path }))];
-    const deep = Math.min(STATION_DEPTH, Math.max(1, items.length));
-    const top = scope.cz - (deep * CELL) / 2;
-    items.forEach((item, index) =>
+      const fresh = paths.filter((path) => !placed.has(path));
+      for (const path of fresh) placed.add(path);
+      stations.push({ key: name + ":" + key, heading, files: fresh, data: [...data], cls, reused: paths.filter((path) => !fresh.includes(path)) });
+    };
+    if ((operation.reads ?? []).length > 0) station("in", "Reads", "station in", [], operation.reads);
+    const named = new Set<string>();
+    (operation.steps ?? []).forEach((step, index) =>
     {
-      const x = left + (Math.floor(index / STATION_DEPTH) + 0.5) * CELL;
-      const z = top + ((index % STATION_DEPTH) + 0.5) * CELL;
-      if ("path" in item)
-      {
-        const spot = { path: item.path, x, z, y: floor, side: BOX };
-        spots.push(spot);
-        spotOf.set(item.path, spot);
-        return;
-      }
-      // A piece of data is a flat gold tile, named, rather than its files.
-      const tile = BABYLON.MeshBuilder.CreateBox("row-data:" + item.data, { width: BOX, height: 0.18, depth: BOX }, scene);
-      tile.position.set(x, floor + 0.09, z);
-      tile.material = materialFor(DATA_COLOR, 0.85, 0.35);
-      tile.isPickable = false;
-      rowMeshes.push(tile);
-      rowMarks.push({ key: "rd:" + station.key + ":" + item.data, text: item.data, pos: new V3(x, floor + 0.3, z), cls: "conceptcube data" });
+      const paths = [...new Set(step.files ?? [])];
+      station("step" + index, String(index + 1), "station", paths);
+      for (const path of paths) named.add(path);
     });
-    const centre = new V3(left + (columns * CELL) / 2, floor, top - 0.5);
-    centres.push(centre);
-    rowMarks.push({ key: "rs:" + station.key, text: station.heading, pos: centre.clone(), cls: station.cls });
-    left += columns * CELL + STATION_GAP;
-  });
+    const loose = conceptFiles(name).filter((path) => !named.has(path));
+    if (loose.length > 0) station("loose", "Not in a step", "station loose", loose);
+    if ((operation.writes ?? []).length > 0) station("out", "Writes", "station out", [], operation.writes);
+    const width = stations.reduce((sum, item) => sum + columnsOf(item) * CELL, 0) + Math.max(0, stations.length - 1) * STATION_GAP;
+    rows.push({ name, x: spot.x, z: spot.z, base: spot.base, stations, width, left: 0 });
+  }
 
-  // A step that uses a file again reaches back to where it first stands.
-  const lines: BABYLON.Vector3[][] = [];
-  for (const { station, path } of reused)
+  // Rows that share a plane and a grid row are set side by side, in the order their cubes stood, centred
+  // on where those cubes stood together.
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) { const key = row.base + ":" + row.z; groups.set(key, [...(groups.get(key) ?? []), row]); }
+  for (const group of groups.values())
   {
-    const spot = spotOf.get(path), from = centres[station];
-    if (spot && from) lines.push([from, new V3(spot.x, floor, spot.z)]);
+    group.sort((a, b) => a.x - b.x);
+    const total = group.reduce((sum, row) => sum + row.width, 0) + (group.length - 1) * ROW_GAP;
+    let left = group.reduce((sum, row) => sum + row.x, 0) / group.length - total / 2;
+    for (const row of group) { row.left = left; left += row.width + ROW_GAP; }
+  }
+
+  const result: IRowSpot[] = [];
+  const spotOf = new Map<string, IRowSpot>();
+  const reuse: { from: BABYLON.Vector3; path: string }[] = [];
+  for (const row of rows)
+  {
+    const floor = row.base + 0.06;
+    let left = row.left;
+    for (const station of row.stations)
+    {
+      const columns = columnsOf(station);
+      const items = [...station.data.map((data) => ({ data })), ...station.files.map((path) => ({ path }))];
+      const deep = Math.min(STATION_DEPTH, Math.max(1, items.length));
+      const top = row.z - (deep * CELL) / 2;
+      items.forEach((item, index) =>
+      {
+        const x = left + (Math.floor(index / STATION_DEPTH) + 0.5) * CELL;
+        const z = top + ((index % STATION_DEPTH) + 0.5) * CELL;
+        if ("path" in item)
+        {
+          const spot = { path: item.path, x, z, y: floor, side: BOX };
+          result.push(spot);
+          spotOf.set(item.path, spot);
+          return;
+        }
+        // A piece of data is a flat gold tile, named, rather than its files.
+        const tile = BABYLON.MeshBuilder.CreateBox("row-data:" + item.data, { width: BOX, height: 0.18, depth: BOX }, scene);
+        tile.position.set(x, floor + 0.09, z);
+        tile.material = materialFor(DATA_COLOR, 0.85, 0.35);
+        tile.isPickable = false;
+        rowMeshes.push(tile);
+        rowMarks.push({ key: "rd:" + station.key + ":" + item.data, text: item.data, pos: new V3(x, floor + 0.3, z), cls: "conceptcube data" });
+      });
+      const centre = new V3(left + (columns * CELL) / 2, floor, top - 0.5);
+      rowMarks.push({ key: "rs:" + station.key, text: station.heading, pos: centre.clone(), cls: station.cls });
+      for (const path of station.reused) reuse.push({ from: centre, path });
+      left += columns * CELL + STATION_GAP;
+    }
+    // Each row is named at its start, so several open at once can be told apart.
+    rowMarks.push({ key: "rn:" + row.name, text: row.name, pos: new V3(row.left, floor + 0.2, row.z + (STATION_DEPTH * CELL) / 2 + 0.6), cls: "conceptcube op" });
+  }
+
+  // A station that uses a file again reaches back to where it first stands, in its own row or another.
+  const lines: BABYLON.Vector3[][] = [];
+  for (const { from, path } of reuse)
+  {
+    const spot = spotOf.get(path);
+    if (spot) lines.push([from, new V3(spot.x, spot.y, spot.z)]);
   }
   if (lines.length > 0)
   {
@@ -404,7 +479,13 @@ export function conceptRow(name: string): IRowSpot[]
     mesh.isPickable = false;
     rowMeshes.push(mesh);
   }
-  return spots;
+  return result;
+}
+
+// How many columns a station needs to keep at most STATION_DEPTH items deep.
+function columnsOf(station: { files: readonly string[]; data: readonly string[] }): number
+{
+  return Math.max(1, Math.ceil((station.files.length + station.data.length) / STATION_DEPTH));
 }
 
 /* --------------------------------------------------- opening a concept ---- */
@@ -449,24 +530,26 @@ export function stepConceptOpen(seconds: number): "build" | null
 
 /* --------------------------------------------------- closing a concept ---- */
 
-// The reverse of the opening: the files retract, then the cube grows back up. Driven by the frame
-// loop, which redraws the campus at the moment the cube should rise.
-let close: { name: string; t: number; phase: number } | null = null;
+// The reverse of the opening: the closing concepts' files retract, then their cubes grow back up.
+// Driven by the frame loop, which redraws the map at the moment the cubes should rise.
+let close: { names: string[]; t: number; phase: number } | null = null;
 const RETRACT_TIME = 0.35, RISE_TIME = 0.4;
 
-// Starts the closing, on the concept whose workspace is open. Answers whether it began; a map with no
-// open concept has nothing to reverse, so the caller can just clear its isolation at once.
-export function startConceptClose(): boolean
+// Starts closing one open concept, or every one when given null. Answers whether it began; with
+// nothing open to reverse, the caller can just clear its isolation at once.
+export function startConceptClose(name: string | null): boolean
 {
-  if (opened === null || close !== null) return false;
-  close = { name: opened, t: 0, phase: 0 };
-  // Told to shrink, the frame loop glides every file down to a point.
-  for (const rec of S.fileRecords.values()) rec.targetSize.set(0.001, 0.001, 0.001);
+  const names = name === null ? [...opened] : opened.filter((candidate) => candidate === name);
+  if (names.length === 0 || close !== null) return false;
+  close = { names, t: 0, phase: 0 };
+  // Told to shrink, the frame loop glides the files only the closing concepts name down to a point.
+  const kept = new Set(opened.filter((candidate) => !names.includes(candidate)).flatMap(conceptFiles));
+  for (const rec of S.fileRecords.values()) if (!kept.has(rec.path)) rec.targetSize.set(0.001, 0.001, 0.001);
   return true;
 }
 
-// Advances the closing one frame. Returns "rebuild" the moment the campus should be drawn again with
-// the cube rising from its base, and "done" once that cube is back to full height.
+// Advances the closing one frame. Returns "rebuild" the moment the map should be drawn again with the
+// cubes rising from their bases, and "done" once they are back to full height.
 export function stepConceptClose(seconds: number): "rebuild" | "done" | null
 {
   if (close === null) return null;
@@ -475,23 +558,23 @@ export function stepConceptClose(seconds: number): "rebuild" | "done" | null
   {
     // First beat: the files retract on their own; this just waits for them.
     if (close.t < RETRACT_TIME) return null;
-    rising = close.name;
-    opened = null;
-    openedScope = null;
+    const names = close.names;
+    rising = new Set(names);
+    opened = opened.filter((candidate) => !names.includes(candidate));
     close.phase = 1;
     close.t = 0;
     return "rebuild";
   }
-  // Second beat: the cube grows back up, drawn small by the rebuild.
+  // Second beat: the cubes grow back up, drawn small by the rebuild.
   const k = Math.min(1, close.t / RISE_TIME);
   const s = 0.03 + 0.97 * smooth(k);
-  const cube = cubes.find((candidate) => candidate.name === close!.name);
-  if (cube)
+  for (const cube of cubes)
   {
+    if (!rising.has(cube.name)) continue;
     cube.mesh.scaling.set(1, s, 1);
     cube.mesh.position.y = cube.base + cube.height * s / 2;
   }
-  if (k >= 1) { rising = null; close = null; return "done"; }
+  if (k >= 1) { rising = new Set(); close = null; return "done"; }
   return null;
 }
 
@@ -507,8 +590,8 @@ export function conceptFiles(name: string): string[]
   return [...(S.CONCEPTS.data[name]?.files ?? [])];
 }
 
-// The names on the concepts map: each cube's, the data on the hovered concept's links, and the opened
-// row's station headings and data.
+// The names on the concepts map: each cube's, the data on the hovered concept's links, and the open
+// rows' names, station headings, and data.
 export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.Vector3; cls: string; caption: string; priority: number; color: string; opacity: number }[]
 {
   const near = partners();
@@ -518,11 +601,11 @@ export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.V
     pos: new V3(cube.x, cube.base + cube.height + 0.4, cube.z),
     cls: "conceptcube op",
     caption: "",
-    priority: cube.name === hovered ? 0 : near?.has(cube.name) ? 1 : 3,
+    priority: cube.name === hovered || wired.has(cube.name) ? 0 : near?.has(cube.name) ? 1 : 3,
     color: "",
-    opacity: opened === null && (near === null || near.has(cube.name)) ? 1 : 0.35,
+    opacity: isLit(cube.name, near) ? 1 : 0.35,
   }));
-  if (hovered !== null && opened === null)
+  if (hovered !== null && opened.length === 0)
   {
     for (const link of links)
     {

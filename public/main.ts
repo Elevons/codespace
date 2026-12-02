@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, hoverConcept, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
+import { pickConceptCube, hoverConcept, conceptCubeCenter, sinkConcept, stepConceptOpen, addOpenedConcept, openedConcepts, openedFiles, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
 import { build } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -43,11 +43,15 @@ function pickFolder(x: number, y: number): number
   return best;
 }
 
-// Opening a concept: move to it, squash its cube, then grow its layers and files where it stood.
+// Opening a concept: move to it, squash its cube, then grow its files where it stood. Concepts already
+// open stay open beside it.
 let openingName: string | null = null;
 
 function openConcept(name: string): void
 {
+  // One opens at a time; an open one just shows its sheet again.
+  if (openingName !== null) return;
+  if (openedConcepts().includes(name)) { window.dispatchEvent(new CustomEvent("codespace:concept-open", { detail: name })); return; }
   const center = conceptCubeCenter(name);
   if (!center) { isolateConcept(name); return; }
   openingName = name;
@@ -58,13 +62,12 @@ function openConcept(name: string): void
   sinkConcept(name);
 }
 
-// Draws the concept's workspace where its cube stood: its files rise along a row in the order it runs,
-// on its own layer's plane.
+// Adds the concept's workspace where its cube stood: its files rise along a row in the order it runs,
+// on its own layer's plane, beside any other open concept's row.
 function isolateConcept(name: string): void
 {
-  setOpenedConcept(name);
-  const files = conceptFiles(name);
-  S.isolatedFiles = files.length > 0 ? new Set(files) : null;
+  addOpenedConcept(name);
+  S.isolatedFiles = openedFiles();
   build();
   for (const rec of S.fileRecords.values()) if (rec.delay !== undefined) rec.delay += conceptFileWait;
   renderOutliner();
@@ -72,15 +75,15 @@ function isolateConcept(name: string): void
   window.dispatchEvent(new CustomEvent("codespace:concept-open", { detail: name }));
 }
 
-// Double-clicking empty space backs out of an opened concept: the opening runs in reverse — files
-// retract, layers sink, the cube grows back. Only a file or a cube counts as a hit.
+// Double-clicking empty space backs out of every open concept: the opening runs in reverse — files
+// retract, the cubes grow back. Only a file or a cube counts as a hit.
 function backOut(): void
 {
   if (S.isolatedFiles === null) return;
   if (pickConceptCube(scene.pointerX, scene.pointerY) !== null) return;
   if (pickFile(scene.pointerX, scene.pointerY)) return;
   // A map with no open concept to reverse just drops its isolation at once.
-  if (startConceptClose()) return;
+  if (startConceptClose(null)) return;
   S.isolatedFiles = null;
   build();
   renderOutliner();
@@ -163,12 +166,13 @@ engine.runRenderLoop(() =>
   // Opening a concept: the cube is squashing now; when it is down, unfold the workspace.
   const built = stepConceptOpen(seconds);
   if (built === "build" && openingName !== null) { isolateConcept(openingName); openingName = null; }
-  // Closing a concept: once the layers have sunk, restore the campus with the cube rising back up.
+  // Closing concepts: once their files have retracted, redraw the map with their cubes rising back up.
   const closed = stepConceptClose(seconds);
   if (closed === "rebuild")
   {
-    S.isolatedFiles = null;
+    S.isolatedFiles = openedFiles();
     build();
+    window.dispatchEvent(new Event("codespace:concept-close"));
     renderOutliner();
     renderEdges();
   }
@@ -258,16 +262,20 @@ select(-1);
 refreshGraph();
 loadRepo().then(() => { S.graphSignature = ""; refreshGraph(); });
 
-// The concepts panel drives the same opening a cube does: a row opens its concept, its Back closes it.
+// The concepts panel drives the same opening a cube does: a row opens its concept, and its Back closes
+// the concept whose sheet it shows, leaving any others open.
 window.addEventListener("codespace:open-concept", (event) =>
 {
   const name = (event as CustomEvent<string>).detail;
   if (typeof name === "string" && name !== "") openConcept(name);
 });
-window.addEventListener("codespace:close-concept", () =>
+window.addEventListener("codespace:close-concept", (event) =>
 {
   if (S.isolatedFiles === null) return;
-  if (startConceptClose()) return;
+  const name = (event as CustomEvent<string | undefined>).detail;
+  // A sheet for something not open (a data entry) closes nothing.
+  if (typeof name === "string" && !openedConcepts().includes(name)) return;
+  if (startConceptClose(typeof name === "string" ? name : null)) return;
   S.isolatedFiles = null;
   build();
   renderOutliner();

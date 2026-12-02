@@ -1,6 +1,6 @@
 import { S, scene, colorFor, isLitRecord, layerRank } from "./state.js";
 import { Batch, PairedBatch, batchOf, colorOf } from "./batch.js";
-import { openedConcept } from "./conceptcity.js";
+import { openedConcepts } from "./conceptcity.js";
 
 // A thin ring on each file's own layer plane, right under the block, in the layer's colour, so the
 // layer a file belongs to reads at a glance even where the block sits above the plane or has been
@@ -31,7 +31,7 @@ function syncPads(): void
   const p = pairOf();
   // Inside an opened concept its files stand in run order on the concept's own layer, so a ring on
   // each file's own layer would only mark a plane the file is not on.
-  const layered = S.LAYERS.length > 0 && openedConcept() === null;
+  const layered = S.LAYERS.length > 0 && openedConcepts().length === 0;
   for (const rec of S.fileRecords.values())
   {
     const layer = layered ? S.FILE_LAYERS.get(rec.path) : undefined;
