@@ -53,7 +53,8 @@ function openConcept(name: string): void
   openingName = name;
   opening = true;
   setSpin(false);
-  S.camGoal = { target: new V3(center.x, center.y, center.z), radius: 7 };
+  // Translate to the concept, keeping the camera's distance: no zoom.
+  S.camGoal = { target: new V3(center.x, center.y, center.z), radius: camera.radius };
 }
 
 // Draws the concept's workspace where its cube stood, grows the layer planes up, and lets the files

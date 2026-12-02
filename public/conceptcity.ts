@@ -139,7 +139,12 @@ export function stepConceptOpen(seconds: number): "build" | null
     const k = Math.min(1, sink.t / SINK_TIME);
     const s = 1 - 0.97 * smooth(k);
     const cube = cubes.find((candidate) => candidate.name === sink!.name);
-    if (cube) cube.mesh.scaling.set(s, s, s);
+    if (cube)
+    {
+      // Squash it straight down, its base staying put, the way a file cube opens.
+      cube.mesh.scaling.set(1, s, 1);
+      cube.mesh.position.y = CUBE * s / 2;
+    }
     if (k >= 1) { sink = null; return "build"; }
     return null;
   }

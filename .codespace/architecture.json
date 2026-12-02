@@ -122,7 +122,7 @@
         "conceptCityLabels": "One label over each concept cube, naming it.",
         "pickConceptCube": "The concept cube under a screen point, by name, so a tap can step into the workspace that concept stands for.",
         "conceptCubeCenter": "Where a concept cube stands, so the camera can frame it before its workspace opens.",
-        "sinkConcept": "Starts the tapped concept cube shrinking toward its base, the first beat of the opening.",
+        "sinkConcept": "Starts the tapped concept cube squashing down to its base, straight down on the vertical alone, the first beat of the opening.",
         "growLayers": "Grows the layer planes up from the cube's spot once the workspace is drawn, the second beat.",
         "stepConceptOpen": "Advances the concept opening one frame: shrinks the cube and reports the moment it is down, then grows the layer planes. The files wait a beat on top, so layers lead and files follow.",
         "conceptFileWait": "How long the files wait before rising, on top of their own staggered build-in.",
@@ -270,7 +270,7 @@
       "tags": ["entry"],
       "summary": "Boots the page: pointer interaction that picks files, folders, and floors, shift-click selection, the render loop with the edit flash, and the first load.",
       "notes": {
-        "openConcept": "Opens a concept cube: frames it with the camera first, then lets the cube shrink, the layers grow, and the files rise where it stood, so a tap reads as the cube opening one level up.",
+        "openConcept": "Opens a concept cube: moves the camera to it first, keeping its distance, then lets the cube squash down, the layers grow, and the files rise where it stood, so a tap reads as the cube opening one level up.",
         "isolateConcept": "Narrows the map to that concept's files and lays them out where its cube stood, then grows the layer planes and lets the files rise on them; lifting the isolation (Escape, or the Outliner's Clear) brings the concept city back."
       }
     },
