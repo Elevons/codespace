@@ -141,7 +141,7 @@
         "conceptCubeCenter": "Where a cube's middle stands, on its own layer, so the camera can frame it.",
         "wireConcepts": "Names the closed concepts a chosen file's wires reach, so their cubes light up while the rest stay faded.",
         "conceptCubeFor": "Where a wire to a file outside the open rows lands: the top of the first declared closed concept that names it, or null when no drawn cube does.",
-        "conceptRows": "Lays each open concept's files out in the order it runs, along a row where its cube stood: the data it reads as named gold tiles, then one numbered station per step holding the files that step names first, then any files no step names, then the data it writes, with the concept's name at the row's start. A file stands once, at the first station that names it in the first concept opened; a later station that uses it again, in its own row or another, draws a faint line to it. Rows on the same plane and grid row are set side by side so they never overlap.",
+        "conceptRows": "Lays each open concept's files out in the order it runs, along a row where its cube stood: the data it reads as named gold tiles, then one numbered station per step holding the files that step names first, then any files no step names, then the data it writes, with the concept's name at the row's start. A file stands once, at the first station that names it in the first concept opened; a later station that uses it again, in its own row or another, draws a faint line to it. A step that brings no new file shares the station before it, headed with both numbers (\"1\u20133\"), so a concept whose steps run in one file is not left with bare numbers. Rows on the same plane and grid row are set side by side so they never overlap.",
         "columnsOf": "How many columns a station needs to keep at most four items deep.",
         "clearRow": "Puts away the open rows' data tiles, reuse lines, and headings.",
         "sinkConcept": "Starts the double-clicked cube squashing down onto its plane, the first beat of the opening.",
@@ -211,7 +211,9 @@
       "layer": "render",
       "tags": ["core"],
       "summary": "Draws import edges, tethers, route strands, a route's import graph, and block wires, landing an incoming wire on the exported block the importer names.",
-      "notes": "collectEdges: inside open concepts there are no folder tiles, so a chosen file's wires there need only both files to be in the rows, and a wire whose other file is in no open row lands on the top of the closed concept cube that names it, which lights up; elsewhere both folders must be drawn."
+      "notes": {
+        "collectEdges": "Inside open concepts there are no folder tiles, so a chosen file's wires there need only both files to be in the rows, and a wire whose other file is in no open row lands on the top of the closed concept cube that names it, which lights up; elsewhere both folders must be drawn."
+      }
     },
     "public/endpoint.ts": {
       "system": "browser",

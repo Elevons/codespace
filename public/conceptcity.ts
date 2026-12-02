@@ -372,14 +372,16 @@ function clearRow(): void
  * Lays each open concept's files out in the order it runs, along a row where its cube stood: first the
  * data it reads, then one station per step holding the files that step names first, then any files no
  * step names, then the data it writes. A file stands once, at the first station that names it, in the
- * first concept opened; a later station that uses it again draws a faint line to it. Rows on the same
+ * first concept opened; a later station that uses it again draws a faint line to it. A step that brings
+ * no new file shares the step before it's station, headed with both numbers ("1–3"), so a concept whose
+ * steps run in one file is not left with bare numbers. Rows on the same
  * plane and grid row sit side by side, so they never overlap. Answers each file's spot; draws the data,
  * the lines, the headings, and each row's name.
  */
 export function conceptRows(): IRowSpot[]
 {
   clearRow();
-  type Station = { key: string; heading: string; files: string[]; data: string[]; cls: string; reused: string[] };
+  type Station = { key: string; heading: string; files: string[]; data: string[]; cls: string; reused: string[]; first?: number };
   type Row = { name: string; x: number; z: number; base: number; stations: Station[]; width: number; left: number };
   const spots = grid();
   const placed = new Set<string>();
@@ -401,8 +403,17 @@ export function conceptRows(): IRowSpot[]
     (operation.steps ?? []).forEach((step, index) =>
     {
       const paths = [...new Set(step.files ?? [])];
-      station("step" + index, String(index + 1), "station", paths);
       for (const path of paths) named.add(path);
+      const last = stations[stations.length - 1];
+      if (last?.first !== undefined && paths.every((path) => placed.has(path)))
+      {
+        // Nothing new: this step joins the station before it, whose heading now spans both.
+        last.heading = last.first + "\u2013" + (index + 1);
+        for (const path of paths) if (!last.files.includes(path) && !last.reused.includes(path)) last.reused.push(path);
+        return;
+      }
+      station("step" + index, String(index + 1), "station", paths);
+      stations[stations.length - 1].first = index + 1;
     });
     const loose = conceptFiles(name).filter((path) => !named.has(path));
     if (loose.length > 0) station("loose", "Not in a step", "station loose", loose);

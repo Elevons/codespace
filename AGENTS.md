@@ -52,7 +52,8 @@ The file has:
   concept writes data another reads; pointing at a cube brightens its arcs and names the data on them. A
   double-click opens a cube, beside any already open. An opened concept lays its files out in the order it
   runs, where its cube stood: the data it reads, one numbered station per step holding the files that step names
-  first, any files no step names, then the data it writes; the other cubes fade back. A chosen file's import
+  first (a step that brings no new file shares the station before it, headed "1–3"), any files no step
+  names, then the data it writes; the other cubes fade back. A chosen file's import
   wires reach the files in the open rows, and land on the cube of a closed concept that names the other file,
   lighting it. Data entries are not drawn as cubes: in the Concepts list a data row opens only its sheet. A
   sheet's close button closes that concept; double-clicking empty space closes them all.
