@@ -1,11 +1,25 @@
 import { S, V3, FILE_SIZE, FILE_H, TILE_GAP, MARGIN, PLATE_H, FLOOR_STEP, AREA_PER_WEIGHT, isCode, inScene, layerRank, linesOf, renderEdges, filePath, hiddenByExtras } from "./state.js";
 import { ancestorFolders } from "./filter.js";
 import { syncMeshes } from "./meshes.js";
+import { conceptCityOn, placeConceptCity, clearConceptCity } from "./conceptcity.js";
 import type { Entry, GraphNode } from "./types.js";
 
 // Lays out the whole tree as a treemap, then hands it to the shapes on screen.
 function build(): void
 {
+  // The concepts city: when the architecture file declares concepts, the map draws one large cube
+  // for each of them and no file boxes under it. The tree layout below is put away while it is on.
+  if (conceptCityOn())
+  {
+    S.boxes.length = 0;
+    S.shownLayers = [];
+    for (const n of S.NODES) n.cx = undefined;
+    placeConceptCity();
+    syncMeshes();
+    renderEdges();
+    return;
+  }
+  clearConceptCity();
   S.boxes.length = 0;
   S.NODES.forEach((n, i) =>
   {

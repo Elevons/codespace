@@ -2,6 +2,7 @@ import { S, V3, scene, camera, engine, DEFAULT_BETA, colorFor, materialFor, file
 import { resizeBoxes, paintBox, flushBoxes } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { resizePads } from "./pads.js";
+import { conceptCityBounds } from "./conceptcity.js";
 
 let gridMesh: BABYLON.Mesh | null = null;
 let plateMesh: BABYLON.Mesh | null = null;
@@ -171,6 +172,12 @@ function sceneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
   {
     min = min ? V3.Minimize(min, extraBounds.min) : extraBounds.min.clone();
     max = max ? V3.Maximize(max, extraBounds.max) : extraBounds.max.clone();
+  }
+  const conceptBounds = conceptCityBounds();
+  if (conceptBounds)
+  {
+    min = min ? V3.Minimize(min, conceptBounds.min) : conceptBounds.min.clone();
+    max = max ? V3.Maximize(max, conceptBounds.max) : conceptBounds.max.clone();
   }
   return min ? { min, max: max! } : null;
 }

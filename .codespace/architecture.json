@@ -18,9 +18,6 @@
     ".codespace/architecture.json": {
       "summary": "Codespace metadata, written by the map and its tools rather than by hand."
     },
-    ".codespace/flows.json": {
-      "summary": "Codespace metadata, written by the map and its tools rather than by hand."
-    },
     "AGENTS.md": {
       "system": "meta",
       "layer": "docs",
@@ -108,7 +105,20 @@
       "tags": ["core"],
       "summary": "Lays the repository's folder tree out as a treemap and feeds the shapes that draw it.",
       "notes": {
+        "build": "Lays the folder tree out as a treemap and hands it to the shapes; when the architecture file declares concepts, it draws one large cube per concept instead (conceptcity.ts) and puts the tree away.",
         "restack": "Re-heights the file boxes and layer planes when the spread slider moves the layer gap, without laying the treemap out again, so only a file's height changes. `snap` false moves only the resting heights, so leaving the concept view can glide back."
+      }
+    },
+    "public/conceptcity.ts": {
+      "system": "browser",
+      "layer": "render",
+      "tags": ["ui", "core"],
+      "summary": "Draws the concepts city: one large cube per operation and per data entry, laid out in a grid, with its bounds and its on-screen labels.",
+      "notes": {
+        "conceptCityOn": "Whether the architecture file declares any concept to draw, so the city knows to show the concepts and not the files.",
+        "placeConceptCity": "Lays out one large cube per concept, operations first then data, in a grid centred on the origin, and disposes the last set.",
+        "conceptCityBounds": "The space the concept cubes take, so the camera and the ground grid frame them.",
+        "conceptCityLabels": "One label over each concept cube, naming it."
       }
     },
     "public/concepts.ts": {
@@ -119,7 +129,7 @@
       "notes": {
         "buildLayout": "Places each operation in one of the two banks with a spine of shared data between them, docks the data only one operation touches beside its column, and gives every file a spot in its owning operation's column. Files no operation names gather under 'Not in an operation'.",
         "conceptTargets": "Runs each frame after the route has set its targets, so while the zoom is on every file glides to its operation and shrinks to a dot; the size it had is kept so zooming back restores it.",
-        "setZoom": "Turns the zoom on or off: collapses the layer gap to its narrowest on the way in and restores the previous gap on the way out, puts away the city's ground, layer planes, labels, rings, and wires, frames the camera from above, and on the way back restores every file to its terrace.",
+        "setZoom": "Turns the zoom on or off, but is off for now: the concept view is disabled (CONCEPT_VIEW_DISABLED) and the city draws the concepts itself, so the Space key and the hidden button do nothing.",
         "conceptTap": "A tap in the concept view stays in it: a file opens its details and empty space puts the sheet away.",
         "openOperation": "Clicking an operation's name zooms back in and shows its files lit in place, with the operation's summary as the note.",
         "declutter": "Of the names shown, hides one that would cover a more important one (the chosen one and what it touches, then operations by size, then data).",
@@ -241,7 +251,10 @@
       "system": "browser",
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Places names, tags, step captions, and the layer gauge on screen without letting them pile up or overlap."
+      "summary": "Places names, tags, step captions, and the layer gauge on screen without letting them pile up or overlap.",
+      "notes": {
+        "collectLabels": "Gathers this frame's names: shallow folders, the routed path, the chosen folder's files when close, the hovered file, and, when the concepts city is on, one label over each concept cube."
+      }
     },
     "public/main.ts": {
       "system": "browser",
@@ -253,7 +266,10 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Builds, reuses, and retires each file's mesh so its box sits on its folder's tile and animates into place."
+      "summary": "Builds, reuses, and retires each file's mesh so its box sits on its folder's tile and animates into place.",
+      "notes": {
+        "sceneBounds": "The box that holds every visible file at its resting spot; it also takes in the concept cubes when the concepts city is on, so the ground grid and the camera frame them."
+      }
     },
     "public/mobile.ts": {
       "system": "browser",

@@ -2,6 +2,7 @@ import { S, V3, scene, camera, canvas, labelLayer, colorFor, filePath, matchesFi
 import { labelOf, plateLabel } from "./repo.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import { lightLayerPlanes } from "./highlight.js";
+import { conceptCityLabels } from "./conceptcity.js";
 
 /** One name, tag, or step the page wants on screen this frame. */
 interface LabelItem
@@ -76,6 +77,7 @@ function collectLabels(): LabelItem[]
       priority: hovered ? 0 : chosenFile ? 1 : 4,
       cls: hovered ? "file hover" : "file", color: "", opacity: 1 });
   }
+  wanted.push(...conceptCityLabels());
   return wanted.sort((a, b) => a.priority - b.priority);
 }
 

@@ -82,6 +82,10 @@ key.innerHTML = '<div><span><i class="hex"></i><b>Data</b> hex</span><span><i cl
 const cityLabels = document.getElementById("labels");
 if (cityLabels) cityLabels.after(overlay); else document.body.appendChild(overlay);
 const button = document.getElementById("concept-zoom") as HTMLButtonElement | null;
+// The concept view is off for now: the city draws the concepts itself (see conceptcity.ts), so the
+// zoom and its button stay away until this is turned back on.
+const CONCEPT_VIEW_DISABLED: boolean = true;
+if (button) button.hidden = true;
 
 function hueColor(index: number, count: number): BABYLON.Color3
 {
@@ -1239,6 +1243,7 @@ let cityLayerGap: number | null = null;
 
 function setZoom(on: boolean): void
 {
+  if (CONCEPT_VIEW_DISABLED) return;
   if (on === S.conceptZoom) return;
   if (on && Object.keys(S.CONCEPTS.operations).length === 0)
   {
