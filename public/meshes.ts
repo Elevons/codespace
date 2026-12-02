@@ -100,8 +100,10 @@ function buildLayerPlanes(): void
   S.layerPlanes = [];
   if (S.LAYERS.length === 0) return;
   const bounds = sceneBounds();
-  const width = bounds ? bounds.max.x - bounds.min.x + 6 : 12;
-  const depth = bounds ? bounds.max.z - bounds.min.z + 6 : 12;
+  // One square footprint for every layer, wide enough to hold the drawn files, so the planes match
+  // each other in x and z rather than tracing a wide or shallow workspace.
+  const side = bounds ? Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) + 6 : 12;
+  const width = side, depth = side;
   const cx = bounds ? (bounds.min.x + bounds.max.x) / 2 : 0;
   const cz = bounds ? (bounds.min.z + bounds.max.z) / 2 : 0;
   S.shownLayers.forEach((name, index) =>

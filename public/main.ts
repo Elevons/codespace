@@ -42,19 +42,19 @@ function pickFolder(x: number, y: number): number
   return best;
 }
 
-// Opening a concept: frame it, shrink its cube, then grow its layers and files where it stood.
+// Opening a concept: move to it, squash its cube, then grow its layers and files where it stood.
 let openingName: string | null = null;
-let opening = false;
 
 function openConcept(name: string): void
 {
   const center = conceptCubeCenter(name);
   if (!center) { isolateConcept(name); return; }
   openingName = name;
-  opening = true;
   setSpin(false);
   // Translate to the concept, keeping the camera's distance: no zoom.
   S.camGoal = { target: new V3(center.x, center.y, center.z), radius: camera.radius };
+  // The squash starts at once, alongside the camera, rather than waiting for it to arrive.
+  sinkConcept(name);
 }
 
 // Draws the concept's workspace where its cube stood, grows the layer planes up, and lets the files
@@ -138,9 +138,8 @@ engine.runRenderLoop(() =>
   const share = 1 - Math.pow(0.002, seconds);
   settleCamera(share);
 
-  // Opening a concept: once the camera has framed it, shrink the cube; when it is down, unfold.
+  // Opening a concept: the cube is squashing now; when it is down, unfold the workspace.
   const built = stepConceptOpen(seconds);
-  if (opening && S.camGoal === null) { opening = false; sinkConcept(openingName!); }
   if (built === "build" && openingName !== null) { isolateConcept(openingName); openingName = null; }
 
   // A shown route lifts its files onto an arch; everyone else heads back to their terrace.
