@@ -443,6 +443,12 @@
       "tags": ["data"],
       "summary": "The shapes the page shares between its modules: the folder tree, each file's live record, and a shown route."
     },
+    "public/verify.ts": {
+      "system": "browser",
+      "layer": "model",
+      "tags": ["data", "core"],
+      "summary": "The structural verification diff shape and pure helpers comparing git edits, import edge changes, and claimed paths."
+    },
     "public/view.ts": {
       "system": "browser",
       "layer": "panels",
@@ -656,6 +662,12 @@
       "tags": ["core"],
       "summary": "The housekeeping before an update: entries follow files that were moved, entries for deleted files are dropped, and older descriptions are stamped."
     },
+    "src/repo/Verify.ts": {
+      "system": "server",
+      "layer": "repo",
+      "tags": ["core", "io"],
+      "summary": "Compares the working tree's files and parsed imports against HEAD and reports new layer breaks, unwired new files, unmapped edits, and drifted concepts."
+    },
     "src/server/Api.ts": {
       "system": "server",
       "layer": "api",
@@ -856,6 +868,12 @@
       "layer": "tests",
       "tags": ["test"],
       "summary": "Checks an update hands back only what changed, catches equal-size edits, carries entries along with moved files, and drops those for deleted ones."
+    },
+    "tests/Verify.test.ts": {
+      "system": "meta",
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Tests the pure verification edge-diff and claim helpers and checks /api/verify and /api/bootstrap against real git changes, breaks, orphans, and non-git folders."
     },
     "tests/Workspace.test.ts": {
       "system": "meta",
@@ -1092,7 +1110,7 @@
         "steps": [
           { "text": "Count the files and lines, the files nobody described, the largest files, and the imports that go up the layers.", "files": ["src/repo/Health.ts", "public/health.ts"] },
           { "text": "Scan the files a browser can read for values that look like keys.", "files": ["src/repo/Health.ts"] },
-          { "text": "List the files changed since the last commit with their line counts.", "files": ["src/server/Server.ts"] },
+          { "text": "List the files changed since the last commit with their line counts and compare wiring, orphans, unmapped edits, and concept drift against HEAD.", "files": ["src/server/Server.ts", "src/repo/Verify.ts", "public/verify.ts"] },
           { "text": "Read the last commits and the files each touched, following renames, and colour the map by them.", "files": ["src/repo/History.ts", "public/history.ts"] },
           { "text": "Walk the imports one or two steps around a file in both directions.", "files": ["src/repo/Neighbours.ts", "public/neighbours.ts", "public/neighbourhood.ts"] },
           { "text": "Show the answers in the Insights panel.", "files": ["public/insight.ts"] }

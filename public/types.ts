@@ -5,6 +5,7 @@
  */
 
 import type { GroupAxis } from "./filter.js";
+import type { IVerifyDiff } from "./verify.js";
 export type { GroupAxis };
 
 /** One folder node in the live graph, keyed by its repository-relative path. */
@@ -173,6 +174,7 @@ export interface Graph
     summaries: Map<string, string>;
     symbols: Map<string, string[]>;
     changes: Map<string, number>;
+    verify: IVerifyDiff;
     layerOrder: string[] | null;
     notes: string[];
     concepts: Concepts;

@@ -4,6 +4,7 @@ import { historyHeat, type ITimeline } from "./history.js";
 import { passesSliceValues } from "./filter.js";
 import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, nodeMatchesFilters as nodeMatches } from "./rules.js";
 import { TAG_COLORS, type Tag } from "./tags.js";
+import { emptyVerifyDiff, type IVerifyDiff } from "./verify.js";
 import type { Box, CamGoal, ColorBy, Concepts, FileRecord, FileSpot, GraphNode, GroupAxis, OutlinerState, Trace } from "./types.js";
 
 // ---- constants ----
@@ -42,6 +43,7 @@ export const S = {
     kinds: Map<string, string>,
   } | null, // where the opened file's wires join its floors, and the chosen floor's box
   FILE_CHANGES: new Map<string, number>(),     // path -> changed lines since HEAD, for the changes colouring
+  VERIFY: emptyVerifyDiff() as IVerifyDiff,    // structural diff against HEAD: added/deleted/breaks/orphans/drift
   ARCH_NOTES: [] as string[],                  // problems found in the architecture file, to show
   CONCEPTS: { data: {}, operations: {} } as Concepts, // the operations and data the architecture file declares
   conceptZoom: false,                          // whether the map is zoomed out to operations and data

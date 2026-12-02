@@ -274,6 +274,25 @@ function collectEdges(): Edge[]
     }
     if (folderChosen) routeTraces(result, busOf);
   }
+  // Added structural imports while the Changes/Verify tab is lighting the map: drawn across open
+  // concept rows, file boxes, and closed concept cubes so new wiring is verifiable in 3D.
+  if (S.changesOn && S.insightLight && S.insightShown && S.fileRecords.size > 0)
+  {
+    for (const [from, to] of S.VERIFY.edgesAdded)
+    {
+      const pts = diffWirePoints(from, to, row);
+      if (!pts) continue;
+      for (const name of pts.cubes) wired.add(name);
+      const broken = S.LAYERS.length > 0 && pointsUp(from, to);
+      const length = V3.Distance(pts.used, pts.user);
+      result.push({ user: pts.user, used: pts.used, broken, state: "diff-add", bow: Math.min(6, 0.32 * length + 0.7) });
+    }
+    for (const [from, to] of S.VERIFY.edgesRemoved)
+    {
+      const pts = diffWirePoints(from, to, row);
+      if (pts) for (const name of pts.cubes) wired.add(name);
+    }
+  }
   wireConcepts(wired);
 
   // The files on a shown route also keep the imports between them, so the route reads as a
@@ -306,6 +325,24 @@ function collectEdges(): Edge[]
   }
 
   return result;
+}
+
+// Resolves endpoints for a structural diff wire: both boxes when drawn, or one open box to a closed concept cube.
+function diffWirePoints(from: string, to: string, row: Set<string> | null): { user: BABYLON.Vector3; used: BABYLON.Vector3; cubes: string[] } | null
+{
+  if (from === to) return null;
+  const fromRec = inScene(from) ? S.fileRecords.get(from) : undefined;
+  const toRec = inScene(to) ? S.fileRecords.get(to) : undefined;
+  if (fromRec && toRec)
+  {
+    return { user: WireEnd(fromRec, "user"), used: WireEnd(toRec, "used", from), cubes: [] };
+  }
+  if (row === null || (!fromRec && !toRec)) return null;
+  const cube = conceptCubeFor(fromRec ? to : from);
+  if (!cube) return null;
+  return fromRec
+    ? { user: WireEnd(fromRec, "user"), used: cube.point, cubes: [cube.name] }
+    : { user: cube.point, used: WireEnd(toRec!, "used", from), cubes: [cube.name] };
 }
 
 // Where one end of a chosen file's wire meets the file: the floor that carries the block
@@ -504,7 +541,12 @@ function rebuildEdges(): void
     const length = V3.Distance(edge.user, edge.used);
     const bow = edge.bow !== undefined ? edge.bow : Math.min(6, 0.25 * length + 0.3);
     const state = edge.state;
-    const hex = state === "trace" ? "#3fb950" : state === "import" ? "#79c0ff" : edge.broken ? "#f85149" : state === "out" ? "#58a6ff" : "#d29922";
+    const hex = state === "trace" ? "#3fb950"
+      : state === "import" ? "#79c0ff"
+      : state === "diff-add" ? (edge.broken ? "#f85149" : "#3fb950")
+      : edge.broken ? "#f85149"
+      : state === "out" ? "#58a6ff"
+      : "#d29922";
     // The route's line graph is a thin stranded hint, with no travelling dot to compete with the steps.
     if (state === "import")
     {
@@ -516,7 +558,7 @@ function rebuildEdges(): void
       addStrand(edge, bow, FadeHex(hex, 0.35), 0.02);
       continue;
     }
-    addStrand(edge, bow, hex, state === "trace" ? 0.04 : 0.05);
+    addStrand(edge, bow, hex, state === "diff-add" ? (edge.broken ? 0.055 : 0.044) : state === "trace" ? 0.04 : 0.05);
     flowEdges.push({ edge, bow, hex });
   }
   // Layer breaks: a thin red line from tether foot to tether foot, brightening toward the file
@@ -533,6 +575,24 @@ function rebuildEdges(): void
     lines.push(trace);
     colors.push(breakTraceColors(trace, base * 0.35, base));
   });
+  if (S.changesOn && S.insightLight && S.insightShown && S.fileRecords.size > 0)
+  {
+    const row = openedConcepts().length > 0 ? new Set(S.boxes.map((box) => box.path)) : null;
+    const remColor = new BABYLON.Color4(0.82, 0.6, 0.13, 0.82);
+    for (const [from, to] of S.VERIFY.edgesRemoved)
+    {
+      const end = diffWirePoints(from, to, row);
+      if (!end) continue;
+      const bow = Math.min(5, 0.25 * V3.Distance(end.used, end.user) + 0.4);
+      const pts: BABYLON.Vector3[] = [];
+      for (let i = 0; i <= 16; i++) pts.push(archPoint(end.used, end.user, bow, i / 16));
+      for (let i = 0; i + 1 < pts.length; i += 2)
+      {
+        lines.push([pts[i]!, pts[i + 1]!]);
+        colors.push([remColor, remColor]);
+      }
+    }
+  }
   if (lines.length > 0)
   {
     edgeLines = BABYLON.MeshBuilder.CreateLineSystem("edges", { lines, colors, useVertexAlpha: true }, scene);

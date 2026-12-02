@@ -2,6 +2,7 @@ import { S, camera, canvas, DEFAULT_ALPHA, filePath, frameBlock, frameFile, fram
 import { api } from "./endpoint.js";
 import { build, restack } from "./city.js";
 import { centerView, recenterTarget, pulseFile } from "./meshes.js";
+import { pulseConceptForFile } from "./conceptcity.js";
 import { collapseAllOutliner, folderNode, select, selectFile, setOutlinerFocus, openSymbol, openFile, renderOutliner, renderSelection, revealOutliner, sliceSet, toggleFileSelection, toggleFold } from "./panels.js";
 import { buildChanged, loadGraph } from "./repo.js";
 import { lightLayerPlanes } from "./highlight.js";
@@ -38,7 +39,7 @@ async function refreshGraph(force = false): Promise<void>
       JSON.stringify(graph.edges) + JSON.stringify(graph.fileEdges) + JSON.stringify([...graph.lines]) +
       JSON.stringify([...graph.tags]) + JSON.stringify([...graph.summaries]) + JSON.stringify([...graph.layers]) +
       JSON.stringify([...graph.systems]) + JSON.stringify(graph.systemOrder) +
-      JSON.stringify([...graph.symbols]) + JSON.stringify([...graph.changes]) +
+      JSON.stringify([...graph.symbols]) + JSON.stringify([...graph.changes]) + JSON.stringify(graph.verify) +
       JSON.stringify(graph.layerOrder) + JSON.stringify(graph.notes) + JSON.stringify(graph.concepts) +
       ":" + S.undescribed;
     if (signature === S.graphSignature) return;
@@ -61,6 +62,7 @@ async function refreshGraph(force = false): Promise<void>
     S.SYSTEMS = graph.systemOrder.length > 0 ? graph.systemOrder : [...new Set(graph.systems.values())].sort();
     S.FILE_SYMBOLS = graph.symbols;
     S.FILE_CHANGES = graph.changes;
+    S.VERIFY = graph.verify;
     S.ARCH_NOTES = graph.notes;
     S.CONCEPTS = graph.concepts;
     S.LAYERS = graph.layerOrder !== null ? graph.layerOrder : [...new Set(graph.layers.values())].sort();
@@ -77,7 +79,11 @@ async function refreshGraph(force = false): Promise<void>
       for (const [path, count] of graph.lines)
       {
         const before = previousLines.get(path);
-        if (before === undefined || before !== count) pulseFile(path);
+        if (before === undefined || before !== count)
+        {
+          pulseFile(path);
+          pulseConceptForFile(path);
+        }
       }
     }
     const folder = keptFolder === null ? -1 : S.NODES.findIndex((n) => n.id === keptFolder);

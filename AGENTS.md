@@ -255,6 +255,7 @@ Reading, for finding the right files and steps before you show them:
 | `GET /api/source?path=src/a.ts` | one file's text |
 | `GET /api/blocks?path=src/a.ts` | one file's blocks: its declarations and groups, each with a summary, a kind, a line range, and the blocks it refers to |
 | `GET /api/changes` | each file changed since `HEAD`, with how many lines changed |
+| `GET /api/verify` | structural diff against `HEAD`: added/modified/deleted files, added/removed imports, new/fixed layer breaks, unwired new files, unmapped edits, and drifted concepts |
 | `GET /api/history` | the repository's last 400 commits, oldest first, with the files each touched |
 | `GET /api/health` | the codebase's size, largest files, layer breaks, undescribed files, and key-shaped values |
 | `GET /api/flows` | the saved flows; `?draft=1` drafts a start-here tour instead |

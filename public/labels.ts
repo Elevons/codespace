@@ -205,6 +205,12 @@ function updateRail(width: number, height: number, transform: BABYLON.Matrix, vi
     if (p.z < 0 || p.z > 1) continue;
     spots.set(path, { x: p.x, y: p.y });
   }
+  if (spots.size === 0)
+  {
+    railEl.style.display = "none";
+    svgEl.style.display = "none";
+    return [];
+  }
 
   // The rail stays inside the free part of the screen: no wider than the open columns allow and no taller
   // than the band above the controls, scrolling when a long route needs more.

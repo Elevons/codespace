@@ -126,6 +126,10 @@ export const MapTools: readonly IMapTool[] = [
         description: 'Returns each file that changed after the last commit, with the number of changed lines. Outside git, the list is empty.',
     },
     {
+        name: 'verify', method: 'GET', path: '/api/verify', writes: false, parameters: NoArguments,
+        description: 'Returns the structural diff since the last commit. It lists added, modified, and deleted files, added and removed imports, new layer breaks, unwired new files, unmapped edits, and drifted concepts.',
+    },
+    {
         name: 'history', method: 'GET', path: '/api/history', writes: false, parameters: NoArguments,
         description: `Returns the repository's git history, oldest commit first, up to the last 400 commits: each has a hash, a date,
 a subject, and the files it touched, named as they are today (a file that was renamed is credited to its current path).

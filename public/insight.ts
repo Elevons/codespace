@@ -6,7 +6,7 @@
 // made in this page alone when the host serves the map read only (see viewcall.ts).
 
 import { api } from "./endpoint.js";
-import { S, copyText, pathIndex, render as paintMap } from "./state.js";
+import { S, colorForSystem, copyText, pathIndex, render as paintMap, renderEdges } from "./state.js";
 import { escapeHtml, selectFile } from "./panels.js";
 import { MaxFlowName, type IFlow } from "./flows.js";
 import type { IHealthAnswer } from "./health.js";
@@ -14,6 +14,8 @@ import { buildTimeline, historyHeat, type IHistoryCommit } from "./history.js";
 import type { IShownFile } from "./shown.js";
 import { changeView } from "./viewcall.js";
 import { pulseFile } from "./meshes.js";
+import { conceptFiles, conceptSystem } from "./conceptcity.js";
+import { actualChangedSet, compareClaim, hasVerifyDiff } from "./verify.js";
 
 /** The three tabs the panel holds. */
 type Tab = "recent" | "flows" | "history" | "health";
@@ -178,29 +180,139 @@ function fileRow(path: string, value: string): string
 
 function renderRecent(): void
 {
-  const changes = [...S.FILE_CHANGES.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
-  const lines = changes.reduce((sum, [, count]) => sum + count, 0);
-  // The tab lights the files it lists, by how much each one changed, and the rest of the map steps
-  // back while it is open; with nothing changed there is nothing to light.
-  S.changesOn = changes.length > 0;
+  const verify = S.VERIFY;
+  const actual = actualChangedSet(verify, S.FILE_CHANGES);
+  const addedSet = new Set(verify.added);
+  const modifiedSet = new Set(verify.modified);
+  const deletedSet = new Set(verify.deleted);
+  const diffFound = actual.size > 0 || hasVerifyDiff(verify);
+  // The tab lights changed files and wiring diffs across both concepts and files while open.
+  S.changesOn = diffFound;
   paintMap();
-  if (changes.length === 0)
+  renderEdges();
+  if (!diffFound)
   {
-    body.innerHTML = '<p class="hint">No file differs from the last commit. Work that is already committed is not listed.</p>';
+    body.innerHTML = '<p class="hint">Working tree matches HEAD. No modified files, added imports, layer breaks, or concept drift detected.</p>';
     return;
   }
+
+  const opNames = Object.keys(S.CONCEPTS.operations);
+  const opHits = opNames.map((name) =>
+  {
+    const files = conceptFiles(name);
+    const fileSet = new Set(files);
+    const hitFiles = files.filter((p) => actual.has(p));
+    const breakCount = verify.newBreaks.filter(([f, t]) => fileSet.has(f) || fileSet.has(t)).length;
+    const orphanCount = verify.orphans.filter((p) => fileSet.has(p)).length;
+    const drifted = verify.driftedOperations.includes(name);
+    return { name, sys: conceptSystem(name), hitFiles, breakCount, orphanCount, drifted };
+  }).filter((op) => op.hitFiles.length > 0 || op.breakCount > 0 || op.orphanCount > 0 || op.drifted);
+
+  const alertCount = verify.newBreaks.length + verify.orphans.length + verify.unplacedChanged.length + verify.driftedOperations.length;
+  const wireAdded = verify.edgesAdded.length;
+  const wireRemoved = verify.edgesRemoved.length;
+  const filesSorted = [...actual].sort((a, b) =>
+  {
+    const la = S.FILE_CHANGES.get(a) ?? (addedSet.has(a) ? 1000 : 0);
+    const lb = S.FILE_CHANGES.get(b) ?? (addedSet.has(b) ? 1000 : 0);
+    return lb - la || (a < b ? -1 : a > b ? 1 : 0);
+  });
+
+  let claimBox = "";
+  if (S.trace !== null && actual.size > 0)
+  {
+    const claim = compareClaim(S.trace.paths, actual);
+    claimBox = '<div class="verify-banner"><div class="vmeta">' +
+      '<span class="vbadge ok">✓ ' + claim.confirmed.length + " claimed</span>" +
+      '<span class="vbadge ' + (claim.unmentioned.length > 0 ? "bad" : "muted") + '">' + claim.unmentioned.length + " unmentioned</span>" +
+      '<span class="vbadge muted">' + claim.untouched.length + " context</span>" +
+      "</div></div>";
+  }
+
+  const breakKeys = new Set(verify.newBreaks.map(([f, t]) => f + "\u0000" + t));
+  const alertRows: string[] = [];
+  for (const [from, to] of verify.newBreaks)
+  {
+    alertRows.push('<button type="button" class="irow" data-path="' + escapeHtml(from) + '">' +
+      '<span class="vbadge bad">BREAK</span><span class="iname">' + escapeHtml(from) + " → " + escapeHtml(to) + "</span></button>");
+  }
+  for (const path of verify.orphans)
+  {
+    alertRows.push('<button type="button" class="irow" data-path="' + escapeHtml(path) + '">' +
+      '<span class="vbadge warn">ORPHAN</span><span class="iname">' + escapeHtml(path) + '</span><span class="isub">0 importers</span></button>');
+  }
+  for (const path of verify.unplacedChanged)
+  {
+    alertRows.push('<button type="button" class="irow" data-path="' + escapeHtml(path) + '">' +
+      '<span class="vbadge bad">UNMAPPED</span><span class="iname">' + escapeHtml(path) + '</span><span class="isub">outside concepts</span></button>');
+  }
+  for (const name of verify.driftedOperations)
+  {
+    alertRows.push('<button type="button" class="irow" data-concept-open="' + escapeHtml(name) + '">' +
+      '<span class="vbadge warn">STALE</span><span class="iname">' + escapeHtml(name) + '</span><span class="isub">concept drifted</span></button>');
+  }
+
+  const conceptRowsHtml = opHits.map((op) =>
+  {
+    const hex = op.sys !== "" ? colorForSystem(op.sys) : "#5ad1c8";
+    return '<button type="button" class="irow" data-concept-open="' + escapeHtml(op.name) + '">' +
+      '<span class="idot" style="background:' + escapeHtml(hex) + '"></span>' +
+      '<span class="iname">' + escapeHtml(op.name) + "</span>" +
+      (op.breakCount > 0 ? '<span class="vbadge bad">' + op.breakCount + " brk</span>" : "") +
+      (op.drifted ? '<span class="vbadge warn">stale</span>' : "") +
+      '<span class="inum">' + op.hitFiles.length + " chg</span></button>";
+  }).join("");
+
+  const wireRowsHtml = [
+    ...verify.edgesAdded.map(([from, to]) =>
+    {
+      const brk = breakKeys.has(from + "\u0000" + to);
+      return '<button type="button" class="irow" data-path="' + escapeHtml(from) + '">' +
+        '<span class="vbadge ' + (brk ? "bad" : "ok") + '">' + (brk ? "BREAK" : "+WIRE") + "</span>" +
+        '<span class="iname">' + escapeHtml(from) + " → " + escapeHtml(to) + "</span></button>";
+    }),
+    ...verify.edgesRemoved.map(([from, to]) =>
+      '<button type="button" class="irow" data-path="' + escapeHtml(from) + '">' +
+        '<span class="vbadge warn">−WIRE</span>' +
+        '<span class="iname">' + escapeHtml(from) + " → " + escapeHtml(to) + "</span></button>"),
+  ].join("");
+
+  const fileRowsHtml = filesSorted.map((path) =>
+  {
+    const linesCount = S.FILE_CHANGES.get(path);
+    const tag = deletedSet.has(path) ? '<span class="vbadge bad">DEL</span>'
+      : addedSet.has(path) ? '<span class="vbadge ok">NEW</span>'
+      : modifiedSet.has(path) ? '<span class="vbadge warn">MOD</span>'
+      : '<span class="vbadge muted">CHG</span>';
+    const right = linesCount !== undefined ? "+" + linesCount : "";
+    return '<button type="button" class="irow" data-path="' + escapeHtml(path) + '">' +
+      tag + '<span class="iname">' + escapeHtml(path) + '</span><span class="inum">' + escapeHtml(right) + "</span></button>";
+  }).join("");
+
+  const wireBtn = wireAdded + wireRemoved > 0
+    ? '<button type="button" class="iact" data-act="show-wiring">Show wiring</button>'
+    : "";
+
   body.innerHTML =
-    '<div class="istats">' + stat(changes.length, "files changed") + stat(lines.toLocaleString(), "lines changed") + "</div>" +
-    '<div class="iacts"><button type="button" class="iact" data-act="show-changes">Show changed files</button>' +
-    '<button type="button" class="iact" data-act="only-changes">Only changed files</button></div>' +
-    '<div class="ilist">' + changes.map(([path, count]) => fileRow(path, "+" + count)).join("") + "</div>" +
-    '<p class="hint">Counted against HEAD with git, so an uncommitted file shows and a committed one does not.</p>';
+    '<div class="istats">' +
+      stat(actual.size, "files changed") +
+      (opNames.length > 0 ? stat(opHits.length + " / " + opNames.length, "concepts hit") : "") +
+      stat("+" + wireAdded + " / −" + wireRemoved, "wiring") +
+      stat(alertCount, "alerts") +
+    "</div>" +
+    claimBox +
+    '<div class="iacts"><button type="button" class="iact" data-act="show-changes">Show changed</button>' +
+    '<button type="button" class="iact" data-act="only-changes">Only changed</button>' + wireBtn + "</div>" +
+    (alertRows.length > 0 ? '<h4 class="ihead">Alerts · ' + alertRows.length + '</h4><div class="ilist">' + alertRows.join("") + "</div>" : "") +
+    (conceptRowsHtml ? '<h4 class="ihead">Concepts hit · ' + opHits.length + '</h4><div class="ilist">' + conceptRowsHtml + "</div>" : "") +
+    (wireRowsHtml ? '<h4 class="ihead">Wiring diff · ' + (wireAdded + wireRemoved) + '</h4><div class="ilist">' + wireRowsHtml + "</div>" : "") +
+    '<h4 class="ihead">Files · ' + filesSorted.length + '</h4><div class="ilist">' + fileRowsHtml + "</div>";
 }
 
 // The light the Changes tab gives the files it lists lives only while the tab is open.
 function leaveChanges(): void
 {
-  if (S.changesOn) { S.changesOn = false; paintMap(); }
+  if (S.changesOn) { S.changesOn = false; paintMap(); renderEdges(); }
 }
 
 /* ---- history ---- */
@@ -435,6 +547,13 @@ body.addEventListener("click", (event) =>
   const file = target.closest("[data-path]") as HTMLElement | null;
   if (file) { choose(file.dataset.path!); return; }
 
+  const openConceptRow = target.closest("[data-concept-open]") as HTMLElement | null;
+  if (openConceptRow)
+  {
+    window.dispatchEvent(new CustomEvent("codespace:open-concept", { detail: openConceptRow.dataset.conceptOpen }));
+    return;
+  }
+
   const showFlow = target.closest("[data-flow-show]") as HTMLElement | null;
   if (showFlow)
   {
@@ -468,6 +587,7 @@ body.addEventListener("click", (event) =>
   const name = action.dataset.act;
   if (name === "show-changes") void showChanges();
   else if (name === "only-changes") void onlyChanges();
+  else if (name === "show-wiring") void showWiring();
   else if (name === "only-undescribed") void onlyUndescribed();
   else if (name === "save-flow") void saveShowing();
   else if (name === "tour") void showTour();
@@ -491,14 +611,50 @@ body.addEventListener("change", (event) =>
 
 function changedPaths(): string[]
 {
-  return [...S.FILE_CHANGES.entries()].sort((a, b) => b[1] - a[1]).map(([path]) => path).filter((path) => pathIndex().files.has(path));
+  const actual = actualChangedSet(S.VERIFY, S.FILE_CHANGES);
+  const known = pathIndex().files;
+  return [...actual].filter((path) => known.has(path)).sort((a, b) => (S.FILE_CHANGES.get(b) ?? 0) - (S.FILE_CHANGES.get(a) ?? 0) || (a < b ? -1 : 1));
 }
 
 async function showChanges(): Promise<void>
 {
   const paths = changedPaths();
   if (paths.length === 0) return;
-  await draw("Changed since HEAD", paths.map((path) => ({ path, note: "+" + S.FILE_CHANGES.get(path) + " lines" })));
+  const addedSet = new Set(S.VERIFY.added);
+  await draw("Changed since HEAD", paths.map((path) =>
+  {
+    const lines = S.FILE_CHANGES.get(path);
+    const note = lines !== undefined ? "+" + lines + " lines" : addedSet.has(path) ? "new file" : "modified";
+    return { path, note };
+  }));
+}
+
+async function showWiring(): Promise<void>
+{
+  const known = pathIndex().files;
+  const notes = new Map<string, string[]>();
+  const addNote = (path: string, note: string): void =>
+  {
+    if (!known.has(path)) return;
+    const list = notes.get(path) ?? [];
+    list.push(note);
+    notes.set(path, list);
+  };
+  const breakKeys = new Set(S.VERIFY.newBreaks.map(([f, t]) => f + "\u0000" + t));
+  for (const [from, to] of S.VERIFY.edgesAdded)
+  {
+    const prefix = breakKeys.has(from + "\u0000" + to) ? "NEW BREAK: imports " : "Added import: ";
+    addNote(from, prefix + to);
+    addNote(to, (breakKeys.has(from + "\u0000" + to) ? "NEW BREAK from " : "Newly imported by ") + from);
+  }
+  for (const [from, to] of S.VERIFY.edgesRemoved)
+  {
+    addNote(from, "Removed import: " + to);
+    addNote(to, "No longer imported by " + from);
+  }
+  const files: IShownFile[] = [...notes.entries()].map(([path, items]) => ({ path, note: items.join(" · ") }));
+  if (files.length === 0) return;
+  await draw("Structural wiring diff", files);
 }
 
 async function onlyChanges(): Promise<void>
@@ -575,6 +731,7 @@ window.addEventListener("codespace:pane", (event) =>
 window.addEventListener("codespace:panels-changed", () => { paintOpeners(); updateShown(); });
 // The repository's first panel offers the tour too.
 window.addEventListener("codespace:open-history", () => { openInsight("history"); });
+window.addEventListener("codespace:open-recent", () => { openInsight("recent"); });
 window.addEventListener("codespace:tour", () => { openInsight("flows"); void showTour(); });
 closeButton.addEventListener("click", close);
 // The light button is the one switch for both lights: it leaves the colouring alone and only stops
@@ -584,6 +741,7 @@ lightButton.addEventListener("click", () =>
   S.insightLight = !S.insightLight;
   paintLight();
   paintMap();
+  renderEdges();
 });
 paintLight();
 tabs.addEventListener("click", (event) =>

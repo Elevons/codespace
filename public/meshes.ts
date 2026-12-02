@@ -231,7 +231,7 @@ function settleCamera(share: number): void
   if (tilted && turned && V3.Distance(camera.target, S.camGoal.target) < 0.01 && Math.abs(camera.radius - S.camGoal.radius) < 0.01) S.camGoal = null;
 }
 
-interface Ring { mesh: BABYLON.Mesh; material: BABYLON.StandardMaterial; start: number; life: number }
+interface Ring { mesh: BABYLON.Mesh; material: BABYLON.StandardMaterial; start: number; life: number; scale: number }
 const rings: Ring[] = [];
 
 // A file box that flashes bright after a live change, alongside the ring on its folder's floor.
@@ -239,6 +239,20 @@ interface Flash { start: number }
 const flashes = new Map<string, Flash>();
 const FLASH_COLOR = BABYLON.Color3.FromHexString("#c8ffd2");
 const FLASH_LIFE = 2.5;
+
+// Emits a pulsing verification or edit ring at a 3D world spot.
+export function pulseAt(x: number, y: number, z: number, hex = "#3fb950", scaleMul = 1): void
+{
+  const mesh = BABYLON.MeshBuilder.CreateTorus("pulse", { diameter: 1, thickness: 0.03, tessellation: 32 }, scene);
+  mesh.position.set(x, y, z);
+  mesh.isPickable = false;
+  const material = new BABYLON.StandardMaterial("pulse", scene);
+  material.disableLighting = true;
+  material.emissiveColor = BABYLON.Color3.FromHexString(hex);
+  material.alpha = 0.9;
+  mesh.material = material;
+  rings.push({ mesh, material, start: -1, life: 2.5, scale: scaleMul });
+}
 
 // Marks a file that just changed with a green ring on its folder's floor, drawn out from its tile.
 export function pulseFile(path: string): void
@@ -248,15 +262,7 @@ export function pulseFile(path: string): void
   flashes.set(path, { start: -1 });
   const folder = S.NODES[rec.node];
   const y = (folder && folder.topY !== undefined ? folder.topY : rec.terrace.y) + 0.02;
-  const mesh = BABYLON.MeshBuilder.CreateTorus("pulse:" + path, { diameter: 1, thickness: 0.03, tessellation: 32 }, scene);
-  mesh.position.set(rec.terrace.x, y, rec.terrace.z);
-  mesh.isPickable = false;
-  const material = new BABYLON.StandardMaterial("pulse", scene);
-  material.disableLighting = true;
-  material.emissiveColor = BABYLON.Color3.FromHexString("#3fb950");
-  material.alpha = 0.9;
-  mesh.material = material;
-  rings.push({ mesh, material, start: -1, life: 2.5 });
+  pulseAt(rec.terrace.x, y, rec.terrace.z);
 }
 
 // The base colour of a file, blended toward the flash tint by `k` (0 for its own colour).
@@ -279,7 +285,7 @@ export function updatePulses(now: number): void
     const age = now - ring.start;
     if (age > ring.life) { ring.mesh.dispose(); rings.splice(i, 1); continue; }
     const t = age / ring.life;
-    const scale = 0.6 + t * 3.4;
+    const scale = (0.6 + t * 3.4) * ring.scale;
     ring.mesh.scaling.set(scale, 1, scale);
     ring.material.alpha = 0.9 * (1 - t);
   }

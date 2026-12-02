@@ -1,6 +1,7 @@
-import { S, pathIndex } from "./state.js";
-import { conceptFiles, openedConcepts } from "./conceptcity.js";
+import { S, colorForSystem, pathIndex } from "./state.js";
+import { conceptFiles, conceptSystem, openedConcepts } from "./conceptcity.js";
 import { focusPath } from "./view.js";
+import { actualChangedSet } from "./verify.js";
 
 /**
  * The concepts list, brought into the City view. It sits in the right dock's Concepts tab and lists
@@ -60,6 +61,9 @@ function fileButton(path: string): HTMLElement
   button.title = path;
   if (pathIndex().files.has(path)) button.addEventListener("click", () => focusPath(path));
   else button.classList.add("cc-missing");
+  if (S.VERIFY.orphans.includes(path)) button.classList.add("cc-orphan");
+  else if (S.VERIFY.added.includes(path)) button.classList.add("cc-added");
+  else if (actualChangedSet(S.VERIFY, S.FILE_CHANGES).has(path)) button.classList.add("cc-changed");
   return button;
 }
 
@@ -84,7 +88,27 @@ function row(name: string, datum: boolean): HTMLElement
   const open = !datum && openedConcepts().includes(name);
   const button = el("button", "", "cc-row" + (datum ? " cc-datum" : "") + (open ? " cc-open" : ""));
   button.type = "button";
-  button.append(el("span", name), el("small", countLabel(name)));
+  if (!datum)
+  {
+    const sys = conceptSystem(name);
+    if (sys !== "") button.style.borderLeft = "3px solid " + colorForSystem(sys);
+  }
+  const actual = actualChangedSet(S.VERIFY, S.FILE_CHANGES);
+  const files = conceptFiles(name);
+  const fileSet = new Set(files);
+  const chgCount = files.filter((p) => actual.has(p)).length;
+  const breakCount = datum ? 0 : S.VERIFY.newBreaks.filter(([f, t]) => fileSet.has(f) || fileSet.has(t)).length;
+  const drifted = !datum && S.VERIFY.driftedOperations.includes(name);
+  button.append(el("span", name));
+  if (chgCount > 0 || breakCount > 0 || drifted)
+  {
+    const badges = el("span", "", "cc-badges");
+    if (breakCount > 0) badges.appendChild(el("i", "BRK", "cc-badge bad"));
+    if (chgCount > 0) badges.appendChild(el("i", String(chgCount), "cc-badge warn"));
+    if (drifted) badges.appendChild(el("i", "stale", "cc-badge stale"));
+    button.appendChild(badges);
+  }
+  button.appendChild(el("small", countLabel(name)));
   button.addEventListener("click", () => openConcept(name));
   return button;
 }
@@ -194,5 +218,10 @@ window.addEventListener("codespace:concept-close", () =>
 {
   if (opened === null || (S.CONCEPTS.operations[opened] && !openedConcepts().includes(opened))) renderList();
 });
-window.addEventListener("codespace:built", () => { if (opened === null) renderList(); });
+window.addEventListener("codespace:built", () =>
+{
+  if (opened === null) renderList();
+  else if (S.CONCEPTS.operations[opened] || S.CONCEPTS.data[opened]) renderSheet(opened);
+  else renderList();
+});
 renderList();

@@ -1,5 +1,5 @@
-import { S, V3, scene, camera, canvas, engine, loadingNote, render, renderEdges } from "./state.js";
-import { settleCamera, updatePulses } from "./meshes.js";
+import { S, V3, scene, camera, canvas, engine, loadingNote, render, renderEdges, revealFiles } from "./state.js";
+import { settleCamera, updatePulses, recenterTarget } from "./meshes.js";
 import { pickFile, placeBox, flushBoxes } from "./boxes.js";
 import { rayBox } from "./rules.js";
 import { applyHighlight } from "./highlight.js";
@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, hoverConcept, conceptCubeCenter, sinkConcept, stepConceptOpen, addOpenedConcept, openedConcepts, openedFiles, drawerCentre, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
+import { pickConceptCube, pickUnmappedBeacon, hoverConcept, conceptCubeCenter, sinkConcept, stepConceptOpen, addOpenedConcept, openedConcepts, openedFiles, drawerCentre, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
 import { build } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -118,6 +118,16 @@ scene.onPointerObservable.add((info) =>
   if (info.type === BABYLON.PointerEventTypes.POINTERDOUBLETAP)
   {
     if (event.button === 2) return;
+    if (pickUnmappedBeacon(scene.pointerX, scene.pointerY) && S.VERIFY.unplacedChanged.length > 0)
+    {
+      revealFiles(S.VERIFY.unplacedChanged);
+      S.isolatedFiles = new Set(S.VERIFY.unplacedChanged);
+      build();
+      recenterTarget();
+      renderOutliner();
+      renderEdges();
+      return;
+    }
     // A double-click on a concept cube steps into its workspace: only that concept's files, in their
     // folders, on their layers. Anywhere else it backs out of the one that is open.
     const concept = pickConceptCube(scene.pointerX, scene.pointerY);

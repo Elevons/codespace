@@ -1,6 +1,7 @@
 import { api } from "./endpoint.js";
 import { S, flashFiles } from "./state.js";
 import { folderOf } from "./rules.js";
+import { emptyVerifyDiff, type IVerifyDiff } from "./verify.js";
 import type { Graph, GraphNode } from "./types.js";
 import type { IBlocksReport } from "./blocks.js";
 
@@ -69,6 +70,7 @@ interface Bootstrap
   stamps: Record<string, string>;
   importNames?: Record<string, Record<string, string[]>>;
   changes: Record<string, number>;
+  verify?: IVerifyDiff;
 }
 
 // The page starts this request before the scene library has downloaded; the first read takes it
@@ -123,9 +125,15 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
     .filter(([, entry]) => entry.system !== undefined || entry.layer !== undefined || (entry.tags?.length ?? 0) > 0 || entry.summary !== undefined)
     .map(([path]) => path));
 
+  const verify = data.verify ?? emptyVerifyDiff();
+  const changedPaths = new Set<string>([
+    ...Object.keys(data.changes ?? {}),
+    ...verify.added,
+    ...verify.modified,
+  ]);
   const known: string[] = data.files;
   const filtering = S.ingestOnly && described.size > 0 && described.size < known.length;
-  const paths = filtering ? known.filter((path) => described.has(path)) : known;
+  const paths = filtering ? known.filter((path) => described.has(path) || changedPaths.has(path)) : known;
   S.undescribed = filtering ? known.length - paths.length : 0;
 
   // One node per folder, linked into a tree: the root at the top, each folder
@@ -256,7 +264,7 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
     return [parts[0], parts[1], count];
   });
 
-  return { fingerprint: data.fingerprint, nodes, edges, fileEdges, lines, tags, layers, systems, systemOrder, summaries, symbols, changes, layerOrder, notes, concepts };
+  return { fingerprint: data.fingerprint, nodes, edges, fileEdges, lines, tags, layers, systems, systemOrder, summaries, symbols, changes, verify, layerOrder, notes, concepts };
 }
 // Reads one file's text from the server, refusing a stale cached copy.
 async function readSource(path: string): Promise<string>

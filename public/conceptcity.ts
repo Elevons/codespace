@@ -1,4 +1,6 @@
-import { S, V3, scene, materialFor } from "./state.js";
+import { S, V3, scene, glowMaterial, materialFor, colorForSystem, hasFilters, historyMark } from "./state.js";
+import { pulseAt } from "./meshes.js";
+import { actualChangedSet, hasVerifyDiff } from "./verify.js";
 
 /**
  * The concepts city: one cube per concept (an operation), standing on the layer it belongs to, so the
@@ -44,9 +46,47 @@ interface IRowMark
   cls: string;
 }
 
+interface ISystemZone
+{
+  system: string;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+interface IVerifyArcLabel
+{
+  key: string;
+  text: string;
+  pos: BABYLON.Vector3;
+  cls: string;
+  priority: number;
+}
+
+interface IConceptVerifyState
+{
+  changedCount: number;
+  changedLines: number;
+  unmentionedCount: number;
+  claimedMatch: boolean;
+  claimedChanged: boolean;
+  newBreakCount: number;
+  orphanCount: number;
+  drifted: boolean;
+  flash: number;
+  hist: number;
+}
+
 let cubes: IConceptCube[] = [];
 let links: IConceptLink[] = [];
 let linkMesh: BABYLON.Mesh | null = null;
+let systemZones: ISystemZone[] = [];
+let plinthMeshes: BABYLON.Mesh[] = [];
+let verifyMeshes: BABYLON.Mesh[] = [];
+let verifyArcLabels: IVerifyArcLabel[] = [];
+let unmappedBeacon: { x: number; z: number; height: number; mesh: BABYLON.Mesh } | null = null;
+let lastOverlaySig = "";
 // The meshes the opened row draws besides its files: data tiles and the lines from a reusing step.
 let rowMeshes: BABYLON.Mesh[] = [];
 let rowMarks: IRowMark[] = [];
@@ -62,6 +102,8 @@ let wired = new Set<string>();
 
 const CUBE = 4;
 const GAP = 3;
+const ZONE_PAD = 1.6;
+const SYSTEM_GAP = 4.5;
 const OP_COLOR = "#5ad1c8";
 const DATA_COLOR = "#d1a24a";
 // The opened row: each file's cell, the box inside it, the most files a station stacks deep, and the
@@ -93,6 +135,32 @@ export function openedConcepts(): readonly string[]
 export function openedFiles(): Set<string> | null
 {
   return opened.length === 0 ? null : new Set(opened.flatMap(conceptFiles));
+}
+
+/** The primary system a concept belongs to, chosen by majority of its files (tie-broken by declared system order). */
+export function conceptSystem(name: string): string
+{
+  const counts = new Map<string, number>();
+  for (const path of conceptFiles(name))
+  {
+    const sys = S.FILE_SYSTEMS.get(path);
+    if (sys !== undefined && sys !== "") counts.set(sys, (counts.get(sys) ?? 0) + 1);
+  }
+  let best = "";
+  let bestCount = 0;
+  let bestOrder = Infinity;
+  for (const [sys, count] of counts)
+  {
+    const idx = S.SYSTEMS.indexOf(sys);
+    const order = idx >= 0 ? idx : Infinity;
+    if (count > bestCount || (count === bestCount && (order < bestOrder || (order === bestOrder && sys < best))))
+    {
+      best = sys;
+      bestCount = count;
+      bestOrder = order;
+    }
+  }
+  return best;
 }
 
 // Whether the architecture file declares any concept to draw.
@@ -154,20 +222,74 @@ function collectLinks(): IConceptLink[]
   return [...byPair.values()];
 }
 
-// Where each concept's cube stands: a grid centred on the origin, ordered by layer so each layer's
-// concepts sit together, each raised to its own layer's plane. It does not depend on what is open, so
-// a cube always comes back to the spot its row was laid out on.
-function grid(): Map<string, { x: number; z: number; base: number }>
+// Where each concept's cube stands: grouped by system side-by-side when systems are declared (each
+// with its own sub-grid ordered by layer), or a single centred grid otherwise.
+function layoutGrid(): { spots: Map<string, { x: number; z: number; base: number }>; zones: ISystemZone[] }
 {
   const layers = conceptLayers();
   const rank = (name: string): number => { const layer = conceptLayer(name); return layer === undefined ? -1 : layers.indexOf(layer); };
-  const names = Object.keys(S.CONCEPTS.operations).map((name, order) => ({ name, order, rank: rank(name) }))
-    .sort((a, b) => a.rank - b.rank || a.order - b.order);
+  const names = Object.keys(S.CONCEPTS.operations).map((name, order) => ({
+    name, order, rank: rank(name), sys: conceptSystem(name),
+  }));
+  const spots = new Map<string, { x: number; z: number; base: number }>();
+  const zones: ISystemZone[] = [];
+
+  if (S.SYSTEMS.length > 0 && names.some((entry) => entry.sys !== ""))
+  {
+    const groups = new Map<string, typeof names>();
+    for (const entry of names)
+    {
+      const group = groups.get(entry.sys) ?? [];
+      group.push(entry);
+      groups.set(entry.sys, group);
+    }
+    const orderedKeys: string[] = [];
+    for (const sys of S.SYSTEMS) if (groups.has(sys)) orderedKeys.push(sys);
+    const extraKeys = [...groups.keys()].filter((sys) => sys !== "" && !S.SYSTEMS.includes(sys)).sort();
+    orderedKeys.push(...extraKeys);
+    if (groups.has("")) orderedKeys.push("");
+
+    const laid = orderedKeys.map((sys) =>
+    {
+      const entries = [...groups.get(sys)!].sort((a, b) => a.rank - b.rank || a.order - b.order);
+      const cols = Math.max(1, Math.ceil(Math.sqrt(entries.length)));
+      const rows = Math.ceil(entries.length / cols);
+      const spanX = cols * CUBE + Math.max(0, cols - 1) * GAP;
+      const spanZ = rows * CUBE + Math.max(0, rows - 1) * GAP;
+      return { sys, entries, cols, spanX, spanZ, zoneW: spanX + ZONE_PAD * 2 };
+    });
+
+    const totalW = laid.reduce((sum, item) => sum + item.zoneW, 0) + Math.max(0, laid.length - 1) * SYSTEM_GAP;
+    let curX = -totalW / 2;
+    for (const item of laid)
+    {
+      const minX = curX;
+      const maxX = curX + item.zoneW;
+      const minZ = -item.spanZ / 2 - ZONE_PAD;
+      const maxZ = item.spanZ / 2 + ZONE_PAD;
+      zones.push({ system: item.sys, minX, maxX, minZ, maxZ });
+      const innerX = minX + ZONE_PAD;
+      const innerZ = -item.spanZ / 2;
+      item.entries.forEach((entry, i) =>
+      {
+        const col = i % item.cols;
+        const row = Math.floor(i / item.cols);
+        spots.set(entry.name, {
+          x: innerX + col * (CUBE + GAP) + CUBE / 2,
+          z: innerZ + row * (CUBE + GAP) + CUBE / 2,
+          base: Math.max(0, entry.rank) * S.layerGap,
+        });
+      });
+      curX += item.zoneW + SYSTEM_GAP;
+    }
+    return { spots, zones };
+  }
+
+  names.sort((a, b) => a.rank - b.rank || a.order - b.order);
   const cols = Math.max(1, Math.ceil(Math.sqrt(names.length)));
   const rows = Math.ceil(names.length / cols);
   const spanX = cols * (CUBE + GAP);
   const spanZ = rows * (CUBE + GAP);
-  const spots = new Map<string, { x: number; z: number; base: number }>();
   names.forEach((entry, i) =>
   {
     const col = i % cols, row = Math.floor(i / cols);
@@ -177,7 +299,130 @@ function grid(): Map<string, { x: number; z: number; base: number }>
       base: Math.max(0, entry.rank) * S.layerGap,
     });
   });
-  return spots;
+  return { spots, zones };
+}
+
+function grid(): Map<string, { x: number; z: number; base: number }>
+{
+  return layoutGrid().spots;
+}
+
+function clearPlinths(): void
+{
+  for (const mesh of plinthMeshes) mesh.dispose();
+  plinthMeshes = [];
+}
+
+function clearVerifyOverlays(): void
+{
+  for (const mesh of verifyMeshes) mesh.dispose();
+  verifyMeshes = [];
+  verifyArcLabels = [];
+  if (unmappedBeacon) { unmappedBeacon.mesh.dispose(); unmappedBeacon = null; }
+}
+
+function buildSystemPlinths(): void
+{
+  clearPlinths();
+  if (opened.length > 0 || (hasFilters() && opened.length === 0) || systemZones.length === 0) return;
+  const floorY = -0.35;
+  const borderLines: BABYLON.Vector3[][] = [];
+  const borderColors: BABYLON.Color4[][] = [];
+
+  for (const zone of systemZones)
+  {
+    const hex = zone.system === "" ? "#6e7681" : colorForSystem(zone.system);
+    const w = zone.maxX - zone.minX;
+    const d = zone.maxZ - zone.minZ;
+    const plate = BABYLON.MeshBuilder.CreateBox("sys-plinth:" + zone.system, { width: w, height: 0.04, depth: d }, scene);
+    plate.position.set((zone.minX + zone.maxX) / 2, floorY - 0.02, (zone.minZ + zone.maxZ) / 2);
+    plate.material = materialFor(hex, 0.07, 0.08);
+    plate.isPickable = false;
+    plinthMeshes.push(plate);
+
+    const c = BABYLON.Color3.FromHexString(hex).toColor4(0.6);
+    borderLines.push([
+      new V3(zone.minX, floorY, zone.minZ),
+      new V3(zone.maxX, floorY, zone.minZ),
+      new V3(zone.maxX, floorY, zone.maxZ),
+      new V3(zone.minX, floorY, zone.maxZ),
+      new V3(zone.minX, floorY, zone.minZ),
+    ]);
+    borderColors.push([c, c, c, c, c]);
+  }
+
+  // Vertical anchor lines connecting elevated concept cubes down to their system plinth.
+  for (const cube of cubes)
+  {
+    if (cube.base <= 0.05) continue;
+    const sys = conceptSystem(cube.name);
+    const hex = sys === "" ? OP_COLOR : colorForSystem(sys);
+    const c = BABYLON.Color3.FromHexString(hex).toColor4(0.32);
+    borderLines.push([new V3(cube.x, cube.base, cube.z), new V3(cube.x, floorY, cube.z)]);
+    borderColors.push([c, c]);
+  }
+
+  if (borderLines.length > 0)
+  {
+    const mesh = BABYLON.MeshBuilder.CreateLineSystem("sys-borders", { lines: borderLines, colors: borderColors, useVertexAlpha: true }, scene);
+    mesh.isPickable = false;
+    plinthMeshes.push(mesh);
+  }
+}
+
+function conceptVerifyState(name: string, actualChanged: ReadonlySet<string>): IConceptVerifyState
+{
+  const files = conceptFiles(name);
+  const fileSet = new Set(files);
+  const insightActive = S.insightLight && S.insightShown;
+  let changedCount = 0;
+  let changedLines = 0;
+  let unmentionedCount = 0;
+  let claimedMatch = false;
+  let claimedChanged = false;
+  let flash = 0;
+  let hist = 0;
+
+  for (const path of files)
+  {
+    const f = S.flashes.get(path) ?? 0;
+    if (f > flash) flash = f;
+    if (insightActive && S.history !== null)
+    {
+      const h = historyMark(path);
+      if (h > hist) hist = h;
+    }
+    const isChanged = actualChanged.has(path);
+    const inClaim = S.trace !== null && S.trace.set.has(path);
+    if (inClaim)
+    {
+      claimedMatch = true;
+      if (isChanged) claimedChanged = true;
+    }
+    if (isChanged)
+    {
+      changedCount++;
+      changedLines += S.FILE_CHANGES.get(path) ?? 0;
+      if (S.trace !== null && !inClaim) unmentionedCount++;
+    }
+  }
+
+  let newBreakCount = 0;
+  for (const [from, to] of S.VERIFY.newBreaks)
+  {
+    if (fileSet.has(from) || fileSet.has(to)) newBreakCount++;
+  }
+  let orphanCount = 0;
+  for (const path of S.VERIFY.orphans)
+  {
+    if (fileSet.has(path)) orphanCount++;
+  }
+  const drifted = S.VERIFY.driftedOperations.includes(name);
+
+  return {
+    changedCount, changedLines, unmentionedCount, claimedMatch, claimedChanged,
+    newBreakCount, orphanCount, drifted, flash, hist,
+  };
 }
 
 // Draws one cube per closed concept on its grid spot.
@@ -185,11 +430,16 @@ export function placeConceptCity(): void
 {
   for (const cube of cubes) cube.mesh.dispose();
   cubes = [];
+  clearPlinths();
+  clearVerifyOverlays();
+  lastOverlaySig = "";
   // Back on the campus, the last opened rows' tiles and headings go with them.
   if (opened.length === 0) clearRow();
   links = collectLinks();
   const height = cubeHeight();
-  for (const [name, spot] of grid())
+  const layout = layoutGrid();
+  systemZones = layout.zones;
+  for (const [name, spot] of layout.spots)
   {
     // An open concept's cube is not drawn: it sank away when it opened. A cube that is rising back
     // up is drawn from its base, so the closing can grow it in.
@@ -202,27 +452,337 @@ export function placeConceptCity(): void
     mesh.metadata = { concept: name };
     cubes.push({ name, x: spot.x, z: spot.z, base: spot.base, height, mesh });
   }
-  paint();
+  buildSystemPlinths();
+  repaintConceptCity();
   drawLinks();
 }
 
-// Whether a cube is drawn bright: at rest, unless something else is hovered; while workspaces are open,
-// only when a chosen file's wires reach it.
 function isLit(name: string, near: Set<string> | null): boolean
 {
   return opened.length === 0 ? near === null || near.has(name) : wired.has(name);
 }
 
-// Colours the cubes: while a workspace is open the others fade back, so they never stand in front of
-// it, except the ones its chosen file's wires reach; at rest the hovered concept and the ones it hands
-// work to or from stay bright.
-function paint(): void
+// Colours every closed cube by system, live blast radius, claim vs. reality, and history scrubber,
+// and keeps drifted crowns, wiring diff arcs, and the unmapped beacon in step without unnecessary rebuilds.
+export function repaintConceptCity(): void
 {
+  if (cubes.length === 0 && !conceptCityOn()) return;
   const near = partners();
+  const actualChanged = actualChangedSet(S.VERIFY, S.FILE_CHANGES);
+  const isolatedWithoutOpen = opened.length === 0 && hasFilters();
+  const insightActive = S.insightLight && S.insightShown;
+  const claimMode = S.trace !== null && actualChanged.size > 0;
+  const spotlight = !isolatedWithoutOpen && (S.flashes.size > 0 || (insightActive && (S.changesOn || S.history !== null)));
+
   for (const cube of cubes)
   {
+    if (isolatedWithoutOpen)
+    {
+      cube.mesh.material = materialFor("#6e7681", 0.08, 0.04);
+      continue;
+    }
+    const sys = conceptSystem(cube.name);
+    const baseHex = sys !== "" ? colorForSystem(sys) : OP_COLOR;
+    const st = conceptVerifyState(cube.name, actualChanged);
+    const hoveredNow = cube.name === hovered;
+
+    if (opened.length > 0)
+    {
+      const lit = wired.has(cube.name);
+      cube.mesh.material = lit
+        ? materialFor(baseHex, hoveredNow ? 0.95 : 0.8, hoveredNow ? 0.7 : 0.4)
+        : materialFor(baseHex, 0.1, 0.12);
+      continue;
+    }
+
+    if (st.flash > 0)
+    {
+      cube.mesh.material = materialFor("#c8ffd2", 1, 0.95);
+      continue;
+    }
+
+    if (claimMode)
+    {
+      if (st.unmentionedCount > 0) cube.mesh.material = materialFor("#f85149", 0.96, 0.85);
+      else if (st.claimedChanged) cube.mesh.material = materialFor("#3fb950", 0.94, 0.75);
+      else if (st.claimedMatch) cube.mesh.material = materialFor("#5ad1c8", 0.8, 0.45);
+      else cube.mesh.material = materialFor("#6e7681", 0.14, 0.08);
+      continue;
+    }
+
+    if (spotlight)
+    {
+      if (insightActive && S.history !== null)
+      {
+        cube.mesh.material = st.hist > 0
+          ? materialFor(baseHex, 0.4 + 0.55 * st.hist, 0.3 + 0.55 * st.hist)
+          : materialFor("#6e7681", 0.14, 0.08);
+        continue;
+      }
+      if (insightActive && S.changesOn)
+      {
+        if (st.newBreakCount > 0) cube.mesh.material = materialFor("#f85149", 0.96, 0.85);
+        else if (st.changedCount > 0) cube.mesh.material = materialFor("#f0883e", 0.94, 0.75);
+        else cube.mesh.material = materialFor("#6e7681", 0.14, 0.08);
+        continue;
+      }
+      cube.mesh.material = materialFor("#6e7681", 0.14, 0.08);
+      continue;
+    }
+
     const lit = isLit(cube.name, near);
-    cube.mesh.material = lit ? materialFor(OP_COLOR, cube.name === hovered ? 0.95 : 0.8, cube.name === hovered ? 0.7 : 0.4) : materialFor(OP_COLOR, 0.1, 0.12);
+    if (!lit)
+    {
+      cube.mesh.material = materialFor(baseHex, 0.1, 0.12);
+      continue;
+    }
+    if (st.newBreakCount > 0)
+    {
+      cube.mesh.material = materialFor("#f85149", hoveredNow ? 0.98 : 0.92, hoveredNow ? 0.85 : 0.72);
+    }
+    else if (st.changedCount > 0)
+    {
+      cube.mesh.material = materialFor("#f0883e", hoveredNow ? 0.96 : 0.9, hoveredNow ? 0.8 : 0.62);
+    }
+    else
+    {
+      cube.mesh.material = materialFor(baseHex, hoveredNow ? 0.95 : 0.76, hoveredNow ? 0.65 : 0.32);
+    }
+  }
+
+  rebuildVerifyOverlays();
+}
+
+function addVerifyStrand(points: BABYLON.Vector3[], hex: string, radius: number, arrow: boolean): void
+{
+  if (points.length < 2) return;
+  const tube = BABYLON.MeshBuilder.CreateTube("verify-wire", { path: points, radius, tessellation: 6 }, scene);
+  tube.material = glowMaterial(hex);
+  tube.isPickable = false;
+  verifyMeshes.push(tube);
+
+  if (!arrow) return;
+  const tip = points[points.length - 1];
+  let before = points[points.length - 2];
+  for (let i = points.length - 2; i >= 0 && V3.Distance(points[i], tip) < 1e-3; i--) before = points[Math.max(0, i - 1)];
+  const dir = tip.subtract(before);
+  if (dir.lengthSquared() < 1e-6) return;
+  dir.normalize();
+  const head = BABYLON.MeshBuilder.CreateCylinder("verify-arrow", { diameterTop: 0, diameterBottom: radius * 6, height: radius * 9, tessellation: 8 }, scene);
+  head.material = glowMaterial(hex);
+  head.isPickable = false;
+  head.position = tip.subtract(dir.scale(radius * 6));
+  const rq = new BABYLON.Quaternion();
+  head.rotationQuaternion = rq;
+  BABYLON.Quaternion.FromUnitVectorsToRef(V3.Up(), dir, rq);
+  verifyMeshes.push(head);
+}
+
+function cubeOrBeaconTop(path: string): { key: string; point: BABYLON.Vector3 } | null
+{
+  const cube = conceptCubeFor(path);
+  if (cube) return { key: cube.name, point: cube.point };
+  if (unmappedBeacon)
+  {
+    return {
+      key: "__unmapped__",
+      point: new V3(unmappedBeacon.x, unmappedBeacon.height, unmappedBeacon.z),
+    };
+  }
+  return null;
+}
+
+function sampleArch(a: BABYLON.Vector3, b: BABYLON.Vector3, lift: number): BABYLON.Vector3[]
+{
+  const points: BABYLON.Vector3[] = [];
+  for (let i = 0; i <= 18; i++)
+  {
+    const t = i / 18;
+    const p = V3.Lerp(a, b, t);
+    p.y += Math.sin(Math.PI * t) * lift;
+    points.push(p);
+  }
+  return points;
+}
+
+function selfLoopPoints(top: BABYLON.Vector3): BABYLON.Vector3[]
+{
+  const pts: BABYLON.Vector3[] = [];
+  const r = 1.4;
+  const h = 3.0;
+  for (let i = 0; i <= 16; i++)
+  {
+    const t = i / 16;
+    const a = t * Math.PI * 2;
+    pts.push(new V3(top.x + Math.sin(a) * r, top.y + Math.sin(Math.PI * t) * h, top.z + (1 - Math.cos(a)) * 0.5));
+  }
+  return pts;
+}
+
+function rebuildVerifyOverlays(): void
+{
+  const active = opened.length === 0 && !hasFilters() && cubes.length > 0;
+  const insightOn = S.insightLight && S.insightShown;
+  const sig = JSON.stringify({
+    active,
+    gap: S.layerGap,
+    cubes: cubes.length,
+    hovered,
+    changesOn: insightOn && S.changesOn,
+    unplaced: S.VERIFY.unplacedChanged,
+    drifted: S.VERIFY.driftedOperations,
+    added: S.VERIFY.edgesAdded,
+    removed: S.VERIFY.edgesRemoved,
+    breaks: S.VERIFY.newBreaks,
+  });
+  if (sig === lastOverlaySig) return;
+  lastOverlaySig = sig;
+
+  clearVerifyOverlays();
+  if (!active) return;
+
+  // Drifted / stale amber wireframe crowns on cubes whose files changed after concepts were saved.
+  const driftedSet = new Set(S.VERIFY.driftedOperations);
+  const crownLines: BABYLON.Vector3[][] = [];
+  const crownColors: BABYLON.Color4[][] = [];
+  const amber = BABYLON.Color3.FromHexString("#e3b341").toColor4(0.95);
+  for (const cube of cubes)
+  {
+    if (!driftedSet.has(cube.name)) continue;
+    const h = CUBE / 2 + 0.22;
+    const y = cube.base + cube.height + 0.18;
+    crownLines.push([
+      new V3(cube.x - h, y, cube.z - h),
+      new V3(cube.x + h, y, cube.z - h),
+      new V3(cube.x + h, y, cube.z + h),
+      new V3(cube.x - h, y, cube.z + h),
+      new V3(cube.x - h, y, cube.z - h),
+    ]);
+    crownColors.push([amber, amber, amber, amber, amber]);
+  }
+  if (crownLines.length > 0)
+  {
+    const crownMesh = BABYLON.MeshBuilder.CreateLineSystem("concept:crowns", { lines: crownLines, colors: crownColors, useVertexAlpha: true }, scene);
+    crownMesh.isPickable = false;
+    verifyMeshes.push(crownMesh);
+  }
+
+  // Unmapped edits 3D beacon standing centered in front of the campus when changed files aren't in any concept.
+  if (S.VERIFY.unplacedChanged.length > 0)
+  {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    let minZ = Infinity;
+    for (const z of systemZones)
+    {
+      minX = Math.min(minX, z.minX);
+      maxX = Math.max(maxX, z.maxX);
+      minZ = Math.min(minZ, z.minZ);
+    }
+    for (const c of cubes)
+    {
+      minX = Math.min(minX, c.x - CUBE / 2);
+      maxX = Math.max(maxX, c.x + CUBE / 2);
+      minZ = Math.min(minZ, c.z - CUBE / 2);
+    }
+    const bx = Number.isFinite(minX) && Number.isFinite(maxX) ? (minX + maxX) / 2 : 0;
+    const bz = (Number.isFinite(minZ) ? minZ : 0) - 4.8;
+    const bh = Math.max(1.4, cubeHeight() * 0.95);
+    const beacon = BABYLON.MeshBuilder.CreateBox("concept:__unmapped__", { width: 2.6, depth: 2.6, height: bh }, scene);
+    beacon.position.set(bx, bh / 2, bz);
+    beacon.material = materialFor("#f85149", 0.92, 0.78);
+    beacon.isPickable = true;
+    beacon.metadata = { unmapped: true };
+    unmappedBeacon = { x: bx, z: bz, height: bh, mesh: beacon };
+  }
+
+  // Aggregate real structural wiring diff arcs between concept cubes (and unmapped beacon when needed).
+  const breakKeys = new Set(S.VERIFY.newBreaks.map(([f, t]) => f + "\u0000" + t));
+  const groups = new Map<string, { fromKey: string; toKey: string; fromPt: BABYLON.Vector3; toPt: BABYLON.Vector3; kind: "break" | "add" | "rem"; count: number }>();
+
+  const pushGroup = (fromPath: string, toPath: string, kind: "break" | "add" | "rem"): void =>
+  {
+    const a = cubeOrBeaconTop(fromPath);
+    const b = cubeOrBeaconTop(toPath);
+    if (!a || !b) return;
+    const key = kind + "\u0000" + a.key + "\u0000" + b.key;
+    const existing = groups.get(key);
+    if (existing) existing.count++;
+    else groups.set(key, { fromKey: a.key, toKey: b.key, fromPt: a.point, toPt: b.point, kind, count: 1 });
+  };
+
+  for (const [from, to] of S.VERIFY.edgesAdded)
+  {
+    pushGroup(from, to, breakKeys.has(from + "\u0000" + to) ? "break" : "add");
+  }
+  for (const [from, to] of S.VERIFY.edgesRemoved)
+  {
+    pushGroup(from, to, "rem");
+  }
+
+  const dashedLines: BABYLON.Vector3[][] = [];
+  const dashedColors: BABYLON.Color4[][] = [];
+  const remColor = BABYLON.Color3.FromHexString("#d29922").toColor4(0.82);
+
+  for (const g of groups.values())
+  {
+    const same = g.fromKey === g.toKey;
+    const dist = same ? 3 : V3.Distance(g.fromPt, g.toPt);
+    const lift = same ? 3 : g.kind === "break" ? 2.4 + dist * 0.16 : g.kind === "add" ? 1.8 + dist * 0.14 : 1.0 + dist * 0.1;
+    const pts = same ? selfLoopPoints(g.fromPt) : sampleArch(g.fromPt, g.toPt, lift);
+    const mid = pts[Math.floor(pts.length / 2)]!;
+    const focused = (insightOn && S.changesOn) || hovered === g.fromKey || hovered === g.toKey;
+
+    if (g.kind === "break")
+    {
+      addVerifyStrand(pts, "#f85149", 0.065, true);
+      verifyArcLabels.push({
+        key: "vb:" + g.fromKey + ":" + g.toKey,
+        text: g.count > 1 ? `NEW BREAK ×${g.count}` : "NEW BREAK",
+        pos: mid,
+        cls: "conceptcube break link",
+        priority: 0,
+      });
+    }
+    else if (g.kind === "add")
+    {
+      addVerifyStrand(pts, "#3fb950", 0.044, true);
+      if (focused)
+      {
+        verifyArcLabels.push({
+          key: "va:" + g.fromKey + ":" + g.toKey,
+          text: g.count === 1 ? "+1 wire" : `+${g.count} wires`,
+          pos: mid,
+          cls: "conceptcube add link",
+          priority: 1,
+        });
+      }
+    }
+    else
+    {
+      for (let i = 0; i + 1 < pts.length; i += 2)
+      {
+        dashedLines.push([pts[i]!, pts[i + 1]!]);
+        dashedColors.push([remColor, remColor]);
+      }
+      if (focused)
+      {
+        verifyArcLabels.push({
+          key: "vr:" + g.fromKey + ":" + g.toKey,
+          text: g.count === 1 ? "−1 wire" : `−${g.count} wires`,
+          pos: mid,
+          cls: "conceptcube data link",
+          priority: 2,
+        });
+      }
+    }
+  }
+
+  if (dashedLines.length > 0)
+  {
+    const mesh = BABYLON.MeshBuilder.CreateLineSystem("verify:removed", { lines: dashedLines, colors: dashedColors, useVertexAlpha: true }, scene);
+    mesh.isPickable = false;
+    verifyMeshes.push(mesh);
   }
 }
 
@@ -268,6 +828,7 @@ function drawLinks(): void
   if (opened.length > 0) return;
   const lines: BABYLON.Vector3[][] = [];
   const colors: BABYLON.Color4[][] = [];
+  const dimLinks = hasVerifyDiff(S.VERIFY) || (S.insightLight && S.insightShown && (S.changesOn || S.history !== null)) || S.trace !== null || hasFilters();
   for (const link of links)
   {
     const from = cubes.find((cube) => cube.name === link.from), to = cubes.find((cube) => cube.name === link.to);
@@ -275,7 +836,7 @@ function drawLinks(): void
     const out = hovered === link.from, into = hovered === link.to;
     const color = out ? new BABYLON.Color4(0.45, 0.9, 0.85, 0.95)
       : into ? new BABYLON.Color4(0.9, 0.72, 0.35, 0.95)
-      : new BABYLON.Color4(0.6, 0.7, 0.8, hovered === null ? 0.16 : 0.04);
+      : new BABYLON.Color4(0.6, 0.7, 0.8, hovered === null ? (dimLinks ? 0.05 : 0.14) : 0.03);
     const points = arc(topOf(from), topOf(to));
     lines.push(points);
     colors.push(points.map(() => color));
@@ -290,7 +851,7 @@ export function hoverConcept(name: string | null): boolean
 {
   if (name === hovered) return false;
   hovered = name;
-  paint();
+  repaintConceptCity();
   drawLinks();
   return true;
 }
@@ -300,11 +861,15 @@ export function clearConceptCity(): void
 {
   for (const cube of cubes) cube.mesh.dispose();
   cubes = [];
+  systemZones = [];
+  clearPlinths();
+  clearVerifyOverlays();
+  lastOverlaySig = "";
   if (linkMesh) { linkMesh.dispose(); linkMesh = null; }
   clearRow();
 }
 
-// The space the concept cubes take, so the camera, the ground grid, and the layer planes can frame them.
+// The space the concept cubes, system zones, and unmapped beacon take, so the camera and planes frame them.
 export function conceptCityBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
 {
   if (cubes.length === 0) return null;
@@ -318,7 +883,41 @@ export function conceptCityBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector
     maxZ = Math.max(maxZ, cube.z + half);
     maxY = Math.max(maxY, cube.base + cube.height);
   }
+  for (const zone of systemZones)
+  {
+    minX = Math.min(minX, zone.minX);
+    maxX = Math.max(maxX, zone.maxX);
+    minZ = Math.min(minZ, zone.minZ);
+    maxZ = Math.max(maxZ, zone.maxZ);
+  }
+  if (unmappedBeacon)
+  {
+    minX = Math.min(minX, unmappedBeacon.x - 1.5);
+    maxX = Math.max(maxX, unmappedBeacon.x + 1.5);
+    minZ = Math.min(minZ, unmappedBeacon.z - 1.5);
+    maxZ = Math.max(maxZ, unmappedBeacon.z + 1.5);
+    maxY = Math.max(maxY, unmappedBeacon.height);
+  }
   return { min: new V3(minX, 0, minZ), max: new V3(maxX, maxY, maxZ) };
+}
+
+/** Whether a screen point sits on the unmapped-edits beacon. */
+export function pickUnmappedBeacon(x: number, y: number): boolean
+{
+  const hit = scene.pick(x, y, (mesh) => (mesh.metadata as { unmapped?: boolean } | null)?.unmapped === true);
+  return hit.pickedMesh !== null;
+}
+
+/** Emits a pulsing verification ring under the closed concept cube that owns a changed file. */
+export function pulseConceptForFile(path: string): void
+{
+  for (const cube of cubes)
+  {
+    if (conceptFiles(cube.name).includes(path))
+    {
+      pulseAt(cube.x, cube.base + 0.04, cube.z, "#3fb950", 2.2);
+    }
+  }
 }
 
 // The concept cube under a screen point, by name, or null. The cubes carry their own name in their
@@ -342,7 +941,7 @@ export function wireConcepts(names: Set<string>): void
 {
   if (names.size === wired.size && [...names].every((name) => wired.has(name))) return;
   wired = names;
-  paint();
+  repaintConceptCity();
 }
 
 /**
@@ -639,21 +1238,89 @@ export function conceptFiles(name: string): string[]
   return [...(S.CONCEPTS.data[name]?.files ?? [])];
 }
 
-// The names on the concepts map: each cube's, the data on the hovered concept's links, and the open
-// rows' names, station headings, and data.
+// The names on the concepts map: each cube's, its verification badge, system plinths, wiring diffs,
+// and the open rows' names, station headings, and data.
 export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.Vector3; cls: string; caption: string; priority: number; color: string; opacity: number }[]
 {
+  if (opened.length === 0 && hasFilters()) return [];
   const near = partners();
-  const labels = cubes.map((cube) => ({
-    key: "c:" + cube.name,
-    text: cube.name,
-    pos: new V3(cube.x, cube.base + cube.height + 0.4, cube.z),
-    cls: "conceptcube op",
-    caption: "",
-    priority: cube.name === hovered || wired.has(cube.name) ? 0 : near?.has(cube.name) ? 1 : 3,
-    color: "",
-    opacity: isLit(cube.name, near) ? 1 : 0.35,
-  }));
+  const actualChanged = actualChangedSet(S.VERIFY, S.FILE_CHANGES);
+  const labels: { key: string; text: string; pos: BABYLON.Vector3; cls: string; caption: string; priority: number; color: string; opacity: number }[] = [];
+
+  for (const cube of cubes)
+  {
+    const st = conceptVerifyState(cube.name, actualChanged);
+    const parts: string[] = [];
+    if (st.unmentionedCount > 0) parts.push(`${st.unmentionedCount} unmentioned`);
+    else if (st.changedCount > 0) parts.push(`${st.changedCount} chg`);
+    if (st.newBreakCount > 0) parts.push(st.newBreakCount === 1 ? "1 break" : `${st.newBreakCount} breaks`);
+    if (st.orphanCount > 0) parts.push(`${st.orphanCount} orphan`);
+    if (st.drifted) parts.push("stale");
+    const statusCls = st.unmentionedCount > 0 || st.newBreakCount > 0 ? " verify-bad"
+      : st.changedCount > 0 ? " verify-warn"
+      : st.claimedChanged ? " verify-ok"
+      : st.drifted ? " verify-stale"
+      : "";
+    const lit = isLit(cube.name, near);
+    const alertPriority = st.unmentionedCount > 0 || st.newBreakCount > 0 || st.changedCount > 0 || st.claimedMatch || st.drifted;
+    labels.push({
+      key: "c:" + cube.name,
+      text: cube.name,
+      pos: new V3(cube.x, cube.base + cube.height + 0.4, cube.z),
+      cls: "conceptcube op" + statusCls,
+      caption: parts.join(" · "),
+      priority: cube.name === hovered || wired.has(cube.name) || st.unmentionedCount > 0 || st.newBreakCount > 0 ? 0
+        : alertPriority || near?.has(cube.name) ? 1 : 3,
+      color: "",
+      opacity: !lit ? 0.35 : (S.trace !== null && actualChanged.size > 0 && !st.claimedMatch && st.unmentionedCount === 0) ? 0.3 : 1,
+    });
+  }
+
+  if (opened.length === 0)
+  {
+    for (const zone of systemZones)
+    {
+      const hex = zone.system === "" ? "#6e7681" : colorForSystem(zone.system);
+      labels.push({
+        key: "sys:" + zone.system,
+        text: zone.system === "" ? "SHARED / UNASSIGNED" : zone.system.toUpperCase(),
+        pos: new V3((zone.minX + zone.maxX) / 2, -0.25, zone.minZ - 0.65),
+        cls: "conceptcube sys",
+        caption: "",
+        priority: 1,
+        color: hex,
+        opacity: 0.92,
+      });
+    }
+    if (unmappedBeacon)
+    {
+      const n = S.VERIFY.unplacedChanged.length;
+      labels.push({
+        key: "c:__unmapped__",
+        text: "Unmapped edits",
+        pos: new V3(unmappedBeacon.x, unmappedBeacon.height + 0.4, unmappedBeacon.z),
+        cls: "conceptcube op verify-bad",
+        caption: n === 1 ? "1 file outside concepts" : `${n} files outside concepts`,
+        priority: 0,
+        color: "",
+        opacity: 1,
+      });
+    }
+    for (const arcLabel of verifyArcLabels)
+    {
+      labels.push({
+        key: arcLabel.key,
+        text: arcLabel.text,
+        pos: arcLabel.pos,
+        cls: arcLabel.cls,
+        caption: "",
+        priority: arcLabel.priority,
+        color: "",
+        opacity: 1,
+      });
+    }
+  }
+
   if (hovered !== null && opened.length === 0)
   {
     for (const link of links)

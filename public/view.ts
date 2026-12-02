@@ -5,10 +5,11 @@ import { refreshGraph, setSpin } from "./controls.js";
 import { build } from "./city.js";
 import { recenterTarget } from "./meshes.js";
 import { routeTargets } from "./route.js";
+import { actualChangedSet, compareClaim } from "./verify.js";
 import type { FileRecord } from "./types.js";
 
 import type { IShown } from "./shown.js";
-import { LocalViewEvent, type ViewChange } from "./viewcall.js";
+import { changeView, LocalViewEvent, type ViewChange } from "./viewcall.js";
 
 const panel = document.getElementById("showing")!;
 const body = document.getElementById("showing-body")!;
@@ -39,14 +40,42 @@ function renderShowing(): void
     .sort((x, y) => stepOf.get(x)! - stepOf.get(y)!)
     .map((path) => '<a href="#" class="path ref" data-path="' + escapeHtml(path) + '">' +
       (shown.trace ? (stepOf.get(path)! + 1) + " " : "") + escapeHtml(name(path)) + "</a>").join(", ");
+  const actualChanged = actualChangedSet(S.VERIFY, S.FILE_CHANGES);
+  const addedSet = new Set(S.VERIFY.added);
+  const deletedSet = new Set(S.VERIFY.deleted);
+  let verifyHtml = "";
+  if (actualChanged.size > 0)
+  {
+    const claim = compareClaim(shown.paths, actualChanged);
+    const badges = '<div class="vmeta">' +
+      '<span class="vbadge ok">✓ ' + claim.confirmed.length + " changed</span>" +
+      '<span class="vbadge muted">' + claim.untouched.length + " context</span>" +
+      (claim.unmentioned.length > 0 ? '<span class="vbadge bad">' + claim.unmentioned.length + " unmentioned</span>" : "") +
+      "</div>";
+    const alert = claim.unmentioned.length > 0
+      ? '<div class="verify-alert"><strong>⚠ ' + claim.unmentioned.length + " file" + (claim.unmentioned.length === 1 ? "" : "s") + " changed on disk but not mentioned:</strong>" +
+        '<div class="vlist">' + claim.unmentioned.map((p) =>
+          known.has(p) ? '<a href="#" class="path" data-path="' + escapeHtml(p) + '">' + escapeHtml(p) + "</a>" : "<code>" + escapeHtml(p) + "</code>").join("") + "</div>" +
+        '<div class="vacts"><button type="button" class="iact small" data-vact="only-unmentioned">Only unmentioned</button>' +
+        '<button type="button" class="iact small" data-vact="open-verify">Open Verify</button></div></div>'
+      : "";
+    verifyHtml = '<div class="verify-banner">' + badges + alert + "</div>";
+  }
+
   const rows = shown.paths.map((path, step) =>
   {
     const note = shown.notes[step];
     const summary = S.FILE_SUMMARIES.get(path);
     const where = [S.FILE_LAYERS.get(path), S.FILE_SYSTEMS.get(path), ...(S.FILE_TAGS.get(path) ?? [])].filter(Boolean) as string[];
     const out = links(uses.get(path)), into = links(usedBy.get(path));
+    const badge = deletedSet.has(path) ? '<span class="vbadge bad">deleted</span>'
+      : addedSet.has(path) ? '<span class="vbadge ok">new</span>'
+      : actualChanged.has(path) ? '<span class="vbadge warn">changed</span>'
+      : actualChanged.size > 0 ? '<span class="vbadge muted">context</span>'
+      : "";
     return "<li>" + (shown.trace ? '<span class="step">' + (step + 1) + "</span>" : '<span class="dot"></span>') +
-      "<div>" + (known.has(path) ? '<a href="#" class="path" data-path="' + escapeHtml(path) + '">' + escapeHtml(path) + "</a>" : "<code>" + escapeHtml(path) + "</code>") +
+      "<div><div class=\"show-file-head\">" + (known.has(path) ? '<a href="#" class="path" data-path="' + escapeHtml(path) + '">' + escapeHtml(path) + "</a>" : "<code>" + escapeHtml(path) + "</code>") +
+      badge + "</div>" +
       (where.length > 0 ? '<p class="where">' + escapeHtml(where.join(" · ")) + "</p>" : "") +
       (note !== "" && note !== summary ? '<p class="what">' + escapeHtml(note) + "</p>" : "") +
       (summary ? '<p class="summary"><span>The file:</span> ' + escapeHtml(summary) + "</p>" : "") +
@@ -55,12 +84,28 @@ function renderShowing(): void
   });
   body.innerHTML = (shown.title ? "<h3>" + escapeHtml(shown.title) + "</h3>" : "") +
     (shown.note ? '<p class="about">' + escapeHtml(shown.note) + "</p>" : "") +
+    verifyHtml +
     (shown.trace ? "<ol>" : "<ul>") + rows.join("") + (shown.trace ? "</ol>" : "</ul>");
 }
 
 body.addEventListener("click", (event) =>
 {
-  const link = (event.target as HTMLElement).closest("a.path") as HTMLElement | null;
+  const target = event.target as HTMLElement;
+  const vact = target.closest("[data-vact]") as HTMLElement | null;
+  if (vact)
+  {
+    if (vact.dataset.vact === "only-unmentioned" && S.trace !== null)
+    {
+      const { unmentioned } = compareClaim(S.trace.paths, actualChangedSet(S.VERIFY, S.FILE_CHANGES));
+      if (unmentioned.length > 0) void changeView({ type: "isolate", files: unmentioned });
+    }
+    else if (vact.dataset.vact === "open-verify")
+    {
+      window.dispatchEvent(new Event("codespace:open-recent"));
+    }
+    return;
+  }
+  const link = target.closest("a.path") as HTMLElement | null;
   if (!link) return;
   event.preventDefault();
   const spot = pathIndex().files.get(link.dataset.path!);

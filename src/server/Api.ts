@@ -15,6 +15,7 @@ import { DefaultRefineSize, Refine } from '../repo/Refine.ts'
 import { RefineGuide } from '../repo/RefineGuide.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
 import { Snapshot } from '../repo/Snapshot.ts'
+import { ReadVerifyAsync } from '../repo/Verify.ts'
 import { ReadJsonAsync, RefuseOutside, RefuseWrite, SendJson } from './Guard.ts'
 import { MapTools, RepoQueryDescription, type IToolList } from './Tools.ts'
 import type { IShownFile } from './View.ts'
@@ -124,6 +125,13 @@ export class Api
             const scan = await ScanSecretsAsync(snapshot.files, (file) => repo.ReadFileAsync(file))
             const answer: IHealthAnswer = { ...report, secrets: scan.findings, scanned: scan.scanned }
             SendJson(response, 200, { ok: true, ...answer })
+        }
+        else if (path === '/api/verify' && reading)
+        {
+            const repo = workspace.repo
+            const snapshot = await Snapshot.ReadAsync(repo)
+            const architecture = await Architecture.ReadAsync(repo.Root, snapshot.files)
+            SendJson(response, 200, { ok: true, ...await ReadVerifyAsync(repo, snapshot, architecture) }, request)
         }
         else if (path === '/api/neighbours' && reading)
         {

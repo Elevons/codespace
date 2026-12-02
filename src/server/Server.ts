@@ -18,6 +18,7 @@ import { Graph } from '../repo/Graph.ts'
 import { ReadHistoryAsync } from '../repo/History.ts'
 import { CodespaceFolder } from '../repo/JsonStore.ts'
 import { Snapshot } from '../repo/Snapshot.ts'
+import { ReadVerifyAsync } from '../repo/Verify.ts'
 import { Workspace, Workspaces, type IWorkspaceInfo } from './Workspace.ts'
 
 /** Runs a command without a shell and resolves with its standard output. */
@@ -235,6 +236,7 @@ export class Server
             Architecture.ReadAsync(repo.Root, snapshot.files),
             Server.ReadChangesAsync(repo.Root),
         ])
+        const verify = await ReadVerifyAsync(repo, snapshot, architecture)
         // The declarations' notes are read with a file's blocks, not with the whole map.
         for (const entry of Object.values(architecture.files)) delete entry.notes
         SendJson(response, 200, {
@@ -248,6 +250,7 @@ export class Server
             stamps: snapshot.stamps,
             importNames: snapshot.importNames,
             changes: changes.files,
+            verify,
         }, request)
     }
 
