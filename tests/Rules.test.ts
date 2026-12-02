@@ -147,8 +147,8 @@ test('tacticalConceptLayout handles zero systems and one system cleanly', () =>
 {
     const none = tacticalConceptLayout({
         operations: [
-            { name: 'Op A', system: '', layerRank: 0, minLayerRank: 0, maxLayerRank: 1, fileCount: 3, reads: ['D1'], writes: ['D2'] },
-            { name: 'Op B', system: '', layerRank: 1, minLayerRank: 1, maxLayerRank: 2, fileCount: 2, reads: ['D2', 'Missing'], writes: [] },
+            { name: 'Op A', system: '', layerRank: 0, fileCount: 3, reads: ['D1'], writes: ['D2'] },
+            { name: 'Op B', system: '', layerRank: 1, fileCount: 2, reads: ['D2', 'Missing'], writes: [] },
         ],
         data: [{ name: 'D1', layerRank: 0 }, { name: 'D2', layerRank: 1 }],
         systemOrder: [],
@@ -165,7 +165,7 @@ test('tacticalConceptLayout handles zero systems and one system cleanly', () =>
 
     const single = tacticalConceptLayout({
         operations: [
-            { name: 'Solo', system: 'core', layerRank: 0, minLayerRank: 0, maxLayerRank: 0, fileCount: 1, reads: [], writes: ['Out'] },
+            { name: 'Solo', system: 'core', layerRank: 0, fileCount: 1, reads: [], writes: ['Out'] },
         ],
         data: [{ name: 'Out', layerRank: 0 }],
         systemOrder: ['core'],
@@ -180,10 +180,10 @@ test('tacticalConceptLayout packs multi-system operations without overlapping di
     // Codespace-shaped 2-bank layout (server behind, browser in front, 8 data along central bus)
     const codespace = tacticalConceptLayout({
         operations: [
-            { name: 'Read a repository', system: 'server', layerRank: 1, minLayerRank: 0, maxLayerRank: 1, fileCount: 4, reads: ['Your folder'], writes: ['Snapshot'] },
-            { name: 'Describe files', system: 'server', layerRank: 1, minLayerRank: 1, maxLayerRank: 3, fileCount: 14, reads: ['Snapshot'], writes: ['Architecture'] },
-            { name: 'Draw the map', system: 'browser', layerRank: 3, minLayerRank: 1, maxLayerRank: 4, fileCount: 17, reads: ['Snapshot', 'Architecture'], writes: ['Map'] },
-            { name: 'Show on the map', system: 'browser', layerRank: 2, minLayerRank: 2, maxLayerRank: 4, fileCount: 10, reads: ['Architecture'], writes: ['View'] },
+            { name: 'Read a repository', system: 'server', layerRank: 1, fileCount: 4, reads: ['Your folder'], writes: ['Snapshot'] },
+            { name: 'Describe files', system: 'server', layerRank: 1, fileCount: 14, reads: ['Snapshot'], writes: ['Architecture'] },
+            { name: 'Draw the map', system: 'browser', layerRank: 3, fileCount: 17, reads: ['Snapshot', 'Architecture'], writes: ['Map'] },
+            { name: 'Show on the map', system: 'browser', layerRank: 2, fileCount: 10, reads: ['Architecture'], writes: ['View'] },
         ],
         data: ['Your folder', 'Snapshot', 'Architecture', 'View', 'Map'].map((name, i) => ({ name, layerRank: i % 3 })),
         systemOrder: ['server', 'browser', 'meta'],
@@ -198,8 +198,6 @@ test('tacticalConceptLayout packs multi-system operations without overlapping di
         name: `Op ${i}`,
         system: `sys-${i % 10}`,
         layerRank: i % 5,
-        minLayerRank: 0,
-        maxLayerRank: (i % 5) + 1,
         fileCount: i + 3,
         reads: [`Data ${i % 19}`],
         writes: [`Data ${(i + 3) % 19}`],

@@ -116,7 +116,7 @@
       "system": "browser",
       "layer": "render",
       "tags": ["ui", "core"],
-      "summary": "Draws the tactical concepts campus: flat system districts, hollow cyan operation reticles with vertical layer-span brackets, hollow amber data hexagons along a central bus, chamfered write/read vectors, and roomy step-order runways when concepts open.",
+      "summary": "Draws the tactical concepts campus: flat system districts, hollow cyan operation reticles with drop-pins, hollow amber data hexagons along a central bus, chamfered write/read vectors, and roomy step-order runways when concepts open.",
       "notes": {
         "addOpenedConcept": "Adds a concept to the open ones, kept in the order they were opened.",
         "clearOpenedConcepts": "Closes every concept at once, with no closing to play, when the map goes back to the campus.",
@@ -124,17 +124,16 @@
         "openedFiles": "Every file the open concepts name, the set the map is narrowed to, or null when none is open.",
         "conceptSystem": "Finds an operation's home system from which declared system holds most of its files.",
         "conceptLayer": "The layer a concept stands on: the one it declares, or, until it declares one, the layer most of its files sit on.",
-        "conceptLayers": "Every declared layer touched by an operation (primary or files) or declared data entry, bottom first.",
-        "opLayerSpan": "Returns an operation's primary layer rank and the min/max ranks spanned by its files.",
+        "conceptLayers": "Every declared layer where an operation or declared data entry stands, bottom first.",
         "buildDistricts": "Draws a translucent ground plate, border, and corner brackets for each system district when systems are declared.",
-        "placeConceptCity": "Lays out the tactical campus using tacticalConceptLayout and builds flat system districts, hollow cyan operation reticles with drop-pins and vertical layer-span brackets, and hollow amber data hexagons.",
+        "placeConceptCity": "Lays out the tactical campus using tacticalConceptLayout and builds flat system districts, hollow cyan operation reticles with drop-pins, and hollow amber data hexagons.",
         "paintConceptCity": "Paints reticles, data hexagons, and districts for the active hover, layer-gauge spotlight, open-runway dimming, and chosen-file import wiring.",
         "chamferVector": "Routes a 45-degree chamfered link trimmed outside the operation reticle and data hexagon rims, stepping cleanly between layer heights.",
         "drawLinks": "Draws 45-degree chamfered write (solid cyan with chevron) and read (dashed amber) links; hidden while runways are open.",
         "hoverConcept": "Points the map at one operation reticle or none, lighting its links and connected data hexagons.",
         "hoverDatum": "Points the map at one data hexagon or none, lighting its links and connected operation reticles.",
         "clearConceptCity": "Takes down all districts, reticles, data hexagons, links, and open runways.",
-        "conceptCityBounds": "The bounding box covering all districts, operation spans, and data hexagons.",
+        "conceptCityBounds": "The bounding box covering all districts, operation reticles, and data hexagons.",
         "pickConceptCube": "Returns the operation reticle under a screen point, or null.",
         "pickConceptDatum": "Returns the data hexagon under a screen point, or null.",
         "conceptCubeCenter": "Where an operation reticle sits on its layer plane, so the camera can frame it.",
@@ -328,7 +327,7 @@
       "summary": "Builds, reuses, and retires each file's mesh so its box sits on its folder's tile and animates into place.",
       "notes": {
         "fileBounds": "The box that holds the drawn files and folder tiles, without the tactical campus: the layer planes hug this and conceptCityBounds together.",
-        "sceneBounds": "The box that holds everything on screen: the files and tiles, the tactical concept campus (districts, operation spans, and data hexagons), and any extra reach.",
+        "sceneBounds": "The box that holds everything on screen: the files and tiles, the tactical concept campus (districts, operation reticles, and data hexagons), and any extra reach.",
         "buildLayerPlanes": "One translucent plane per layer above the ground grid, softened slightly when the tactical concepts view is active so stacked planes and hollow reticles stay legible.",
         "buildGrid": "Draws the ruled ground grid, adding faint concentric sensor range rings and 72 compass bearing ticks when the tactical concepts view is active."
       }

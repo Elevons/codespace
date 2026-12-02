@@ -820,8 +820,6 @@ export interface ITacticalOpInput
   name: string;
   system: string;
   layerRank: number;
-  minLayerRank: number;
-  maxLayerRank: number;
   fileCount: number;
   reads: readonly string[];
   writes: readonly string[];
@@ -856,8 +854,6 @@ export interface ITacticalOpSpot
   x: number;
   z: number;
   layerRank: number;
-  minLayerRank: number;
-  maxLayerRank: number;
   fileCount: number;
 }
 
@@ -980,8 +976,6 @@ export function tacticalConceptLayout(input: ITacticalConceptInput): ITacticalCo
           x,
           z,
           layerRank: op.layerRank,
-          minLayerRank: op.minLayerRank,
-          maxLayerRank: op.maxLayerRank,
           fileCount: op.fileCount,
         });
         opX.set(op.name, x);

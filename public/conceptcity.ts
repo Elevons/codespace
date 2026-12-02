@@ -2,9 +2,9 @@ import { S, V3, scene, glow, materialFor, colorForSystem } from "./state.js";
 import { tacticalConceptLayout, type ITacticalConceptLayout, type ITacticalDistrict } from "./rules.js";
 
 // The tactical concepts campus: flat system districts on the ground, hollow cyan operation reticles
-// with vertical layer-span brackets, hollow amber data hexagons along a central bus, and crisp
-// 45-degree chamfered write/read vectors. Opening a concept expands its files into a roomy runway
-// in front of the campus so file boxes and their 1.5x block stacks never crowd each other or ghosts.
+// with ground drop-pins, hollow amber data hexagons along a central bus, and crisp 45-degree
+// chamfered write/read vectors. Opening a concept expands its files into a roomy runway in front
+// of the campus so file boxes and their 1.5x block stacks never crowd each other or ghosts.
 
 interface IOpReticle
 {
@@ -14,8 +14,6 @@ interface IOpReticle
   z: number;
   y: number;
   layerRank: number;
-  minLayerRank: number;
-  maxLayerRank: number;
   fileCount: number;
   hitMesh: BABYLON.Mesh;
   vecMesh: BABYLON.Mesh;
@@ -151,19 +149,14 @@ function conceptLayer(name: string): string | undefined
   return best;
 }
 
-// Layers touched by any operation (primary or files) or declared data entry, bottom plane first.
+// Layers where any operation or declared data entry stands, bottom plane first.
 export function conceptLayers(): string[]
 {
   const used = new Set<string>();
   for (const name of Object.keys(S.CONCEPTS.operations))
   {
-    const primary = conceptLayer(name);
-    if (primary !== undefined) used.add(primary);
-    for (const path of conceptFiles(name))
-    {
-      const layer = S.FILE_LAYERS.get(path);
-      if (layer !== undefined) used.add(layer);
-    }
+    const layer = conceptLayer(name);
+    if (layer !== undefined) used.add(layer);
   }
   for (const datum of Object.values(S.CONCEPTS.data))
   {
@@ -172,37 +165,17 @@ export function conceptLayers(): string[]
   return S.LAYERS.filter((layer) => used.has(layer));
 }
 
-function opLayerSpan(name: string, layers: readonly string[]): { layerRank: number; minLayerRank: number; maxLayerRank: number }
-{
-  const primary = conceptLayer(name);
-  const primaryRank = primary === undefined ? -1 : layers.indexOf(primary);
-  let minR = primaryRank >= 0 ? primaryRank : Infinity;
-  let maxR = primaryRank >= 0 ? primaryRank : -Infinity;
-  for (const path of conceptFiles(name))
-  {
-    const layer = S.FILE_LAYERS.get(path);
-    if (layer === undefined) continue;
-    const r = layers.indexOf(layer);
-    if (r < 0) continue;
-    minR = Math.min(minR, r);
-    maxR = Math.max(maxR, r);
-  }
-  if (minR === Infinity) return { layerRank: 0, minLayerRank: 0, maxLayerRank: 0 };
-  return { layerRank: primaryRank >= 0 ? primaryRank : minR, minLayerRank: minR, maxLayerRank: maxR };
-}
-
-function buildLayout(): { layout: ITacticalConceptLayout; layers: string[] }
+function buildLayout(): ITacticalConceptLayout
 {
   const layers = conceptLayers();
   const operations = Object.entries(S.CONCEPTS.operations).map(([name, op]) =>
   {
-    const span = opLayerSpan(name, layers);
+    const layer = conceptLayer(name);
+    const rank = layer === undefined ? -1 : layers.indexOf(layer);
     return {
       name,
       system: S.SYSTEMS.length > 0 ? conceptSystem(name) : "",
-      layerRank: span.layerRank,
-      minLayerRank: span.minLayerRank,
-      maxLayerRank: span.maxLayerRank,
+      layerRank: rank >= 0 ? rank : 0,
       fileCount: conceptFiles(name).length,
       reads: op.reads ?? [],
       writes: op.writes ?? [],
@@ -213,8 +186,7 @@ function buildLayout(): { layout: ITacticalConceptLayout; layers: string[] }
     const r = datum.layer !== undefined ? layers.indexOf(datum.layer) : -1;
     return { name, layerRank: r >= 0 ? r : 0 };
   });
-  const layout = tacticalConceptLayout({ operations, data, systemOrder: S.SYSTEMS });
-  return { layout, layers };
+  return tacticalConceptLayout({ operations, data, systemOrder: S.SYSTEMS });
 }
 
 function circlePoints(radius: number, y: number, a0: number, a1: number, steps: number): BABYLON.Vector3[]
@@ -318,18 +290,18 @@ function buildDistricts(districts: readonly ITacticalDistrict[]): void
   }
 }
 
-// Draws flat system districts, hollow cyan operation reticles with layer-span brackets, and hollow
+// Draws flat system districts, hollow cyan operation reticles with drop-pins, and hollow
 // amber data hexagons along the central bus.
 export function placeConceptCity(): void
 {
   disposeCampusMeshes();
   if (opened.length === 0) clearRow();
-  const { layout, layers } = buildLayout();
+  const layout = buildLayout();
   lastLayout = layout;
 
   buildDistricts(layout.districts);
 
-  // Track scene bounds across districts, operations (full layer span), and data hexes.
+  // Track scene bounds across districts, operations, and data hexes.
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxY = 1;
   const expand = (x0: number, x1: number, y1: number, z0: number, z1: number): void =>
   {
@@ -342,8 +314,7 @@ export function placeConceptCity(): void
   for (const spot of layout.operations)
   {
     const baseY = Math.max(0, spot.layerRank) * S.layerGap + 0.06;
-    const spanTop = Math.max(baseY, spot.maxLayerRank * S.layerGap + 0.12);
-    expand(spot.x - BRACKET_R, spot.x + BRACKET_R, spanTop, spot.z - BRACKET_R, spot.z + BRACKET_R);
+    expand(spot.x - BRACKET_R, spot.x + BRACKET_R, baseY + 0.15, spot.z - BRACKET_R, spot.z + BRACKET_R);
 
     if (opened.includes(spot.name)) continue;
 
@@ -386,25 +357,12 @@ export function placeConceptCity(): void
     vecMesh.parent = hitMesh;
     vecMesh.isPickable = false;
 
-    // Hairline vertical drop-pin to ground crosshair + vertical layer-span brackets when multi-layer
+    // Hairline vertical drop-pin to ground crosshair
     const stemLines: BABYLON.Vector3[][] = [
       [new V3(spot.x, 0.02, spot.z), new V3(spot.x, baseY, spot.z)],
       [new V3(spot.x - 0.3, 0.025, spot.z), new V3(spot.x + 0.3, 0.025, spot.z)],
       [new V3(spot.x, 0.025, spot.z - 0.3), new V3(spot.x, 0.025, spot.z + 0.3)],
     ];
-    if (spot.minLayerRank < spot.maxLayerRank && layers.length > 0)
-    {
-      const minY = spot.minLayerRank * S.layerGap + 0.04;
-      const maxY = spot.maxLayerRank * S.layerGap + 0.08;
-      for (const side of [-1, 1])
-      {
-        const bx = spot.x + side * BRACKET_R;
-        stemLines.push([new V3(bx, minY, spot.z), new V3(bx, maxY, spot.z)]);
-        stemLines.push([new V3(bx, minY, spot.z), new V3(bx - side * 0.32, minY, spot.z)]);
-        stemLines.push([new V3(bx, maxY, spot.z), new V3(bx - side * 0.32, maxY, spot.z)]);
-        stemLines.push([new V3(bx, baseY, spot.z), new V3(bx - side * 0.22, baseY, spot.z)]);
-      }
-    }
     const stemMesh = BABYLON.MeshBuilder.CreateLineSystem("concept-stem:" + spot.name, { lines: stemLines }, scene);
     stemMesh.isPickable = false;
 
@@ -415,8 +373,6 @@ export function placeConceptCity(): void
       z: spot.z,
       y: baseY,
       layerRank: spot.layerRank,
-      minLayerRank: spot.minLayerRank,
-      maxLayerRank: spot.maxLayerRank,
       fileCount: spot.fileCount,
       hitMesh,
       vecMesh,
@@ -766,7 +722,7 @@ interface IRow { name: string; spotX: number; spotZ: number; base: number; stati
 
 function layoutRows(names: readonly string[]): IRow[]
 {
-  const layout = lastLayout ?? buildLayout().layout;
+  const layout = lastLayout ?? buildLayout();
   const spots = new Map(layout.operations.map((op) => [op.name, op]));
   const placed = new Set<string>();
   const rows: IRow[] = [];

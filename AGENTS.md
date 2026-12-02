@@ -49,10 +49,9 @@ The file has:
   still says `things` is read as `data`, and is rewritten with the new key on the next apply. When a repository
   declares concepts, the map draws them instead of the file city: flat system districts on the ground flanking a
   central data bus of hollow amber data hexagons, with hollow cyan operation reticles standing on their layer
-  planes (a concept with no layer yet stands on the layer most of its files are on), drop-pins to the ground,
-  and vertical span brackets across every layer their files touch; crisp 45° chamfered vectors join writes
-  (solid cyan) and reads (dashed amber), and pointing at a reticle, data hexagon, or Concepts list row lights
-  its partners. A double-click pulses a reticle open into a roomy step-order runway in front of the campus at
+  planes (a concept with no layer yet stands on the layer most of its files are on) and drop-pins to the
+  ground; crisp 45° chamfered vectors join writes (solid cyan) and reads (dashed amber), and pointing at a
+  reticle, data hexagon, or Concepts list row lights its partners. A double-click pulses a reticle open into a roomy step-order runway in front of the campus at
   its layer's height (an origin ring and tether linking it back to its campus spot), beside any already open: the
   data it reads as amber hexagons, one numbered station per step holding the files that step names first (a step
   that brings no new file shares the station before it, headed "1–3"), any files no step names, then the data it
