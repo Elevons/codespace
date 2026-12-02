@@ -47,17 +47,19 @@ The file has:
   and `writes`, ordered plain-word `steps` `{text, files}`, and `rules`). Each data entry has a `summary`, the
   `layer` it is held on, the few `files` that define or hold it, and `rules`. A file written before the rename that
   still says `things` is read as `data`, and is rewritten with the new key on the next apply. When a repository
-  declares concepts, the map draws them instead of the file city: one cube per concept standing on its layer's
-  plane (a concept with no layer yet stands on the layer most of its files are on), with faint arcs where one
-  concept writes data another reads; pointing at a cube brightens its arcs and names the data on them. A
-  double-click opens a cube, beside any already open. An opened concept lays its files out in the order it
-  runs, in a drawer pulled out in front of the grid at its layer's height (each on a line of its own, a
-  faint outline left where its cube stood): the data it reads, one numbered station per step holding the files that step names
-  first (a step that brings no new file shares the station before it, headed "1–3"), any files no step
-  names, then the data it writes; the other cubes fade back. A chosen file's import
-  wires reach the files in the open rows, and land on the cube of a closed concept that names the other file,
-  lighting it. Data entries are not drawn as cubes: in the Concepts list a data row opens only its sheet. A
-  sheet's close button closes that concept; double-clicking empty space closes them all.
+  declares concepts, the map draws them instead of the file city: flat system districts on the ground flanking a
+  central data bus of hollow amber data hexagons, with hollow cyan operation reticles standing on their layer
+  planes (a concept with no layer yet stands on the layer most of its files are on), drop-pins to the ground,
+  and vertical span brackets across every layer their files touch; crisp 45° chamfered vectors join writes
+  (solid cyan) and reads (dashed amber), and pointing at a reticle, data hexagon, or Concepts list row lights
+  its partners. A double-click pulses a reticle open into a roomy step-order runway in front of the campus at
+  its layer's height (an origin ring and tether linking it back to its campus spot), beside any already open: the
+  data it reads as amber hexagons, one numbered station per step holding the files that step names first (a step
+  that brings no new file shares the station before it, headed "1–3"), any files no step names, then the data it
+  writes; closed reticles dim quietly so solid file boxes and `1.5×` block stacks stay legible. A chosen file's
+  import wires reach the files in the open runways, and land on the reticle of a closed concept that names the
+  other file, lighting it. Tapping a data hexagon opens its sheet in the Concepts list. A sheet's close button
+  closes that concept; double-clicking empty space closes them all.
   `apply` edits the section
   (merged by name, `null` removes, same validation), and `concepts` hands out the work, like `next`: first
   every described file, paged (`--page N`), with nothing picked out, so the agent decides what the data and

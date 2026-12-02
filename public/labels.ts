@@ -382,24 +382,29 @@ function updateLabels(): void
     let caption = "", box: ScreenBox | null = null, shift = 0;
     const tries: [boolean, number][] = [];
     if (last) tries.push([last.caption && item.caption !== "", last.dy]);
+    const nudges = plate ? [0, -18, 18, -36, 36, -54] : [0, -16, 16, -32, 32];
     for (const withCaption of item.caption ? [true, false] : [false])
     {
-      for (const dy of [0, -16, 16, -32, 32]) tries.push([withCaption, dy]);
+      for (const dy of nudges) tries.push([withCaption, dy]);
     }
+    const [openLeft, openRight] = plate ? openSpan(width) : [0, width];
+    let drawX = p.x;
     for (const [withCaption, dy] of tries)
     {
       const half = withCaption ? Math.max(nameHalf, item.caption.length * 2.9 + 6) : nameHalf;
       const tall = (withCaption ? 30 : 17) + (plate ? 6 : 0);
-      const candidate = { left: p.x - half, right: p.x + half, top: p.y + dy - tall, bottom: p.y + dy };
-      if (fits(candidate)) { box = candidate; caption = withCaption ? item.caption : ""; shift = dy; break; }
+      let cx = p.x;
+      if (plate && openRight - openLeft >= half * 2 + 8)
+      {
+        const clamped = Math.max(openLeft + half + 4, Math.min(openRight - half - 4, p.x));
+        if (Math.abs(clamped - p.x) <= 90) cx = clamped;
+      }
+      const candidate = { left: cx - half, right: cx + half, top: p.y + dy - tall, bottom: p.y + dy };
+      if (plate && (candidate.left < openLeft || candidate.right > openRight)) continue;
+      if (fits(candidate)) { box = candidate; caption = withCaption ? item.caption : ""; shift = dy; drawX = cx; break; }
     }
     if (box === null) continue;
-    // A concept's name plate stays clear of the side panels rather than sliding under them.
-    if (plate)
-    {
-      const [openLeft, openRight] = openSpan(width);
-      if (box.left < openLeft || box.right > openRight) continue;
-    }
+    p.x = drawX;
     p.y += shift;
     taken.push(box);
     shown.add(item.key);

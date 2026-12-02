@@ -812,3 +812,237 @@ export function conceptStems(names: readonly string[]): Map<string, string>
   }
   return stems;
 }
+
+/* --------------------------------------------- tactical concept layout ---- */
+
+export interface ITacticalOpInput
+{
+  name: string;
+  system: string;
+  layerRank: number;
+  minLayerRank: number;
+  maxLayerRank: number;
+  fileCount: number;
+  reads: readonly string[];
+  writes: readonly string[];
+}
+
+export interface ITacticalDataInput
+{
+  name: string;
+  layerRank: number;
+}
+
+export interface ITacticalConceptInput
+{
+  operations: readonly ITacticalOpInput[];
+  data: readonly ITacticalDataInput[];
+  systemOrder: readonly string[];
+}
+
+export interface ITacticalDistrict
+{
+  system: string;
+  x: number;
+  z: number;
+  width: number;
+  depth: number;
+}
+
+export interface ITacticalOpSpot
+{
+  name: string;
+  system: string;
+  x: number;
+  z: number;
+  layerRank: number;
+  minLayerRank: number;
+  maxLayerRank: number;
+  fileCount: number;
+}
+
+export interface ITacticalDataSpot
+{
+  name: string;
+  x: number;
+  z: number;
+  layerRank: number;
+}
+
+export interface ITacticalLink
+{
+  op: string;
+  data: string;
+  kind: "write" | "read";
+}
+
+export interface ITacticalConceptLayout
+{
+  districts: ITacticalDistrict[];
+  operations: ITacticalOpSpot[];
+  data: ITacticalDataSpot[];
+  links: ITacticalLink[];
+  frontEdgeZ: number;
+}
+
+const OP_PITCH = 5.6;
+const DISTRICT_PAD = 2.6;
+const DISTRICT_GAP = 3.2;
+const DATA_PITCH_X = 4.4;
+const DATA_PITCH_Z = 3.6;
+
+// Groups concepts into flat system districts flanking a central data bus, keeping lower-layer
+// systems behind higher-layer ones and sizing the bus so neither bank overlaps the other.
+export function tacticalConceptLayout(input: ITacticalConceptInput): ITacticalConceptLayout
+{
+  const bySystem = new Map<string, { op: ITacticalOpInput; order: number }[]>();
+  input.operations.forEach((op, order) =>
+  {
+    const list = bySystem.get(op.system) ?? [];
+    list.push({ op, order });
+    bySystem.set(op.system, list);
+  });
+
+  const systemIndex = (system: string): number =>
+  {
+    if (system === "") return Number.MAX_SAFE_INTEGER;
+    const idx = input.systemOrder.indexOf(system);
+    return idx >= 0 ? idx : input.systemOrder.length;
+  };
+
+  interface Group
+  {
+    system: string;
+    items: { op: ITacticalOpInput; order: number }[];
+    cols: number;
+    rows: number;
+    width: number;
+    depth: number;
+    meanRank: number;
+  }
+
+  const groups: Group[] = [...bySystem.entries()].map(([system, entries]) =>
+  {
+    const sorted = [...entries].sort((a, b) => a.op.layerRank - b.op.layerRank || a.order - b.order);
+    const cols = Math.max(1, Math.ceil(Math.sqrt(sorted.length * 1.4)));
+    const rows = Math.ceil(sorted.length / cols);
+    const width = (cols - 1) * OP_PITCH + DISTRICT_PAD * 2;
+    const depth = (rows - 1) * OP_PITCH + DISTRICT_PAD * 2;
+    const meanRank = sorted.reduce((sum, entry) => sum + Math.max(0, entry.op.layerRank), 0) / sorted.length;
+    return { system, items: sorted, cols, rows, width, depth, meanRank };
+  });
+
+  groups.sort((a, b) => a.meanRank - b.meanRank || systemIndex(a.system) - systemIndex(b.system) || a.system.localeCompare(b.system));
+
+  const dataRows = input.data.length === 0 ? 0 : input.data.length <= 10 ? 1 : 2;
+  const busHalfZ = dataRows === 0 ? 1.8 : (dataRows * DATA_PITCH_Z) / 2 + 2.8;
+
+  const bankWidth = (bank: readonly Group[]): number =>
+    bank.reduce((sum, g) => sum + g.width, 0) + Math.max(0, bank.length - 1) * DISTRICT_GAP;
+
+  let backBank: Group[] = [];
+  let frontBank: Group[] = [];
+  if (groups.length <= 1) backBank = [...groups];
+  else
+  {
+    let bestSplit = 1, bestDiff = Infinity;
+    for (let split = 1; split < groups.length; split++)
+    {
+      const diff = Math.abs(bankWidth(groups.slice(0, split)) - bankWidth(groups.slice(split)));
+      if (diff < bestDiff) { bestDiff = diff; bestSplit = split; }
+    }
+    backBank = groups.slice(0, bestSplit);
+    frontBank = groups.slice(bestSplit);
+  }
+
+  const districts: ITacticalDistrict[] = [];
+  const operations: ITacticalOpSpot[] = [];
+  const opX = new Map<string, number>();
+
+  const placeBank = (bank: readonly Group[], sign: 1 | -1): void =>
+  {
+    const totalW = bankWidth(bank);
+    let cursorX = -totalW / 2;
+    for (const g of bank)
+    {
+      const cx = cursorX + g.width / 2;
+      const cz = sign * (busHalfZ + g.depth / 2);
+      districts.push({ system: g.system, x: cx, z: cz, width: g.width, depth: g.depth });
+      g.items.forEach(({ op }, idx) =>
+      {
+        const col = idx % g.cols;
+        const row = Math.floor(idx / g.cols);
+        const x = cx - ((g.cols - 1) * OP_PITCH) / 2 + col * OP_PITCH;
+        const z = cz + ((g.rows - 1) * OP_PITCH) / 2 - row * OP_PITCH;
+        operations.push({
+          name: op.name,
+          system: op.system,
+          x,
+          z,
+          layerRank: op.layerRank,
+          minLayerRank: op.minLayerRank,
+          maxLayerRank: op.maxLayerRank,
+          fileCount: op.fileCount,
+        });
+        opX.set(op.name, x);
+      });
+      cursorX += g.width + DISTRICT_GAP;
+    }
+  };
+
+  placeBank(backBank, 1);
+  placeBank(frontBank, -1);
+
+  const dataNames = new Set(input.data.map((d) => d.name));
+  const links: ITacticalLink[] = [];
+  const touchXs = new Map<string, number[]>();
+  for (const op of input.operations)
+  {
+    const x = opX.get(op.name);
+    for (const d of op.writes)
+    {
+      if (!dataNames.has(d)) continue;
+      links.push({ op: op.name, data: d, kind: "write" });
+      if (x !== undefined) { const list = touchXs.get(d) ?? []; list.push(x); touchXs.set(d, list); }
+    }
+    for (const d of op.reads)
+    {
+      if (!dataNames.has(d)) continue;
+      links.push({ op: op.name, data: d, kind: "read" });
+      if (x !== undefined) { const list = touchXs.get(d) ?? []; list.push(x); touchXs.set(d, list); }
+    }
+  }
+
+  const orderedData = input.data.map((d, order) =>
+  {
+    const xs = touchXs.get(d.name);
+    const meanX = xs && xs.length > 0 ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+    return { d, order, hasTouch: Boolean(xs && xs.length > 0), meanX };
+  }).sort((a, b) =>
+  {
+    if (a.hasTouch !== b.hasTouch) return a.hasTouch ? -1 : 1;
+    return a.meanX - b.meanX || a.order - b.order;
+  });
+
+  const data: ITacticalDataSpot[] = [];
+  if (orderedData.length > 0)
+  {
+    const cols = Math.ceil(orderedData.length / dataRows);
+    orderedData.forEach(({ d }, i) =>
+    {
+      const row = Math.floor(i / cols);
+      const col = i % cols;
+      const rowLen = row === dataRows - 1 ? orderedData.length - row * cols : cols;
+      const x = -((rowLen - 1) * DATA_PITCH_X) / 2 + col * DATA_PITCH_X;
+      const z = dataRows === 1 ? 0 : (0.5 - row) * DATA_PITCH_Z;
+      data.push({ name: d.name, x, z, layerRank: d.layerRank });
+    });
+  }
+
+  let frontEdgeZ = Infinity;
+  for (const d of districts) frontEdgeZ = Math.min(frontEdgeZ, d.z - d.depth / 2);
+  for (const d of data) frontEdgeZ = Math.min(frontEdgeZ, d.z - 1.4);
+  if (frontEdgeZ === Infinity) frontEdgeZ = 0;
+
+  return { districts, operations, data, links, frontEdgeZ };
+}

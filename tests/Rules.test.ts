@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox } from '../public/rules.ts'
+import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox, tacticalConceptLayout } from '../public/rules.ts'
 
 test('folderOf names the folder a path lives in, and nothing for the root', () =>
 {
@@ -128,4 +128,105 @@ test('An extras folder re-shown by its eye is hidden again when Extras is turned
     reShown.clear()
     assert.equal(isFileVisible('tests/a.test.ts', state), false)
     assert.equal(isFileVisible('docs/a.md', state), true, 'a folder that is not an extra stays visible')
+})
+
+function assertNonOverlappingBoxes(boxes: { name: string, minX: number, maxX: number, minZ: number, maxZ: number }[]): void
+{
+    for (let i = 0; i < boxes.length; i++)
+    {
+        for (let j = i + 1; j < boxes.length; j++)
+        {
+            const a = boxes[i]!, b = boxes[j]!
+            const sep = a.maxX <= b.minX || b.maxX <= a.minX || a.maxZ <= b.minZ || b.maxZ <= a.minZ
+            assert.ok(sep, `${a.name} overlaps ${b.name}`)
+        }
+    }
+}
+
+test('tacticalConceptLayout handles zero systems and one system cleanly', () =>
+{
+    const none = tacticalConceptLayout({
+        operations: [
+            { name: 'Op A', system: '', layerRank: 0, minLayerRank: 0, maxLayerRank: 1, fileCount: 3, reads: ['D1'], writes: ['D2'] },
+            { name: 'Op B', system: '', layerRank: 1, minLayerRank: 1, maxLayerRank: 2, fileCount: 2, reads: ['D2', 'Missing'], writes: [] },
+        ],
+        data: [{ name: 'D1', layerRank: 0 }, { name: 'D2', layerRank: 1 }],
+        systemOrder: [],
+    })
+    assert.equal(none.districts.length, 1)
+    assert.equal(none.operations.length, 2)
+    assert.equal(none.data.length, 2)
+    assert.deepEqual(none.links, [
+        { op: 'Op A', data: 'D2', kind: 'write' },
+        { op: 'Op A', data: 'D1', kind: 'read' },
+        { op: 'Op B', data: 'D2', kind: 'read' },
+    ])
+    assert.ok(none.districts[0]!.z > 0, 'single district sits on back bank behind the data bus')
+
+    const single = tacticalConceptLayout({
+        operations: [
+            { name: 'Solo', system: 'core', layerRank: 0, minLayerRank: 0, maxLayerRank: 0, fileCount: 1, reads: [], writes: ['Out'] },
+        ],
+        data: [{ name: 'Out', layerRank: 0 }],
+        systemOrder: ['core'],
+    })
+    assert.equal(single.districts.length, 1)
+    assert.equal(single.districts[0]!.system, 'core')
+    assert.ok(single.frontEdgeZ <= single.data[0]!.z - 1.4)
+})
+
+test('tacticalConceptLayout packs multi-system operations without overlapping districts, ops, or data', () =>
+{
+    // Codespace-shaped 2-bank layout (server behind, browser in front, 8 data along central bus)
+    const codespace = tacticalConceptLayout({
+        operations: [
+            { name: 'Read a repository', system: 'server', layerRank: 1, minLayerRank: 0, maxLayerRank: 1, fileCount: 4, reads: ['Your folder'], writes: ['Snapshot'] },
+            { name: 'Describe files', system: 'server', layerRank: 1, minLayerRank: 1, maxLayerRank: 3, fileCount: 14, reads: ['Snapshot'], writes: ['Architecture'] },
+            { name: 'Draw the map', system: 'browser', layerRank: 3, minLayerRank: 1, maxLayerRank: 4, fileCount: 17, reads: ['Snapshot', 'Architecture'], writes: ['Map'] },
+            { name: 'Show on the map', system: 'browser', layerRank: 2, minLayerRank: 2, maxLayerRank: 4, fileCount: 10, reads: ['Architecture'], writes: ['View'] },
+        ],
+        data: ['Your folder', 'Snapshot', 'Architecture', 'View', 'Map'].map((name, i) => ({ name, layerRank: i % 3 })),
+        systemOrder: ['server', 'browser', 'meta'],
+    })
+    assert.equal(codespace.districts.length, 2)
+    const serverD = codespace.districts.find((d) => d.system === 'server')!
+    const browserD = codespace.districts.find((d) => d.system === 'browser')!
+    assert.ok(serverD.z > 0 && browserD.z < 0, 'lower-rank server behind bus, higher-rank browser in front')
+
+    // Large Intelligence-Engine-shaped layout: 10 systems, 14 operations, 19 data entries (2 bus rows)
+    const ieOps = Array.from({ length: 14 }, (_, i) => ({
+        name: `Op ${i}`,
+        system: `sys-${i % 10}`,
+        layerRank: i % 5,
+        minLayerRank: 0,
+        maxLayerRank: (i % 5) + 1,
+        fileCount: i + 3,
+        reads: [`Data ${i % 19}`],
+        writes: [`Data ${(i + 3) % 19}`],
+    }))
+    const ieData = Array.from({ length: 19 }, (_, i) => ({ name: `Data ${i}`, layerRank: i % 4 }))
+    const ie = tacticalConceptLayout({
+        operations: ieOps,
+        data: ieData,
+        systemOrder: Array.from({ length: 10 }, (_, i) => `sys-${i}`),
+    })
+    assert.equal(ie.districts.length, 10)
+    assert.equal(ie.operations.length, 14)
+    assert.equal(ie.data.length, 19)
+
+    assertNonOverlappingBoxes(ie.districts.map((d) => ({
+        name: d.system, minX: d.x - d.width / 2, maxX: d.x + d.width / 2, minZ: d.z - d.depth / 2, maxZ: d.z + d.depth / 2,
+    })))
+    assertNonOverlappingBoxes([
+        ...ie.operations.map((o) => ({ name: o.name, minX: o.x - 1.95, maxX: o.x + 1.95, minZ: o.z - 1.95, maxZ: o.z + 1.95 })),
+        ...ie.data.map((d) => ({ name: d.name, minX: d.x - 1.15, maxX: d.x + 1.15, minZ: d.z - 1.15, maxZ: d.z + 1.15 })),
+    ])
+    for (const op of ie.operations)
+    {
+        const dist = ie.districts.find((d) => d.system === op.system)!
+        assert.ok(op.x - 1.92 >= dist.x - dist.width / 2 && op.x + 1.92 <= dist.x + dist.width / 2)
+        assert.ok(op.z - 1.92 >= dist.z - dist.depth / 2 && op.z + 1.92 <= dist.z + dist.depth / 2)
+    }
+    for (const d of ie.districts) assert.ok(ie.frontEdgeZ <= d.z - d.depth / 2 + 1e-9)
+    for (const d of ie.data) assert.ok(ie.frontEdgeZ <= d.z - 1.4 + 1e-9)
 })
