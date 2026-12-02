@@ -99,7 +99,7 @@ function buildLayerPlanes(): void
   for (const plane of S.layerPlanes) plane.dispose();
   S.layerPlanes = [];
   if (S.LAYERS.length === 0) return;
-  const bounds = sceneBounds();
+  const bounds = fileBounds();
   // One square footprint for every layer, wide enough to hold the drawn files, so the planes match
   // each other in x and z rather than tracing a wide or shallow workspace.
   const side = bounds ? Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) + 6 : 12;
@@ -153,8 +153,9 @@ function buildGrid(): void
   gridMesh.isPickable = false;
 }
 
-// The box that holds every visible file at its resting spot.
-function sceneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
+// The box that holds the drawn files and folder tiles, without the concept cubes: the layer planes
+// hug this, so they sit on the opened concept's own workspace.
+function fileBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
 {
   let min: BABYLON.Vector3 | null = null, max: BABYLON.Vector3 | null = null;
   for (const rec of S.fileRecords.values())
@@ -170,17 +171,23 @@ function sceneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
     min = min ? V3.Minimize(min, info.minimumWorld) : info.minimumWorld.clone();
     max = max ? V3.Maximize(max, info.maximumWorld) : info.maximumWorld.clone();
   }
-  if (extraBounds)
+  return min ? { min, max: max! } : null;
+}
+
+// The box that holds everything on screen: the files and tiles, the concept cubes (so the ground and
+// the camera frame the whole campus while a concept is open), and any extra reach.
+function sceneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
+{
+  const files = fileBounds();
+  let min = files ? files.min : null, max = files ? files.max : null;
+  const add = (bounds: { min: BABYLON.Vector3; max: BABYLON.Vector3 }): void =>
   {
-    min = min ? V3.Minimize(min, extraBounds.min) : extraBounds.min.clone();
-    max = max ? V3.Maximize(max, extraBounds.max) : extraBounds.max.clone();
-  }
+    min = min ? V3.Minimize(min, bounds.min) : bounds.min.clone();
+    max = max ? V3.Maximize(max, bounds.max) : bounds.max.clone();
+  };
+  if (extraBounds) add(extraBounds);
   const conceptBounds = conceptCityBounds();
-  if (conceptBounds)
-  {
-    min = min ? V3.Minimize(min, conceptBounds.min) : conceptBounds.min.clone();
-    max = max ? V3.Maximize(max, conceptBounds.max) : conceptBounds.max.clone();
-  }
+  if (conceptBounds) add(conceptBounds);
   return min ? { min, max: max! } : null;
 }
 

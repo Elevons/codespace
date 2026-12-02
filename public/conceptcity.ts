@@ -17,6 +17,14 @@ interface IConceptCube
 }
 
 let cubes: IConceptCube[] = [];
+// The concept whose workspace is open, so its cube is drawn squashed to a base the layers sit on.
+let opened: string | null = null;
+
+/** Names the concept whose workspace is open, or null when none is, so its cube draws flattened. */
+export function setOpenedConcept(name: string | null): void
+{
+  opened = name;
+}
 
 const CUBE = 4;
 const GAP = 3;
@@ -49,8 +57,11 @@ export function placeConceptCity(): void
     const x = -spanX / 2 + col * (CUBE + GAP) + CUBE / 2;
     const z = -spanZ / 2 + row * (CUBE + GAP) + CUBE / 2;
     const color = entry.kind === "operation" ? OP_COLOR : DATA_COLOR;
+    // The opened concept's cube stays as a squashed base under its workspace; the rest stand tall.
+    const tall = entry.name === opened ? 0.03 : 1;
     const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + entry.kind + ":" + entry.name, { size: CUBE }, scene);
-    mesh.position.set(x, CUBE / 2, z);
+    mesh.scaling.set(1, tall, 1);
+    mesh.position.set(x, CUBE * tall / 2, z);
     mesh.material = materialFor(color, 0.8, 0.4);
     mesh.isPickable = true;
     mesh.metadata = { concept: entry.name, kind: entry.kind };

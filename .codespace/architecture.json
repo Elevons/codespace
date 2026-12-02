@@ -105,7 +105,7 @@
       "tags": ["core"],
       "summary": "Lays the repository's folder tree out as a treemap and feeds the shapes that draw it.",
       "notes": {
-        "build": "Lays the folder tree out as a treemap and hands it to the shapes; when the architecture file declares concepts and nothing is filtered, it draws one large cube per concept instead (conceptcity.ts) and puts the tree away. Stepping into a concept isolates its files, which leaves that branch and lays the files out below, centred where the concept's cube stood.",
+        "build": "Lays the folder tree out as a treemap and hands it to the shapes; when the architecture file declares concepts it draws one large cube per concept (conceptcity.ts), and when nothing is filtered it stops there. Stepping into a concept keeps those cubes on screen and lays the isolated files out below, centred where the concept's cube stood.",
         "setLayoutOrigin": "Where the file layout is centred: the origin on the campus, or the concept cube a dive went into.",
         "restack": "Re-heights the file boxes and layer planes when the spread slider moves the layer gap, without laying the treemap out again, so only a file's height changes. `snap` false moves only the resting heights, so leaving the concept view can glide back."
       }
@@ -117,7 +117,8 @@
       "summary": "Draws the concepts city: one large cube per operation and per data entry, laid out in a grid, with its bounds and its on-screen labels.",
       "notes": {
         "conceptCityOn": "Whether the architecture file declares any concept to draw, so the city knows to show the concepts and not the files.",
-        "placeConceptCity": "Lays out one large cube per concept, operations first then data, in a grid centred on the origin, and disposes the last set.",
+        "placeConceptCity": "Lays out one large cube per concept, operations first then data, in a grid centred on the origin, and disposes the last set. The concept whose workspace is open is drawn squashed to a base the layers sit on.",
+        "setOpenedConcept": "Names the concept whose workspace is open, or null, so its cube draws flattened while the rest of the campus stands.",
         "conceptCityBounds": "The space the concept cubes take, so the camera and the ground grid frame them.",
         "conceptCityLabels": "One label over each concept cube, naming it.",
         "pickConceptCube": "The concept cube under a screen point, by name, so a tap can step into the workspace that concept stands for.",
@@ -271,7 +272,7 @@
       "summary": "Boots the page: pointer interaction that picks files, folders, and floors, shift-click selection, the render loop with the edit flash, and the first load.",
       "notes": {
         "openConcept": "Opens a concept cube: moves the camera to it, keeping its distance, and starts the cube squashing at once rather than waiting for the camera, then lets the layers grow and the files rise where it stood, so a tap reads as the cube opening one level up.",
-        "isolateConcept": "Narrows the map to that concept's files and lays them out where its cube stood, then grows the layer planes and lets the files rise on them; lifting the isolation (Escape, or the Outliner's Clear) brings the concept city back."
+        "isolateConcept": "Narrows the map to that concept's files and lays them out where its cube stood, marks it open so its cube stays as a squashed base, then grows the layer planes and lets the files rise on them; the campus and the camera stay put. Lifting the isolation (Escape, or the Outliner's Clear) brings the full campus back."
       }
     },
     "public/meshes.ts": {
@@ -280,7 +281,8 @@
       "tags": ["core"],
       "summary": "Builds, reuses, and retires each file's mesh so its box sits on its folder's tile and animates into place.",
       "notes": {
-        "sceneBounds": "The box that holds every visible file at its resting spot; it also takes in the concept cubes when the concepts city is on, so the ground grid and the camera frame them.",
+        "fileBounds": "The box that holds the drawn files and folder tiles, without the concept cubes: the layer planes hug this, so they sit on the opened concept's own workspace.",
+        "sceneBounds": "The box that holds everything on screen: the files and tiles, the concept cubes so the ground and the camera frame the whole campus while a concept is open, and any extra reach.",
         "buildLayerPlanes": "One translucent plane per layer above the tile grid, all on one square footprint wide enough to hold the drawn files, stacked so a file can rise to its layer."
       }
     },

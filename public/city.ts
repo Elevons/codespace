@@ -1,7 +1,7 @@
 import { S, V3, FILE_SIZE, FILE_H, TILE_GAP, MARGIN, PLATE_H, FLOOR_STEP, AREA_PER_WEIGHT, isCode, inScene, layerRank, linesOf, renderEdges, filePath, hiddenByExtras, hasFilters } from "./state.js";
 import { ancestorFolders } from "./filter.js";
 import { syncMeshes } from "./meshes.js";
-import { conceptCityOn, placeConceptCity, clearConceptCity } from "./conceptcity.js";
+import { conceptCityOn, placeConceptCity, clearConceptCity, setOpenedConcept } from "./conceptcity.js";
 import type { Entry, GraphNode } from "./types.js";
 
 // Where the file layout is centred. The concept city leaves it at the origin; diving into a concept
@@ -13,24 +13,25 @@ export function setLayoutOrigin(x: number, z: number): void
   layoutOrigin = { x, z };
 }
 
-// Lays out the whole tree as a treemap, then hands it to the shapes on screen.
+// Lays the repository's folder tree out as a treemap and feeds the shapes that draw it.
 function build(): void
 {
-  // The concepts city: when the architecture file declares concepts and nothing is filtered, the map
-  // draws one large cube for each of them and no file boxes under it. Stepping into a concept (an
-  // isolation) leaves this and lays the files out below instead. See conceptcity.ts.
+  // The concept cubes are drawn whenever the architecture declares concepts, so opening one keeps the
+  // rest of the campus around it, rather than swapping to a different scene. Only when nothing is
+  // filtered does the map stop at the campus; a filtered view (a concept opened) draws the files too.
+  if (conceptCityOn()) placeConceptCity();
+  else clearConceptCity();
   if (conceptCityOn() && !hasFilters())
   {
     S.boxes.length = 0;
     S.shownLayers = [];
+    setOpenedConcept(null);
     layoutOrigin = { x: 0, z: 0 };
     for (const n of S.NODES) n.cx = undefined;
-    placeConceptCity();
     syncMeshes();
     renderEdges();
     return;
   }
-  clearConceptCity();
   S.boxes.length = 0;
   S.NODES.forEach((n, i) =>
   {

@@ -1,5 +1,5 @@
 import { S, V3, scene, camera, canvas, engine, loadingNote, render, renderEdges } from "./state.js";
-import { settleCamera, updatePulses, recenterTarget } from "./meshes.js";
+import { settleCamera, updatePulses } from "./meshes.js";
 import { pickFile, placeBox, flushBoxes } from "./boxes.js";
 import { rayBox } from "./rules.js";
 import { applyHighlight } from "./highlight.js";
@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, conceptFileWait } from "./conceptcity.js";
+import { pickConceptCube, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, setOpenedConcept, conceptFileWait } from "./conceptcity.js";
 import { build, setLayoutOrigin } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -63,12 +63,12 @@ function isolateConcept(name: string): void
 {
   const center = conceptCubeCenter(name);
   if (center) setLayoutOrigin(center.x, center.z);
+  setOpenedConcept(name);
   const files = conceptFiles(name);
   S.isolatedFiles = files.length > 0 ? new Set(files) : null;
   build();
   growLayers();
   for (const rec of S.fileRecords.values()) if (rec.delay !== undefined) rec.delay += conceptFileWait;
-  recenterTarget();
   renderOutliner();
   renderEdges();
 }
