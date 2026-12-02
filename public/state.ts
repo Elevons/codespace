@@ -8,7 +8,7 @@ import type { Box, CamGoal, ColorBy, Concepts, FileRecord, FileSpot, GraphNode, 
 
 // ---- constants ----
 export const V3 = BABYLON.Vector3;
-export const FILE_SIZE = 1.05, FILE_H = 0.46;
+export const FILE_SIZE = 0.72, FILE_H = 0.46;
 // The treemap gives each file this much floor: its box, centred, with air all round.
 export const AREA_PER_WEIGHT = 2.0;
 // Spacing: between sibling folder tiles, and from a tile's edge to what it holds.

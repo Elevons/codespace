@@ -1,7 +1,7 @@
 import { S, V3, FILE_SIZE, FILE_H, TILE_GAP, MARGIN, PLATE_H, FLOOR_STEP, AREA_PER_WEIGHT, isCode, inScene, layerRank, linesOf, renderEdges, filePath, hiddenByExtras, hasFilters } from "./state.js";
 import { ancestorFolders } from "./filter.js";
 import { syncMeshes } from "./meshes.js";
-import { conceptCityOn, placeConceptCity, clearConceptCity, setOpenedConcept, openedFootprint, widenOpenedFootprint } from "./conceptcity.js";
+import { conceptCityOn, placeConceptCity, clearConceptCity, setOpenedConcept, openedFootprint } from "./conceptcity.js";
 import type { Entry, GraphNode } from "./types.js";
 
 // Where the file layout is centred. The concept city leaves it at the origin; diving into a concept
@@ -54,10 +54,10 @@ function build(): void
   weighNode(root);
   S.shownLayers = S.LAYERS.filter((layer) => liveLayers.has(layer));
   const area = Math.max(root.weight ?? 0, 1) * AREA_PER_WEIGHT;
-  // An opened concept's files are laid out on a square centred on its cube, grown to the room its
-  // files and folders ask for (never smaller than the cube), and its layers take that same square.
+  // An opened concept's files are laid out on its own cube's footprint, so the folders and files fit
+  // inside the layers rather than spreading past them.
   const scope = openedFootprint();
-  if (scope) widenOpenedFootprint(Math.max(scope.size, Math.sqrt(area)));
+  packed = scope !== null;
   const width = scope ? scope.size : Math.sqrt(area * 1.5);
   const depth = scope ? scope.size : area / width;
   placeNode(root, { x: layoutOrigin.x - width / 2, z: layoutOrigin.z - depth / 2, w: width, d: depth }, 0);
@@ -95,6 +95,12 @@ function restack(snap = true): void
   S.dirty = true;
   S.edgesDirty = true;
 }
+
+// Whether the files are packed into an opened concept's small footprint. There the folder margins
+// shrink to a sliver and each box fills most of its cell, so the files read at the cube's scale and
+// deeply nested ones still get room, rather than standing as thin sticks in wide margins.
+let packed = false;
+const PACKED_PAD = 0.04, PACKED_GAP = 0.05, PACKED_FILL = 0.8;
 
 // The layers that hold at least one drawn file, gathered while the folders are weighed.
 const liveLayers = new Set<string>();
@@ -203,21 +209,21 @@ function placeNode(n: GraphNode, rect: { x: number; z: number; w: number; d: num
   n.baseY = 0;
   n.topY = PLATE_H + level * FLOOR_STEP;
 
-  const pad = Math.min(MARGIN, 0.15 * Math.min(rect.w, rect.d));
+  const pad = Math.min(MARGIN, (packed ? PACKED_PAD : 0.15) * Math.min(rect.w, rect.d));
   squarify(n.entries!, rect.x + pad, rect.z + pad, rect.w - pad * 2, rect.d - pad * 2);
   for (const entry of n.entries!)
   {
     if (entry.dir)
     {
       // Sibling tiles are pulled apart by a gap, so their outlines never touch.
-      const gap = Math.min(TILE_GAP, 0.15 * Math.min(entry.w, entry.d));
+      const gap = Math.min(TILE_GAP, (packed ? PACKED_GAP : 0.15) * Math.min(entry.w, entry.d));
       placeNode(entry.dir, { x: entry.x + gap / 2, z: entry.z + gap / 2, w: entry.w - gap, d: entry.d - gap }, level + 1);
       continue;
     }
     const height = isCode(entry.path!) ? Math.min(1.8, 0.22 + linesOf(entry.path!) / 260) : FILE_H * 0.6;
     const layerIndex = layered && S.FILE_LAYERS.has(entry.path!) ? layerRank(S.FILE_LAYERS.get(entry.path!)!) : -1;
     const baseY = layerIndex >= 0 ? Math.max(n.topY!, layerIndex * S.layerGap) : n.topY!;
-    const side = Math.min(FILE_SIZE, Math.min(entry.w, entry.d) - 0.2);
+    const side = packed ? PACKED_FILL * Math.min(entry.w, entry.d) : Math.min(FILE_SIZE, Math.min(entry.w, entry.d) - 0.2);
     S.boxes.push({
       path: entry.path!, node: n.index!, file: entry.fileIndex!,
       terrace: new V3(entry.x + entry.w / 2, baseY + height / 2, entry.z + entry.d / 2),

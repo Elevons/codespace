@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, moveConceptCube, openedFootprint, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
+import { pickConceptCube, moveConceptCube, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
 import { build, setLayoutOrigin } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -45,15 +45,6 @@ function pickFolder(x: number, y: number): number
 
 // Opening a concept: move to it, squash its cube, then grow its layers and files where it stood.
 let openingName: string | null = null;
-// Where the camera stood before a concept opened, so backing out returns to that view.
-let viewBeforeOpen: { target: BABYLON.Vector3; radius: number } | null = null;
-
-// Glides the camera back to where it stood before the concept opened, once.
-function returnView(): void
-{
-  if (viewBeforeOpen !== null) S.camGoal = { target: viewBeforeOpen.target, radius: viewBeforeOpen.radius };
-  viewBeforeOpen = null;
-}
 
 function openConcept(name: string): void
 {
@@ -61,7 +52,6 @@ function openConcept(name: string): void
   if (!center) { isolateConcept(name); return; }
   openingName = name;
   setSpin(false);
-  if (viewBeforeOpen === null) viewBeforeOpen = { target: camera.target.clone(), radius: camera.radius };
   // Translate to the concept, keeping the camera's distance: no zoom.
   S.camGoal = { target: new V3(center.x, center.y, center.z), radius: camera.radius };
   // The squash starts at once, alongside the camera, rather than waiting for it to arrive.
@@ -79,14 +69,6 @@ function isolateConcept(name: string): void
   S.isolatedFiles = files.length > 0 ? new Set(files) : null;
   build();
   growLayers();
-  // Close in on the workspace now it is laid out, so its files fill the view rather than sitting
-  // small among the other cubes.
-  const footprint = openedFootprint();
-  if (footprint)
-  {
-    const stack = Math.max(0, S.shownLayers.length - 1) * S.layerGap;
-    S.camGoal = { target: new V3(footprint.cx, stack / 2, footprint.cz), radius: Math.max(8, Math.max(footprint.size, stack) * 1.7) };
-  }
   for (const rec of S.fileRecords.values()) if (rec.delay !== undefined) rec.delay += conceptFileWait;
   renderOutliner();
   renderEdges();
@@ -103,7 +85,6 @@ function backOut(): void
   // A map with no open concept to reverse just drops its isolation at once.
   if (startConceptClose()) return;
   S.isolatedFiles = null;
-  returnView();
   build();
   renderOutliner();
   renderEdges();
@@ -225,7 +206,6 @@ engine.runRenderLoop(() =>
   const closed = stepConceptClose(seconds);
   if (closed === "rebuild")
   {
-    returnView();
     S.isolatedFiles = null;
     setLayoutOrigin(0, 0);
     build();
@@ -327,7 +307,6 @@ window.addEventListener("codespace:close-concept", () =>
   if (S.isolatedFiles === null) return;
   if (startConceptClose()) return;
   S.isolatedFiles = null;
-  returnView();
   build();
   renderOutliner();
   renderEdges();
