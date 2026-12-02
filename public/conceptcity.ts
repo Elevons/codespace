@@ -90,6 +90,13 @@ export function pickConceptCube(x: number, y: number): string | null
   return mesh ? (mesh.metadata as { concept: string }).concept : null;
 }
 
+// Where a concept cube stands, so the camera can dive into it before the workspace appears.
+export function conceptCubeCenter(name: string): { x: number; y: number; z: number } | null
+{
+  const cube = cubes.find((candidate) => candidate.name === name);
+  return cube ? { x: cube.x, y: CUBE / 2, z: cube.z } : null;
+}
+
 // The files a concept names: an operation's own files and the files of its steps, or a data entry's.
 export function conceptFiles(name: string): string[]
 {

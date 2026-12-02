@@ -4,6 +4,15 @@ import { syncMeshes } from "./meshes.js";
 import { conceptCityOn, placeConceptCity, clearConceptCity } from "./conceptcity.js";
 import type { Entry, GraphNode } from "./types.js";
 
+// Where the file layout is centred. The concept city leaves it at the origin; diving into a concept
+// moves it to that cube, so the files unfold where the cube stood rather than back at the middle.
+let layoutOrigin = { x: 0, z: 0 };
+
+export function setLayoutOrigin(x: number, z: number): void
+{
+  layoutOrigin = { x, z };
+}
+
 // Lays out the whole tree as a treemap, then hands it to the shapes on screen.
 function build(): void
 {
@@ -14,6 +23,7 @@ function build(): void
   {
     S.boxes.length = 0;
     S.shownLayers = [];
+    layoutOrigin = { x: 0, z: 0 };
     for (const n of S.NODES) n.cx = undefined;
     placeConceptCity();
     syncMeshes();
@@ -42,7 +52,7 @@ function build(): void
   S.shownLayers = S.LAYERS.filter((layer) => liveLayers.has(layer));
   const area = Math.max(root.weight ?? 0, 1) * AREA_PER_WEIGHT;
   const width = Math.sqrt(area * 1.5);
-  placeNode(root, { x: -width / 2, z: -area / width / 2, w: width, d: area / width }, 0);
+  placeNode(root, { x: layoutOrigin.x - width / 2, z: layoutOrigin.z - area / width / 2, w: width, d: area / width }, 0);
   syncMeshes();
   renderEdges();
 }

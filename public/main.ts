@@ -11,8 +11,8 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, conceptFiles } from "./conceptcity.js";
-import { build } from "./city.js";
+import { pickConceptCube, conceptFiles, conceptCubeCenter } from "./conceptcity.js";
+import { build, setLayoutOrigin } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
 import "./repo-switch.js";
@@ -42,10 +42,25 @@ function pickFolder(x: number, y: number): number
   return best;
 }
 
-// Narrows the map to one concept's files, so only their folders and layers stand: an isolation, so
-// clearing it (Escape, or the Outliner's Clear) lifts it and brings the concept city back.
+// Dives the camera into a concept cube: the glide goes first, and the workspace is drawn where the
+// cube stood, only once the camera has arrived, so it reads as zooming in rather than a scene swap.
+let pendingConcept: string | null = null;
+
+function diveIntoConcept(name: string): void
+{
+  const center = conceptCubeCenter(name);
+  if (!center) { isolateConcept(name); return; }
+  pendingConcept = name;
+  setSpin(false);
+  S.camGoal = { target: new V3(center.x, center.y, center.z), radius: 4.5 };
+}
+
+// Narrows the map to one concept's files, laid out where its cube stood, so only their folders and
+// layers stand. Lifting the isolation (Escape, or the Outliner's Clear) brings the concept city back.
 function isolateConcept(name: string): void
 {
+  const center = conceptCubeCenter(name);
+  if (center) setLayoutOrigin(center.x, center.z);
   const files = conceptFiles(name);
   S.isolatedFiles = files.length > 0 ? new Set(files) : null;
   build();
@@ -79,7 +94,7 @@ scene.onPointerObservable.add((info) =>
   // A tap on a concept cube steps into its workspace: only that concept's files, in their folders,
   // on their layers. Nothing drew a file, so this comes before the file and folder picks.
   const concept = pickConceptCube(scene.pointerX, scene.pointerY);
-  if (concept !== null) { isolateConcept(concept); return; }
+  if (concept !== null) { diveIntoConcept(concept); return; }
   if (conceptTap()) return;
 
   // An open file's floors win over its cube, so a tap lands on the block it looks like it does.
@@ -118,6 +133,14 @@ engine.runRenderLoop(() =>
   if (S.autoSpin) camera.alpha += seconds * 0.12;
   const share = 1 - Math.pow(0.002, seconds);
   settleCamera(share);
+
+  // The dive has landed: unfold the concept's workspace where its cube stood.
+  if (pendingConcept !== null && S.camGoal === null)
+  {
+    const name = pendingConcept;
+    pendingConcept = null;
+    isolateConcept(name);
+  }
 
   // A shown route lifts its files onto an arch; everyone else heads back to their terrace.
   routeTargets();
