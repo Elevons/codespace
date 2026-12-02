@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, setOpenedConcept, conceptFileWait } from "./conceptcity.js";
+import { pickConceptCube, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
 import { build, setLayoutOrigin } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -73,13 +73,15 @@ function isolateConcept(name: string): void
   renderEdges();
 }
 
-// Double-clicking empty space backs out of an opened concept, the way Escape does: only a file or a
-// concept cube counts as a hit, so the ground, the folder tiles, and the layers all read as empty.
+// Double-clicking empty space backs out of an opened concept: the opening runs in reverse — files
+// retract, layers sink, the cube grows back. Only a file or a cube counts as a hit.
 function backOut(): void
 {
   if (S.isolatedFiles === null) return;
   if (pickConceptCube(scene.pointerX, scene.pointerY) !== null) return;
   if (pickFile(scene.pointerX, scene.pointerY)) return;
+  // A map with no open concept to reverse just drops its isolation at once.
+  if (startConceptClose()) return;
   S.isolatedFiles = null;
   build();
   renderOutliner();
@@ -159,6 +161,16 @@ engine.runRenderLoop(() =>
   // Opening a concept: the cube is squashing now; when it is down, unfold the workspace.
   const built = stepConceptOpen(seconds);
   if (built === "build" && openingName !== null) { isolateConcept(openingName); openingName = null; }
+  // Closing a concept: once the layers have sunk, restore the campus with the cube rising back up.
+  const closed = stepConceptClose(seconds);
+  if (closed === "rebuild")
+  {
+    S.isolatedFiles = null;
+    setLayoutOrigin(0, 0);
+    build();
+    renderOutliner();
+    renderEdges();
+  }
 
   // A shown route lifts its files onto an arch; everyone else heads back to their terrace.
   routeTargets();

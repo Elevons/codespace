@@ -21,6 +21,8 @@ let cubes: IConceptCube[] = [];
 // and the file layout. Its centre is kept here, since its cube is not drawn once it is open.
 let opened: string | null = null;
 let openedScope: { cx: number; cz: number; size: number } | null = null;
+// The concept whose cube is growing back up as the map closes its workspace.
+let rising: string | null = null;
 
 /** Names the concept whose workspace is open, or null when none is, keeping its footprint. */
 export function setOpenedConcept(name: string | null): void
@@ -57,14 +59,17 @@ export function placeConceptCity(): void
   const spanZ = rows * (CUBE + GAP);
   entries.forEach((entry, i) =>
   {
-    // The open concept's cube is not drawn: it sank away when it opened.
+    // The open concept's cube is not drawn: it sank away when it opened. A cube that is rising back
+    // up is drawn from its base, so the closing can grow it in.
     if (entry.name === opened) return;
     const col = i % cols, row = Math.floor(i / cols);
     const x = -spanX / 2 + col * (CUBE + GAP) + CUBE / 2;
     const z = -spanZ / 2 + row * (CUBE + GAP) + CUBE / 2;
     const color = entry.kind === "operation" ? OP_COLOR : DATA_COLOR;
+    const start = entry.name === rising ? 0.03 : 1;
     const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + entry.kind + ":" + entry.name, { size: CUBE }, scene);
-    mesh.position.set(x, CUBE / 2, z);
+    mesh.scaling.set(1, start, 1);
+    mesh.position.set(x, CUBE * start / 2, z);
     mesh.material = materialFor(color, 0.8, 0.4);
     mesh.isPickable = true;
     mesh.metadata = { concept: entry.name, kind: entry.kind };
@@ -177,6 +182,70 @@ export function stepConceptOpen(seconds: number): "build" | null
     for (const { plane, target } of growing) plane.position.y = target * e;
     if (k >= 1) { for (const { plane, target } of growing) plane.position.y = target; growing = []; }
   }
+  return null;
+}
+
+/* --------------------------------------------------- closing a concept ---- */
+
+// The reverse of the opening: the files retract, the layers sink to the base, then the cube grows
+// back up. Driven by the frame loop, which redraws the campus at the moment the cube should rise.
+let close: { name: string; t: number; phase: number } | null = null;
+let descending: { plane: BABYLON.Mesh; from: number }[] = [];
+const RETRACT_TIME = 0.35, DESCEND_TIME = 0.5, RISE_TIME = 0.4;
+
+// Starts the closing, on the concept whose workspace is open. Answers whether it began; a map with no
+// open concept has nothing to reverse, so the caller can just clear its isolation at once.
+export function startConceptClose(): boolean
+{
+  if (opened === null || close !== null) return false;
+  close = { name: opened, t: 0, phase: 0 };
+  descending = S.layerPlanes.map((plane) => ({ plane, from: plane.position.y }));
+  // Told to shrink, the frame loop glides every file down to a point.
+  for (const rec of S.fileRecords.values()) rec.targetSize.set(0.001, 0.001, 0.001);
+  return true;
+}
+
+// Advances the closing one frame. Returns "rebuild" the moment the campus should be drawn again with
+// the cube rising from its base, and "done" once that cube is back to full height.
+export function stepConceptClose(seconds: number): "rebuild" | "done" | null
+{
+  if (close === null) return null;
+  close.t += seconds;
+  if (close.phase === 0)
+  {
+    // First beat: the files retract on their own; this just waits for them.
+    if (close.t >= RETRACT_TIME) { close.phase = 1; close.t = 0; }
+    return null;
+  }
+  if (close.phase === 1)
+  {
+    // Second beat: the layers sink from their heights back down to the base.
+    const k = Math.min(1, close.t / DESCEND_TIME);
+    const e = 1 - smooth(k);
+    for (const { plane, from } of descending) plane.position.y = from * e;
+    if (k >= 1)
+    {
+      for (const { plane } of descending) plane.position.y = 0;
+      descending = [];
+      rising = close.name;
+      opened = null;
+      openedScope = null;
+      close.phase = 2;
+      close.t = 0;
+      return "rebuild";
+    }
+    return null;
+  }
+  // Third beat: the cube grows back up, drawn small by the rebuild.
+  const k = Math.min(1, close.t / RISE_TIME);
+  const s = 0.03 + 0.97 * smooth(k);
+  const cube = cubes.find((candidate) => candidate.name === close!.name);
+  if (cube)
+  {
+    cube.mesh.scaling.set(1, s, 1);
+    cube.mesh.position.y = CUBE * s / 2;
+  }
+  if (k >= 1) { rising = null; close = null; return "done"; }
   return null;
 }
 
