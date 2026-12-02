@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, hoverConcept, conceptCubeCenter, sinkConcept, stepConceptOpen, addOpenedConcept, openedConcepts, openedFiles, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
+import { pickConceptCube, hoverConcept, conceptCubeCenter, sinkConcept, stepConceptOpen, addOpenedConcept, openedConcepts, openedFiles, drawerCentre, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
 import { build } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -62,13 +62,17 @@ function openConcept(name: string): void
   sinkConcept(name);
 }
 
-// Adds the concept's workspace where its cube stood: its files rise along a row in the order it runs,
-// on its own layer's plane, beside any other open concept's row.
+// Adds the concept's workspace: its files rise along a row in the order it runs, in a drawer pulled out
+// in front of the grid at its own layer's height, beside any other open concept's row.
 function isolateConcept(name: string): void
 {
   addOpenedConcept(name);
   S.isolatedFiles = openedFiles();
   build();
+  // The concept's row has been pulled out to its drawer in front of the grid: glide there, keeping the
+  // camera's distance.
+  const drawer = drawerCentre(name, openedConcepts());
+  if (drawer) S.camGoal = { target: drawer, radius: camera.radius };
   for (const rec of S.fileRecords.values()) if (rec.delay !== undefined) rec.delay += conceptFileWait;
   renderOutliner();
   renderEdges();

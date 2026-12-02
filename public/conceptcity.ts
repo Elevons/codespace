@@ -67,8 +67,9 @@ const DATA_COLOR = "#d1a24a";
 // The opened row: each file's cell, the box inside it, the most files a station stacks deep, and the
 // space between stations.
 const CELL = 1.6, BOX = 1.15, STATION_DEPTH = 4, STATION_GAP = 1.2;
-// The space between two open rows set side by side.
-const ROW_GAP = 3;
+// The space between two open rows set side by side, between the grid and the first shelf, and from one
+// shelf to the next (a station four files deep, its heading in front, and the row's name behind).
+const ROW_GAP = 3, DRAWER_GAP = 2.5, SHELF_DEPTH = STATION_DEPTH * CELL + 3;
 
 /** Adds a concept to the open ones. */
 export function addOpenedConcept(name: string): void
@@ -368,30 +369,35 @@ function clearRow(): void
   rowMarks = [];
 }
 
+/** One station on an open concept's row: its heading, the files it holds first, its data, and the files it reuses. */
+interface IStation { key: string; heading: string; files: string[]; data: string[]; cls: string; reused: string[]; first?: number }
+
+/** One open concept's row: its stations, its width, and where it stands in its drawer. */
+interface IRow { name: string; cubeX: number; cubeZ: number; base: number; stations: IStation[]; width: number; left: number; z: number }
+
 /**
- * Lays each open concept's files out in the order it runs, along a row where its cube stood: first the
- * data it reads, then one station per step holding the files that step names first, then any files no
- * step names, then the data it writes. A file stands once, at the first station that names it, in the
- * first concept opened; a later station that uses it again draws a faint line to it. A step that brings
- * no new file shares the step before it's station, headed with both numbers ("1–3"), so a concept whose
- * steps run in one file is not left with bare numbers. Rows on the same
- * plane and grid row sit side by side, so they never overlap. Answers each file's spot; draws the data,
- * the lines, the headings, and each row's name.
+ * Plans each named concept's row in the order it runs: first the data it reads, then one station per step
+ * holding the files that step names first, then any files no step names, then the data it writes. A file
+ * stands once, at the first station that names it, in the first concept named; a later station that uses
+ * it again reaches back to it. A step that brings no new file shares the station before it, headed with
+ * both numbers ("1–3"), so a concept whose steps run in one file is not left with bare numbers.
+ *
+ * Each row is pulled out of the grid like a drawer, to a clear shelf in front of the cubes (on the side
+ * the camera starts on), at its own layer's height. Concepts on one layer share a shelf, side by side in
+ * the order their cubes stood; the shelves step outward from the grid, highest layer nearest, so a
+ * lower shelf sits closer to the camera and never hides a higher one.
  */
-export function conceptRows(): IRowSpot[]
+function layoutRows(names: readonly string[]): IRow[]
 {
-  clearRow();
-  type Station = { key: string; heading: string; files: string[]; data: string[]; cls: string; reused: string[]; first?: number };
-  type Row = { name: string; x: number; z: number; base: number; stations: Station[]; width: number; left: number };
   const spots = grid();
   const placed = new Set<string>();
-  const rows: Row[] = [];
-  for (const name of opened)
+  const rows: IRow[] = [];
+  for (const name of names)
   {
     const operation = S.CONCEPTS.operations[name];
     const spot = spots.get(name);
     if (!operation || !spot) continue;
-    const stations: Station[] = [];
+    const stations: IStation[] = [];
     const station = (key: string, heading: string, cls: string, paths: readonly string[], data: readonly string[] = []): void =>
     {
       const fresh = paths.filter((path) => !placed.has(path));
@@ -419,21 +425,40 @@ export function conceptRows(): IRowSpot[]
     if (loose.length > 0) station("loose", "Not in a step", "station loose", loose);
     if ((operation.writes ?? []).length > 0) station("out", "Writes", "station out", [], operation.writes);
     const width = stations.reduce((sum, item) => sum + columnsOf(item) * CELL, 0) + Math.max(0, stations.length - 1) * STATION_GAP;
-    rows.push({ name, x: spot.x, z: spot.z, base: spot.base, stations, width, left: 0 });
+    rows.push({ name, cubeX: spot.x, cubeZ: spot.z, base: spot.base, stations, width, left: 0, z: 0 });
   }
 
-  // Rows that share a plane and a grid row are set side by side, in the order their cubes stood, centred
-  // on where those cubes stood together.
-  const groups = new Map<string, Row[]>();
-  for (const row of rows) { const key = row.base + ":" + row.z; groups.set(key, [...(groups.get(key) ?? []), row]); }
-  for (const group of groups.values())
+  // The grid's front edge, and the shelves in front of it: one per layer that has an open concept.
+  let front = Infinity;
+  for (const spot of spots.values()) front = Math.min(front, spot.z - CUBE / 2);
+  const shelves = [...new Set(rows.map((row) => row.base))].sort((a, b) => b - a);
+  shelves.forEach((base, index) =>
   {
-    group.sort((a, b) => a.x - b.x);
-    const total = group.reduce((sum, row) => sum + row.width, 0) + (group.length - 1) * ROW_GAP;
-    let left = group.reduce((sum, row) => sum + row.x, 0) / group.length - total / 2;
-    for (const row of group) { row.left = left; left += row.width + ROW_GAP; }
-  }
+    const shelf = rows.filter((row) => row.base === base).sort((a, b) => a.cubeX - b.cubeX);
+    const z = front - DRAWER_GAP - SHELF_DEPTH / 2 - index * SHELF_DEPTH;
+    const total = shelf.reduce((sum, row) => sum + row.width, 0) + (shelf.length - 1) * ROW_GAP;
+    let left = shelf.reduce((sum, row) => sum + row.cubeX, 0) / shelf.length - total / 2;
+    for (const row of shelf) { row.left = left; row.z = z; left += row.width + ROW_GAP; }
+  });
+  return rows;
+}
 
+/** The middle of a concept's drawer, were these concepts open, so the camera can glide to it. */
+export function drawerCentre(name: string, names: readonly string[]): BABYLON.Vector3 | null
+{
+  const row = layoutRows(names).find((candidate) => candidate.name === name);
+  return row ? new V3(row.left + row.width / 2, row.base, row.z) : null;
+}
+
+/**
+ * Draws the open concepts' drawers (see layoutRows) and answers each file's spot: the data tiles, the
+ * station headings, each row's name, the lines from a reusing station, and a faint outline where each
+ * open concept's cube stood.
+ */
+export function conceptRows(): IRowSpot[]
+{
+  clearRow();
+  const rows = layoutRows(opened);
   const result: IRowSpot[] = [];
   const spotOf = new Map<string, IRowSpot>();
   const reuse: { from: BABYLON.Vector3; path: string }[] = [];
@@ -490,11 +515,27 @@ export function conceptRows(): IRowSpot[]
     mesh.isPickable = false;
     rowMeshes.push(mesh);
   }
+
+  // Where each open concept's cube stood, a faint outline on its plane, so the drawer's origin shows.
+  const outlines = rows.map((row) =>
+  {
+    const half = CUBE / 2, y = row.base + 0.03;
+    return [new V3(row.cubeX - half, y, row.cubeZ - half), new V3(row.cubeX + half, y, row.cubeZ - half),
+      new V3(row.cubeX + half, y, row.cubeZ + half), new V3(row.cubeX - half, y, row.cubeZ + half), new V3(row.cubeX - half, y, row.cubeZ - half)];
+  });
+  if (outlines.length > 0)
+  {
+    const mesh = BABYLON.MeshBuilder.CreateLineSystem("row-origin", { lines: outlines }, scene);
+    mesh.color = BABYLON.Color3.FromHexString(OP_COLOR);
+    mesh.alpha = 0.5;
+    mesh.isPickable = false;
+    rowMeshes.push(mesh);
+  }
   return result;
 }
 
 // How many columns a station needs to keep at most STATION_DEPTH items deep.
-function columnsOf(station: { files: readonly string[]; data: readonly string[] }): number
+function columnsOf(station: IStation): number
 {
   return Math.max(1, Math.ceil((station.files.length + station.data.length) / STATION_DEPTH));
 }
