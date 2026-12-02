@@ -1,7 +1,7 @@
 import { S, V3, FILE_SIZE, FILE_H, TILE_GAP, MARGIN, PLATE_H, FLOOR_STEP, AREA_PER_WEIGHT, isCode, inScene, layerRank, linesOf, renderEdges, filePath, hiddenByExtras, hasFilters } from "./state.js";
 import { ancestorFolders } from "./filter.js";
 import { syncMeshes } from "./meshes.js";
-import { conceptCityOn, placeConceptCity, clearConceptCity, setOpenedConcept, openedFootprint } from "./conceptcity.js";
+import { conceptCityOn, placeConceptCity, clearConceptCity, setOpenedConcept, openedFootprint, widenOpenedFootprint } from "./conceptcity.js";
 import type { Entry, GraphNode } from "./types.js";
 
 // Where the file layout is centred. The concept city leaves it at the origin; diving into a concept
@@ -54,9 +54,10 @@ function build(): void
   weighNode(root);
   S.shownLayers = S.LAYERS.filter((layer) => liveLayers.has(layer));
   const area = Math.max(root.weight ?? 0, 1) * AREA_PER_WEIGHT;
-  // An opened concept's files are laid out on its own cube's footprint, so the folders and files fit
-  // inside the layers rather than spreading past them.
+  // An opened concept's files are laid out on a square centred on its cube, grown to the room its
+  // files and folders ask for (never smaller than the cube), and its layers take that same square.
   const scope = openedFootprint();
+  if (scope) widenOpenedFootprint(Math.max(scope.size, Math.sqrt(area)));
   const width = scope ? scope.size : Math.sqrt(area * 1.5);
   const depth = scope ? scope.size : area / width;
   placeNode(root, { x: layoutOrigin.x - width / 2, z: layoutOrigin.z - depth / 2, w: width, d: depth }, 0);

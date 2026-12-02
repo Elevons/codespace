@@ -74,7 +74,8 @@ export function placeConceptCity(): void
     const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + entry.kind + ":" + entry.name, { size: CUBE }, scene);
     mesh.scaling.set(1, start, 1);
     mesh.position.set(x, CUBE * start / 2, z);
-    mesh.material = materialFor(color, 0.8, 0.4);
+    // While a concept's workspace is open the other cubes fade back, so they never stand in front of it.
+    mesh.material = opened === null ? materialFor(color, 0.8, 0.4) : materialFor(color, 0.1, 0.12);
     mesh.isPickable = true;
     mesh.metadata = { concept: entry.name, kind: entry.kind };
     cubes.push({ name: entry.name, kind: entry.kind, x, z, mesh, color });
@@ -130,6 +131,12 @@ export function conceptCubeCenter(name: string): { x: number; y: number; z: numb
 {
   const cube = cubes.find((candidate) => candidate.name === name);
   return cube ? { x: cube.x, y: CUBE / 2, z: cube.z } : null;
+}
+
+// Sets the open workspace's square to a new side, keeping its centre, so it can grow to fit its files.
+export function widenOpenedFootprint(size: number): void
+{
+  if (openedScope) openedScope.size = size;
 }
 
 // The footprint of the concept whose workspace is open: its cube's size and centre, so the layer
@@ -287,6 +294,6 @@ export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.V
     caption: "",
     priority: 3,
     color: "",
-    opacity: 1,
+    opacity: opened === null ? 1 : 0.35,
   }));
 }

@@ -108,7 +108,7 @@
       "tags": ["core"],
       "summary": "Lays the repository's folder tree out as a treemap and feeds the shapes that draw it.",
       "notes": {
-        "build": "Lays the folder tree out as a treemap and hands it to the shapes; when the architecture file declares concepts it draws one large cube per concept (conceptcity.ts), and when nothing is filtered it stops there. Stepping into a concept keeps those cubes on screen and lays the isolated files out below, centred on the concept's cube and fitting its footprint.",
+        "build": "Lays the folder tree out as a treemap and hands it to the shapes; when the architecture file declares concepts it draws one large cube per concept (conceptcity.ts), and when nothing is filtered it stops there. Stepping into a concept keeps those cubes on screen and lays the isolated files out below, centred on the concept's cube on a square grown to fit them, so even deeply nested data files keep room.",
         "setLayoutOrigin": "Where the file layout is centred: the origin on the campus, or the concept cube a dive went into.",
         "restack": "Re-heights the file boxes and layer planes when the spread slider moves the layer gap, without laying the treemap out again, so only a file's height changes. `snap` false moves only the resting heights, so leaving the concept view can glide back."
       }
@@ -124,7 +124,8 @@
         "startConceptClose": "Begins the reverse of the opening: tells every file to shrink to a point and marks each layer's height, so the closing can sink them.",
         "stepConceptClose": "Advances the closing one frame, mirroring the opening in reverse: waits for the files to retract, sinks the layers to the base, then asks the caller to redraw the campus so the cube can grow back up from its base.",
         "setOpenedConcept": "Names the concept whose workspace is open, or null, and keeps that cube's footprint for the layers and the file layout, since its cube is not drawn once open.",
-        "openedFootprint": "The open concept's cube size and centre, kept when it opened, so its layer planes and its file layout match the cube that spawned them.",
+        "widenOpenedFootprint": "Sets the open workspace's square to a new side, keeping its centre, so the layout can grow it to the room its files and folders ask for.",
+        "openedFootprint": "The open concept's square and centre, kept when it opened, so its layer planes and its file layout share one footprint. It starts at the cube's size and grows to fit the files.",
         "conceptCityBounds": "The space the concept cubes take, so the camera and the ground grid frame them.",
         "conceptCityLabels": "One name plate over each concept cube, edged in its kind's colour.",
         "pickConceptCube": "The concept cube under a screen point, by name, so a double-click can step into the workspace that concept stands for and a drag can move it.",
@@ -297,7 +298,8 @@
         "cubeDrag": "Pressing on a concept cube takes the drag from the camera: the cube slides across the ground with the pointer, keeping the offset it was grabbed at, until the button is let go and the camera gets the pointer back. A single click on a cube does nothing; a double-click opens it.",
         "backOut": "Double-clicking empty space backs out of an opened concept by reversing the opening: the files retract, the layers sink, and the cube grows back up. Only a file or a concept cube counts as a hit, so the ground, the folder tiles, and the layers read as empty.",
         "conceptPanel": "The concepts list in the right dock opens and closes concepts through the same opening: a row asks the map to open its concept, and the panel's Back asks it to close.",
-        "isolateConcept": "Narrows the map to that concept's files and lays them out on its cube's footprint, marks it open so its cube is left out, then lifts the layer planes and lets the files rise on them; the campus and the camera stay put. Lifting the isolation (Escape, the Outliner's Clear, or a double-click on empty space) brings the full campus back."
+        "returnView": "Glides the camera back to where it stood before the concept opened, once, as the workspace closes.",
+        "isolateConcept": "Narrows the map to that concept's files and lays them out on a square centred on its cube, grown to fit them, marks it open so its cube is left out, then closes the camera in on the workspace so its files fill the view while the other cubes fade back."
       }
     },
     "public/meshes.ts": {
