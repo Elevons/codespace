@@ -865,6 +865,8 @@
     box-shadow: 0 -10px 40px rgba(0,0,0,.55); backdrop-filter: blur(10px); overflow: hidden; }
   body.phone #msheet[hidden] { display: none; }
   body.phone #msheet[data-pane="view"] { height: auto; max-height: 62dvh; }
+  /* Low enough that an open concept's drawer stays visible above it, for the step pointers to reach. */
+  body.phone #msheet[data-pane="concepts"] { height: 44dvh; }
   body.phone #msheet.full { top: calc(6px + env(safe-area-inset-top)); height: auto; max-height: none; }
   #msheet-head { flex: none; position: relative; display: flex; align-items: center; gap: 8px; padding: 16px 8px 8px 18px; touch-action: none; }
   #msheet-grip { position: absolute; top: 6px; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: #484f58; }
@@ -874,7 +876,8 @@
   #msheet-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
   .mpane { display: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 14px 16px; }
   #msheet[data-pane="files"] #mpane-files { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
-  #msheet[data-pane="filters"] #mpane-filters, #msheet[data-pane="details"] #mpane-details, #msheet[data-pane="insight"] #mpane-insight, #msheet[data-pane="view"] #mpane-view { display: block; }
+  #msheet[data-pane="filters"] #mpane-filters, #msheet[data-pane="details"] #mpane-details, #msheet[data-pane="insight"] #mpane-insight, #msheet[data-pane="view"] #mpane-view, #msheet[data-pane="concepts"] #mpane-concepts { display: block; }
+  #mpane-concepts > #city-concepts { display: block; }
 
   /* Panels inside a sheet lose their own card: the sheet is the card. */
   .mpane .panel { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; padding: 0; max-height: none; overflow: visible; }
@@ -1242,3 +1245,13 @@ body.rtab-concepts:not(.phone) #outliner-hide { display: none; }
   body.phone .label.conceptcube.sys.relief { font-size: 16px; }
   body.phone .label.conceptcube.op.relief { font-size: 9.5px; letter-spacing: .04em; }
 }
+
+/* An open concept's steps: a step lists its files on a click, and each listed file points at its box. */
+#cc-leaders { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+#cc-leaders line { stroke-width: 1; opacity: .55; }
+#cc-leaders line.hot { stroke-width: 2; opacity: 1; }
+#city-concepts ol.cc-steps > li.cc-step-has { cursor: pointer; border-radius: 6px; }
+#city-concepts ol.cc-steps > li.cc-step-has:hover { background: rgba(88,166,255,.06); }
+#city-concepts ol.cc-steps > li.cc-step-open { background: rgba(88,166,255,.1); }
+#city-concepts .cc-more { margin-left: 6px; padding: 0 7px; border-radius: 9px; font-size: 10.5px; color: #8b98a8; background: none; border: 1px solid #30363d; }
+#city-concepts li.cc-step-open .cc-more { color: #a9c7ff; border-color: #2b3b57; }

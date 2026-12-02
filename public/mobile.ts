@@ -9,12 +9,13 @@ import { labelFor } from "./rules.js";
 import { select } from "./panels.js";
 
 /** The tabs that open a sheet; Map closes it. */
-type Pane = "files" | "filters" | "details" | "insight" | "chat" | "view";
+type Pane = "concepts" | "files" | "filters" | "details" | "insight" | "chat" | "view";
 
 const narrow = window.matchMedia("(max-width: 720px)");
 
 // What each sheet holds, by element id, in the order it is moved in.
 const PANES: Record<Pane, string[]> = {
+  concepts: ["city-concepts"],
   files: ["outliner"],
   filters: ["outliner-filters", "outliner-chips", "outliner-options", "outliner-bulk"],
   details: ["info", "showing"],
@@ -22,7 +23,7 @@ const PANES: Record<Pane, string[]> = {
   chat: ["chat-panel"],
   view: ["tools", "controls"],
 };
-const TITLES: Record<Pane, string> = { files: "Files", filters: "Filters", details: "Details", insight: "Insights", chat: "Chat", view: "View" };
+const TITLES: Record<Pane, string> = { concepts: "Concepts", files: "Files", filters: "Filters", details: "Details", insight: "Insights", chat: "Chat", view: "View" };
 
 const sheet = document.getElementById("msheet") as HTMLElement;
 const sheetTitle = document.getElementById("msheet-title") as HTMLElement;
@@ -99,6 +100,10 @@ window.addEventListener("codespace:chosen", () => { if (narrow.matches && open =
 
 // A button that opens the Insights panel brings its own sheet up on a phone.
 window.addEventListener("codespace:open-insight", () => { if (narrow.matches && open !== "insight") setPane("insight"); });
+
+// Opening a concept brings its sheet up, half height, so its steps and the drawer they point at are
+// both on screen.
+window.addEventListener("codespace:concept-open", () => { if (narrow.matches && open !== "concepts") setPane("concepts"); });
 
 // Another panel can open the chat, as Ingest Codebase does.
 window.addEventListener("codespace:open-chat", () => { if (narrow.matches) setPane("chat"); });

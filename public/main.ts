@@ -6,6 +6,7 @@ import { applyHighlight } from "./highlight.js";
 import { pickFloor, syncFloors } from "./floors.js";
 import { rebuildEdges, updateFlow } from "./edges.js";
 import { updateLabels } from "./labels.js";
+import { placeStepPointers } from "./conceptpanel.js";
 import { openBlockAt, select, selectFile, toggleFileSelection, renderOutliner } from "./panels.js";
 import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
@@ -76,12 +77,20 @@ function isolateConcept(name: string): void
   {
     S.camGoal = { target: drawer, radius: camera.radius };
     // On relief ground the camera comes in until the drawer's row fills the screen, so its files are readable.
-    const span = reliefOn() ? drawerSpan(name, openedConcepts()) : null;
+    const phone = document.body.classList.contains("phone");
+    const span = reliefOn() || phone ? drawerSpan(name, openedConcepts()) : null;
     if (span !== null)
     {
       const fit = Math.min(camera.fov, 2 * Math.atan(Math.tan(camera.fov / 2) * engine.getAspectRatio(camera)));
       S.camGoal.radius = Math.max(12, (Math.max(span, 8) / 2 + 3) / Math.tan(fit / 2));
       S.camGoal.beta = 0.8;
+    }
+    // On a phone the concept's sheet covers the lower half, so look at a point nearer the camera: the
+    // drawer then sits in the upper half, where the step pointers can reach it.
+    if (phone)
+    {
+      const shift = S.camGoal.radius * 0.32;
+      S.camGoal.target = new V3(drawer.x + Math.cos(camera.alpha) * shift, drawer.y, drawer.z + Math.sin(camera.alpha) * shift);
     }
   }
   for (const rec of S.fileRecords.values()) if (rec.delay !== undefined) rec.delay += conceptFileWait;
@@ -278,6 +287,7 @@ engine.runRenderLoop(() =>
   loadingNote.style.display = S.NODES.length > 0 ? "none" : "";
   scene.render();
   placeConceptLabels();
+  placeStepPointers();
   labelClock += seconds;
   if (labelClock >= LABEL_INTERVAL) { labelClock = 0; updateLabels(); }
 });

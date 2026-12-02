@@ -143,7 +143,8 @@ the two trees cannot drift.
   at the screen edge to bring it back; the choice is remembered, and `/` brings it back to focus the
   search. Until a repository declares systems, the System chips and grouping stay hidden.
 - On a phone (a screen 720px wide or less) the map fills the screen and a tab bar along the bottom
-  opens one sheet at a time: Files (the search and the tree, where tapping a folder folds it),
+  opens one sheet at a time: Concepts (the concepts list and an open concept's sheet; opening a concept
+  brings it up at under half height and frames the drawer above it), Files (the search and the tree, where tapping a folder folds it),
   Filters (every system and layer as a large tile, the tag filter, and the view options), Details
   (what is chosen), and View (the map's controls as big buttons). `public/mobile.ts` moves the same
   panels into the sheet rather than copying them, and puts them back on a wider screen. Choosing a
@@ -202,3 +203,6 @@ the two trees cannot drift.
   each group is pulled together and pushed well clear of the others, so the terrain has separate hills with low ground
   between them. Opening a concept on relief ground glides the camera onto its drawer, close enough to read its files,
   and the phone's first view is fitted to the hills rather than the whole slab.
+- An open concept's sheet (`public/conceptpanel.ts`) lists its steps; clicking a step lists its files and draws a
+  line from the sheet to each file's box in the drawer, as the old concept screen did, so a step's sentence and the
+  files that do it are seen together.

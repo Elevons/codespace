@@ -1,4 +1,4 @@
-import { S, colorForSystem, pathIndex } from "./state.js";
+import { S, V3, scene, camera, canvas, colorForSystem, pathIndex } from "./state.js";
 import { conceptFiles, conceptSystem, openedConcepts } from "./conceptcity.js";
 import { focusPath } from "./view.js";
 import { actualChangedSet } from "./verify.js";
@@ -30,6 +30,67 @@ document.body.classList.add("rtab-concepts");
 document.body.classList.remove("rtab-outliner");
 
 let opened: string | null = null;
+// The steps whose files are listed, for the sheet shown; a new sheet starts with all of them shut.
+let expanded = new Set<number>();
+let expandedFor: string | null = null;
+
+// One line from the sheet to each listed file's box, the way the old concepts screen pointed at them.
+const SVG = "http://www.w3.org/2000/svg";
+const leaders = document.createElementNS(SVG, "svg");
+leaders.id = "cc-leaders";
+document.body.appendChild(leaders);
+let pointers: { path: string; chip: HTMLElement; line: SVGLineElement }[] = [];
+
+function clearPointers(): void
+{
+  leaders.replaceChildren();
+  pointers = [];
+}
+
+function addPointer(chip: HTMLElement, path: string, color: string): void
+{
+  const line = document.createElementNS(SVG, "line");
+  line.setAttribute("stroke", color);
+  leaders.appendChild(line);
+  pointers.push({ path, chip, line });
+  chip.addEventListener("mouseenter", () => line.classList.add("hot"));
+  chip.addEventListener("mouseleave", () => line.classList.remove("hot"));
+}
+
+export function placeStepPointers(): void
+{
+  if (pointers.length === 0) return;
+  const box = body.getBoundingClientRect();
+  if (box.width === 0 || box.height === 0 || panel.offsetParent === null)
+  {
+    for (const { line } of pointers) line.style.display = "none";
+    return;
+  }
+  const area = canvas.getBoundingClientRect();
+  const transform = scene.getTransformMatrix();
+  const viewport = camera.viewport.toGlobal(canvas.clientWidth, canvas.clientHeight);
+  for (const { path, chip, line } of pointers)
+  {
+    const rec = S.fileRecords.get(path);
+    const at = chip.getBoundingClientRect();
+    const offList = at.bottom < box.top || at.top > box.bottom;
+    const p = rec ? V3.Project(rec.shape.position, BABYLON.Matrix.IdentityReadOnly, transform, viewport) : null;
+    const behind = !p || p.z < 0 || p.z > 1;
+    line.style.display = !rec || offList || behind ? "none" : "";
+    if (!rec || offList || behind) continue;
+    const x = area.left + p.x, y = area.top + p.y;
+    // From the sheet's edge facing the box: its side on a wide screen, its top when it is a phone's
+    // bottom sheet and the box sits above it.
+    let x1: number, y1: number;
+    if (x < box.left) { x1 = box.left; y1 = (at.top + at.bottom) / 2; }
+    else if (x > box.right) { x1 = box.right; y1 = (at.top + at.bottom) / 2; }
+    else { x1 = (at.left + at.right) / 2; y1 = y < box.top ? box.top : box.bottom; }
+    line.setAttribute("x1", x1.toFixed(1));
+    line.setAttribute("y1", y1.toFixed(1));
+    line.setAttribute("x2", x.toFixed(1));
+    line.setAttribute("y2", y.toFixed(1));
+  }
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K]
 {
@@ -126,6 +187,7 @@ function openConcept(name: string): void
 function renderList(): void
 {
   opened = null;
+  clearPointers();
   head.replaceChildren(el("h2", "Concepts", "panel-title"));
   body.replaceChildren();
   const operations = Object.keys(S.CONCEPTS.operations);
@@ -157,7 +219,9 @@ function rules(list: readonly string[] | undefined): HTMLElement | null
 
 function renderSheet(name: string): void
 {
+  if (expandedFor !== name) { expanded = new Set(); expandedFor = name; }
   opened = name;
+  clearPointers();
   head.replaceChildren();
   // Back returns to the list and leaves the concept open, so another can be opened beside it; the
   // close button on an open concept's sheet closes that one alone.
@@ -190,10 +254,38 @@ function renderSheet(name: string): void
     {
       body.appendChild(group("Steps"));
       const ol = el("ol", "", "cc-steps");
-      operation.steps.forEach((step) =>
+      const color = colorForSystem(conceptSystem(name)) || "#58a6ff";
+      operation.steps.forEach((step, index) =>
       {
-        const item = el("li", step.text);
-        if (step.files?.length) item.appendChild(fileButtons(step.files));
+        const item = el("li");
+        item.appendChild(el("span", step.text, "cc-step-text"));
+        const count = step.files?.length ?? 0;
+        if (count > 0)
+        {
+          const open = expanded.has(index);
+          item.classList.add("cc-step-has");
+          if (open) item.classList.add("cc-step-open");
+          const more = el("button", count + (count === 1 ? " file" : " files"), "cc-more");
+          more.type = "button";
+          more.title = open ? "Hide the files that do this" : "List the files that do this, and point at them";
+          item.appendChild(more);
+          if (open)
+          {
+            const list = fileButtons(step.files);
+            list.querySelectorAll<HTMLElement>(".cc-file").forEach((chip) =>
+            {
+              const path = chip.title;
+              if (S.fileRecords.has(path)) addPointer(chip, path, color);
+            });
+            item.appendChild(list);
+          }
+          item.addEventListener("click", (event) =>
+          {
+            if ((event.target as HTMLElement).closest(".cc-file")) return;
+            if (!expanded.delete(index)) expanded.add(index);
+            renderSheet(name);
+          });
+        }
         ol.appendChild(item);
       });
       body.appendChild(ol);

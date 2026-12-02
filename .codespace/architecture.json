@@ -166,13 +166,14 @@
       "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The concepts list in the City view: every operation and data entry in the right dock's Concepts tab, with a process sheet for the chosen one.",
+      "summary": "The concepts list in the City view: every operation and data entry in the right dock's Concepts tab, with a process sheet for the chosen one whose steps open to list their files and point at them on the map.",
       "notes": {
         "renderList": "Lists every operation, then every data entry, each naming how many files it holds, with the concepts open on the map marked; a concept with no files shows its sheet here instead of opening on the map.",
-        "renderSheet": "The chosen concept's sheet. Back returns to the list and leaves the concept open, so another can be opened beside it; an open concept's sheet has a close button that closes that one alone. The sheet shows an operation's summary, what it reads and writes, its files, its steps with the files each touches, and its rules; a data entry's summary, layer, files, and rules.",
+        "renderSheet": "A step with files is clickable and shows a file count; clicking it lists the files and gives each a pointer. Which steps are open is kept per sheet and starts empty for a new concept.",
         "fileButton": "One file as a button that points the map at it, named by its last path segment with the full path on hover; a path the map does not know is left inert.",
         "fileButtons": "A run of file buttons, one per file a step or an operation names.",
-        "openConcept": "Clicking a concept's row asks the map to open it, the same opening a cube has. A data entry is what concepts hand each other, so its row only opens its sheet here."
+        "openConcept": "Clicking a concept's row asks the map to open it, the same opening a cube has. A data entry is what concepts hand each other, so its row only opens its sheet here.",
+        "placeStepPointers": "Each frame, draws a line from the sheet's edge to each listed file's box: from the side facing the box on a wide screen, from the top of a phone's bottom sheet. Lines hide when the file's row scrolls out of the sheet or the box is behind the camera."
       }
     },
     "public/concepts.ts": {
@@ -342,7 +343,10 @@
       "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The phone layout: a bottom tab bar whose sheets hold the same panels rather than copies of them, with the insights panel in a sheet of its own."
+      "summary": "The phone layout: a bottom tab bar whose sheets hold the same panels rather than copies of them, with the concepts list and the insights panel in sheets of their own.",
+      "notes": {
+        "concept-open": "Opening a concept brings up the Concepts sheet at under half height, so the drawer and the step pointers stay visible above it."
+      }
     },
     "public/neighbourhood.ts": {
       "system": "browser",

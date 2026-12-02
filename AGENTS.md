@@ -57,7 +57,9 @@ The file has:
   names, then the data it writes; the other cubes fade back. A chosen file's import
   wires reach the files in the open rows, and land on the cube of a closed concept that names the other file,
   lighting it. Data entries are not drawn as cubes: in the Concepts list a data row opens only its sheet. A
-  sheet's close button closes that concept; double-clicking empty space closes them all.
+  sheet's close button closes that concept; double-clicking empty space closes them all. In an open concept's
+  sheet, clicking a step lists its files and draws a line from each to its box in the drawer; on a phone the
+  sheet is the Concepts tab, opened at under half height with the drawer framed above it.
   `apply` edits the section
   (merged by name, `null` removes, same validation), and `concepts` hands out the work, like `next`: first
   every described file, paged (`--page N`), with nothing picked out, so the agent decides what the data and
