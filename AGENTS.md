@@ -42,23 +42,19 @@ The file has:
   2000 characters.
 - `folders` — keyed by folder path: optional `summary`.
 - `concepts` (optional) — what the code does, above the files: `data` (what is kept or passed, keyed by name)
-  and `operations` (what changes the data, keyed by a plain name such as "Read a repository", each with a
-  `summary`, the `files` it lives in, the data it `reads` and `writes`, ordered plain-word `steps`
-  `{text, files}`, and `rules`). Each data entry has a `summary`, the `layer` it is held on, the few `files` that
-  define or hold it (drawn in a cluster under its hexagon), and `rules`. A file written before the rename that
-  still says `things` is read as `data`, and is rewritten with the new key on the next apply. Space, or the
-  Concepts button, zooms the map out to them: each operation's files gather into one column, and each data
-  entry is a hexagon floating at its layer's height, wired to the operations that read (dashed) and write
-  (solid) it. A key in the corner says which shape is which. Clicking an operation opens its process sheet
-  (In, Steps, Out, Rules); a step points at its files. At rest each operation wears a quiet stem badge and data stays
-  unnamed; hovering or choosing an item expands its full name and names what it touches. On desktop, the Concepts index
-  and process sheet dock into the right panel beside the Outliner (with a `Concepts | Outliner` toggle) and carry the
-  shape key in their footer; on a phone the sheet stays a folded bar above the bottom tabs. Hovering a row names it on
-  the map. Choosing a file in this view opens its
-  details without leaving it. Choosing a data entry traces it: its writers and readers stay lit, its links draw bright, and its sheet lists
-  "Comes from" and "Goes to" with the steps that touch its files. The Outliner's system and layer filters narrow the
-  design too: operations with no drawn file and data nothing remaining touches fade to ghosts and leave the
-  folded index ("showing 4 of 17 operations"). Files nothing names gather under "Not in an operation". `apply` edits the section
+  and `operations` (the concepts: what changes the data, keyed by a plain name such as "Read a repository", each
+  with a `summary`, the one `layer` the concept as a whole belongs to, the `files` it lives in, the data it `reads`
+  and `writes`, ordered plain-word `steps` `{text, files}`, and `rules`). Each data entry has a `summary`, the
+  `layer` it is held on, the few `files` that define or hold it, and `rules`. A file written before the rename that
+  still says `things` is read as `data`, and is rewritten with the new key on the next apply. When a repository
+  declares concepts, the map draws them instead of the file city: one cube per concept standing on its layer's
+  plane (a concept with no layer yet stands on the layer most of its files are on), with faint arcs where one
+  concept writes data another reads; pointing at a cube brightens its arcs and names the data on them. A drag
+  moves a cube across its plane; a double-click opens it. An opened concept lays its files out in the order it
+  runs, where its cube stood: the data it reads, one numbered station per step holding the files that step names
+  first, any files no step names, then the data it writes; the other cubes fade back. Data entries are not drawn
+  as cubes: in the Concepts list a data row opens only its sheet. Double-clicking empty space backs out.
+  `apply` edits the section
   (merged by name, `null` removes, same validation), and `concepts` hands out the work, like `next`: first
   every described file, paged (`--page N`), with nothing picked out, so the agent decides what the data and
   operations are; then the operations and data still missing steps, reads/writes, a layer, or files; then

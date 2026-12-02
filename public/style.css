@@ -1173,4 +1173,10 @@ body.rtab-concepts:not(.phone) #outliner-hide { display: none; }
 .label.conceptcube { padding: 3px 8px; border-left: 3px solid #5ad1c8; background: rgba(13,17,23,.84); color: #e6edf3;
   font: 600 12px ui-sans-serif, system-ui, sans-serif; }
 .label.conceptcube.data { border-left-color: #d1a24a; font-weight: 500; color: #d8dee6; }
+.label.conceptcube.link { font-size: 11px; padding: 2px 6px; }
+/* An opened concept's station headings: its step numbers, and where it reads, writes, or holds loose files. */
+.label.station { padding: 2px 8px; border-radius: 10px; background: rgba(13,17,23,.88); color: #e6edf3;
+  border: 1px solid #5ad1c8; font: 600 11px ui-sans-serif, system-ui, sans-serif; }
+.label.station.in, .label.station.out { border-color: #d1a24a; color: #f0d9a8; }
+.label.station.loose { border-color: #6e7681; color: #9aa7b4; font-weight: 500; }
 #city-concepts .cc-rules li { padding: 2px 0 2px 10px; color: #9aa7b4; border-left: 2px solid #30363d; margin-bottom: 3px; }

@@ -7,7 +7,7 @@ It prints JSON and decides nothing. It works in stages:
 - "operations": operations still missing steps, file evidence on their steps, or inputs and outputs, with their files' source and "nearby" imported neighbours not yet in the operation.
 - "data": data entries still missing a layer or their files, with the operations that read and write them and "suggestedLayers".
 - "place": described files that no operation and no data entry names yet, each with its imports, importers, and "near" (where those neighbours already sit, a hint only). Put every one somewhere: in a step of the operation it does work in, or in the "files" of the data it holds. Nothing is finished while a file is unplaced.
-- "changed": operations and data whose files changed since you wrote them. Each item has "reason": "changed", "changedFiles", and the "current" entry. Read the changed files, then apply the entry again, rewritten if it no longer fits (steps, reads, writes, files, rules); applying it restamps it. An entry written before stamps existed is treated as current.
+- "changed": operations and data whose files changed since you wrote them. Each item has "reason": "changed", "changedFiles", and the "current" entry. Read the changed files, then apply the entry again, rewritten if it no longer fits (layer, steps, reads, writes, files, rules); applying it restamps it. An entry written before stamps existed is treated as current.
 - "review": blocking gaps — data that no operation reads or writes, or whole systems with no file in any operation or data entry.
 - "done": every required field and blocking check is satisfied; read "review" anyway (import divergences, overlapping operations, oversized data, and issues) and do one polish pass if anything real is flagged.
 Every operation and every data entry must end up with files: an operation through its steps, data through "files".
@@ -22,6 +22,7 @@ How to write an operation, as a process sheet:
 - "reads" and "writes": the data it takes in and puts out. Check each against the code: data is written only if the code stores, mutates, or sends it.
 - "rules": only what the code enforces or clearly intends ("All or nothing: one problem refuses the whole change"). Leave it out when unsure; never invent a rule.
 - "summary": one sentence on what it is for.
+- "layer": the one layer, from the declared layers, the operation as a whole belongs to: the level of the job it does, which the map stands it on. It is usually the layer most of its files sit on, but choose by the job, not by counting.
 Read the whole overview, find where work starts (entry files, endpoints, commands, handlers, loops) and follow what each calls, and read the files before you describe them. Every described file must end up in an operation's steps or in a data entry's files, tests and docs included.
 
 Save with apply, in one batch, under "concepts" (merged by name; null removes one; a field set to null is removed; a list replaces the old list). Every file named must be a file in the repository:
@@ -33,7 +34,7 @@ Save with apply, in one batch, under "concepts" (merged by name; null removes on
     },
     "operations": {
       "Read a repository": {
-        "summary": "Lists a folder's files and imports.",
+        "summary": "Lists a folder's files and imports.", "layer": "repo",
         "reads": ["Source files"], "writes": ["Snapshot"],
         "steps": [ { "text": "List every readable text file, skipping ignored ones.", "files": ["src/repo/Repo.ts"] },
                    { "text": "Work out which files import which.", "files": ["src/repo/Graph.ts"] } ],

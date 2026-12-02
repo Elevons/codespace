@@ -188,9 +188,10 @@ export function DataMissing(datum: { layer?: string, files?: string[] }): string
     return missing
 }
 
-export function OperationMissing(operation: { steps: Array<{ files: unknown[] }>, reads: unknown[], writes: unknown[] }): string[]
+export function OperationMissing(operation: { layer?: string, steps: Array<{ files: unknown[] }>, reads: unknown[], writes: unknown[] }): string[]
 {
     const missing: string[] = []
+    if (operation.layer === undefined) missing.push('layer')
     if (operation.steps.length === 0) missing.push('steps')
     else if (operation.steps.every((step) => step.files.length === 0)) missing.push('step files')
     if (operation.reads.length === 0 && operation.writes.length === 0) missing.push('reads or writes')

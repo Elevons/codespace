@@ -71,7 +71,9 @@ function collectLabels(): LabelItem[]
     const chosenFile = rec.node === S.selected && rec.file === S.selectedFile;
     const tags = S.FILE_TAGS.get(rec.path);
     // Only the file you chose or point at gets the tags line; the rest stay to one row.
-    const caption = (chosenFile || hovered) && tags ? tags.join(" · ") : "";
+    // An opened concept draws no folder tiles, so a file's folder is named on its own line instead.
+    const folder = rec.path.includes("/") ? rec.path.slice(0, rec.path.lastIndexOf("/")) : "";
+    const caption = chosenFile || hovered ? [folder, ...(tags ?? [])].filter((part) => part !== "").join(" · ") : "";
     wanted.push({ key: "f" + rec.path, text: name, pos,
       caption,
       priority: hovered ? 0 : chosenFile ? 1 : 4,
@@ -362,7 +364,7 @@ function updateLabels(): void
     if (!onScreen) continue;
     // Try the label with its caption, nudged a little up or down if its spot is crowded;
     // failing that, the name alone; failing that, it is left off this frame.
-    const plate = item.cls.startsWith("conceptcube");
+    const plate = item.cls.startsWith("conceptcube") || item.cls.startsWith("station");
     const nameHalf = item.text.length * (item.cls.startsWith("file") ? 3.1 : plate ? 3.6 : 3.5) + (plate ? 12 : 6);
     const fits = (b: ScreenBox) => !taken.some((t) => b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top);
     let caption = "", box: ScreenBox | null = null, shift = 0;

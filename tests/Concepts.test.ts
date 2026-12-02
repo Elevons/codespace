@@ -137,16 +137,16 @@ test('The pass hands out the whole overview first, then what each operation stil
 
         await Architecture.UpdateAsync(root, Known, { concepts: {
             data: { Data: { summary: 'Data.' } },
-            operations: { Run: { files: ['src/a.ts'] }, Done: { reads: ['Data'], steps: [{ text: 'Do.', files: ['src/b.ts'] }] } },
+            operations: { Run: { files: ['src/a.ts'] }, Done: { layer: 'top', reads: ['Data'], steps: [{ text: 'Do.', files: ['src/b.ts'] }] } },
         } })
         const second = await ConceptsNextAsync(opened, await Architecture.ReadAsync(root, Known), await Graph.BuildAsync(opened), 6, 'cli.ts')
         assert.equal(second.mode, 'operations')
-        assert.deepEqual(second.operations.map((operation) => [operation.name, operation.missing]), [['Run', ['steps', 'reads or writes']]])
+        assert.deepEqual(second.operations.map((operation) => [operation.name, operation.missing]), [['Run', ['layer', 'steps', 'reads or writes']]])
         assert.deepEqual(second.operations[0]?.files.map((file) => [file.path, file.imports]), [['src/a.ts', ['src/b.ts']]])
         assert.deepEqual(second.operations[0]?.nearby.map((file) => [file.path, file.relation]), [['src/b.ts', 'imports']])
         assert.equal(second.remaining, 3, 'the operation, the data without a layer or files, and the unplaced src/Cli.ts')
 
-        await Architecture.UpdateAsync(root, Known, { concepts: { operations: { Run: { reads: ['Data'], steps: [{ text: 'Go.', files: ['src/a.ts'] }] } } } })
+        await Architecture.UpdateAsync(root, Known, { concepts: { operations: { Run: { layer: 'top', reads: ['Data'], steps: [{ text: 'Go.', files: ['src/a.ts'] }] } } } })
         const data = await ConceptsNextAsync(opened, await Architecture.ReadAsync(root, Known), await Graph.BuildAsync(opened), 6, 'cli.ts')
         assert.equal(data.mode, 'data')
         assert.deepEqual(data.data.map((datum) => [datum.name, datum.missing]), [['Data', ['layer', 'files']]])
@@ -191,7 +191,7 @@ test('ConceptsLeft counts what the design still needs, without reading a file', 
     const root = await repo({
         data: { Data: { layer: 'data' }, Loose: { summary: 'Kept somewhere.' } },
         operations: {
-            Good: { summary: 'Runs.', reads: ['Data'], writes: [], steps: [{ text: 'Do it.', files: ['src/a.ts'] }] },
+            Good: { summary: 'Runs.', layer: 'data', reads: ['Data'], writes: [], steps: [{ text: 'Do it.', files: ['src/a.ts'] }] },
             Bare: { summary: 'Not written yet.' },
             Ungrounded: { summary: 'No file evidence.', reads: ['Data'], steps: [{ text: 'Magic.', files: [] }] },
         },
@@ -319,6 +319,7 @@ test('ReviewConcepts blocks on uncovered systems and orphan data, and flags refl
                 },
                 operations: {
                     DoAlpha: {
+                        layer: 'core',
                         reads: ['Input'],
                         writes: ['alpha'],
                         files: ['src/a1.ts', 'src/a2.ts', 'src/a3.ts'],
@@ -326,6 +327,7 @@ test('ReviewConcepts blocks on uncovered systems and orphan data, and flags refl
                     },
                     DoAlphaCopy: {
                         summary: 'Duplicate.',
+                        layer: 'core',
                         reads: ['Input'],
                         writes: ['alpha'],
                         steps: [{ text: 'Do alpha again.', files: ['src/a1.ts', 'src/a2.ts'] }],
@@ -369,6 +371,7 @@ test('ReviewConcepts blocks on uncovered systems and orphan data, and flags refl
                 DoAlphaCopy: null,
                 DoBeta: {
                     summary: 'Handles beta.',
+                    layer: 'core',
                     reads: ['Input'],
                     writes: ['alpha'],
                     steps: [
@@ -505,7 +508,7 @@ test('The review flags data that holds more than 15 files', async () =>
 
 const Finished = {
     data: { Data: { summary: 'The data.', layer: 'data', files: ['src/b.ts'] } },
-    operations: { Run: { summary: 'Runs.', reads: ['Data'], writes: ['Data'], steps: [{ text: 'Start.', files: ['src/Cli.ts'] }, { text: 'Go.', files: ['src/a.ts'] }] } },
+    operations: { Run: { summary: 'Runs.', layer: 'top', reads: ['Data'], writes: ['Data'], steps: [{ text: 'Start.', files: ['src/Cli.ts'] }, { text: 'Go.', files: ['src/a.ts'] }] } },
 }
 
 async function nextAsync(root: string)
@@ -656,4 +659,18 @@ test('conceptStems reduces operations to one word and disambiguates shared leadi
     assert.equal(stems.get('Describe concepts'), 'Describe concepts')
     assert.equal(stems.get('Serve the HTTP API'), 'Serve HTTP')
     assert.equal(stems.get('Serve the page'), 'Serve page')
+})
+
+test('An operation stands on one declared layer: it is read, saved, and an unknown one is refused', async () =>
+{
+    const root = await repo()
+    try
+    {
+        await Architecture.UpdateAsync(root, Known, { concepts: { data: { Data: { layer: 'data' } }, operations: { Run: { layer: 'top', reads: ['Data'] } } } })
+        assert.equal((await Architecture.ReadAsync(root, Known)).concepts.operations.Run?.layer, 'top')
+        await assert.rejects(Architecture.UpdateAsync(root, Known, { concepts: { operations: { Run: { layer: 'nowhere' } } } }), /layer "nowhere"/)
+        await Architecture.UpdateAsync(root, Known, { concepts: { operations: { Run: { layer: null } } } })
+        assert.equal((await Architecture.ReadAsync(root, Known)).concepts.operations.Run?.layer, undefined)
+    }
+    finally { await removeTemp(root) }
 })

@@ -90,7 +90,9 @@ function row(name: string, datum: boolean): HTMLElement
 // sheet opens here on its own.
 function openConcept(name: string): void
 {
-  if (conceptFiles(name).length > 0) window.dispatchEvent(new CustomEvent("codespace:open-concept", { detail: name }));
+  // Only a concept (an operation) opens on the map; a data entry is what concepts hand each other, so
+  // its sheet opens here on its own.
+  if (S.CONCEPTS.operations[name] && conceptFiles(name).length > 0) window.dispatchEvent(new CustomEvent("codespace:open-concept", { detail: name }));
   else renderSheet(name);
 }
 

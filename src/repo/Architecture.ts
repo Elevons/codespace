@@ -58,6 +58,7 @@ export interface IStep
 export interface IOperation
 {
     summary?: string
+    layer?: string
     files: string[]
     reads: string[]
     writes: string[]
@@ -82,6 +83,7 @@ export interface IDataPatch
 export interface IOperationPatch
 {
     summary?: string | null
+    layer?: string | null
     files?: string[] | null
     reads?: string[] | null
     writes?: string[] | null
@@ -338,6 +340,12 @@ export class Architecture
             else if (entry.steps !== undefined) result.warnings.push(`The operation "${name}" should list its steps.`)
             const summary = summaryOf(entry, `The operation "${name}"`)
             if (summary !== undefined) operation.summary = summary
+            if (typeof entry.layer === 'string' && entry.layer.trim() !== '')
+            {
+                if (result.layers.includes(entry.layer.trim())) operation.layer = entry.layer.trim()
+                else result.warnings.push(`The operation "${name}" is on layer "${entry.layer}", which "layers" does not list.`)
+            }
+            else if (entry.layer !== undefined) result.warnings.push(`The operation "${name}": layer should be a name.`)
             result.concepts.operations[name] = operation
         }
     }
@@ -793,6 +801,12 @@ export class Architecture
             touched.add(name)
             const operation = concepts.operations[name] ?? {}
             if (entry.summary !== undefined) summaryOf(name, entry.summary, operation)
+            if (entry.layer !== undefined)
+            {
+                if (entry.layer === null) delete operation.layer
+                else if (!layers.includes(entry.layer)) problems.push(`The operation "${name}": layer "${entry.layer}" is not in layers (${layers.join(', ') || 'none'}).`)
+                else operation.layer = entry.layer
+            }
             if (entry.files !== undefined)
             {
                 if (entry.files === null || entry.files.length === 0) delete operation.files

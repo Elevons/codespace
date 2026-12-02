@@ -11,8 +11,8 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, moveConceptCube, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
-import { build, setLayoutOrigin } from "./city.js";
+import { pickConceptCube, moveConceptCube, hoverConcept, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
+import { build } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
 import "./repo-switch.js";
@@ -58,17 +58,14 @@ function openConcept(name: string): void
   sinkConcept(name);
 }
 
-// Draws the concept's workspace where its cube stood, grows the layer planes up, and lets the files
-// rise on them: the same opening a file cube has, one level up.
+// Draws the concept's workspace where its cube stood: its files rise along a row in the order it runs,
+// on its own layer's plane.
 function isolateConcept(name: string): void
 {
-  const center = conceptCubeCenter(name);
-  if (center) setLayoutOrigin(center.x, center.z);
   setOpenedConcept(name);
   const files = conceptFiles(name);
   S.isolatedFiles = files.length > 0 ? new Set(files) : null;
   build();
-  growLayers();
   for (const rec of S.fileRecords.values()) if (rec.delay !== undefined) rec.delay += conceptFileWait;
   renderOutliner();
   renderEdges();
@@ -96,14 +93,16 @@ let pickWanted = false;
 
 // A concept cube being dragged across the ground: its name and how far its centre sits from the
 // ground point the pointer grabbed, so it moves with the pointer without jumping to it.
-let cubeDrag: { name: string; dx: number; dz: number } | null = null;
+let cubeDrag: { name: string; dx: number; dz: number; height: number } | null = null;
 
-// Where a screen point meets the ground, or null when the ray runs level with it or away from it.
-function groundAt(x: number, y: number): { x: number; z: number } | null
+// Where a screen point meets the level plane at a height, or null when the ray runs level with it or
+// away from it. A cube is dragged on the plane through its own middle, so it keeps pace with the pointer
+// on whichever layer it stands.
+function groundAt(x: number, y: number, height: number): { x: number; z: number } | null
 {
   const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
   if (Math.abs(ray.direction.y) < 1e-6) return null;
-  const t = -ray.origin.y / ray.direction.y;
+  const t = (height - ray.origin.y) / ray.direction.y;
   if (t <= 0) return null;
   return { x: ray.origin.x + ray.direction.x * t, z: ray.origin.z + ray.direction.z * t };
 }
@@ -120,11 +119,11 @@ scene.onPointerObservable.add((info) =>
     if (info.type === BABYLON.PointerEventTypes.POINTERWHEEL) { setSpin(false); return; }
     // Grabbing a concept cube with the main button takes the drag from the camera.
     const name = event.button === 0 ? pickConceptCube(scene.pointerX, scene.pointerY) : null;
-    const grabbed = name === null ? null : groundAt(scene.pointerX, scene.pointerY);
     const centre = name === null ? null : conceptCubeCenter(name);
+    const grabbed = centre === null ? null : groundAt(scene.pointerX, scene.pointerY, centre.y);
     if (name !== null && grabbed && centre)
     {
-      cubeDrag = { name, dx: centre.x - grabbed.x, dz: centre.z - grabbed.z };
+      cubeDrag = { name, dx: centre.x - grabbed.x, dz: centre.z - grabbed.z, height: centre.y };
       camera.detachControl();
       setSpin(false);
     }
@@ -139,7 +138,7 @@ scene.onPointerObservable.add((info) =>
   {
     if (cubeDrag !== null)
     {
-      const at = groundAt(scene.pointerX, scene.pointerY);
+      const at = groundAt(scene.pointerX, scene.pointerY, cubeDrag.height);
       if (at) { moveConceptCube(cubeDrag.name, at.x + cubeDrag.dx, at.z + cubeDrag.dz); render(); }
       return;
     }
@@ -207,7 +206,6 @@ engine.runRenderLoop(() =>
   if (closed === "rebuild")
   {
     S.isolatedFiles = null;
-    setLayoutOrigin(0, 0);
     build();
     renderOutliner();
     renderEdges();
@@ -237,6 +235,8 @@ engine.runRenderLoop(() =>
   {
     pickWanted = false;
     conceptHover(scene.pointerX, scene.pointerY);
+    // Pointing at a concept cube brightens its links and names the data they carry.
+    if (hoverConcept(cubeDrag === null ? pickConceptCube(scene.pointerX, scene.pointerY) : null)) render();
     const hit = pickFile(scene.pointerX, scene.pointerY);
     const path = hit ? hit.path : null;
     canvas.style.cursor = path ? "pointer" : "";
