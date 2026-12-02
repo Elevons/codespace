@@ -1,9 +1,10 @@
 import { S, V3, scene, materialFor } from "./state.js";
 
 /**
- * The concepts city: one large cube per concept — an operation or a data entry — laid
- * out in a plain grid on the ground, so the map at rest shows the design and nothing
- * under it. The file city is put away while this is on (see city.ts).
+ * The concepts city: the design at rest. Operations stand as cubes on an inner ring, taller the more
+ * files they span; data lies as flat hexagons on an outer ring, each turned toward the operations that
+ * touch it. Lines join them: solid where an operation writes the data, dashed where it reads it.
+ * Pointing at either kind lights its links and partners and quiets the rest.
  */
 
 interface IConceptCube
@@ -12,11 +13,24 @@ interface IConceptCube
   kind: "operation" | "data";
   x: number;
   z: number;
+  height: number;
+  files: number;
   mesh: BABYLON.Mesh;
   color: string;
 }
 
+interface IConceptLink
+{
+  operation: string;
+  data: string;
+  writes: boolean;
+}
+
 let cubes: IConceptCube[] = [];
+let links: IConceptLink[] = [];
+let linkMeshes: BABYLON.Mesh[] = [];
+// The concept the pointer (or a list row) is on, so its links and partners can stand out.
+let hovered: string | null = null;
 // The concept whose workspace is open, so its cube is left out and its footprint drives the layers
 // and the file layout. Its centre is kept here, since its cube is not drawn once it is open.
 let opened: string | null = null;
@@ -34,8 +48,13 @@ export function setOpenedConcept(name: string | null): void
 
 const CUBE = 4;
 const GAP = 3;
+const HEX_HEIGHT = 1.1;
+const MIN_HEIGHT = 2.2, MAX_HEIGHT = 7;
+const LINK_Y = 0.25;
 const OP_COLOR = "#5ad1c8";
-const DATA_COLOR = "#d1a24a";
+const DATA_COLOR = "#e3b341";
+const WRITE_COLOR = new BABYLON.Color3(0.45, 0.9, 0.85);
+const READ_COLOR = new BABYLON.Color3(0.85, 0.72, 0.4);
 
 // Whether the architecture file declares any concept to draw.
 export function conceptCityOn(): boolean
@@ -43,38 +62,156 @@ export function conceptCityOn(): boolean
   return Object.keys(S.CONCEPTS.operations).length + Object.keys(S.CONCEPTS.data).length > 0;
 }
 
-// Lays out one large cube per concept, operations first, then data, in a grid centred on the origin.
+// Every read and write between a declared operation and a declared data entry, once each; a write
+// wins over a read of the same pair.
+function collectLinks(): IConceptLink[]
+{
+  const found = new Map<string, IConceptLink>();
+  for (const [operation, entry] of Object.entries(S.CONCEPTS.operations))
+  {
+    for (const data of entry.reads ?? []) if (S.CONCEPTS.data[data]) found.set(operation + "\u0000" + data, { operation, data, writes: false });
+    for (const data of entry.writes ?? []) if (S.CONCEPTS.data[data]) found.set(operation + "\u0000" + data, { operation, data, writes: true });
+  }
+  return [...found.values()];
+}
+
+// The angle on the outer ring each data entry wants: the circular mean of its operations' angles.
+// Entries are then dealt out evenly in that order, so each sits near what touches it without overlap.
+function dataAngles(dataNames: string[], opAngle: Map<string, number>): Map<string, number>
+{
+  const wanted = dataNames.map((name, index) =>
+  {
+    let sx = 0, sz = 0;
+    for (const link of links) if (link.data === name) { const a = opAngle.get(link.operation)!; sx += Math.cos(a); sz += Math.sin(a); }
+    const angle = sx === 0 && sz === 0 ? (index / dataNames.length) * Math.PI * 2 : Math.atan2(sz, sx);
+    return { name, angle: (angle + Math.PI * 2) % (Math.PI * 2) };
+  });
+  wanted.sort((a, b) => a.angle - b.angle);
+  const step = (Math.PI * 2) / Math.max(1, wanted.length);
+  // Rotate the even deal so the slots sit, on average, where the entries wanted to be.
+  let shift = 0;
+  wanted.forEach((entry, index) => { shift += entry.angle - index * step; });
+  shift /= Math.max(1, wanted.length);
+  return new Map(wanted.map((entry, index) => [entry.name, shift + index * step]));
+}
+
+// Lays out the concepts: operations on the inner ring in their declared order, data on the outer ring.
 export function placeConceptCity(): void
 {
   for (const cube of cubes) cube.mesh.dispose();
   cubes = [];
-  const entries: { name: string; kind: "operation" | "data" }[] = [
-    ...Object.keys(S.CONCEPTS.operations).map((name) => ({ name, kind: "operation" as const })),
-    ...Object.keys(S.CONCEPTS.data).map((name) => ({ name, kind: "data" as const })),
-  ];
-  if (entries.length === 0) return;
-  const cols = Math.ceil(Math.sqrt(entries.length));
-  const rows = Math.ceil(entries.length / cols);
-  const spanX = cols * (CUBE + GAP);
-  const spanZ = rows * (CUBE + GAP);
-  entries.forEach((entry, i) =>
+  links = collectLinks();
+  const operations = Object.keys(S.CONCEPTS.operations);
+  const dataNames = Object.keys(S.CONCEPTS.data);
+  if (operations.length + dataNames.length === 0) { drawLinks(); return; }
+  const innerRadius = Math.max(CUBE * 1.5, (operations.length * (CUBE + GAP)) / (Math.PI * 2));
+  const outerRadius = Math.max(innerRadius + CUBE + GAP * 3, (dataNames.length * (CUBE + GAP)) / (Math.PI * 2));
+  const opAngle = new Map(operations.map((name, index) => [name, -Math.PI / 2 + (index / operations.length) * Math.PI * 2]));
+  const dataAngle = dataAngles(dataNames, opAngle);
+  const fileCounts = [...operations, ...dataNames].map((name) => conceptFiles(name).length);
+  const mostFiles = Math.max(1, ...fileCounts);
+  const place = (name: string, kind: "operation" | "data", angle: number, radius: number): void =>
   {
     // The open concept's cube is not drawn: it sank away when it opened. A cube that is rising back
     // up is drawn from its base, so the closing can grow it in.
-    if (entry.name === opened) return;
-    const col = i % cols, row = Math.floor(i / cols);
-    const x = -spanX / 2 + col * (CUBE + GAP) + CUBE / 2;
-    const z = -spanZ / 2 + row * (CUBE + GAP) + CUBE / 2;
-    const color = entry.kind === "operation" ? OP_COLOR : DATA_COLOR;
-    const start = entry.name === rising ? 0.03 : 1;
-    const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + entry.kind + ":" + entry.name, { size: CUBE }, scene);
+    if (name === opened) return;
+    const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+    const files = conceptFiles(name).length;
+    const height = kind === "operation" ? MIN_HEIGHT + (MAX_HEIGHT - MIN_HEIGHT) * Math.sqrt(files / mostFiles) : HEX_HEIGHT;
+    const color = kind === "operation" ? OP_COLOR : DATA_COLOR;
+    const start = name === rising ? 0.03 : 1;
+    const mesh = kind === "operation"
+      ? BABYLON.MeshBuilder.CreateBox("concept:operation:" + name, { width: CUBE, depth: CUBE, height }, scene)
+      : BABYLON.MeshBuilder.CreateCylinder("concept:data:" + name, { diameter: CUBE * 1.15, height, tessellation: 6 }, scene);
     mesh.scaling.set(1, start, 1);
-    mesh.position.set(x, CUBE * start / 2, z);
-    mesh.material = materialFor(color, 0.8, 0.4);
+    mesh.position.set(x, height * start / 2, z);
     mesh.isPickable = true;
-    mesh.metadata = { concept: entry.name, kind: entry.kind };
-    cubes.push({ name: entry.name, kind: entry.kind, x, z, mesh, color });
-  });
+    mesh.metadata = { concept: name, kind };
+    cubes.push({ name, kind, x, z, height, files, mesh, color });
+  };
+  for (const name of operations) place(name, "operation", opAngle.get(name)!, innerRadius);
+  for (const name of dataNames) place(name, "data", dataAngle.get(name)!, outerRadius);
+  drawLinks();
+  paint();
+}
+
+// Breaks a straight line into dashes, so a read reads differently from a write at a glance.
+function dashed(from: BABYLON.Vector3, to: BABYLON.Vector3, dash: number, gap: number): BABYLON.Vector3[][]
+{
+  const length = V3.Distance(from, to);
+  const pieces: BABYLON.Vector3[][] = [];
+  for (let at = 0; at < length; at += dash + gap)
+  {
+    pieces.push([V3.Lerp(from, to, at / length), V3.Lerp(from, to, Math.min(length, at + dash) / length)]);
+  }
+  return pieces;
+}
+
+// How strongly one link shows: plain at rest, bright when it touches the hovered concept, faint otherwise.
+function linkAlpha(link: IConceptLink): number
+{
+  if (hovered === null) return link.writes ? 0.45 : 0.3;
+  return link.operation === hovered || link.data === hovered ? 1 : 0.05;
+}
+
+// Draws the read and write lines along the ground, from each operation to each data entry it touches.
+// They are hidden while a concept's workspace is open, so they never cut through its files.
+function drawLinks(): void
+{
+  for (const mesh of linkMeshes) mesh.dispose();
+  linkMeshes = [];
+  if (opened !== null || links.length === 0) return;
+  const at = new Map(cubes.map((cube) => [cube.name, new V3(cube.x, LINK_Y, cube.z)]));
+  const lines: BABYLON.Vector3[][] = [];
+  const colors: BABYLON.Color4[][] = [];
+  for (const link of links)
+  {
+    const from = at.get(link.operation), to = at.get(link.data);
+    if (!from || !to) continue;
+    const base = link.writes ? WRITE_COLOR : READ_COLOR;
+    const color = new BABYLON.Color4(base.r, base.g, base.b, linkAlpha(link));
+    const pieces = link.writes ? [[from, to]] : dashed(from, to, 0.7, 0.5);
+    for (const piece of pieces) { lines.push(piece); colors.push([color, color]); }
+  }
+  if (lines.length === 0) return;
+  const mesh = BABYLON.MeshBuilder.CreateLineSystem("concept:links", { lines, colors, useVertexAlpha: true }, scene);
+  mesh.isPickable = false;
+  linkMeshes.push(mesh);
+}
+
+// The concepts that share a link with the hovered one, plus itself.
+function partners(): Set<string> | null
+{
+  if (hovered === null) return null;
+  const near = new Set<string>([hovered]);
+  for (const link of links)
+  {
+    if (link.operation === hovered) near.add(link.data);
+    if (link.data === hovered) near.add(link.operation);
+  }
+  return near;
+}
+
+// Colours the cubes for the hover: the hovered concept and its partners bright, the rest quiet.
+function paint(): void
+{
+  const near = partners();
+  for (const cube of cubes)
+  {
+    const lit = near === null || near.has(cube.name);
+    const strong = cube.name === hovered;
+    cube.mesh.material = materialFor(cube.color, lit ? (strong ? 0.95 : 0.8) : 0.18, lit ? (strong ? 0.75 : 0.4) : 0.1);
+  }
+}
+
+/** Points the map at one concept (or none): its links and partners light up. Answers whether it changed. */
+export function hoverConcept(name: string | null): boolean
+{
+  if (name === hovered) return false;
+  hovered = name;
+  paint();
+  drawLinks();
+  return true;
 }
 
 // Takes the concept cubes down, so the file city can come back.
@@ -82,6 +219,8 @@ export function clearConceptCity(): void
 {
   for (const cube of cubes) cube.mesh.dispose();
   cubes = [];
+  for (const mesh of linkMeshes) mesh.dispose();
+  linkMeshes = [];
 }
 
 // The space the concept cubes take, so the camera and the ground grid can frame them.
@@ -89,15 +228,16 @@ export function conceptCityBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector
 {
   if (cubes.length === 0) return null;
   const half = CUBE / 2;
-  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxY = 0;
   for (const cube of cubes)
   {
     minX = Math.min(minX, cube.x - half);
     maxX = Math.max(maxX, cube.x + half);
     minZ = Math.min(minZ, cube.z - half);
     maxZ = Math.max(maxZ, cube.z + half);
+    maxY = Math.max(maxY, cube.height);
   }
-  return { min: new V3(minX, 0, minZ), max: new V3(maxX, CUBE, maxZ) };
+  return { min: new V3(minX, 0, minZ), max: new V3(maxX, maxY, maxZ) };
 }
 
 // The concept cube under a screen point, by name, or null. The cubes carry their own name in their
@@ -113,7 +253,7 @@ export function pickConceptCube(x: number, y: number): string | null
 export function conceptCubeCenter(name: string): { x: number; y: number; z: number } | null
 {
   const cube = cubes.find((candidate) => candidate.name === name);
-  return cube ? { x: cube.x, y: CUBE / 2, z: cube.z } : null;
+  return cube ? { x: cube.x, y: cube.height / 2, z: cube.z } : null;
 }
 
 // The footprint of the concept whose workspace is open: its cube's size and centre, so the layer
@@ -169,7 +309,7 @@ export function stepConceptOpen(seconds: number): "build" | null
     {
       // Squash it straight down, its base staying put, the way a file cube opens.
       cube.mesh.scaling.set(1, s, 1);
-      cube.mesh.position.y = CUBE * s / 2;
+      cube.mesh.position.y = cube.height * s / 2;
     }
     if (k >= 1) { sink = null; return "build"; }
     return null;
@@ -243,7 +383,7 @@ export function stepConceptClose(seconds: number): "rebuild" | "done" | null
   if (cube)
   {
     cube.mesh.scaling.set(1, s, 1);
-    cube.mesh.position.y = CUBE * s / 2;
+    cube.mesh.position.y = cube.height * s / 2;
   }
   if (k >= 1) { rising = null; close = null; return "done"; }
   return null;
@@ -261,16 +401,34 @@ export function conceptFiles(name: string): string[]
   return [...(S.CONCEPTS.data[name]?.files ?? [])];
 }
 
+// The short line a hovered concept's label carries: what an operation touches, or who touches a datum.
+function caption(cube: IConceptCube): string
+{
+  const files = cube.files + (cube.files === 1 ? " file" : " files");
+  if (cube.kind === "operation")
+  {
+    const reads = links.filter((link) => link.operation === cube.name && !link.writes).length;
+    const writes = links.filter((link) => link.operation === cube.name && link.writes).length;
+    return "reads " + reads + " \u00b7 writes " + writes + " \u00b7 " + files;
+  }
+  const readers = links.filter((link) => link.data === cube.name && !link.writes).length;
+  const writers = links.filter((link) => link.data === cube.name && link.writes).length;
+  return "written by " + writers + " \u00b7 read by " + readers + " \u00b7 " + files;
+}
+
+// One name plate per concept. The hovered one is placed first and carries its caption; its partners
+// come next; everything else waits its turn and fades while something is hovered.
 export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.Vector3; cls: string; caption: string; priority: number; color: string; opacity: number }[]
 {
+  const near = partners();
   return cubes.map((cube) => ({
     key: "c:" + cube.kind + ":" + cube.name,
     text: cube.name,
-    pos: new V3(cube.x, CUBE + 0.4, cube.z),
-    cls: "conceptcube",
-    caption: "",
-    priority: 3,
+    pos: new V3(cube.x, cube.height + 0.3, cube.z),
+    cls: "conceptcube " + (cube.kind === "operation" ? "op" : "data") + (cube.name === hovered ? " hover" : ""),
+    caption: cube.name === hovered ? caption(cube) : "",
+    priority: cube.name === hovered ? 0 : near?.has(cube.name) ? 1 : cube.kind === "operation" ? 3 : 4,
     color: "",
-    opacity: 1,
+    opacity: near === null || near.has(cube.name) ? 1 : 0.3,
   }));
 }

@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
+import { pickConceptCube, hoverConcept, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
 import { build, setLayoutOrigin } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -198,9 +198,11 @@ engine.runRenderLoop(() =>
   {
     pickWanted = false;
     conceptHover(scene.pointerX, scene.pointerY);
+    const concept = pickConceptCube(scene.pointerX, scene.pointerY);
+    if (hoverConcept(concept)) render();
     const hit = pickFile(scene.pointerX, scene.pointerY);
     const path = hit ? hit.path : null;
-    canvas.style.cursor = path ? "pointer" : "";
+    canvas.style.cursor = path || concept ? "pointer" : "";
     if (path !== S.hoveredPath)
     {
       S.hoveredPath = path;
@@ -271,4 +273,10 @@ window.addEventListener("codespace:close-concept", () =>
   build();
   renderOutliner();
   renderEdges();
+});
+
+// A row in the Concepts list points the map at its concept while the pointer is on it.
+window.addEventListener("codespace:concept-hover", (event) =>
+{
+  if (hoverConcept((event as CustomEvent<string | null>).detail)) render();
 });

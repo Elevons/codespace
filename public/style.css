@@ -1170,3 +1170,18 @@ body.rtab-concepts:not(.phone) #outliner-hide { display: none; }
 #city-concepts .cc-file.cc-missing { color: #6e7681; border-color: #30363d; background: none; cursor: default; }
 #city-concepts .cc-file.cc-missing:hover { background: none; color: #6e7681; }
 #city-concepts .cc-rules li { padding: 2px 0 2px 10px; color: #9aa7b4; border-left: 2px solid #30363d; margin-bottom: 3px; }
+/* The concepts map's name plates: sans text on a dark plate, edged in the kind's colour. */
+.label.conceptcube { padding: 3px 8px; border-left: 3px solid #5ad1c8; background: rgba(13,17,23,.84); color: #e6edf3;
+  font: 600 12px ui-sans-serif, system-ui, sans-serif; transition: opacity .15s; }
+.label.conceptcube.data { border-left-color: #e3b341; font-weight: 500; color: #d8dee6; }
+.label.conceptcube.hover { background: rgba(31,41,55,.96); box-shadow: 0 0 0 1px rgba(230,237,243,.25); }
+.label.conceptcube small { margin-top: 1px; font-weight: 400; color: #9aa7b4; }
+/* The legend above the Concepts list. */
+#city-concepts .cc-key { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-bottom: 10px; padding: 6px 8px; border-radius: 6px;
+  background: #0d1117; font: 11px ui-sans-serif, system-ui, sans-serif; color: #9aa7b4; }
+#city-concepts .cc-key i { display: inline-block; width: 12px; height: 10px; margin-right: 5px; vertical-align: -1px; }
+#city-concepts .cc-key i.op { background: #5ad1c8; border-radius: 2px; }
+#city-concepts .cc-key i.hex { background: #e3b341; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+#city-concepts .cc-key i.write, #city-concepts .cc-key i.read { width: 16px; height: 0; border-top: 2px solid #73e6d9; vertical-align: 3px; }
+#city-concepts .cc-key i.read { border-top: 2px dashed #d9b866; }
+#city-concepts .cc-datum { border-left-color: #e3b341; }

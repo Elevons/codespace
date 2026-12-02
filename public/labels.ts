@@ -362,7 +362,8 @@ function updateLabels(): void
     if (!onScreen) continue;
     // Try the label with its caption, nudged a little up or down if its spot is crowded;
     // failing that, the name alone; failing that, it is left off this frame.
-    const nameHalf = item.text.length * (item.cls.startsWith("file") ? 3.1 : 3.5) + 6;
+    const plate = item.cls.startsWith("conceptcube");
+    const nameHalf = item.text.length * (item.cls.startsWith("file") ? 3.1 : plate ? 3.6 : 3.5) + (plate ? 12 : 6);
     const fits = (b: ScreenBox) => !taken.some((t) => b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top);
     let caption = "", box: ScreenBox | null = null, shift = 0;
     const tries: [boolean, number][] = [];
@@ -373,10 +374,17 @@ function updateLabels(): void
     for (const [withCaption, dy] of tries)
     {
       const half = withCaption ? Math.max(nameHalf, item.caption.length * 2.9 + 6) : nameHalf;
-      const candidate = { left: p.x - half, right: p.x + half, top: p.y + dy - (withCaption ? 30 : 17), bottom: p.y + dy };
+      const tall = (withCaption ? 30 : 17) + (plate ? 6 : 0);
+      const candidate = { left: p.x - half, right: p.x + half, top: p.y + dy - tall, bottom: p.y + dy };
       if (fits(candidate)) { box = candidate; caption = withCaption ? item.caption : ""; shift = dy; break; }
     }
     if (box === null) continue;
+    // A concept's name plate stays clear of the side panels rather than sliding under them.
+    if (plate)
+    {
+      const [openLeft, openRight] = openSpan(width);
+      if (box.left < openLeft || box.right > openRight) continue;
+    }
     p.y += shift;
     taken.push(box);
     let element = labelPool[used];
