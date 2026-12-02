@@ -67,9 +67,9 @@ const DATA_COLOR = "#d1a24a";
 // The opened row: each file's cell, the box inside it, the most files a station stacks deep, and the
 // space between stations.
 const CELL = 1.6, BOX = 1.15, STATION_DEPTH = 4, STATION_GAP = 1.2;
-// The space between two open rows set side by side, between the grid and the first shelf, and from one
-// shelf to the next (a station four files deep, its heading in front, and the row's name behind).
-const ROW_GAP = 3, DRAWER_GAP = 2.5, SHELF_DEPTH = STATION_DEPTH * CELL + 3;
+// The space between the grid and the first open row, and from one row's line to the next (a station
+// four files deep, its heading in front, and the row's name behind).
+const DRAWER_GAP = 2.5, SHELF_DEPTH = STATION_DEPTH * CELL + 3;
 
 /** Adds a concept to the open ones. */
 export function addOpenedConcept(name: string): void
@@ -382,10 +382,9 @@ interface IRow { name: string; cubeX: number; cubeZ: number; base: number; stati
  * it again reaches back to it. A step that brings no new file shares the station before it, headed with
  * both numbers ("1–3"), so a concept whose steps run in one file is not left with bare numbers.
  *
- * Each row is pulled out of the grid like a drawer, to a clear shelf in front of the cubes (on the side
- * the camera starts on), at its own layer's height. Concepts on one layer share a shelf, side by side in
- * the order their cubes stood; the shelves step outward from the grid, highest layer nearest, so a
- * lower shelf sits closer to the camera and never hides a higher one.
+ * Each row is pulled out of the grid like a drawer, to a clear line of its own in front of the cubes (on
+ * the side the camera starts on), at its own layer's height. The lines step outward from the grid,
+ * highest layer nearest, so a lower one sits closer to the camera and never hides a higher one.
  */
 function layoutRows(names: readonly string[]): IRow[]
 {
@@ -428,17 +427,15 @@ function layoutRows(names: readonly string[]): IRow[]
     rows.push({ name, cubeX: spot.x, cubeZ: spot.z, base: spot.base, stations, width, left: 0, z: 0 });
   }
 
-  // The grid's front edge, and the shelves in front of it: one per layer that has an open concept.
+  // The grid's front edge, and the shelves in front of it: one line per open concept, so no two rows
+  // ever share one. The highest layer's line is nearest the grid; on one layer, the cube that stood
+  // further left goes first. Each row is centred on where its cube stood.
   let front = Infinity;
   for (const spot of spots.values()) front = Math.min(front, spot.z - CUBE / 2);
-  const shelves = [...new Set(rows.map((row) => row.base))].sort((a, b) => b - a);
-  shelves.forEach((base, index) =>
+  [...rows].sort((a, b) => b.base - a.base || a.cubeX - b.cubeX).forEach((row, index) =>
   {
-    const shelf = rows.filter((row) => row.base === base).sort((a, b) => a.cubeX - b.cubeX);
-    const z = front - DRAWER_GAP - SHELF_DEPTH / 2 - index * SHELF_DEPTH;
-    const total = shelf.reduce((sum, row) => sum + row.width, 0) + (shelf.length - 1) * ROW_GAP;
-    let left = shelf.reduce((sum, row) => sum + row.cubeX, 0) / shelf.length - total / 2;
-    for (const row of shelf) { row.left = left; row.z = z; left += row.width + ROW_GAP; }
+    row.z = front - DRAWER_GAP - SHELF_DEPTH / 2 - index * SHELF_DEPTH;
+    row.left = row.cubeX - row.width / 2;
   });
   return rows;
 }

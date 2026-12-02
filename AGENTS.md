@@ -51,8 +51,8 @@ The file has:
   plane (a concept with no layer yet stands on the layer most of its files are on), with faint arcs where one
   concept writes data another reads; pointing at a cube brightens its arcs and names the data on them. A
   double-click opens a cube, beside any already open. An opened concept lays its files out in the order it
-  runs, in a drawer pulled out in front of the grid at its layer's height (one shelf per layer, a faint
-  outline left where its cube stood): the data it reads, one numbered station per step holding the files that step names
+  runs, in a drawer pulled out in front of the grid at its layer's height (each on a line of its own, a
+  faint outline left where its cube stood): the data it reads, one numbered station per step holding the files that step names
   first (a step that brings no new file shares the station before it, headed "1–3"), any files no step
   names, then the data it writes; the other cubes fade back. A chosen file's import
   wires reach the files in the open rows, and land on the cube of a closed concept that names the other file,
