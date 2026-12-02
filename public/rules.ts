@@ -454,17 +454,22 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
     }
     const score = (unit: OpDraft[]): number => unit.reduce((sum, d) => sum + d.bankScore, 0) / unit.length;
     const byBank = [...units.values()].sort((a, b) => (score(a) - score(b)) || (a[0].index - b[0].index));
-    const half = drafts.length / 2;
-    let cut = 0, filled = 0, best = Infinity;
-    for (let i = 0, count = 0; i <= byBank.length; i++)
+    if (byBank.length === drafts.length)
     {
-      const gap = Math.abs(count - Math.floor(half));
-      if (gap < best && count < drafts.length) { best = gap; cut = i; filled = count; }
-      if (i < byBank.length) count += byBank[i].length;
+      const bottomCount = Math.floor(drafts.length / 2);
+      bottomBank = byBank.slice(0, bottomCount).flat();
+      topBank = byBank.slice(bottomCount).flat();
     }
-    if (filled === 0 && byBank.length > 1) cut = 1;
-    bottomBank = byBank.slice(0, cut).flat();
-    topBank = byBank.slice(cut).flat();
+    else
+    {
+      // With groups, the largest unit goes first to whichever row is shorter, so the rows stay even.
+      const bySize = byBank.map((unit, rank) => ({ unit, rank })).sort((a, b) => (b.unit.length - a.unit.length) || (a.rank - b.rank));
+      for (const { unit } of bySize)
+      {
+        if (bottomBank.length < topBank.length || (bottomBank.length === topBank.length && bottomBank.length === 0)) bottomBank.push(...unit);
+        else topBank.push(...unit);
+      }
+    }
   }
   bottomBank.sort((a, b) => (a.baryX - b.baryX) || (a.index - b.index));
   topBank.sort((a, b) => (a.baryX - b.baryX) || (a.index - b.index));

@@ -125,7 +125,7 @@
     },
     "public/concepts.ts": {
       "system": "browser",
-      "layer": "render",
+      "layer": "panels",
       "tags": ["ui"],
       "summary": "Opens on operations as columns grouped into trays, the data they touch as hexagons, and a hub of shared files; operations open in place as projections along a drill path, and a Folders lens lays the same files out by folder.",
       "notes": {
@@ -384,7 +384,7 @@
         "conceptFraming": "The camera aim and distance that hold a set of points, never closer than the camera already is.",
         "conceptStems": "Gives each operation a quiet one-word stem for its resting badge, adding a distinguishing word only when two operations open with the same verb.",
         "gridPack": "Square-ish grid offsets and radius for a cluster of files; the folder zones use it too.",
-        "conceptSpineLayout": "Places the concept view at rest: operation columns on two rows either side of the data spine, data docked or on the spine, loose files in a tray, and hub files once beside the spine. A group is split onto the rows as one unit, so its tray never straddles the spine, and its members stand side by side where the first of them would have stood."
+        "conceptSpineLayout": "Places the concept view at rest: operation columns on two rows either side of the data spine, data docked or on the spine, loose files in a tray, and hub files once beside the spine. Without groups the rows split by score as before; with groups, each group is one unit and the largest unit goes to the shorter row, so a tray never straddles the spine and the rows stay even. A group's members stand side by side."
       }
     },
     "public/shown.ts": {
@@ -924,6 +924,7 @@
       "Your folder": {
         "summary": "The repository on disk: its text files, as the map is allowed to read them.",
         "layer": "repo",
+        "files": ["src/repo/Repo.ts"],
         "rules": [
           "Files the repository ignores, and anything a link points outside the folder, are never read."
         ]
@@ -931,6 +932,7 @@
       "Snapshot": {
         "summary": "Every readable file with its stamp, line count, declared names, and imports, read in one pass and reused until a file changes.",
         "layer": "repo",
+        "files": ["src/repo/Snapshot.ts"],
         "rules": [
           "A failed read is never remembered, so the next request reads again."
         ]
@@ -938,6 +940,7 @@
       "Architecture file": {
         "summary": "What each file is for, the layers and systems it sits in, and the data and operations of the design, kept beside the repository.",
         "layer": "repo",
+        "files": [".codespace/README.md", "src/repo/Architecture.ts", "public/types.ts"],
         "rules": [
           "A change is all or nothing: one problem refuses the whole change and writes nothing.",
           "A system, layer, or data entry must be declared before anything uses it, and one still in use cannot be removed.",
@@ -948,6 +951,7 @@
       "View": {
         "summary": "What every open page is showing: a lit set, a route, an isolation, or a selection.",
         "layer": "api",
+        "files": ["src/server/View.ts", "public/shown.ts"],
         "rules": [
           "A new show replaces the last show, a new isolation the last isolation, and a new selection the last selection.",
           "Clearing takes down the show but leaves an isolation in place."
@@ -956,6 +960,7 @@
       "Flows": {
         "summary": "Saved walks through the code, kept with the repository.",
         "layer": "repo",
+        "files": ["public/flows.ts"],
         "rules": [
           "A flow's paths are checked against the repository whenever it is saved or shown.",
           "A repository keeps at most 50 flows."
@@ -964,6 +969,7 @@
       "Description record": {
         "summary": "What each described file looked like when its entry was written, so a later edit shows up as changed.",
         "layer": "repo",
+        "files": ["src/repo/Ledger.ts", "public/ingest.ts"],
         "rules": [
           "It stays on this machine and is not committed."
         ]
@@ -971,13 +977,15 @@
       "Chat transcript": {
         "summary": "The conversation with the built-in agent, kept for each repository so it can be reopened.",
         "layer": "api",
+        "files": ["public/chatwire.ts"],
         "rules": [
           "The chat reads only the server's own repository, never one opened with a repo address."
         ]
       },
       "Drawn map": {
         "summary": "The 3D city on the page: a box per file, layer pads, import wires, and the lit set.",
-        "layer": "render"
+        "layer": "render",
+        "files": ["public/state.ts", "public/tags.ts", "public/babylon.d.ts"]
       }
     },
     "operations": {
@@ -1141,6 +1149,57 @@
           { "text": "Colour and filter the files by tag, system, layer, or history.", "files": ["public/highlight.ts", "public/filter.ts", "public/controls.ts"] },
           { "text": "Draw the imports between files as wires, and label what is on screen.", "files": ["public/edges.ts", "public/labels.ts"] },
           { "text": "Redraw when the server says the architecture changed, or when a poll finds a new fingerprint.", "files": ["public/main.ts", "public/state.ts", "public/view.ts"] }
+        ]
+      },
+      "Open a concept": {
+        "summary": "Lays the design out as trays of operations and data, and opens an operation, a hub, or a folder in place as a projection of its files.",
+        "group": "Live map",
+        "reads": ["Architecture file", "Snapshot"],
+        "writes": ["Drawn map"],
+        "steps": [
+          { "text": "Stand each operation as a column, grouped operations side by side on one tray on one side of the data spine, and shared files once as a hub.", "files": ["public/concepts.ts", "public/rules.ts", "public/drill.ts"] },
+          { "text": "Open a tray, then an operation, recording the path the breadcrumb walks back along.", "files": ["public/concepts.ts", "public/drill.ts"] },
+          { "text": "Lift the operation's files by step and folder into a projection whose walls fade out a quarter of the way up.", "files": ["public/drill.ts", "public/projection.ts", "public/concepts.ts"] },
+          { "text": "Fetch the lifted files' block outlines and split each into slab previews in place of its box.", "files": ["public/blocks.ts", "public/slabs.ts", "public/boxes.ts", "src/server/Server.ts"] },
+          { "text": "In the Folders lens, lay the files out by folder zone and draw each operation across the zones it touches.", "files": ["public/concepts.ts", "public/drill.ts"] },
+          { "text": "Fit the sheet and lens bar to a desktop panel or a phone sheet.", "files": ["public/mobile.ts", "public/style.css", "public/index.html"] }
+        ],
+        "rules": [
+          "With no groups or hubs declared, the resting view is the plain column layout.",
+          "A group is never split across the data spine."
+        ]
+      },
+      "Run the tests": {
+        "summary": "Checks the server, the command line, and the page's pure rules against temporary repositories.",
+        "group": "Upkeep",
+        "reads": ["Your folder", "Architecture file"],
+        "steps": [
+          { "text": "Make temporary repositories and start the server over them.", "files": ["tests/support.ts"] },
+          { "text": "Check reading a repository, its snapshot, imports, and symbols.", "files": ["tests/Repo.test.ts", "tests/Snapshot.test.ts", "tests/Graph.test.ts", "tests/Symbols.test.ts"] },
+          { "text": "Check describing, updating, refining, and lifting notes into the architecture file.", "files": ["tests/Architecture.test.ts", "tests/Ingest.test.ts", "tests/Update.test.ts", "tests/Refine.test.ts", "tests/Install.test.ts", "tests/LiftNotes.test.ts", "tests/JsonStore.test.ts", "tests/Cli.test.ts", "tests/Concepts.test.ts"] },
+          { "text": "Check the endpoints, write guard, workspace, pinned repositories, tool list, and chat.", "files": ["tests/Api.test.ts", "tests/Server.test.ts", "tests/Guard.test.ts", "tests/Workspace.test.ts", "tests/Pinned.test.ts", "tests/Tools.test.ts", "tests/Chat.test.ts"] },
+          { "text": "Check blocks, flows, history, health, and neighbourhoods.", "files": ["tests/Blocks.test.ts", "tests/BlockSummaries.test.ts", "tests/Flows.test.ts", "tests/History.test.ts", "tests/Health.test.ts", "tests/Neighbours.test.ts"] },
+          { "text": "Check the page's pure filter, layout, and drill rules.", "files": ["tests/Rules.test.ts", "tests/Filter.test.ts", "tests/Drill.test.ts"] }
+        ]
+      },
+      "Document the project": {
+        "summary": "Explains the project and the rules for working in it, for people and agents.",
+        "group": "Upkeep",
+        "reads": ["Architecture file"],
+        "steps": [
+          { "text": "Introduce the project and how to start it.", "files": ["README.md"] },
+          { "text": "Give agents the commands and the rule that keeps the architecture file true.", "files": ["AGENTS.md"] },
+          { "text": "Explain the architecture file, the map's words, and the review rubric in full.", "files": ["docs/architecture.md", "docs/GLOSSARY.md", "docs/review-rubric.md"] },
+          { "text": "Keep deferred ideas and the plans written from mockups.", "files": ["docs/FUTURE.md", "mockups/PLAN.md", "mockups/PLAN-2.md"] }
+        ]
+      },
+      "Build the project": {
+        "summary": "Installs the dependencies and compiles the page's scripts for the browser.",
+        "group": "Upkeep",
+        "reads": ["Your folder"],
+        "steps": [
+          { "text": "Install the pinned dependencies and define the scripts.", "files": ["package.json", "package-lock.json"] },
+          { "text": "Type-check the server and compile the page's scripts beside their sources.", "files": ["tsconfig.json", "tsconfig.web.json"] }
         ]
       }
     }
