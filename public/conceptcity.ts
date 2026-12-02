@@ -17,6 +17,8 @@ interface IConceptCube
 }
 
 let cubes: IConceptCube[] = [];
+// Where cubes have been dragged to, by concept name, kept for this page so a redraw leaves them put.
+const dragged = new Map<string, { x: number; z: number }>();
 // The concept whose workspace is open, so its cube is left out and its footprint drives the layers
 // and the file layout. Its centre is kept here, since its cube is not drawn once it is open.
 let opened: string | null = null;
@@ -63,8 +65,10 @@ export function placeConceptCity(): void
     // up is drawn from its base, so the closing can grow it in.
     if (entry.name === opened) return;
     const col = i % cols, row = Math.floor(i / cols);
-    const x = -spanX / 2 + col * (CUBE + GAP) + CUBE / 2;
-    const z = -spanZ / 2 + row * (CUBE + GAP) + CUBE / 2;
+    // A cube dragged somewhere stays there; the rest keep their spot in the grid.
+    const spot = dragged.get(entry.name);
+    const x = spot ? spot.x : -spanX / 2 + col * (CUBE + GAP) + CUBE / 2;
+    const z = spot ? spot.z : -spanZ / 2 + row * (CUBE + GAP) + CUBE / 2;
     const color = entry.kind === "operation" ? OP_COLOR : DATA_COLOR;
     const start = entry.name === rising ? 0.03 : 1;
     const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + entry.kind + ":" + entry.name, { size: CUBE }, scene);
@@ -75,6 +79,18 @@ export function placeConceptCity(): void
     mesh.metadata = { concept: entry.name, kind: entry.kind };
     cubes.push({ name: entry.name, kind: entry.kind, x, z, mesh, color });
   });
+}
+
+// Moves a concept cube across the ground to a new centre, and remembers it there for later redraws.
+export function moveConceptCube(name: string, x: number, z: number): void
+{
+  dragged.set(name, { x, z });
+  const cube = cubes.find((candidate) => candidate.name === name);
+  if (!cube) return;
+  cube.x = x;
+  cube.z = z;
+  cube.mesh.position.x = x;
+  cube.mesh.position.z = z;
 }
 
 // Takes the concept cubes down, so the file city can come back.

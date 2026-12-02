@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
+import { pickConceptCube, moveConceptCube, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, growLayers, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
 import { build, setLayoutOrigin } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -94,33 +94,72 @@ function backOut(): void
 // so a fast mouse does not cost a scene-wide hit test on every event.
 let pickWanted = false;
 
+// A concept cube being dragged across the ground: its name and how far its centre sits from the
+// ground point the pointer grabbed, so it moves with the pointer without jumping to it.
+let cubeDrag: { name: string; dx: number; dz: number } | null = null;
+
+// Where a screen point meets the ground, or null when the ray runs level with it or away from it.
+function groundAt(x: number, y: number): { x: number; z: number } | null
+{
+  const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
+  if (Math.abs(ray.direction.y) < 1e-6) return null;
+  const t = -ray.origin.y / ray.direction.y;
+  if (t <= 0) return null;
+  return { x: ray.origin.x + ray.direction.x * t, z: ray.origin.z + ray.direction.z * t };
+}
+
 // A tap picks the file or folder under it; dragging orbits, right-drag pans, and
-// the wheel or a pinch zooms, all handled by the camera itself.
+// the wheel or a pinch zooms, all handled by the camera itself. Dragging a concept cube moves it
+// across the ground instead, and double-clicking one opens it.
 scene.onPointerObservable.add((info) =>
 {
   const event = info.event;
   if (info.type === BABYLON.PointerEventTypes.POINTERDOWN || info.type === BABYLON.PointerEventTypes.POINTERWHEEL)
   {
     S.camGoal = null;
-    if (info.type === BABYLON.PointerEventTypes.POINTERWHEEL) setSpin(false);
+    if (info.type === BABYLON.PointerEventTypes.POINTERWHEEL) { setSpin(false); return; }
+    // Grabbing a concept cube with the main button takes the drag from the camera.
+    const name = event.button === 0 ? pickConceptCube(scene.pointerX, scene.pointerY) : null;
+    const grabbed = name === null ? null : groundAt(scene.pointerX, scene.pointerY);
+    const centre = name === null ? null : conceptCubeCenter(name);
+    if (name !== null && grabbed && centre)
+    {
+      cubeDrag = { name, dx: centre.x - grabbed.x, dz: centre.z - grabbed.z };
+      camera.detachControl();
+      setSpin(false);
+    }
+    return;
+  }
+  if (info.type === BABYLON.PointerEventTypes.POINTERUP)
+  {
+    if (cubeDrag !== null) { cubeDrag = null; camera.attachControl(canvas, true); }
     return;
   }
   if (info.type === BABYLON.PointerEventTypes.POINTERMOVE)
   {
+    if (cubeDrag !== null)
+    {
+      const at = groundAt(scene.pointerX, scene.pointerY);
+      if (at) { moveConceptCube(cubeDrag.name, at.x + cubeDrag.dx, at.z + cubeDrag.dz); render(); }
+      return;
+    }
     if (event.buttons) { setSpin(false); pickWanted = false; return; }
     pickWanted = true;
     return;
   }
   if (info.type === BABYLON.PointerEventTypes.POINTERDOUBLETAP)
   {
-    if (event.button !== 2) backOut();
+    if (event.button === 2) return;
+    // A double-click on a concept cube steps into its workspace: only that concept's files, in their
+    // folders, on their layers. Anywhere else it backs out of the one that is open.
+    const concept = pickConceptCube(scene.pointerX, scene.pointerY);
+    if (concept !== null) { openConcept(concept); return; }
+    backOut();
     return;
   }
   if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || event.button === 2) return;
-  // A tap on a concept cube steps into its workspace: only that concept's files, in their folders,
-  // on their layers. Nothing drew a file, so this comes before the file and folder picks.
-  const concept = pickConceptCube(scene.pointerX, scene.pointerY);
-  if (concept !== null) { openConcept(concept); return; }
+  // A single tap on a concept cube does nothing: it takes a double-click to open one, and a drag moves it.
+  if (pickConceptCube(scene.pointerX, scene.pointerY) !== null) return;
   if (conceptTap()) return;
 
   // An open file's floors win over its cube, so a tap lands on the block it looks like it does.

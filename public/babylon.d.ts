@@ -165,6 +165,7 @@ declare namespace BABYLON
         panningSensibility: number;
         inertia: number;
         attachControl(element: HTMLElement, noPreventDefault?: boolean): void;
+        detachControl(): void;
     }
 
     class GlowLayer

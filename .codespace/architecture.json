@@ -117,14 +117,15 @@
       "summary": "Draws the concepts city: one large cube per operation and per data entry, laid out in a grid, with its bounds and its on-screen labels.",
       "notes": {
         "conceptCityOn": "Whether the architecture file declares any concept to draw, so the city knows to show the concepts and not the files.",
-        "placeConceptCity": "Lays out one large cube per concept, operations first then data, in a grid centred on the origin, and disposes the last set. The open concept is left out (its cube sank away when it opened), and a cube that is rising back up is drawn from its base so the closing can grow it in.",
+        "placeConceptCity": "Lays out one large cube per concept, operations first then data, in a grid centred on the origin, and disposes the last set. A cube that has been dragged keeps the spot it was dragged to. The open concept is left out (its cube sank away when it opened), and a cube that is rising back up is drawn from its base so the closing can grow it in.",
         "startConceptClose": "Begins the reverse of the opening: tells every file to shrink to a point and marks each layer's height, so the closing can sink them.",
         "stepConceptClose": "Advances the closing one frame, mirroring the opening in reverse: waits for the files to retract, sinks the layers to the base, then asks the caller to redraw the campus so the cube can grow back up from its base.",
         "setOpenedConcept": "Names the concept whose workspace is open, or null, and keeps that cube's footprint for the layers and the file layout, since its cube is not drawn once open.",
         "openedFootprint": "The open concept's cube size and centre, kept when it opened, so its layer planes and its file layout match the cube that spawned them.",
         "conceptCityBounds": "The space the concept cubes take, so the camera and the ground grid frame them.",
         "conceptCityLabels": "One name plate over each concept cube, edged in its kind's colour.",
-        "pickConceptCube": "The concept cube under a screen point, by name, so a tap can step into the workspace that concept stands for.",
+        "pickConceptCube": "The concept cube under a screen point, by name, so a double-click can step into the workspace that concept stands for and a drag can move it.",
+        "moveConceptCube": "Moves a concept cube across the ground to a new centre and remembers it there, for this page only, so a redraw leaves it where it was dragged.",
         "conceptCubeCenter": "Where a concept cube stands, so the camera can frame it before its workspace opens.",
         "sinkConcept": "Starts the tapped concept cube squashing down to its base, straight down on the vertical alone, the first beat of the opening; its cube is then left out, so it disappears.",
         "growLayers": "Puts the layer planes flat on the concept's base, already their full width and depth, and marks each one's final height for the frame loop to raise it to, the second beat.",
@@ -289,6 +290,8 @@
       "summary": "Boots the page: pointer interaction that picks files, folders, and floors, shift-click selection, the render loop with the edit flash, and the first load.",
       "notes": {
         "openConcept": "Opens a concept cube: moves the camera to it, keeping its distance, and starts the cube squashing at once rather than waiting for the camera, then lets the layers rise and the files rise where it stood, so a tap reads as the cube opening one level up.",
+        "groundAt": "Where a screen point meets the ground, so a dragged concept cube follows the pointer across it.",
+        "cubeDrag": "Pressing on a concept cube takes the drag from the camera: the cube slides across the ground with the pointer, keeping the offset it was grabbed at, until the button is let go and the camera gets the pointer back. A single click on a cube does nothing; a double-click opens it.",
         "backOut": "Double-clicking empty space backs out of an opened concept by reversing the opening: the files retract, the layers sink, and the cube grows back up. Only a file or a concept cube counts as a hit, so the ground, the folder tiles, and the layers read as empty.",
         "conceptPanel": "The concepts list in the right dock opens and closes concepts through the same opening: a row asks the map to open its concept, and the panel's Back asks it to close.",
         "isolateConcept": "Narrows the map to that concept's files and lays them out on its cube's footprint, marks it open so its cube is left out, then lifts the layer planes and lets the files rise on them; the campus and the camera stay put. Lifting the isolation (Escape, the Outliner's Clear, or a double-click on empty space) brings the full campus back."
