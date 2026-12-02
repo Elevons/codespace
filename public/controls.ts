@@ -2,7 +2,8 @@ import { S, camera, canvas, DEFAULT_ALPHA, filePath, frameBlock, frameFile, fram
 import { api } from "./endpoint.js";
 import { build, restack } from "./city.js";
 import { centerView, recenterTarget, pulseFile } from "./meshes.js";
-import { pulseConceptForFile } from "./conceptcity.js";
+import { conceptCityOn, pulseConceptForFile, repaintConceptCity } from "./conceptcity.js";
+import { ReliefLensOf } from "./relief.js";
 import { collapseAllOutliner, folderNode, select, selectFile, setOutlinerFocus, openSymbol, openFile, renderOutliner, renderSelection, revealOutliner, sliceSet, toggleFileSelection, toggleFold } from "./panels.js";
 import { buildChanged, loadGraph } from "./repo.js";
 import { lightLayerPlanes } from "./highlight.js";
@@ -427,6 +428,46 @@ function setGlow(on: boolean): void
 }
 glowButton.addEventListener("click", () => setGlow(!glow.isEnabled));
 setGlow(glow.isEnabled);
+
+// Relief ground: the concept city drawn on terrain. The switch and the lens are kept for next visit.
+const ReliefKey = "codespace.relief";
+const ReliefLensKey = "codespace.reliefLens";
+const reliefButton = document.getElementById("relief") as HTMLButtonElement;
+const lensBar = document.getElementById("relief-lens") as HTMLElement;
+function showRelief(): void
+{
+  setToggleText(reliefButton, "Relief ground", S.relief ? "on" : "off");
+  reliefButton.classList.toggle("on", S.relief);
+  lensBar.hidden = !(S.relief && conceptCityOn());
+  lensBar.querySelectorAll<HTMLButtonElement>("[data-lens]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lens === S.reliefLens)));
+}
+try
+{
+  S.relief = localStorage.getItem(ReliefKey) === "1";
+  S.reliefLens = ReliefLensOf(localStorage.getItem(ReliefLensKey));
+}
+catch { /* storage can be off; relief starts off */ }
+reliefButton.addEventListener("click", () =>
+{
+  S.relief = !S.relief;
+  try { localStorage.setItem(ReliefKey, S.relief ? "1" : "0"); }
+  catch { /* the switch still works for this visit */ }
+  showRelief();
+  build();
+  centerView(false);
+});
+lensBar.addEventListener("click", (event) =>
+{
+  const lens = (event.target as HTMLElement).closest<HTMLElement>("[data-lens]")?.dataset.lens;
+  if (lens === undefined) return;
+  S.reliefLens = ReliefLensOf(lens);
+  try { localStorage.setItem(ReliefLensKey, S.reliefLens); }
+  catch { /* the lens still changes for this visit */ }
+  showRelief();
+  repaintConceptCity();
+});
+window.addEventListener("codespace:built", showRelief);
+showRelief();
 
 /* --------------------------------------------------------- outliner ---- */
 

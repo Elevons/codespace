@@ -2,7 +2,7 @@ import { S, V3, scene, camera, engine, DEFAULT_BETA, colorFor, materialFor, file
 import { resizeBoxes, paintBox, flushBoxes } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { resizePads } from "./pads.js";
-import { conceptCityBounds } from "./conceptcity.js";
+import { conceptCityBounds, reliefOn } from "./conceptcity.js";
 
 let gridMesh: BABYLON.Mesh | null = null;
 let plateMesh: BABYLON.Mesh | null = null;
@@ -135,7 +135,7 @@ function buildGrid(): void
   if (gridMesh) gridMesh.dispose();
   gridMesh = null;
   const bounds = sceneBounds();
-  if (!bounds) return;
+  if (!bounds || reliefOn()) return;
   const step = 2;
   const half = Math.ceil(Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) / 2 / step + 4) * step;
   const cx = Math.round((bounds.min.x + bounds.max.x) / 2 / step) * step;
@@ -200,7 +200,7 @@ function centerView(instant: boolean): void
   const reach = V3.Distance(bounds.min, bounds.max) / 2;
   const aspect = engine.getAspectRatio(camera);
   const fit = Math.min(camera.fov, 2 * Math.atan(Math.tan(camera.fov / 2) * aspect));
-  const radius = Math.max(6, (reach / Math.sin(fit / 2)) * 0.95);
+  const radius = Math.max(6, (reach / Math.sin(fit / 2)) * (reliefOn() ? (document.body.classList.contains("phone") ? 0.62 : 0.88) : 0.95));
   S.camGoal = { target: center, radius, beta: DEFAULT_BETA };
   if (instant) settleCamera(1);
 }

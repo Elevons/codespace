@@ -186,3 +186,19 @@ the two trees cannot drift.
   carries them rather than on the middle of its box. The words are defined in `docs/GLOSSARY.md`.
 - `.codespace/` is part of the repository, so it is on the map like anything else, as an
   extra: hidden until you turn Extras on, along with `docs` and `tests`.
+- **Relief ground** (View bar, off by default, kept in `localStorage`) draws the concept city as terrain instead of
+  cubes on layer planes. `public/relief.ts` (pure, tested in `tests/Relief.test.ts`) settles the concepts' places
+  from the grid spots with a fixed-step force layout (shared files and data links pull together, a minimum gap and a
+  weak system pull keep them apart), sums a Gaussian per concept weighted by the square root of its lines into a
+  64x64 height field, and runs marching squares over it for the contour lines. `public/terrain.ts` draws one dark
+  matte ribbon with baked vertex colours (slope shading plus a lens tint), its cut sides, and the contours, which run
+  slate-cyan low to amber high. `public/conceptcity.ts` stands each concept as a hollow ring on a stem at the ground
+  height under it, with an invisible pick box that carries the concept name, so picking, hover, double-click, arcs,
+  wires, and verify overlays attach to the ring as they did to the cube. Systems are named large on the ground, and
+  there are no layer planes or grid. An opened concept's drawer is pulled out on a dark pad in front of the terrain.
+  The lens bar at the bottom of the map (above the tab bar on a phone) changes only colour, never shape: Density
+  (lines of code), Churn (`changeWeight` of the concept's files), Mismatch (operations `/api/verify` lists as drifted).
+  Hills come from groups: concepts are grouped by the files they share (a file many concepts use counts for little),
+  each group is pulled together and pushed well clear of the others, so the terrain has separate hills with low ground
+  between them. Opening a concept on relief ground glides the camera onto its drawer, close enough to read its files,
+  and the phone's first view is fitted to the hills rather than the whole slab.

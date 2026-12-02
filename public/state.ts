@@ -4,6 +4,7 @@ import { historyHeat, type ITimeline } from "./history.js";
 import { passesSliceValues } from "./filter.js";
 import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, nodeMatchesFilters as nodeMatches } from "./rules.js";
 import { TAG_COLORS, type Tag } from "./tags.js";
+import type { ReliefLens } from "./relief.js";
 import { emptyVerifyDiff, type IVerifyDiff } from "./verify.js";
 import type { Box, CamGoal, ColorBy, Concepts, FileRecord, FileSpot, GraphNode, GroupAxis, OutlinerState, Trace } from "./types.js";
 
@@ -81,6 +82,8 @@ export const S = {
   hasCentered: false,
   graphSignature: "",
   extrasShown: false,                          // whether the extras (tests, docs, library code) are shown
+  relief: false,                               // whether the concept city stands on relief ground
+  reliefLens: "density" as ReliefLens,         // what colours the relief: lines of code, recent change, or drift
   colorBy: "tag" as ColorBy,                   // what the boxes are coloured by
   history: null as ITimeline | null,           // the git history the map highlights by, or null while no scrubber is open
   historyAt: 0,                                // the commit the history highlight stands at

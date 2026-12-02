@@ -118,6 +118,7 @@ declare namespace BABYLON
     class Material
     {
         alpha: number;
+        fogEnabled: boolean;
     }
 
     class StandardMaterial extends Material

@@ -381,7 +381,10 @@ function updateLabels(): void
     // Try the label with its caption, nudged a little up or down if its spot is crowded;
     // failing that, the name alone; failing that, it is left off this frame.
     const plate = item.cls.startsWith("conceptcube") || item.cls.startsWith("station");
-    const nameHalf = item.text.length * (item.cls.startsWith("file") ? 3.1 : plate ? 3.6 : 3.5) + (plate ? 12 : 6);
+    const relief = item.cls.includes(" relief"), ground = item.cls.includes("sys relief"), small = onPhone();
+    const nameHalf = relief
+      ? item.text.length * (ground ? (small ? 4.2 : 6.2) : (small ? 3.7 : 4.3)) + (ground ? 4 : 10)
+      : item.text.length * (item.cls.startsWith("file") ? 3.1 : plate ? 3.6 : 3.5) + (plate ? 12 : 6);
     const last = lastPlace.get(item.key);
     const margin = last ? 0 : ENTRY_MARGIN;
     const fits = (b: ScreenBox) => !taken.some((t) => b.left - margin < t.right && b.right + margin > t.left && b.top - margin < t.bottom && b.bottom + margin > t.top);
@@ -395,7 +398,7 @@ function updateLabels(): void
     for (const [withCaption, dy] of tries)
     {
       const half = withCaption ? Math.max(nameHalf, item.caption.length * 2.9 + 6) : nameHalf;
-      const tall = (withCaption ? 30 : 17) + (plate ? 6 : 0);
+      const tall = ground ? (small ? 22 : 32) : (withCaption ? 30 : 17) + (plate ? 6 : 0);
       const candidate = { left: p.x - half, right: p.x + half, top: p.y + dy - tall, bottom: p.y + dy };
       if (fits(candidate)) { box = candidate; caption = withCaption ? item.caption : ""; shift = dy; break; }
     }

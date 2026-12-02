@@ -106,7 +106,7 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Lays the repository's folder tree out as a treemap and feeds the shapes that draw it; with concepts declared, it draws the concepts city instead, and an opened concept's run-order row.",
+      "summary": "Lays the repository's folder tree out as a treemap and feeds the shapes that draw it; with concepts declared, it draws the concepts city instead (without layer planes when relief is on), and an opened concept's run-order row.",
       "notes": {
         "build": "Draws the concepts city whenever the architecture declares concepts, with the layer planes taken from the layers the concepts stand on. An opened concept's files are placed along its row, with no folder tiles. With no concepts, it lays the folder tree out as a treemap.",
         "restack": "Re-stacks the boxes when the spread slider moves the layer gap. The concepts city stands its cubes and rows on the planes, so there it simply redraws."
@@ -116,7 +116,7 @@
       "system": "browser",
       "layer": "render",
       "tags": ["ui", "core"],
-      "summary": "Draws the concepts city: one cube per concept (an operation) standing on its own layer's plane, faint links where one concept's output is another's input, and each open concept's files laid out in the order it runs; several can be open at once.",
+      "summary": "Draws the concepts city: one cube per concept (an operation) standing on its own layer's plane, or, with relief ground on, a hollow ring on a stem above a hill; faint links where one concept's output is another's input, and each open concept's files laid out in the order it runs; several can be open at once.",
       "notes": {
         "addOpenedConcept": "Adds a concept to the open ones, kept in the order they were opened.",
         "clearOpenedConcepts": "Closes every concept at once, with no closing to play, when the map goes back to the campus.",
@@ -141,7 +141,7 @@
         "conceptCubeCenter": "Where a cube's middle stands, on its own layer, so the camera can frame it.",
         "wireConcepts": "Names the closed concepts a chosen file's wires reach, so their cubes light up while the rest stay faded.",
         "conceptCubeFor": "Where a wire to a file outside the open rows lands: the top of the first declared closed concept that names it, or null when no drawn cube does.",
-        "layoutRows": "Plans each named concept's row in the order it runs: the data it reads, one numbered station per step holding the files that step names first (a step that brings no new file shares the station before it, headed \"1\u20133\"), any files no step names, then the data it writes. A file stands once, in the first concept named; a later station that uses it again reaches back to it. Each row is pulled out of the grid like a drawer to a line of its own in front of the cubes, on the side the camera starts on, at its own layer's height and centred on where its cube stood: the highest layer's line nearest the grid, so a lower one, closer to the camera, never hides it, and on one layer the cube that stood further left first.",
+        "layoutRows": "Plans each named concept's row in the order it runs: the data it reads, one numbered station per step holding the files that step names first (a step that brings no new file shares the station before it, headed \"1–3\"), any files no step names, then the data it writes. A file stands once, in the first concept named; a later station that uses it again reaches back to it. Each row is pulled out of the grid like a drawer to a line of its own in front of the cubes, on the side the camera starts on, at its own layer's height and centred on where its cube stood: the highest layer's line nearest the grid, so a lower one, closer to the camera, never hides it, and on one layer the cube that stood further left first.",
         "drawerCentre": "The middle of a concept's drawer, were these concepts open, so the camera can glide to it.",
         "conceptRows": "Draws the open concepts' drawers and answers each file's spot: the data tiles as named gold tiles, the station headings, each row's name, faint lines from a reusing station, and a faint outline where each open concept's cube stood.",
         "columnsOf": "How many columns a station needs to keep at most four items deep.",
@@ -152,7 +152,14 @@
         "startConceptClose": "Begins closing one open concept, or every one: tells the files only the closing concepts name to shrink to a point.",
         "stepConceptClose": "Advances the closing one frame: waits for the files to retract, drops the closing concepts from the open ones and asks for the map to be redrawn, then grows their cubes back up on their planes.",
         "conceptFiles": "The files a concept names: an operation's own files and its steps' files, or a data entry's files.",
-        "conceptCityLabels": "The names on the concepts map: each cube's plate, the data on the hovered concept's links, and the open rows' names, station headings, and data."
+        "conceptCityLabels": "The names on the concepts map: each cube's plate, the data on the hovered concept's links, and the open rows' names, station headings, and data.",
+        "reliefOn": "True when the Relief ground setting is on and concepts are declared; with it off nothing here changes.",
+        "planRelief": "Places the concepts with ReliefLayout from the grid spots, sums their code size into a field, builds the terrain, and stands each ring at the ground height under it plus a stem length. Rebuilt with the rest of the city, not every frame.",
+        "standRing": "A relief concept: an invisible pick box that carries the concept name (so picking, hover, and double-click are unchanged), a merged reticle (outer ring, inner ring, four ticks), and a stem.",
+        "tintRelief": "Recolours the terrain when the lens or its heat (change weight, or drift from verify) moves, without touching its shape.",
+        "squash": "Closes and reopens a concept: a cube squashes to its base, a ring shrinks in place.",
+        "brighten": "Rings are drawn unlit at the cube colour's full strength so they read against the dark ground.",
+        "drawerSpan": "The width of an opened concept's row, used to frame the camera on it in relief."
       }
     },
     "public/conceptpanel.ts": {
@@ -198,7 +205,7 @@
       "system": "browser",
       "layer": "panels",
       "tags": ["ui", "core"],
-      "summary": "The map's controls and options: framing the chosen block, file, or folder; colouring (choosing History opens its tab), grouping, filters (including pointing at and picking out a layer on the layer gauge), shift-click selection, collapsing the outliner, and refreshing the graph.",
+      "summary": "The map's controls and options: framing the chosen block, file, or folder; colouring (choosing History opens its tab), the Relief ground switch and its lens bar, grouping, filters (including pointing at and picking out a layer on the layer gauge), shift-click selection, collapsing the outliner, and refreshing the graph.",
       "notes": {
         "setupDockResize": "Attaches width resize grips to the left dock's panels (including the tools bar) and the right dock (saved in localStorage), and height resize grips to the left-column foldable panels, with double-click reset.",
         "revealValue": "Brings back the hidden files of a system or layer being switched on, so a chosen slice always draws something.",
@@ -273,7 +280,7 @@
       "system": "browser",
       "layer": "shell",
       "tags": ["ui", "entry"],
-      "summary": "The page's HTML shell: the canvas, the left-docked tools bar and detail panels, the right-docked concepts/outliner/chat tabs, the insights panel with its light button and its phone tab, and the bootstrap request for the repository."
+      "summary": "The page's HTML shell: the canvas, the left-docked tools bar and detail panels, the right-docked concepts/outliner/chat tabs, the Relief ground switch and lens bar, the insights panel with its light button and its phone tab, and the bootstrap request for the repository."
     },
     "public/ingest.ts": {
       "system": "browser",
@@ -324,7 +331,7 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Builds, reuses, and retires each file's mesh so its box sits on its folder's tile and animates into place.",
+      "summary": "Builds, reuses, and retires each file's mesh so its box sits on its folder's tile and animates into place; the ground grid is left out under relief ground.",
       "notes": {
         "fileBounds": "The box that holds the drawn files and folder tiles, without the concept cubes: the layer planes hug this, so they sit on the opened concept's own workspace.",
         "sceneBounds": "The box that holds everything on screen: the files and tiles, the concept cubes so the ground and the camera frame the whole campus while a concept is open, and any extra reach.",
@@ -362,6 +369,21 @@
       "summary": "The outliner, the info panel with its block rail and start-here link, the neighbourhood action, and the selected files with their actions, and everything a person can click, select, fold, or search.",
       "notes": {
         "renderFilterStrip": "Draws one switch per system and layer with a live count. A value is selectable when it holds any file that passes the tag filter, even if an eye hid them all, since switching it on brings them back; only a value with no such file is empty."
+      }
+    },
+    "public/relief.ts": {
+      "system": "browser",
+      "layer": "model",
+      "tags": ["core"],
+      "summary": "The pure rules for the relief ground: a settled layout of the concepts, a height field summed from their code size, its contour lines, its slope shading, and the colours each lens gives them.",
+      "notes": {
+        "ReliefLayout": "Settles concept positions in a fixed number of steps from the grid spots: concepts in one group are drawn to a rest distance, concepts in different groups are pushed beyond a wide gap so valleys open between hills, and every pair keeps a minimum gap. No randomness, so the same input gives the same map.",
+        "ReliefField": "Sums one Gaussian per concept, weighted by the square root of its lines, over a (cells+1) square grid and normalises it to 0..1; with normalise false it is a heat overlay clamped to 1.",
+        "ReliefContours": "Marching squares over the field: for each level, the line segments where the surface crosses it, with the two saddle cases decided by the cell centre.",
+        "ReliefShade": "A baked slope light per vertex, so the unlit ground still reads as hills.",
+        "ReliefContourColor": "Colours a contour by lens: density by height, churn and mismatch by the heat laid over the same terrain.",
+        "ReliefGroundColor": "Colours one terrain vertex by lens, its slope shade, its height, and its heat.",
+        "ReliefGroups": "Finds the hills: label propagation over file-sharing ties (a file shared by many concepts counts less), so unrelated groups can be pushed apart while related concepts share a hill."
       }
     },
     "public/repo-switch.ts": {
@@ -409,7 +431,7 @@
       "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "The page's mutable world and constants: the graph, the chosen file and block, the selection, import names, filters, the layer picked from or pointed at on the gauge, edit flashes, wire anchors, scene handles, the commit the history highlight stands at, whether the Changes tab is lighting the files that differ from HEAD, whether the Insights light is on and on screen, and camera framing for a file's block stack or a chosen floor.",
+      "summary": "The page's mutable world and constants: the graph, the chosen file and block, the selection, import names, filters, the layer picked from or pointed at on the gauge, edit flashes, wire anchors, scene handles, the relief ground switch and lens, the commit the history highlight stands at, whether the Changes tab is lighting the files that differ from HEAD, whether the Insights light is on and on screen, and camera framing for a file's block stack or a chosen floor.",
       "notes": {
         "frameFile": "Glides the camera to a chosen file and its block stack; in the concept view it goes to the file's dot instead, and frameFolder does nothing there.",
         "revealFiles": "Brings files back from an eye that hid them, so a chosen concept or filter slice always draws its files. A file's own eye wins over its folder's, so it opens the folders above the file without showing the rest.",
@@ -423,7 +445,7 @@
       "system": "browser",
       "layer": "shell",
       "tags": ["ui"],
-      "summary": "The styles for the page, the left and right docks, the tools and bottom control bars, the outliner and its edge tab, the block rail, the insights panel with its light button, and the phone sheets."
+      "summary": "The styles for the page, the left and right docks, the tools and bottom control bars, the outliner and its edge tab, the block rail, the insights panel with its light button, the relief lens bar and terrain names, and the phone sheets."
     },
     "public/symbols.ts": {
       "system": "browser",
@@ -436,6 +458,17 @@
       "layer": "model",
       "tags": ["core"],
       "summary": "The one ordered tag vocabulary and its colours, shared by the browser and the server."
+    },
+    "public/terrain.ts": {
+      "system": "browser",
+      "layer": "render",
+      "tags": ["ui"],
+      "summary": "Draws the relief ground: one dark matte ribbon with baked vertex colours (fog off), barely visible cut sides, and a line system of coloured contours.",
+      "notes": {
+        "buildTerrain": "Holds the field and draws it for a lens; the shape never depends on the lens, only the colours.",
+        "retintTerrain": "Redraws the same field when the lens or its heat changes.",
+        "terrainHeight": "The ground's height at a point, so rings and labels can stand on it."
+      }
     },
     "public/types.ts": {
       "system": "browser",
@@ -826,6 +859,12 @@
       "layer": "tests",
       "tags": ["test"],
       "summary": "Checks the second pass finds layer breaks, better layers, misplaced files, and layering problems, and stays quiet on a tidy repository."
+    },
+    "tests/Relief.test.ts": {
+      "system": "meta",
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Tests the relief layout's determinism and grouping, the field's peaks, closed contour rings, shading, and lens colours."
     },
     "tests/Repo.test.ts": {
       "system": "meta",

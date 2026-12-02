@@ -1,7 +1,7 @@
 import { S, V3, FILE_SIZE, FILE_H, TILE_GAP, MARGIN, PLATE_H, FLOOR_STEP, AREA_PER_WEIGHT, isCode, inScene, layerRank, linesOf, renderEdges, filePath, hiddenByExtras, hasFilters, pathIndex } from "./state.js";
 import { ancestorFolders } from "./filter.js";
 import { syncMeshes } from "./meshes.js";
-import { conceptCityOn, placeConceptCity, clearConceptCity, clearOpenedConcepts, openedConcepts, conceptLayers, conceptRows } from "./conceptcity.js";
+import { conceptCityOn, reliefOn, placeConceptCity, clearConceptCity, clearOpenedConcepts, openedConcepts, conceptLayers, conceptRows } from "./conceptcity.js";
 import type { Entry, GraphNode } from "./types.js";
 
 // Lays the repository's folder tree out as a treemap and feeds the shapes that draw it.
@@ -16,7 +16,7 @@ function build(): void
   {
     S.boxes.length = 0;
     // The layers belong to the concepts now: each plane is one a concept stands on.
-    S.shownLayers = conceptLayers();
+    S.shownLayers = reliefOn() ? [] : conceptLayers();
     clearOpenedConcepts();
     for (const n of S.NODES) n.cx = undefined;
     syncMeshes();
@@ -30,7 +30,7 @@ function build(): void
   if (conceptCityOn() && openedConcepts().length > 0)
   {
     S.boxes.length = 0;
-    S.shownLayers = conceptLayers();
+    S.shownLayers = reliefOn() ? [] : conceptLayers();
     for (const n of S.NODES) n.cx = undefined;
     const index = pathIndex();
     for (const spot of conceptRows())

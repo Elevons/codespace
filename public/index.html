@@ -164,7 +164,14 @@
     <input id="spread" type="range" min="0.3" max="6" step="0.1" value="1.2" title="Layer gap">
     <span class="bar-sep" aria-hidden="true"></span>
     <button id="glow" class="on" title="Bloom, the only post-processing pass">Glow<span class="state">on</span></button>
+    <button id="relief" title="Draw the concept city on relief ground: hills sized by lines of code">Relief ground<span class="state">off</span></button>
   </div>
+</div>
+
+<div id="relief-lens" role="group" aria-label="What colours the relief" hidden>
+  <button type="button" data-lens="density" aria-pressed="true" title="Lines of code">Density</button>
+  <button type="button" data-lens="churn" aria-pressed="false" title="Recent change since HEAD">Churn</button>
+  <button type="button" data-lens="mismatch" aria-pressed="false" title="Concepts whose files changed since they were written">Mismatch</button>
 </div>
 
 <button id="concept-zoom" type="button" aria-pressed="false" title="Switch between City and Concepts view (Space)">

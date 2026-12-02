@@ -1,6 +1,9 @@
-import { S, V3, scene, glowMaterial, materialFor, colorForSystem, hasFilters, historyMark } from "./state.js";
+import { S, V3, scene, glowMaterial, materialFor, colorForSystem, hasFilters, historyMark, linesOf, changeWeight } from "./state.js";
 import { pulseAt } from "./meshes.js";
 import { actualChangedSet, hasVerifyDiff } from "./verify.js";
+import { ReliefBoundsOf, ReliefField, ReliefHeightAt, ReliefLayout, ReliefVertical } from "./relief.js";
+import type { IReliefField, IReliefPoint } from "./relief.js";
+import { buildTerrain, clearTerrain, retintTerrain, terrainExtent, terrainHeight } from "./terrain.js";
 
 /**
  * The concepts city: one cube per concept (an operation), standing on the layer it belongs to, so the
@@ -17,6 +20,8 @@ interface IConceptCube
   base: number;
   height: number;
   mesh: BABYLON.Mesh;
+  ring?: BABYLON.Mesh;
+  stem?: BABYLON.Mesh;
 }
 
 /** One hand-off between concepts: what the writer puts out that the reader takes in. */
@@ -78,7 +83,18 @@ interface IConceptVerifyState
   hist: number;
 }
 
+interface IRelief
+{
+  spots: Map<string, { x: number; z: number; base: number }>;
+  zones: ISystemZone[];
+  field: IReliefField;
+  vertical: number;
+  points: (IReliefPoint & { name: string })[];
+  sig: string;
+}
+
 let cubes: IConceptCube[] = [];
+let relief: IRelief | null = null;
 let links: IConceptLink[] = [];
 let linkMesh: BABYLON.Mesh | null = null;
 let systemZones: ISystemZone[] = [];
@@ -101,6 +117,7 @@ let rising = new Set<string>();
 let wired = new Set<string>();
 
 const CUBE = 4;
+const RING_LIFT = 3, RING_THICK = 0.5, RING_DIAMETER = 3.6, RELIEF_CELLS = 64;
 const GAP = 3;
 const ZONE_PAD = 1.6;
 const SYSTEM_GAP = 4.5;
@@ -304,7 +321,150 @@ function layoutGrid(): { spots: Map<string, { x: number; z: number; base: number
 
 function grid(): Map<string, { x: number; z: number; base: number }>
 {
-  return layoutGrid().spots;
+  return relief ? relief.spots : layoutGrid().spots;
+}
+
+/** Whether the concept city stands on relief ground: the setting is on and concepts are declared. */
+export function reliefOn(): boolean
+{
+  return S.relief && conceptCityOn();
+}
+
+function conceptWeight(name: string): number
+{
+  let lines = 0;
+  for (const path of conceptFiles(name)) lines += linesOf(path);
+  return Math.sqrt(Math.max(30, lines));
+}
+
+function planRelief(): IRelief
+{
+  const names = Object.keys(S.CONCEPTS.operations);
+  const seed = layoutGrid().spots;
+  const placed = ReliefLayout(names.map((name) => ({ name, system: conceptSystem(name), files: conceptFiles(name) })), links, seed);
+  const weights = names.map(conceptWeight);
+  const most = Math.max(1, ...weights);
+  const points = names.map((name, i) =>
+  {
+    const at = placed.get(name)!;
+    return { name, x: at.x, z: at.z, weight: weights[i], sigma: 2 + 1.7 * (weights[i] / most) };
+  });
+  const bounds = ReliefBoundsOf(points, 10);
+  const field = ReliefField(points, bounds, RELIEF_CELLS);
+  const vertical = ReliefVertical(bounds);
+  const spots = new Map<string, { x: number; z: number; base: number }>();
+  const bySystem = new Map<string, { minX: number; maxX: number; minZ: number; maxZ: number }>();
+  for (const point of points)
+  {
+    spots.set(point.name, { x: point.x, z: point.z, base: ReliefHeightAt(field, point.x, point.z) * vertical + RING_LIFT });
+    const sys = conceptSystem(point.name);
+    const box = bySystem.get(sys) ?? { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
+    box.minX = Math.min(box.minX, point.x); box.maxX = Math.max(box.maxX, point.x);
+    box.minZ = Math.min(box.minZ, point.z); box.maxZ = Math.max(box.maxZ, point.z);
+    bySystem.set(sys, box);
+  }
+  const zones = [...bySystem].map(([system, box]) => ({ system, minX: box.minX - 3, maxX: box.maxX + 3, minZ: box.minZ - 3, maxZ: box.maxZ + 3 }));
+  const made = { spots, zones, field, vertical, points, sig: "" };
+  const tint = reliefTint(made);
+  made.sig = tint.sig;
+  buildTerrain(field, vertical, S.reliefLens, tint.heat);
+  return made;
+}
+
+function reliefHeat(name: string): number
+{
+  if (S.reliefLens === "churn")
+  {
+    let sum = 0;
+    for (const path of conceptFiles(name)) sum += changeWeight(path);
+    return Math.min(1, Math.sqrt(sum));
+  }
+  return S.VERIFY.driftedOperations.includes(name) ? 1 : 0;
+}
+
+function reliefTint(plan: IRelief): { sig: string; heat: IReliefField | null }
+{
+  if (S.reliefLens === "density") return { sig: "density", heat: null };
+  const heats = plan.points.map((point) => reliefHeat(point.name));
+  const sig = S.reliefLens + "|" + heats.map((h) => h.toFixed(2)).join(",");
+  const lit = plan.points.filter((_, i) => heats[i] > 0).map((point) => ({ ...point, weight: heats[plan.points.indexOf(point)], sigma: (point.sigma ?? 4) * 1.5 }));
+  return { sig, heat: ReliefField(lit, plan.field.bounds, plan.field.cells, false) };
+}
+
+function tintRelief(): void
+{
+  if (!relief) return;
+  const tint = reliefTint(relief);
+  if (tint.sig === relief.sig) return;
+  relief.sig = tint.sig;
+  retintTerrain(S.reliefLens, tint.heat);
+}
+
+function disposeCube(cube: IConceptCube): void
+{
+  cube.mesh.dispose();
+  cube.ring?.dispose();
+  cube.stem?.dispose();
+}
+
+const brightRings = new Map<BABYLON.StandardMaterial, BABYLON.StandardMaterial>();
+
+// A ring is a thin line of colour, so it takes the cube's colour at full glow to read against the dark ground.
+function brighten(material: BABYLON.StandardMaterial): BABYLON.StandardMaterial
+{
+  let bright = brightRings.get(material);
+  if (bright) return bright;
+  bright = new BABYLON.StandardMaterial("ring", scene);
+  bright.disableLighting = true;
+  bright.emissiveColor = material.diffuseColor.scale(material.alpha > 0.5 ? 1 : 0.6);
+  bright.alpha = material.alpha > 0.5 ? 1 : material.alpha;
+  bright.fogEnabled = false;
+  brightRings.set(material, bright);
+  return bright;
+}
+
+function paintCube(cube: IConceptCube, material: BABYLON.StandardMaterial): void
+{
+  if (!cube.ring) { cube.mesh.material = material; return; }
+  const bright = brighten(material);
+  cube.ring.material = bright;
+  if (cube.stem) cube.stem.material = bright;
+}
+
+// A closed cube squashes to its base; a ring has no base to sit on, so it shrinks in place.
+function squash(cube: IConceptCube, s: number): void
+{
+  if (cube.ring) { cube.ring.scaling.set(s, s, s); return; }
+  cube.mesh.scaling.set(1, s, 1);
+  cube.mesh.position.y = cube.base + cube.height * s / 2;
+}
+
+function standRing(name: string, spot: { x: number; z: number; base: number }, height: number): IConceptCube
+{
+  const ground = spot.base - RING_LIFT, top = spot.base + height;
+  const pick = BABYLON.MeshBuilder.CreateBox("concept:" + name, { width: CUBE, depth: CUBE, height: top - ground + 0.4 }, scene);
+  pick.position.set(spot.x, (ground + top) / 2, spot.z);
+  pick.visibility = 0;
+  pick.isPickable = true;
+  pick.metadata = { concept: name };
+  const parts = [
+    BABYLON.MeshBuilder.CreateTorus("ring-outer", { diameter: RING_DIAMETER, thickness: 0.36, tessellation: 48 }, scene),
+    BABYLON.MeshBuilder.CreateTorus("ring-inner", { diameter: RING_DIAMETER * 0.62, thickness: 0.12, tessellation: 40 }, scene),
+  ];
+  for (const [dx, dz, along] of [[1, 0, 0], [-1, 0, 0], [0, 1, 1], [0, -1, 1]])
+  {
+    const tick = BABYLON.MeshBuilder.CreateBox("ring-tick", { width: along ? 0.16 : 0.9, height: 0.16, depth: along ? 0.9 : 0.16 }, scene);
+    tick.position.set(dx * (RING_DIAMETER / 2 + 0.6), 0, dz * (RING_DIAMETER / 2 + 0.6));
+    parts.push(tick);
+  }
+  const ring = BABYLON.Mesh.MergeMeshes(parts, true)!;
+  ring.name = "concept-ring:" + name;
+  ring.position.set(spot.x, spot.base + height / 2, spot.z);
+  ring.isPickable = false;
+  const stem = BABYLON.MeshBuilder.CreateCylinder("concept-stem:" + name, { diameter: 0.17, height: spot.base - ground, tessellation: 8 }, scene);
+  stem.position.set(spot.x, (ground + spot.base) / 2, spot.z);
+  stem.isPickable = false;
+  return { name, x: spot.x, z: spot.z, base: spot.base, height, mesh: pick, ring, stem };
 }
 
 function clearPlinths(): void
@@ -324,7 +484,7 @@ function clearVerifyOverlays(): void
 function buildSystemPlinths(): void
 {
   clearPlinths();
-  if (opened.length > 0 || (hasFilters() && opened.length === 0) || systemZones.length === 0) return;
+  if (relief || opened.length > 0 || (hasFilters() && opened.length === 0) || systemZones.length === 0) return;
   const floorY = -0.35;
   const borderLines: BABYLON.Vector3[][] = [];
   const borderColors: BABYLON.Color4[][] = [];
@@ -428,7 +588,7 @@ function conceptVerifyState(name: string, actualChanged: ReadonlySet<string>): I
 // Draws one cube per closed concept on its grid spot.
 export function placeConceptCity(): void
 {
-  for (const cube of cubes) cube.mesh.dispose();
+  for (const cube of cubes) disposeCube(cube);
   cubes = [];
   clearPlinths();
   clearVerifyOverlays();
@@ -436,8 +596,10 @@ export function placeConceptCity(): void
   // Back on the campus, the last opened rows' tiles and headings go with them.
   if (opened.length === 0) clearRow();
   links = collectLinks();
-  const height = cubeHeight();
-  const layout = layoutGrid();
+  relief = reliefOn() ? planRelief() : null;
+  if (!relief) clearTerrain();
+  const height = relief ? RING_THICK : cubeHeight();
+  const layout = relief ?? layoutGrid();
   systemZones = layout.zones;
   for (const [name, spot] of layout.spots)
   {
@@ -445,6 +607,13 @@ export function placeConceptCity(): void
     // up is drawn from its base, so the closing can grow it in.
     if (opened.includes(name)) continue;
     const start = rising.has(name) ? 0.03 : 1;
+    if (relief)
+    {
+      const ring = standRing(name, spot, height);
+      cubes.push(ring);
+      if (start !== 1) squash(ring, start);
+      continue;
+    }
     const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + name, { width: CUBE, depth: CUBE, height }, scene);
     mesh.scaling.set(1, start, 1);
     mesh.position.set(spot.x, spot.base + height * start / 2, spot.z);
@@ -467,6 +636,7 @@ function isLit(name: string, near: Set<string> | null): boolean
 export function repaintConceptCity(): void
 {
   if (cubes.length === 0 && !conceptCityOn()) return;
+  tintRelief();
   const near = partners();
   const actualChanged = actualChangedSet(S.VERIFY, S.FILE_CHANGES);
   const isolatedWithoutOpen = opened.length === 0 && hasFilters();
@@ -478,35 +648,35 @@ export function repaintConceptCity(): void
   {
     if (isolatedWithoutOpen)
     {
-      cube.mesh.material = materialFor("#6e7681", 0.08, 0.04);
+      paintCube(cube, materialFor("#6e7681", 0.08, 0.04));
       continue;
     }
     const sys = conceptSystem(cube.name);
-    const baseHex = sys !== "" ? colorForSystem(sys) : OP_COLOR;
+    const baseHex = sys !== "" && !relief ? colorForSystem(sys) : OP_COLOR;
     const st = conceptVerifyState(cube.name, actualChanged);
     const hoveredNow = cube.name === hovered;
 
     if (opened.length > 0)
     {
       const lit = wired.has(cube.name);
-      cube.mesh.material = lit
+      paintCube(cube, lit
         ? materialFor(baseHex, hoveredNow ? 0.95 : 0.8, hoveredNow ? 0.7 : 0.4)
-        : materialFor(baseHex, 0.1, 0.12);
+        : materialFor(baseHex, 0.1, 0.12));
       continue;
     }
 
     if (st.flash > 0)
     {
-      cube.mesh.material = materialFor("#c8ffd2", 1, 0.95);
+      paintCube(cube, materialFor("#c8ffd2", 1, 0.95));
       continue;
     }
 
     if (claimMode)
     {
-      if (st.unmentionedCount > 0) cube.mesh.material = materialFor("#f85149", 0.96, 0.85);
-      else if (st.claimedChanged) cube.mesh.material = materialFor("#3fb950", 0.94, 0.75);
-      else if (st.claimedMatch) cube.mesh.material = materialFor("#5ad1c8", 0.8, 0.45);
-      else cube.mesh.material = materialFor("#6e7681", 0.14, 0.08);
+      if (st.unmentionedCount > 0) paintCube(cube, materialFor("#f85149", 0.96, 0.85));
+      else if (st.claimedChanged) paintCube(cube, materialFor("#3fb950", 0.94, 0.75));
+      else if (st.claimedMatch) paintCube(cube, materialFor("#5ad1c8", 0.8, 0.45));
+      else paintCube(cube, materialFor("#6e7681", 0.14, 0.08));
       continue;
     }
 
@@ -514,39 +684,39 @@ export function repaintConceptCity(): void
     {
       if (insightActive && S.history !== null)
       {
-        cube.mesh.material = st.hist > 0
+        paintCube(cube, st.hist > 0
           ? materialFor(baseHex, 0.4 + 0.55 * st.hist, 0.3 + 0.55 * st.hist)
-          : materialFor("#6e7681", 0.14, 0.08);
+          : materialFor("#6e7681", 0.14, 0.08));
         continue;
       }
       if (insightActive && S.changesOn)
       {
-        if (st.newBreakCount > 0) cube.mesh.material = materialFor("#f85149", 0.96, 0.85);
-        else if (st.changedCount > 0) cube.mesh.material = materialFor("#f0883e", 0.94, 0.75);
-        else cube.mesh.material = materialFor("#6e7681", 0.14, 0.08);
+        if (st.newBreakCount > 0) paintCube(cube, materialFor("#f85149", 0.96, 0.85));
+        else if (st.changedCount > 0) paintCube(cube, materialFor("#f0883e", 0.94, 0.75));
+        else paintCube(cube, materialFor("#6e7681", 0.14, 0.08));
         continue;
       }
-      cube.mesh.material = materialFor("#6e7681", 0.14, 0.08);
+      paintCube(cube, materialFor("#6e7681", 0.14, 0.08));
       continue;
     }
 
     const lit = isLit(cube.name, near);
     if (!lit)
     {
-      cube.mesh.material = materialFor(baseHex, 0.1, 0.12);
+      paintCube(cube, materialFor(baseHex, 0.1, 0.12));
       continue;
     }
     if (st.newBreakCount > 0)
     {
-      cube.mesh.material = materialFor("#f85149", hoveredNow ? 0.98 : 0.92, hoveredNow ? 0.85 : 0.72);
+      paintCube(cube, materialFor("#f85149", hoveredNow ? 0.98 : 0.92, hoveredNow ? 0.85 : 0.72));
     }
     else if (st.changedCount > 0)
     {
-      cube.mesh.material = materialFor("#f0883e", hoveredNow ? 0.96 : 0.9, hoveredNow ? 0.8 : 0.62);
+      paintCube(cube, materialFor("#f0883e", hoveredNow ? 0.96 : 0.9, hoveredNow ? 0.8 : 0.62));
     }
     else
     {
-      cube.mesh.material = materialFor(baseHex, hoveredNow ? 0.95 : 0.76, hoveredNow ? 0.65 : 0.32);
+      paintCube(cube, materialFor(baseHex, hoveredNow ? 0.95 : 0.76, hoveredNow ? 0.65 : 0.32));
     }
   }
 
@@ -685,6 +855,8 @@ function rebuildVerifyOverlays(): void
       maxX = Math.max(maxX, c.x + CUBE / 2);
       minZ = Math.min(minZ, c.z - CUBE / 2);
     }
+    const ground = relief ? terrainExtent() : null;
+    if (ground) { minX = Math.min(minX, ground.minX); maxX = Math.max(maxX, ground.maxX); minZ = Math.min(minZ, ground.minZ); }
     const bx = Number.isFinite(minX) && Number.isFinite(maxX) ? (minX + maxX) / 2 : 0;
     const bz = (Number.isFinite(minZ) ? minZ : 0) - 4.8;
     const bh = Math.max(1.4, cubeHeight() * 0.95);
@@ -859,8 +1031,10 @@ export function hoverConcept(name: string | null): boolean
 // Takes the concept cubes and their links down.
 export function clearConceptCity(): void
 {
-  for (const cube of cubes) cube.mesh.dispose();
+  for (const cube of cubes) disposeCube(cube);
   cubes = [];
+  relief = null;
+  clearTerrain();
   systemZones = [];
   clearPlinths();
   clearVerifyOverlays();
@@ -873,6 +1047,16 @@ export function clearConceptCity(): void
 export function conceptCityBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
 {
   if (cubes.length === 0) return null;
+  const ground = relief ? terrainExtent() : null;
+  if (ground)
+  {
+    const reach = Math.max(...cubes.map((cube) => cube.base + cube.height));
+    const pad = 7;
+    return {
+      min: new V3(Math.min(...cubes.map((cube) => cube.x)) - pad, 0, Math.min(...cubes.map((cube) => cube.z)) - pad),
+      max: new V3(Math.max(...cubes.map((cube) => cube.x)) + pad, reach, Math.max(...cubes.map((cube) => cube.z)) + pad),
+    };
+  }
   const half = CUBE / 2;
   let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity, maxY = 0;
   for (const cube of cubes)
@@ -972,7 +1156,7 @@ function clearRow(): void
 interface IStation { key: string; heading: string; files: string[]; data: string[]; cls: string; reused: string[]; first?: number }
 
 /** One open concept's row: its stations, its width, and where it stands in its drawer. */
-interface IRow { name: string; cubeX: number; cubeZ: number; base: number; stations: IStation[]; width: number; left: number; z: number }
+interface IRow { name: string; cubeX: number; cubeZ: number; base: number; mark: number; stations: IStation[]; width: number; left: number; z: number }
 
 /**
  * Plans each named concept's row in the order it runs: first the data it reads, then one station per step
@@ -1023,7 +1207,7 @@ function layoutRows(names: readonly string[]): IRow[]
     if (loose.length > 0) station("loose", "Not in a step", "station loose", loose);
     if ((operation.writes ?? []).length > 0) station("out", "Writes", "station out", [], operation.writes);
     const width = stations.reduce((sum, item) => sum + columnsOf(item) * CELL, 0) + Math.max(0, stations.length - 1) * STATION_GAP;
-    rows.push({ name, cubeX: spot.x, cubeZ: spot.z, base: spot.base, stations, width, left: 0, z: 0 });
+    rows.push({ name, cubeX: spot.x, cubeZ: spot.z, base: relief ? 0 : spot.base, mark: relief ? spot.base - RING_LIFT + 0.12 : spot.base, stations, width, left: 0, z: 0 });
   }
 
   // The grid's front edge, and the shelves in front of it: one line per open concept, so no two rows
@@ -1031,6 +1215,8 @@ function layoutRows(names: readonly string[]): IRow[]
   // further left goes first. Each row is centred on where its cube stood.
   let front = Infinity;
   for (const spot of spots.values()) front = Math.min(front, spot.z - CUBE / 2);
+  const ground = relief ? terrainExtent() : null;
+  if (ground) front = ground.minZ;
   [...rows].sort((a, b) => b.base - a.base || a.cubeX - b.cubeX).forEach((row, index) =>
   {
     row.z = front - DRAWER_GAP - SHELF_DEPTH / 2 - index * SHELF_DEPTH;
@@ -1044,6 +1230,13 @@ export function drawerCentre(name: string, names: readonly string[]): BABYLON.Ve
 {
   const row = layoutRows(names).find((candidate) => candidate.name === name);
   return row ? new V3(row.left + row.width / 2, row.base, row.z) : null;
+}
+
+/** The width of a concept's drawer row, were these concepts open. */
+export function drawerSpan(name: string, names: readonly string[]): number | null
+{
+  const row = layoutRows(names).find((candidate) => candidate.name === name);
+  return row ? row.width : null;
 }
 
 /**
@@ -1062,6 +1255,14 @@ export function conceptRows(): IRowSpot[]
   {
     const floor = row.base + 0.06;
     let left = row.left;
+    if (relief)
+    {
+      const slab = BABYLON.MeshBuilder.CreateBox("row-pad:" + row.name, { width: row.width + 3, height: 0.1, depth: SHELF_DEPTH - 0.8 }, scene);
+      slab.position.set(row.left + row.width / 2, row.base - 0.02, row.z);
+      slab.material = materialFor("#101820", 0.92, 0.1);
+      slab.isPickable = false;
+      rowMeshes.push(slab);
+    }
     for (const station of row.stations)
     {
       const columns = columnsOf(station);
@@ -1115,7 +1316,7 @@ export function conceptRows(): IRowSpot[]
   // Where each open concept's cube stood, a faint outline on its plane, so the drawer's origin shows.
   const outlines = rows.map((row) =>
   {
-    const half = CUBE / 2, y = row.base + 0.03;
+    const half = CUBE / 2, y = row.mark + 0.03;
     return [new V3(row.cubeX - half, y, row.cubeZ - half), new V3(row.cubeX + half, y, row.cubeZ - half),
       new V3(row.cubeX + half, y, row.cubeZ + half), new V3(row.cubeX - half, y, row.cubeZ + half), new V3(row.cubeX - half, y, row.cubeZ - half)];
   });
@@ -1168,9 +1369,7 @@ export function stepConceptOpen(seconds: number): "build" | null
   const cube = cubes.find((candidate) => candidate.name === sink!.name);
   if (cube)
   {
-    // Squash it straight down, its base staying put, the way a file cube opens.
-    cube.mesh.scaling.set(1, s, 1);
-    cube.mesh.position.y = cube.base + cube.height * s / 2;
+    squash(cube, s);
   }
   if (k >= 1) { sink = null; return "build"; }
   return null;
@@ -1219,8 +1418,7 @@ export function stepConceptClose(seconds: number): "rebuild" | "done" | null
   for (const cube of cubes)
   {
     if (!rising.has(cube.name)) continue;
-    cube.mesh.scaling.set(1, s, 1);
-    cube.mesh.position.y = cube.base + cube.height * s / 2;
+    squash(cube, s);
   }
   if (k >= 1) { rising = new Set(); close = null; return "done"; }
   return null;
@@ -1267,7 +1465,7 @@ export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.V
       key: "c:" + cube.name,
       text: cube.name,
       pos: new V3(cube.x, cube.base + cube.height + 0.4, cube.z),
-      cls: "conceptcube op" + statusCls,
+      cls: "conceptcube op" + statusCls + (relief ? " relief" : ""),
       caption: parts.join(" · "),
       priority: cube.name === hovered || wired.has(cube.name) || st.unmentionedCount > 0 || st.newBreakCount > 0 ? 0
         : alertPriority || near?.has(cube.name) ? 1 : 3,
@@ -1281,15 +1479,16 @@ export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.V
     for (const zone of systemZones)
     {
       const hex = zone.system === "" ? "#6e7681" : colorForSystem(zone.system);
+      const cx = (zone.minX + zone.maxX) / 2, cz = (zone.minZ + zone.maxZ) / 2;
       labels.push({
         key: "sys:" + zone.system,
-        text: zone.system === "" ? "SHARED / UNASSIGNED" : zone.system.toUpperCase(),
-        pos: new V3((zone.minX + zone.maxX) / 2, -0.25, zone.minZ - 0.65),
-        cls: "conceptcube sys",
+        text: zone.system === "" ? "SHARED / UNASSIGNED" : relief ? zone.system : zone.system.toUpperCase(),
+        pos: relief ? new V3(cx, terrainHeight(cx, cz) + 0.5, cz) : new V3(cx, -0.25, zone.minZ - 0.65),
+        cls: relief ? "conceptcube sys relief" : "conceptcube sys",
         caption: "",
-        priority: 1,
+        priority: relief ? 4 : 1,
         color: hex,
-        opacity: 0.92,
+        opacity: relief ? 0.8 : 0.92,
       });
     }
     if (unmappedBeacon)

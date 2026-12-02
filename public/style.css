@@ -1221,3 +1221,24 @@ body.rtab-concepts:not(.phone) #outliner-hide { display: none; }
 #city-concepts .cc-file.cc-changed { border-color: #f0883e; color: #f0b03e; }
 #city-concepts .cc-file.cc-added { border-color: #3fb950; color: #7ee787; }
 #city-concepts .cc-file.cc-orphan { border-color: #f85149; color: #ffa198; }
+
+/* Relief ground: the lens bar over the map, and the quieter names on the terrain. */
+#relief-lens { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock-bottom-h, 56px) + 24px);
+  display: flex; gap: 2px; padding: 3px; border: 1px solid #2a3542; border-radius: 6px; background: rgba(10,14,20,.86); backdrop-filter: blur(8px); }
+#relief-lens[hidden] { display: none; }
+#relief-lens button { padding: 5px 14px; background: none; border: 1px solid transparent; border-radius: 4px; color: #7d8a97; cursor: pointer;
+  font: 600 11px ui-sans-serif, system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+#relief-lens button:hover { color: #e6edf3; }
+#relief-lens button[aria-pressed="true"] { color: #f0b03e; border-color: #8a6a2a; background: rgba(240,176,62,.1); }
+.label.conceptcube.op.relief { background: rgba(8,12,18,.55); border-left: 0; padding: 1px 6px; color: #7fe3da; text-transform: uppercase;
+  letter-spacing: .08em; font-size: 10.5px; text-align: center; }
+.label.conceptcube.op.relief.verify-bad { color: #ffa198; }
+.label.conceptcube.op.relief.verify-warn { color: #f5b27a; }
+.label.conceptcube.sys.relief { background: none; border: 0; padding: 0; font: 500 24px ui-sans-serif, system-ui, sans-serif; letter-spacing: .02em;
+  color: #e6edf3 !important; text-shadow: 0 1px 8px rgba(5,8,12,.9); pointer-events: none; }
+@media (max-width: 700px) {
+  body.phone #relief-lens { bottom: calc(78px + env(safe-area-inset-bottom)); padding: 2px; }
+  body.phone #relief-lens button { padding: 5px 9px; font-size: 10px; letter-spacing: .06em; }
+  body.phone .label.conceptcube.sys.relief { font-size: 16px; }
+  body.phone .label.conceptcube.op.relief { font-size: 9.5px; letter-spacing: .04em; }
+}

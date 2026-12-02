@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, pickUnmappedBeacon, hoverConcept, conceptCubeCenter, sinkConcept, stepConceptOpen, addOpenedConcept, openedConcepts, openedFiles, drawerCentre, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
+import { pickConceptCube, pickUnmappedBeacon, hoverConcept, conceptCubeCenter, sinkConcept, stepConceptOpen, addOpenedConcept, openedConcepts, openedFiles, drawerCentre, drawerSpan, reliefOn, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
 import { build } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -72,7 +72,18 @@ function isolateConcept(name: string): void
   // The concept's row has been pulled out to its drawer in front of the grid: glide there, keeping the
   // camera's distance.
   const drawer = drawerCentre(name, openedConcepts());
-  if (drawer) S.camGoal = { target: drawer, radius: camera.radius };
+  if (drawer)
+  {
+    S.camGoal = { target: drawer, radius: camera.radius };
+    // On relief ground the camera comes in until the drawer's row fills the screen, so its files are readable.
+    const span = reliefOn() ? drawerSpan(name, openedConcepts()) : null;
+    if (span !== null)
+    {
+      const fit = Math.min(camera.fov, 2 * Math.atan(Math.tan(camera.fov / 2) * engine.getAspectRatio(camera)));
+      S.camGoal.radius = Math.max(12, (Math.max(span, 8) / 2 + 3) / Math.tan(fit / 2));
+      S.camGoal.beta = 0.8;
+    }
+  }
   for (const rec of S.fileRecords.values()) if (rec.delay !== undefined) rec.delay += conceptFileWait;
   renderOutliner();
   renderEdges();

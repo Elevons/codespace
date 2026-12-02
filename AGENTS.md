@@ -197,6 +197,12 @@ On the page, shift-click a file row in the Outliner, or a file box on the map, t
 selection or take it out. The file chosen first stays the one whose block stack is open; the rest
 are listed under it, with a cross to remove each one.
 
+The View bar's **Relief ground** switch (off by default, kept in `localStorage`) draws the concept city as dark terrain
+instead: hills sized by each concept's lines of code, related concepts laid out near each other so they merge, each
+concept a hollow ring on a stem above its hill, systems named on the ground, and contour lines from slate-cyan to
+amber. A lens bar (Density, Churn, Mismatch) recolours the contours and glow without changing the shape. The pure
+rules are `public/relief.ts`, the drawing `public/terrain.ts`; with relief off nothing changes.
+
 ### Insights: recent work, flows, history, and a health check
 
 The left sidebar's **Insights** button opens one panel with four tabs (Changes, Flows — with Start here, which draws
