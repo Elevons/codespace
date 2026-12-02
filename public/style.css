@@ -31,6 +31,13 @@
   #layer-gauge .lseg.alone span { opacity: 1; color: #e6edf3; background: rgba(31,111,235,.35); }
   #layer-gauge .lseg.faded i { opacity: .2; }
   #layer-gauge .lseg.faded span { opacity: .25; }
+  #layer-gauge .lg-toggle { display: block; pointer-events: auto; cursor: pointer; margin: 0 0 6px; width: 18px; height: 18px; padding: 0;
+    border: 1px solid #2a3440; border-radius: 5px; background: rgba(12,17,24,.85); color: #8b98a8;
+    font: 700 12px/1 ui-sans-serif, system-ui, sans-serif; }
+  #layer-gauge .lg-toggle:hover { color: #e6edf3; border-color: #3a4856; }
+  #layer-gauge.collapsed .lseg { gap: 0; padding: 2px 0; }
+  #layer-gauge.collapsed .lseg span { display: none; }
+  body.phone #layer-gauge.collapsed .lseg, body.phone #layer-gauge.collapsed .lseg:hover { padding: 2px 0; }
   #layer-gauge.right .lseg { flex-direction: row-reverse; }
   body.phone #layer-gauge .lseg { padding: 2px 10px 2px 0; }
   body.phone #layer-gauge.right .lseg { padding: 2px 0 2px 10px; }

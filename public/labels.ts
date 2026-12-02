@@ -272,6 +272,30 @@ function updateRail(width: number, height: number, transform: BABYLON.Matrix, vi
 let gauge: HTMLDivElement | null = null, gaugeSignature = "";
 const GAUGE_ROW = 28, GAUGE_ROW_PHONE = 24;
 
+// The gauge folds to its colour bars alone, so the layer names do not sit over the map. The choice
+// sticks per machine.
+let gaugeCollapsed = false;
+try { gaugeCollapsed = localStorage.getItem("codespace.gauge-collapsed") === "1"; } catch { gaugeCollapsed = false; }
+
+function applyGaugeCollapsed(): void
+{
+  if (!gauge) return;
+  gauge.classList.toggle("collapsed", gaugeCollapsed);
+  const toggle = gauge.firstElementChild as HTMLElement | null;
+  if (!toggle) return;
+  toggle.textContent = gaugeCollapsed ? "›" : "‹";
+  toggle.title = gaugeCollapsed ? "Show the layer names" : "Hide the layer names";
+  toggle.setAttribute("aria-label", toggle.title);
+  toggle.setAttribute("aria-expanded", gaugeCollapsed ? "false" : "true");
+}
+
+function setGaugeCollapsed(next: boolean): void
+{
+  gaugeCollapsed = next;
+  try { localStorage.setItem("codespace.gauge-collapsed", next ? "1" : "0"); } catch { /* a private window keeps the choice for this page only */ }
+  applyGaugeCollapsed();
+}
+
 function updateGauge(width: number, height: number): ScreenBox[]
 {
   const planes = [...S.layerPlanes].sort((a, b) => (b.metadata as { rank: number }).rank - (a.metadata as { rank: number }).rank);
@@ -284,7 +308,13 @@ function updateGauge(width: number, height: number): ScreenBox[]
   {
     gauge = document.createElement("div");
     gauge.id = "layer-gauge";
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "lg-toggle";
+    toggle.addEventListener("click", (event) => { event.stopPropagation(); setGaugeCollapsed(!gaugeCollapsed); });
+    gauge.appendChild(toggle);
     labelLayer.appendChild(gauge);
+    applyGaugeCollapsed();
   }
   const box = gauge;
   box.style.display = "";
@@ -297,7 +327,7 @@ function updateGauge(width: number, height: number): ScreenBox[]
   if (signature !== gaugeSignature)
   {
     gaugeSignature = signature;
-    box.textContent = "";
+    for (const old of Array.from(box.querySelectorAll(".lseg"))) old.remove();
     for (const name of names)
     {
       const row = document.createElement("div");
@@ -314,7 +344,7 @@ function updateGauge(width: number, height: number): ScreenBox[]
 
   const alone = S.spotLayer;
   const lit = S.gaugeLayer ?? (S.hoveredPath !== null ? S.FILE_LAYERS.get(S.hoveredPath) ?? null : null);
-  const rows = Array.from(box.children) as HTMLElement[];
+  const rows = Array.from(box.querySelectorAll(".lseg")) as HTMLElement[];
   rows.forEach((row) =>
   {
     const name = row.dataset.layer!;

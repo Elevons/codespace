@@ -317,7 +317,12 @@
       "system": "browser",
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Places names, tags, step captions, and the layer gauge on screen without letting them pile up or overlap."
+      "summary": "Places names, tags, step captions, and the layer gauge on screen without letting them pile up or overlap.",
+      "notes": {
+        "updateGauge": "Draws the gauge as one coloured bar per layer with its name beside it, and folds it to the bars alone when the gauge is collapsed.",
+        "applyGaugeCollapsed": "Shows or hides the layer names on the gauge and points the fold button the right way.",
+        "setGaugeCollapsed": "Records the folded-or-open choice per machine and applies it."
+      }
     },
     "public/main.ts": {
       "system": "browser",
