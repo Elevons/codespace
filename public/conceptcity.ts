@@ -52,8 +52,6 @@ let rowMeshes: BABYLON.Mesh[] = [];
 let rowMarks: IRowMark[] = [];
 // The concept the pointer is on, so its links and the data they carry can be named.
 let hovered: string | null = null;
-// Where cubes have been dragged to, by concept name, kept for this page so a redraw leaves them put.
-const dragged = new Map<string, { x: number; z: number }>();
 // The concept whose workspace is open, so its cube is left out and its row is laid out where it stood.
 let opened: string | null = null;
 let openedScope: { cx: number; cz: number; base: number } | null = null;
@@ -166,10 +164,8 @@ export function placeConceptCity(): void
     // up is drawn from its base, so the closing can grow it in.
     if (entry.name === opened) return;
     const col = i % cols, row = Math.floor(i / cols);
-    // A cube dragged somewhere stays there; the rest keep their spot in the grid.
-    const spot = dragged.get(entry.name);
-    const x = spot ? spot.x : -spanX / 2 + col * (CUBE + GAP) + CUBE / 2;
-    const z = spot ? spot.z : -spanZ / 2 + row * (CUBE + GAP) + CUBE / 2;
+    const x = -spanX / 2 + col * (CUBE + GAP) + CUBE / 2;
+    const z = -spanZ / 2 + row * (CUBE + GAP) + CUBE / 2;
     const base = Math.max(0, entry.rank) * S.layerGap;
     const start = entry.name === rising ? 0.03 : 1;
     const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + entry.name, { width: CUBE, depth: CUBE, height }, scene);
@@ -262,19 +258,6 @@ export function hoverConcept(name: string | null): boolean
   paint();
   drawLinks();
   return true;
-}
-
-// Moves a concept cube across its plane to a new centre, and remembers it there for later redraws.
-export function moveConceptCube(name: string, x: number, z: number): void
-{
-  dragged.set(name, { x, z });
-  const cube = cubes.find((candidate) => candidate.name === name);
-  if (!cube) return;
-  cube.x = x;
-  cube.z = z;
-  cube.mesh.position.x = x;
-  cube.mesh.position.z = z;
-  drawLinks();
 }
 
 // Takes the concept cubes and their links down.

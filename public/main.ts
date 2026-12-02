@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, moveConceptCube, hoverConcept, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
+import { pickConceptCube, hoverConcept, conceptFiles, conceptCubeCenter, sinkConcept, stepConceptOpen, setOpenedConcept, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
 import { build } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -91,57 +91,19 @@ function backOut(): void
 // so a fast mouse does not cost a scene-wide hit test on every event.
 let pickWanted = false;
 
-// A concept cube being dragged across the ground: its name and how far its centre sits from the
-// ground point the pointer grabbed, so it moves with the pointer without jumping to it.
-let cubeDrag: { name: string; dx: number; dz: number; height: number } | null = null;
-
-// Where a screen point meets the level plane at a height, or null when the ray runs level with it or
-// away from it. A cube is dragged on the plane through its own middle, so it keeps pace with the pointer
-// on whichever layer it stands.
-function groundAt(x: number, y: number, height: number): { x: number; z: number } | null
-{
-  const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
-  if (Math.abs(ray.direction.y) < 1e-6) return null;
-  const t = (height - ray.origin.y) / ray.direction.y;
-  if (t <= 0) return null;
-  return { x: ray.origin.x + ray.direction.x * t, z: ray.origin.z + ray.direction.z * t };
-}
-
 // A tap picks the file or folder under it; dragging orbits, right-drag pans, and
-// the wheel or a pinch zooms, all handled by the camera itself. Dragging a concept cube moves it
-// across the ground instead, and double-clicking one opens it.
+// the wheel or a pinch zooms, all handled by the camera itself. Double-clicking a concept cube opens it.
 scene.onPointerObservable.add((info) =>
 {
   const event = info.event;
   if (info.type === BABYLON.PointerEventTypes.POINTERDOWN || info.type === BABYLON.PointerEventTypes.POINTERWHEEL)
   {
     S.camGoal = null;
-    if (info.type === BABYLON.PointerEventTypes.POINTERWHEEL) { setSpin(false); return; }
-    // Grabbing a concept cube with the main button takes the drag from the camera.
-    const name = event.button === 0 ? pickConceptCube(scene.pointerX, scene.pointerY) : null;
-    const centre = name === null ? null : conceptCubeCenter(name);
-    const grabbed = centre === null ? null : groundAt(scene.pointerX, scene.pointerY, centre.y);
-    if (name !== null && grabbed && centre)
-    {
-      cubeDrag = { name, dx: centre.x - grabbed.x, dz: centre.z - grabbed.z, height: centre.y };
-      camera.detachControl();
-      setSpin(false);
-    }
-    return;
-  }
-  if (info.type === BABYLON.PointerEventTypes.POINTERUP)
-  {
-    if (cubeDrag !== null) { cubeDrag = null; camera.attachControl(canvas, true); }
+    if (info.type === BABYLON.PointerEventTypes.POINTERWHEEL) setSpin(false);
     return;
   }
   if (info.type === BABYLON.PointerEventTypes.POINTERMOVE)
   {
-    if (cubeDrag !== null)
-    {
-      const at = groundAt(scene.pointerX, scene.pointerY, cubeDrag.height);
-      if (at) { moveConceptCube(cubeDrag.name, at.x + cubeDrag.dx, at.z + cubeDrag.dz); render(); }
-      return;
-    }
     if (event.buttons) { setSpin(false); pickWanted = false; return; }
     pickWanted = true;
     return;
@@ -157,7 +119,7 @@ scene.onPointerObservable.add((info) =>
     return;
   }
   if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || event.button === 2) return;
-  // A single tap on a concept cube does nothing: it takes a double-click to open one, and a drag moves it.
+  // A single tap on a concept cube does nothing: it takes a double-click to open one.
   if (pickConceptCube(scene.pointerX, scene.pointerY) !== null) return;
   if (conceptTap()) return;
 
@@ -236,7 +198,7 @@ engine.runRenderLoop(() =>
     pickWanted = false;
     conceptHover(scene.pointerX, scene.pointerY);
     // Pointing at a concept cube brightens its links and names the data they carry.
-    if (hoverConcept(cubeDrag === null ? pickConceptCube(scene.pointerX, scene.pointerY) : null)) render();
+    if (hoverConcept(pickConceptCube(scene.pointerX, scene.pointerY))) render();
     const hit = pickFile(scene.pointerX, scene.pointerY);
     const path = hit ? hit.path : null;
     canvas.style.cursor = path ? "pointer" : "";

@@ -49,8 +49,8 @@ The file has:
   still says `things` is read as `data`, and is rewritten with the new key on the next apply. When a repository
   declares concepts, the map draws them instead of the file city: one cube per concept standing on its layer's
   plane (a concept with no layer yet stands on the layer most of its files are on), with faint arcs where one
-  concept writes data another reads; pointing at a cube brightens its arcs and names the data on them. A drag
-  moves a cube across its plane; a double-click opens it. An opened concept lays its files out in the order it
+  concept writes data another reads; pointing at a cube brightens its arcs and names the data on them. A
+  double-click opens a cube. An opened concept lays its files out in the order it
   runs, where its cube stood: the data it reads, one numbered station per step holding the files that step names
   first, any files no step names, then the data it writes; the other cubes fade back. Data entries are not drawn
   as cubes: in the Concepts list a data row opens only its sheet. Double-clicking empty space backs out.
