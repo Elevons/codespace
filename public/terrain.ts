@@ -1,4 +1,4 @@
-import { V3, scene } from "./state.js";
+import { V3, scene, glow } from "./state.js";
 import { ReliefContourColor, ReliefContours, ReliefGroundColor, ReliefHeightAt, ReliefLevels, ReliefShade } from "./relief.js";
 import type { IReliefField, ReliefLens } from "./relief.js";
 
@@ -66,6 +66,8 @@ function paint(field: IReliefField, vertical: number, lens: ReliefLens, heat: IR
   const top = BABYLON.MeshBuilder.CreateRibbon("relief-top", { pathArray: rows, colors }, scene);
   top.material = groundMaterial();
   top.isPickable = false;
+  // The glow reads the white emissive, not the vertex colours, so the ground would bloom white.
+  glow.addExcludedMesh(top);
   meshes.push(top);
 
   const edges = [
@@ -82,6 +84,7 @@ function paint(field: IReliefField, vertical: number, lens: ReliefLens, heat: IR
     }, scene);
     side.material = wallMaterial();
     side.isPickable = false;
+    glow.addExcludedMesh(side);
     meshes.push(side);
   });
 
