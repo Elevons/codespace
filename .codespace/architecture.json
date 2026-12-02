@@ -304,6 +304,7 @@
       "tags": ["ui"],
       "summary": "Places names, tags, step captions, and the layer gauge on screen without letting them pile up or overlap.",
       "notes": {
+        "updateLabels": "Places this frame's names, most important first, each in the first spot that does not overlap one already placed. It holds them still from frame to frame: a name on screen last frame goes before new ones of the same importance and tries its old spot first, and a name not yet on screen needs a little extra room before it appears, so names neither trade places nor blink as the camera moves. Each name keeps one element by its key, so one that appears fades in.",
         "collectLabels": "Gathers this frame's names: shallow folders, the routed path, the chosen folder's files when close, the hovered file, and, when the concepts city is on, one label over each concept cube."
       }
     },

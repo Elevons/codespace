@@ -11,7 +11,9 @@
   /* Names placed over the scene each frame; they never take the pointer. */
   #labels { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
   .label { position: absolute; left: 0; top: 0; white-space: nowrap; border-radius: 5px;
-    font: 11px ui-monospace, Menlo, monospace; will-change: transform; }
+    font: 11px ui-monospace, Menlo, monospace; will-change: transform; animation: label-in .2s ease-out; }
+  /* A name fades in when it appears, rather than popping. */
+  @keyframes label-in { from { opacity: 0; } }
   .label.folder { padding: 2px 6px; background: rgba(13,17,23,.78); text-align: center; }
   .label small { display: block; font: 10px ui-sans-serif, system-ui, sans-serif; color: #c9d1d9; }
   .label.folder.sel small { color: #e6edf3; }

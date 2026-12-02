@@ -20,7 +20,15 @@ interface LabelItem
 /** A screen box already claimed, so names never pile up. */
 interface ScreenBox { left: number; right: number; top: number; bottom: number }
 
-const labelPool: HTMLDivElement[] = [];
+// One element per label, by its key, so a label that stays on screen stays the same element and one that
+// appears fades in (its CSS animation runs when the element is made).
+const labelByKey = new Map<string, HTMLDivElement>();
+// Where each label stood last frame: its nudge and whether it carried its caption. A label already on
+// screen is placed first and tries its old spot first, so labels hold still rather than trading places.
+const lastPlace = new Map<string, { dy: number; caption: boolean }>();
+// The extra room a label not on screen last frame needs before it appears, so a label on the edge of
+// fitting does not blink in and out as the camera moves.
+const ENTRY_MARGIN = 6;
 
 // What to name on screen: shallow folders and the chosen block's neighbourhood,
 // the chosen folder's files once you are close, and the file under the pointer.
@@ -353,11 +361,13 @@ function updateLabels(): void
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const transform = scene.getTransformMatrix();
   const viewport = camera.viewport.toGlobal(width, height);
-  let used = 0;
   // The screen boxes already claimed this frame, so names never pile up; the step rail goes first.
   const taken = updateRail(width, height, transform, viewport);
   taken.push(...updateGauge(width, height));
-  for (const item of collectLabels())
+  const shown = new Set<string>();
+  // Labels on screen last frame go before new ones of the same importance, so they keep their place.
+  const items = collectLabels().sort((a, b) => a.priority - b.priority || Number(!lastPlace.has(a.key)) - Number(!lastPlace.has(b.key)));
+  for (const item of items)
   {
     const p = V3.Project(item.pos, BABYLON.Matrix.IdentityReadOnly, transform, viewport);
     const onScreen = p.z >= 0 && p.z <= 1 && p.x >= -80 && p.x <= width + 80 && p.y >= -30 && p.y <= height + 30;
@@ -366,9 +376,12 @@ function updateLabels(): void
     // failing that, the name alone; failing that, it is left off this frame.
     const plate = item.cls.startsWith("conceptcube") || item.cls.startsWith("station");
     const nameHalf = item.text.length * (item.cls.startsWith("file") ? 3.1 : plate ? 3.6 : 3.5) + (plate ? 12 : 6);
-    const fits = (b: ScreenBox) => !taken.some((t) => b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top);
+    const last = lastPlace.get(item.key);
+    const margin = last ? 0 : ENTRY_MARGIN;
+    const fits = (b: ScreenBox) => !taken.some((t) => b.left - margin < t.right && b.right + margin > t.left && b.top - margin < t.bottom && b.bottom + margin > t.top);
     let caption = "", box: ScreenBox | null = null, shift = 0;
     const tries: [boolean, number][] = [];
+    if (last) tries.push([last.caption && item.caption !== "", last.dy]);
     for (const withCaption of item.caption ? [true, false] : [false])
     {
       for (const dy of [0, -16, 16, -32, 32]) tries.push([withCaption, dy]);
@@ -389,14 +402,15 @@ function updateLabels(): void
     }
     p.y += shift;
     taken.push(box);
-    let element = labelPool[used];
+    shown.add(item.key);
+    lastPlace.set(item.key, { dy: shift, caption: caption !== "" });
+    let element = labelByKey.get(item.key);
     if (!element)
     {
       element = document.createElement("div");
       labelLayer.appendChild(element);
-      labelPool.push(element);
+      labelByKey.set(item.key, element);
     }
-    used++;
     const signature = item.key + "|" + item.cls + "|" + item.text + "|" + caption;
     if (element.dataset.signature !== signature)
     {
@@ -413,9 +427,15 @@ function updateLabels(): void
     element.style.color = item.color;
     element.style.opacity = String(item.opacity);
     element.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(-50%,-100%)";
-    element.style.display = "";
   }
-  for (let i = used; i < labelPool.length; i++) labelPool[i].style.display = "none";
+  // A label left off this frame is taken away, and forgets its spot.
+  for (const [key, element] of labelByKey)
+  {
+    if (shown.has(key)) continue;
+    element.remove();
+    labelByKey.delete(key);
+    lastPlace.delete(key);
+  }
 }
 
 export { updateLabels };
