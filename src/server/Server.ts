@@ -20,6 +20,8 @@ import { CodespaceFolder } from '../repo/JsonStore.ts'
 import { Snapshot } from '../repo/Snapshot.ts'
 import { Workspace, Workspaces, type IWorkspaceInfo } from './Workspace.ts'
 
+const BlockOutlineLimit = 64
+
 /** Runs a command without a shell and resolves with its standard output. */
 const Run = promisify(execFile)
 
@@ -201,6 +203,12 @@ export class Server
         if (url.pathname === '/api/blocks')
         {
             await this.SendBlocksAsync(response, url.searchParams.get('path'), workspace)
+            return
+        }
+
+        if (url.pathname === '/api/blocks/outline')
+        {
+            await this.SendBlockOutlineAsync(response, url.searchParams.get('paths'), workspace)
             return
         }
 
@@ -401,6 +409,27 @@ export class Server
             const message = (error as Error).message
             SendJson(response, message === 'Forbidden' ? 403 : 404, { error: message })
         }
+    }
+
+    private async SendBlockOutlineAsync(response: ServerResponse, paths: string | null, workspace: Workspace): Promise<void>
+    {
+        const wanted = [...new Set((paths ?? '').split(',').map((one) => one.trim()).filter((one) => one !== ''))]
+        if (wanted.length === 0 || wanted.length > BlockOutlineLimit)
+        {
+            SendJson(response, 400, { error: `paths takes 1 to ${BlockOutlineLimit} comma-separated file paths` })
+            return
+        }
+        const outline: Record<string, { kind: string; start: number; end: number }[]> = {}
+        for (const path of wanted)
+        {
+            try
+            {
+                const report = Blocks.Read(path, await workspace.repo.ReadFileAsync(path))
+                outline[path] = report.blocks.filter((block) => block.depth === 0).map((block) => ({ kind: block.kind, start: block.line, end: block.endLine }))
+            }
+            catch { /* a missing or unreadable file has no outline; the page keeps its plain box */ }
+        }
+        SendJson(response, 200, outline)
     }
 
     /**

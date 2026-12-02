@@ -359,3 +359,34 @@ test('The server vocabulary and the browser colours are one ordered set', () =>
     assert.deepEqual(Object.keys(TAG_COLORS), [...TAG_VOCABULARY])
     assert.ok(TAG_VOCABULARY.length > 0)
 })
+
+test('An operation group is read, applied, merged, removed, and kept short', async () =>
+{
+    const root = await makeRepo(JSON.stringify({
+        layers: ['base'],
+        files: {},
+        concepts: { data: {}, operations: { Run: { group: '  Live map  ', steps: [{ text: 'Go.', files: ['src/a.ts'] }] }, Idle: { group: 3 } } },
+    }))
+    try
+    {
+        const known = ['src/a.ts', 'src/b.ts']
+        let read = await Architecture.ReadAsync(root, known)
+        assert.equal(read.concepts.operations.Run?.group, 'Live map')
+        assert.equal(read.concepts.operations.Idle?.group, undefined)
+        assert.match(read.warnings.join(' '), /operation "Idle" should have a text group/)
+
+        await Architecture.UpdateAsync(root, known, { concepts: { operations: { Run: { summary: 'Runs.' }, Idle: { group: ' Tools ' } } } })
+        read = await Architecture.ReadAsync(root, known)
+        assert.equal(read.concepts.operations.Run?.group, 'Live map')
+        assert.equal(read.concepts.operations.Idle?.group, 'Tools')
+
+        await assert.rejects(Architecture.UpdateAsync(root, known, { concepts: { operations: { Run: { group: 'x'.repeat(121) } } } }), /group is over 120 characters/)
+        await assert.rejects(Architecture.UpdateAsync(root, known, { concepts: { operations: { Run: { group: 4 as unknown as string } } } }), /group must be text/)
+
+        await Architecture.UpdateAsync(root, known, { concepts: { operations: { Run: { group: null } } } })
+        read = await Architecture.ReadAsync(root, known)
+        assert.equal(read.concepts.operations.Run?.group, undefined)
+        assert.equal(read.concepts.operations.Idle?.group, 'Tools')
+    }
+    finally { await removeTemp(root) }
+})

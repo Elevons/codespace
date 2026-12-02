@@ -43,7 +43,8 @@ The file has:
 - `folders` — keyed by folder path: optional `summary`.
 - `concepts` (optional) — what the code does, above the files: `data` (what is kept or passed, keyed by name)
   and `operations` (what changes the data, keyed by a plain name such as "Read a repository", each with a
-  `summary`, the `files` it lives in, the data it `reads` and `writes`, ordered plain-word `steps`
+  `summary`, an optional `group` (a short name, at most 120 characters, that sits related operations together on one tray),
+  the `files` it lives in, the data it `reads` and `writes`, ordered plain-word `steps`
   `{text, files}`, and `rules`). Each data entry has a `summary`, the `layer` it is held on, the few `files` that
   define or hold it (drawn in a cluster under its hexagon), and `rules`. A file written before the rename that
   still says `things` is read as `data`, and is rewritten with the new key on the next apply. Space, or the
@@ -58,7 +59,7 @@ The file has:
   details without leaving it. Choosing a data entry traces it: its writers and readers stay lit, its links draw bright, and its sheet lists
   "Comes from" and "Goes to" with the steps that touch its files. The Outliner's system and layer filters narrow the
   design too: operations with no drawn file and data nothing remaining touches fade to ghosts and leave the
-  folded index ("showing 4 of 17 operations"). Files nothing names gather under "Not in an operation". `apply` edits the section
+  folded index ("showing 4 of 17 operations"). Files nothing names gather under "Not in an operation". Operations that share a `group` stand on one named tray; clicking the tray opens the group (the camera frames its columns and the rest dim), then an operation opens its projection, and a breadcrumb (`CODESPACE / LIVE MAP / SHOW ON THE MAP`) is the drill path, each crumb popping back to its level, as Escape does (file, operation, group, campus). Files named in the steps of at least half the operations (and three or more) are hubs: at rest they stand once as a low block beside the data spine, wired to each column that uses them, and clicking it opens a projection of the operations that use it. A `Concepts | Folders` lens bar (a segmented control in the sheet head on a phone) swaps the layout for one zone per top-two-level folder, each operation a bar across its zones (amber when scattered over more than three); a zone opens a projection of its operations and subfolders. `apply` edits the section
   (merged by name, `null` removes, same validation), and `concepts` hands out the work, like `next`: first
   every described file, paged (`--page N`), with nothing picked out, so the agent decides what the data and
   operations are; then the operations and data still missing steps, reads/writes, a layer, or files; then

@@ -35,6 +35,15 @@ interface, in the code, and in a description of the map; they name one thing eac
   "drilled into", or "zoomed into".
 - **floor** — the slab that draws one block of an open file. Its thickness is the block's share of
   the file's height, which grows with the square root of the block's line span.
+- **projection** — the holographic box an operation, the hub, or a folder zone opens into in the concepts
+  view: cyan walls fading out by a quarter of their height, folder strips, numbered slots, dashed layer
+  frames, and its files lifted to their places.
+- **slab preview** — the few thin separated slabs a lifted file shows before it is chosen, its blocks
+  merged down to a handful; choosing the file replaces them with its block stack.
+- **hub** — a file named in the steps of at least half the operations (three or more), drawn once as a low
+  block beside the data spine instead of in every column.
+- **lens** — which layout the concepts view uses: Concepts (operations as columns) or Folders (one zone per
+  top-two-level folder, each operation a bar across its zones).
 - **block stack** — every floor of an open file, standing on the file box's footprint and reaching
   1.5× its height, so small blocks stay readable. Opening shrinks the file box to the lowest block,
   which it becomes, then grows the rest of the blocks upward from its top. Closing returns the box.

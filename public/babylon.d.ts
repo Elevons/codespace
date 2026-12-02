@@ -93,8 +93,18 @@ declare namespace BABYLON
         clone(name: string): Node;
     }
 
+    class VertexData
+    {
+        positions: number[] | null;
+        indices: number[] | null;
+        colors: number[] | null;
+        applyToMesh(mesh: Mesh): void;
+    }
+
     class Mesh extends Node
     {
+        constructor(name: string, scene?: Scene);
+        hasVertexAlpha: boolean;
         isPickable: boolean;
         renderOutline: boolean;
         outlineColor: Color3;
@@ -118,6 +128,7 @@ declare namespace BABYLON
     class Material
     {
         alpha: number;
+        dispose(): void;
     }
 
     class StandardMaterial extends Material

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Blocks } from '../src/repo/Blocks.ts'
-import { hasChildren, stackLayout, type BlockInfo } from '../public/blocks.ts'
+import { hasChildren, previewSlabs, stackLayout, type BlockInfo } from '../public/blocks.ts'
 
 const Source = [
     "import { Helper } from './Helper.ts'",
@@ -220,4 +220,23 @@ test('Stack layout gives every block a slab, and a parent with children a thin h
     const header = floors.find((floor) => floor.block.name === 'Work')!
     assert.ok(header.thickness < floors[0].thickness)
     assert.deepEqual(stackLayout([], 10), [])
+})
+
+function previewBlock(kind: BlockInfo['kind'], line: number, endLine: number): BlockInfo
+{
+    return { name: kind + line, kind, line, endLine, depth: 0, summary: '', fromComment: false, refs: [] }
+}
+
+test('previewSlabs merges the thinnest neighbours down to the limit, keeps order, and leaves gaps', () =>
+{
+    const blocks = [previewBlock('import', 1, 2), previewBlock('constant', 3, 4), previewBlock('type', 5, 30), previewBlock('function', 31, 60), previewBlock('function', 61, 61), previewBlock('class', 62, 100), previewBlock('function', 101, 140), previewBlock('function', 141, 142)]
+    const slabs = previewSlabs(blocks, 3, 4)
+    assert.equal(slabs.length, 4)
+    assert.deepEqual(previewSlabs(blocks, 3, 20).length, blocks.length)
+    for (let i = 1; i < slabs.length; i++) assert.ok(slabs[i].y > slabs[i - 1].y + slabs[i - 1].h, 'a gap separates each slab from the one below')
+    assert.ok(slabs[slabs.length - 1].y + slabs[slabs.length - 1].h <= 3)
+    const single = previewSlabs(blocks.slice(0, 1), 2)
+    assert.equal(single.length, 1)
+    assert.equal(single[0].kind, 'import')
+    assert.deepEqual(previewSlabs([], 2), [])
 })

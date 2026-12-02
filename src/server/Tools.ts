@@ -122,6 +122,11 @@ export const MapTools: readonly IMapTool[] = [
         parameters: { type: 'object', properties: { path: PathArgument('The file path, relative to the repository root.') }, required: ['path'], additionalProperties: false },
     },
     {
+        name: 'block_outline', method: 'GET', path: '/api/blocks/outline', writes: false,
+        description: 'Returns, for up to 64 files at once, the top-level blocks of each as a kind and a line range, with no summaries and no model call. Use it to see the shape of several files cheaply.',
+        parameters: { type: 'object', properties: { paths: PathArgument('Up to 64 repository-relative file paths, separated by commas.') }, required: ['paths'], additionalProperties: false },
+    },
+    {
         name: 'changes', method: 'GET', path: '/api/changes', writes: false, parameters: NoArguments,
         description: 'Returns each file that changed after the last commit, with the number of changed lines. Outside git, the list is empty.',
     },

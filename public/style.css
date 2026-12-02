@@ -1081,6 +1081,7 @@ body.concept-zoom #labels { display: none; }
 #concept-list button:hover { background: #30363d; color: #e6edf3; }
 #concept-list p { margin: 6px 0 0; color: #9aa7b4; }
 #concept-list p.meta { font-size: 11px; color: #7d8a97; margin-top: 4px; }
+#concept-list p.meta.scattered { color: #ffd27a; }
 #concept-list section { margin-top: 10px; }
 #concept-list h4 { margin: 0 0 4px; font: 600 10px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #7d8a97; }
 #concept-list .chips { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -1139,3 +1140,36 @@ body.phone #concept-key { display: none; }
 #concept-list .hops { list-style: none; margin: 0; padding: 0; }
 #concept-list .hops li { margin: 0 0 6px; }
 #concept-list .hops .hop-step { margin: 2px 0 0 10px; font-size: 11px; color: #9aa7b4; }
+
+/* An operation opened in place: folder, step, and layer names laid on its projection. */
+body:not(.concept-zoom) #projection-labels { display: none; }
+#projection-labels { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+#projection-labels > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
+#projection-labels .projection-folder { font: 600 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: #9ecbff; letter-spacing: .04em; opacity: .85; }
+#projection-labels .projection-layer { font: 600 9px ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .12em; color: #8aa0b6; padding-left: 6px; }
+#projection-labels .projection-step { font: 700 12px ui-sans-serif, system-ui, sans-serif; color: #dbe7f3; }
+#projection-labels .projection-step.on { color: #fff; text-shadow: 0 0 8px #7cc4ff; }
+#concept-labels .concept-group { z-index: 0; pointer-events: none; font: 700 10px ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .16em; color: #7aa7d6; }
+
+/* Drill path, shared hub, and the Concepts | Folders lens. */
+#concept-labels .concept-group { pointer-events: auto; cursor: pointer; background: none; border: 0; padding: 2px 4px; }
+#concept-labels .concept-group:hover { color: #a9d0ff; }
+#concept-labels .concept-hub, #concept-labels .concept-zone { z-index: 2; pointer-events: auto; cursor: pointer; padding: 3px 9px; border-radius: 6px; text-align: center;
+  font: 600 11px ui-monospace, Menlo, monospace; color: #dbe7f3; background: rgba(13,17,23,.88); border: 1px solid #5d7189; }
+#concept-labels .concept-hub:hover, #concept-labels .concept-zone:hover { background: rgba(31,41,55,.95); }
+#concept-labels .concept-hub small, #concept-labels .concept-zone small { display: block; font: 400 10px ui-sans-serif, system-ui, sans-serif; color: #9aa7b4; }
+#concept-labels .concept-op.scattered { border-color: #ffb833; color: #ffd27a; }
+#projection-labels .projection-hub { font: 700 9px ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .1em; color: #0d1117; background: #9aa7b4; border-radius: 3px; padding: 0 4px; transform-origin: center; }
+#concept-crumbs { position: fixed; z-index: 6; top: 52px; left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; gap: 1px;
+  max-width: min(720px, calc(100vw - 28px)); padding: 3px 10px; border-radius: 8px; background: rgba(13,17,23,.85); border: 1px solid #30363d;
+  font: 11.5px ui-monospace, Menlo, monospace; text-transform: uppercase; letter-spacing: .04em; }
+#concept-crumbs[hidden], #concept-lens[hidden] { display: none; }
+body.phone #concept-crumbs { top: calc(52px + env(safe-area-inset-top)); }
+#concept-lens { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock-bottom-h, 54px) + 26px); }
+body.phone #concept-lens { display: none; }
+.lens-seg { display: inline-flex; border: 1px solid #30363d; border-radius: 8px; overflow: hidden; background: rgba(13,17,23,.9); }
+.lens-btn { padding: 4px 14px; border: 0; background: transparent; color: #8b98a8; font: 600 12px ui-sans-serif, system-ui, sans-serif; cursor: pointer; }
+.lens-btn[aria-pressed="true"] { background: rgba(31,111,235,.32); color: #e6edf3; }
+#concept-list .cl-head .lens-seg { margin-left: auto; }
+#concept-list .cl-head .lens-btn { border: 0; border-radius: 0; background: transparent; padding: 3px 10px; }
+#concept-list .cl-head .lens-btn[aria-pressed="true"] { background: rgba(31,111,235,.32); }

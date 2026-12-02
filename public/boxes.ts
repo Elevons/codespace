@@ -10,6 +10,7 @@ import { rayBox } from "./rules.js";
  * carries their glow and outline.
  */
 let pair: PairedBatch | null = null;
+let covered: ReadonlySet<string> = new Set();
 const pool: BABYLON.Mesh[] = [];
 let poolUsed = 0;
 
@@ -35,6 +36,13 @@ export function resizeBoxes(count: number): void
   pairOf().resize(count);
 }
 
+// Files whose box is stood in for by something else (their slab preview) are left undrawn.
+export function coverBoxes(paths: ReadonlySet<string>): void
+{
+  covered = paths;
+  S.dirty = true;
+}
+
 // Draws one file where its shape is now: in its batch, or as its own mesh when it has one.
 export function placeBox(rec: FileRecord): void
 {
@@ -47,6 +55,7 @@ export function placeBox(rec: FileRecord): void
     p.hide(rec.slot);
     return;
   }
+  if (covered.has(rec.path)) { p.hide(rec.slot); return; }
   p.place(rec.slot, rec.lit, at.x, at.y, at.z, s.x, s.y, s.z);
 }
 

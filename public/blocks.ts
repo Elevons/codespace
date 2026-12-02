@@ -144,3 +144,42 @@ export function shortSummary(text: string, length = 160): string
   const space = cut.lastIndexOf(" ");
   return (space > length * 0.6 ? cut.slice(0, space) : cut).replace(/[.,;:]$/, "") + "…";
 }
+
+/** One slab of a file's preview: where it starts above the foot, how thick it is, and what it is. */
+export interface IPreviewSlab
+{
+  y: number;
+  h: number;
+  kind: BlockKind;
+}
+
+/** The space left between two preview slabs, as a share of the stack height, so they read as separate. */
+const PreviewGap = 0.04;
+
+/**
+ * A file's blocks as a few separated slabs, bottom to top in the stack's order. The thinnest
+ * neighbours are merged until at most `maxSlabs` remain; a merged slab takes the kind of the thicker one.
+ * @param blocks the file's blocks in reading order
+ * @param height the total height of the stack
+ * @param maxSlabs the most slabs to draw
+ */
+export function previewSlabs(blocks: ReadonlyArray<BlockInfo>, height: number, maxSlabs = 6): IPreviewSlab[]
+{
+  const parts = stackLayout(blocks, height).map((floor) => ({ h: floor.thickness, kind: floor.block.kind }));
+  while (parts.length > Math.max(1, maxSlabs))
+  {
+    let at = 0;
+    for (let i = 1; i < parts.length - 1; i++) if (parts[i].h + parts[i + 1].h < parts[at].h + parts[at + 1].h) at = i;
+    const a = parts[at], b = parts[at + 1];
+    parts.splice(at, 2, { h: a.h + b.h, kind: a.h >= b.h ? a.kind : b.kind });
+  }
+  const gap = Math.min(height * PreviewGap, parts.length > 0 ? height / parts.length / 3 : 0);
+  const slabs: IPreviewSlab[] = [];
+  let bottom = 0;
+  for (const part of parts)
+  {
+    slabs.push({ y: bottom + gap / 2, h: Math.max(0, part.h - gap), kind: part.kind });
+    bottom += part.h;
+  }
+  return slabs;
+}

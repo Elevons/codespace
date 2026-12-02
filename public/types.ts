@@ -181,5 +181,5 @@ export interface Graph
 export interface Concepts
 {
     data: Record<string, { summary?: string; layer?: string; files?: string[]; rules?: string[] }>;
-    operations: Record<string, { summary?: string; files: string[]; reads: string[]; writes: string[]; steps: { text: string; files: string[] }[]; rules: string[] }>;
+    operations: Record<string, { summary?: string; group?: string; files: string[]; reads: string[]; writes: string[]; steps: { text: string; files: string[] }[]; rules: string[] }>;
 }

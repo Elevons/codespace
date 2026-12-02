@@ -18,6 +18,7 @@ Two ideas:
 Supporting work gets one operation per kind, not one per area: all the tests in one operation ("Run the tests", a step per area tested), the docs in one, and the build and dev tooling in one.
 
 How to write an operation, as a process sheet:
+- "group" (optional): a short plain name such as "Live map" that sits related operations together on the map; leave it off when nothing relates.
 - "steps": 3 to 8, in order, in plain words, each saying what happens to which data ("Read every file and its imports into the snapshot"). No function, class, or file names in the text. Tie every step to the files that do it with "files" (they are the evidence, not the subject), and do not leave files in the operation untied to any step.
 - "reads" and "writes": the data it takes in and puts out. Check each against the code: data is written only if the code stores, mutates, or sends it.
 - "rules": only what the code enforces or clearly intends ("All or nothing: one problem refuses the whole change"). Leave it out when unsure; never invent a rule.

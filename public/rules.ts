@@ -88,8 +88,9 @@ export interface IConceptLayoutInput
   center: { x: number; z: number }
   files: readonly { path: string; y: number }[]
   data: Record<string, { layer?: string; files?: readonly string[] }>
-  operations: Record<string, { files: readonly string[]; reads: readonly string[]; writes: readonly string[]; steps?: readonly { files: readonly string[] }[] }>
+  operations: Record<string, { files: readonly string[]; reads: readonly string[]; writes: readonly string[]; group?: string; steps?: readonly { files: readonly string[] }[] }>
   unmappedName: string
+  hubs?: readonly string[]
 }
 
 export interface IConceptOpSpot
@@ -133,6 +134,7 @@ export interface IConceptSpineLayout
   spine: { minX: number; maxX: number; z: number; halfDepth: number } | null
   tray: { x: number; z: number; width: number; depth: number } | null
   routes: IConceptRoute[]
+  hub: { x: number; z: number; radius: number; files: string[] } | null
 }
 
 const CUBE_STEP = 0.6;
@@ -141,7 +143,7 @@ const LANE_GAP = 0.25;
 const CORNER_RADIUS = 0.36;
 
 // Packs a column's files onto a centred grid so cubes line up cleanly inside their sleeve.
-function gridPack(count: number): { offsets: { dx: number; dz: number }[]; radius: number }
+export function gridPack(count: number): { offsets: { dx: number; dz: number }[]; radius: number }
 {
   if (count === 0) return { offsets: [], radius: 0.85 };
   const cols = Math.ceil(Math.sqrt(count));
@@ -364,11 +366,12 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
   for (const file of input.files) known.set(file.path, file.y);
 
   const opEntries = Object.entries(input.operations);
+  const hubSet = new Set((input.hubs ?? []).filter((path) => known.has(path)));
   const claims = conceptDataClaims(input.data, opEntries.map(([name, op]) => ({ name, files: op.files, steps: op.steps ?? [] })), new Set(known.keys()));
   const owner = conceptFileOwners(opEntries.map(([name, op]) => ({
     name,
-    files: op.files.filter((path) => known.has(path) && !claims.has(path)),
-    steps: (op.steps ?? []).map((step) => ({ files: step.files.filter((path) => !claims.has(path)) })),
+    files: op.files.filter((path) => known.has(path) && !claims.has(path) && !hubSet.has(path)),
+    steps: (op.steps ?? []).map((step) => ({ files: step.files.filter((path) => !claims.has(path) && !hubSet.has(path)) })),
   })));
   for (const path of claims.keys()) owner.set(path, "\u0000thing");
   const dataPacks = new Map<string, { files: string[]; offsets: { dx: number; dz: number }[]; radius: number }>();
@@ -441,17 +444,45 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
   if (drafts.length <= 1) topBank = [...drafts];
   else
   {
-    const byBank = [...drafts].sort((a, b) => (a.bankScore - b.bankScore) || (a.index - b.index));
-    const bottomCount = Math.floor(byBank.length / 2);
-    bottomBank = byBank.slice(0, bottomCount);
-    topBank = byBank.slice(bottomCount);
+    // A group moves as one unit, so its tray never straddles the spine; the split takes whole units only.
+    const units = new Map<string, OpDraft[]>();
+    for (const draft of drafts)
+    {
+      const group = input.operations[draft.name]?.group;
+      const key = group ? "g:" + group : "o:" + draft.name;
+      units.set(key, [...(units.get(key) ?? []), draft]);
+    }
+    const score = (unit: OpDraft[]): number => unit.reduce((sum, d) => sum + d.bankScore, 0) / unit.length;
+    const byBank = [...units.values()].sort((a, b) => (score(a) - score(b)) || (a[0].index - b[0].index));
+    const half = drafts.length / 2;
+    let cut = 0, filled = 0, best = Infinity;
+    for (let i = 0, count = 0; i <= byBank.length; i++)
+    {
+      const gap = Math.abs(count - Math.floor(half));
+      if (gap < best && count < drafts.length) { best = gap; cut = i; filled = count; }
+      if (i < byBank.length) count += byBank[i].length;
+    }
+    if (filled === 0 && byBank.length > 1) cut = 1;
+    bottomBank = byBank.slice(0, cut).flat();
+    topBank = byBank.slice(cut).flat();
   }
   bottomBank.sort((a, b) => (a.baryX - b.baryX) || (a.index - b.index));
   topBank.sort((a, b) => (a.baryX - b.baryX) || (a.index - b.index));
+  // A group's members stand side by side, where its first member would have stood in the row.
+  const keepGroups = (row: OpDraft[]): OpDraft[] =>
+  {
+    const first = new Map<string, number>();
+    row.forEach((draft, i) => { const group = input.operations[draft.name]?.group; if (group && !first.has(group)) first.set(group, i); });
+    if (first.size === 0) return row;
+    const keyed = row.map((draft, i) => ({ draft, i, key: first.get(input.operations[draft.name]?.group ?? "") ?? i }));
+    return keyed.sort((a, b) => (a.key - b.key) || (a.i - b.i)).map((entry) => entry.draft);
+  };
+  bottomBank = keepGroups(bottomBank);
+  topBank = keepGroups(topBank);
   for (const d of bottomBank) d.bank = "bottom";
   for (const d of topBank) d.bank = "top";
 
-  const looseFiles = sortFiles(input.files.map((f) => f.path).filter((path) => !owner.has(path)));
+  const looseFiles = sortFiles(input.files.map((f) => f.path).filter((path) => !owner.has(path) && !hubSet.has(path)));
   let trayDraft: OpDraft | null = null;
   if (looseFiles.length > 0)
   {
@@ -684,7 +715,18 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
     pack.files.forEach((path, k) => home.set(path, { x: spot.x + pack.offsets[k].dx, y: known.get(path)!, z: spot.z + pack.offsets[k].dz }));
   }
 
-  return { operations, data, home, spine, tray, routes };
+  let hub: IConceptSpineLayout["hub"] = null;
+  const hubList = sortFiles([...hubSet].filter((path) => !claims.has(path)));
+  if (hubList.length > 0)
+  {
+    const pack = gridPack(hubList.length);
+    const rowRight = input.center.x + Math.max(topSpan, bottomSpan) / 2;
+    const x = Math.max(rowRight, spine?.maxX ?? rowRight) + pack.radius + 1.6;
+    hub = { x, z: input.center.z, radius: pack.radius, files: hubList };
+    hubList.forEach((path, k) => home.set(path, { x: x + pack.offsets[k].dx, y: known.get(path)!, z: input.center.z + pack.offsets[k].dz }));
+  }
+
+  return { operations, data, home, spine, tray, routes, hub };
 }
 
 export interface IConceptTraceHop

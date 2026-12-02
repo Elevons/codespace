@@ -6,6 +6,9 @@ import { ArchitecturePath, CodespaceFolder, JsonStore } from './JsonStore.ts'
 /** The longest summary or note kept, in characters. */
 export const MaxSummary = 2000
 
+/** The longest operation group name kept, in characters. */
+const MaxGroup = 120
+
 /** The longest name a note may be kept under, in characters. */
 export const MaxNoteKey = 200
 
@@ -58,6 +61,7 @@ export interface IStep
 export interface IOperation
 {
     summary?: string
+    group?: string
     files: string[]
     reads: string[]
     writes: string[]
@@ -82,6 +86,7 @@ export interface IDataPatch
 export interface IOperationPatch
 {
     summary?: string | null
+    group?: string | null
     files?: string[] | null
     reads?: string[] | null
     writes?: string[] | null
@@ -338,6 +343,8 @@ export class Architecture
             else if (entry.steps !== undefined) result.warnings.push(`The operation "${name}" should list its steps.`)
             const summary = summaryOf(entry, `The operation "${name}"`)
             if (summary !== undefined) operation.summary = summary
+            if (typeof entry.group === 'string' && entry.group.trim() !== '') operation.group = entry.group.trim().slice(0, MaxGroup)
+            else if (entry.group !== undefined) result.warnings.push(`The operation "${name}" should have a text group.`)
             result.concepts.operations[name] = operation
         }
     }
@@ -717,6 +724,7 @@ export class Architecture
                     if (!isTextList(fields.files)) problems.push(`"${name}": files must be a list of text.`)
                     continue
                 }
+                if (!isText(fields.group)) problems.push(`"${name}": group must be text.`)
                 for (const key of ['files', 'reads', 'writes']) if (!isTextList(fields[key])) problems.push(`"${name}": ${key} must be a list of text.`)
                 const steps = fields.steps
                 if (steps === undefined || steps === null) continue
@@ -793,6 +801,12 @@ export class Architecture
             touched.add(name)
             const operation = concepts.operations[name] ?? {}
             if (entry.summary !== undefined) summaryOf(name, entry.summary, operation)
+            if (entry.group !== undefined)
+            {
+                if (entry.group === null || entry.group.trim() === '') delete operation.group
+                else if (entry.group.trim().length > MaxGroup) problems.push(`"${name}": group is over ${MaxGroup} characters.`)
+                else operation.group = entry.group.trim()
+            }
             if (entry.files !== undefined)
             {
                 if (entry.files === null || entry.files.length === 0) delete operation.files
@@ -847,7 +861,7 @@ export class Architecture
 
     private static ConceptsBlock(concepts: { data: Record<string, Record<string, unknown>>, operations: Record<string, Record<string, unknown>> }): string
     {
-        const order = ['summary', 'layer', 'reads', 'writes', 'files', 'steps', 'rules']
+        const order = ['summary', 'group', 'layer', 'reads', 'writes', 'files', 'steps', 'rules']
         const entryText = (entry: Record<string, unknown>): string =>
         {
             const keys = [...order.filter((key) => key in entry), ...Object.keys(entry).filter((key) => !order.includes(key))]

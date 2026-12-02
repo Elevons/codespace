@@ -657,3 +657,41 @@ test('conceptStems reduces operations to one word and disambiguates shared leadi
     assert.equal(stems.get('Serve the HTTP API'), 'Serve HTTP')
     assert.equal(stems.get('Serve the page'), 'Serve page')
 })
+
+test('conceptSpineLayout stands hub files once beside the spine, outside every column', () =>
+{
+    const files = ['src/a.ts', 'src/b.ts', 'src/hub.ts'].map((path) => ({ path, y: 0 }))
+    const operations = {
+        One: { files: ['src/a.ts', 'src/hub.ts'], reads: [], writes: [], steps: [{ files: ['src/a.ts', 'src/hub.ts'] }] },
+        Two: { files: ['src/b.ts', 'src/hub.ts'], reads: [], writes: [], steps: [{ files: ['src/b.ts', 'src/hub.ts'] }] },
+    }
+    const base = { center: { x: 0, z: 0 }, files, data: {}, operations, unmappedName: 'Loose' }
+    const plain = conceptSpineLayout(base)
+    assert.equal(plain.hub, null)
+    const layout = conceptSpineLayout({ ...base, hubs: ['src/hub.ts'] })
+    assert.deepEqual(layout.hub?.files, ['src/hub.ts'])
+    assert.ok(layout.operations.every((op) => !op.files.includes('src/hub.ts')))
+    assert.equal(layout.operations.some((op) => op.unmapped), false, 'a hub is not left in the unmapped tray')
+    const at = layout.home.get('src/hub.ts')!
+    for (const op of layout.operations) assert.ok(at.x > op.x, 'the hub sits beyond the columns')
+})
+
+test('conceptSpineLayout keeps a group\'s operations side by side, and leaves ungrouped rows as they were', () =>
+{
+    const names = ['A', 'B', 'C', 'D']
+    const files = names.map((name) => ({ path: `src/${name}.ts`, y: 0 }))
+    const op = (name: string, group?: string) => ({ files: [`src/${name}.ts`], reads: [], writes: [], steps: [{ files: [`src/${name}.ts`] }], ...(group ? { group } : {}) })
+    const base = { center: { x: 0, z: 0 }, files, data: {}, unmappedName: 'Loose' }
+    const plain = conceptSpineLayout({ ...base, operations: { A: op('A'), B: op('B'), C: op('C'), D: op('D') } })
+    const grouped = conceptSpineLayout({ ...base, operations: { A: op('A', 'G'), B: op('B'), C: op('C'), D: op('D', 'G') } })
+    const row = (layout: typeof plain, bank: string) => layout.operations.filter((spot) => spot.bank === bank).sort((a, b) => a.x - b.x).map((spot) => spot.name)
+    for (const bank of ['top', 'bottom'])
+    {
+        const names = row(grouped, bank)
+        const a = names.indexOf('A'), d = names.indexOf('D')
+        if (a >= 0 && d >= 0) assert.equal(Math.abs(a - d), 1, `A and D stand together on the ${bank} row`)
+    }
+    const banks = new Map(grouped.operations.map((spot) => [spot.name, spot.bank]))
+    assert.equal(banks.get('A'), banks.get('D'), 'a group stays on one row')
+    assert.deepEqual(row(plain, 'top').concat(row(plain, 'bottom')).sort(), names, 'every operation still stands')
+})
