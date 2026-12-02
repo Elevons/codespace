@@ -125,8 +125,8 @@
         "pickConceptCube": "The concept cube under a screen point, by name, so a tap can step into the workspace that concept stands for.",
         "conceptCubeCenter": "Where a concept cube stands, so the camera can frame it before its workspace opens.",
         "sinkConcept": "Starts the tapped concept cube squashing down to its base, straight down on the vertical alone, the first beat of the opening; its cube is then left out, so it disappears.",
-        "growLayers": "Grows the layer planes up from the cube's spot once the workspace is drawn, the second beat.",
-        "stepConceptOpen": "Advances the concept opening one frame: shrinks the cube and reports the moment it is down, then grows the layer planes. The files wait a beat on top, so layers lead and files follow.",
+        "growLayers": "Puts the layer planes flat on the concept's base, already their full width and depth, and marks each one's final height for the frame loop to raise it to, the second beat.",
+        "stepConceptOpen": "Advances the concept opening one frame: shrinks the cube and reports the moment it is down, then raises the layer planes from the base to their own heights. The files wait a beat on top, so layers lead and files follow.",
         "conceptFileWait": "How long the files wait before rising, on top of their own staggered build-in.",
         "conceptFiles": "The files a concept names: an operation's own files and its steps' files, or a data entry's files."
       }

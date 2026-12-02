@@ -123,7 +123,7 @@ export function openedFootprint(): { cx: number; cz: number; size: number } | nu
 // The opening has three beats, like a file cube's: the cube shrinks down, the layer planes grow up
 // from it, and the files rise on the layers (the last two driven by the frame loop below).
 let sink: { name: string; t: number } | null = null;
-let growing: BABYLON.Mesh[] = [];
+let growing: { plane: BABYLON.Mesh; target: number }[] = [];
 let growT = 0;
 const SINK_TIME = 0.45, GROW_TIME = 0.5, FILE_WAIT = 0.5;
 
@@ -138,13 +138,13 @@ export function sinkConcept(name: string): void
   sink = { name, t: 0 };
 }
 
-// Grows the layer planes up from the cube's spot, once the workspace has been drawn. The files wait
-// a beat on top of this (main.ts adds FILE_WAIT to their build-in), so layers lead and files follow.
+// The layers begin flat on the concept's base, already their full width and depth, and rise from
+// there to their own heights. The files wait a beat on top of this (main.ts adds FILE_WAIT).
 export function growLayers(): void
 {
-  growing = [...S.layerPlanes];
+  growing = S.layerPlanes.map((plane) => ({ plane, target: plane.position.y }));
   growT = 0;
-  for (const plane of growing) plane.scaling.set(0.02, 1, 0.02);
+  for (const { plane } of growing) plane.position.y = 0;
 }
 
 /** How long the files wait before rising, on top of their own staggered build-in. */
@@ -173,9 +173,9 @@ export function stepConceptOpen(seconds: number): "build" | null
   {
     growT += seconds;
     const k = Math.min(1, growT / GROW_TIME);
-    const s = 0.02 + 0.98 * smooth(k);
-    for (const plane of growing) plane.scaling.set(s, 1, s);
-    if (k >= 1) { for (const plane of growing) plane.scaling.set(1, 1, 1); growing = []; }
+    const e = smooth(k);
+    for (const { plane, target } of growing) plane.position.y = target * e;
+    if (k >= 1) { for (const { plane, target } of growing) plane.position.y = target; growing = []; }
   }
   return null;
 }
