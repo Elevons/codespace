@@ -90,11 +90,68 @@ export function pickConceptCube(x: number, y: number): string | null
   return mesh ? (mesh.metadata as { concept: string }).concept : null;
 }
 
-// Where a concept cube stands, so the camera can dive into it before the workspace appears.
+// Where a concept cube stands, so the camera can frame it before its workspace opens.
 export function conceptCubeCenter(name: string): { x: number; y: number; z: number } | null
 {
   const cube = cubes.find((candidate) => candidate.name === name);
   return cube ? { x: cube.x, y: CUBE / 2, z: cube.z } : null;
+}
+
+/* --------------------------------------------------- opening a concept ---- */
+
+// The opening has three beats, like a file cube's: the cube shrinks down, the layer planes grow up
+// from it, and the files rise on the layers (the last two driven by the frame loop below).
+let sink: { name: string; t: number } | null = null;
+let growing: BABYLON.Mesh[] = [];
+let growT = 0;
+const SINK_TIME = 0.45, GROW_TIME = 0.5, FILE_WAIT = 0.5;
+
+function smooth(k: number): number
+{
+  return k * k * (3 - 2 * k);
+}
+
+// Starts the tapped cube shrinking toward its base.
+export function sinkConcept(name: string): void
+{
+  sink = { name, t: 0 };
+}
+
+// Grows the layer planes up from the cube's spot, once the workspace has been drawn. The files wait
+// a beat on top of this (main.ts adds FILE_WAIT to their build-in), so layers lead and files follow.
+export function growLayers(): void
+{
+  growing = [...S.layerPlanes];
+  growT = 0;
+  for (const plane of growing) plane.scaling.set(0.02, 1, 0.02);
+}
+
+/** How long the files wait before rising, on top of their own staggered build-in. */
+export const conceptFileWait = FILE_WAIT;
+
+// Advances the opening one frame. Returns "build" the moment the cube has shrunk, so the caller can
+// draw the workspace then. Called every frame, so it also carries the layer-grow beat.
+export function stepConceptOpen(seconds: number): "build" | null
+{
+  if (sink !== null)
+  {
+    sink.t += seconds;
+    const k = Math.min(1, sink.t / SINK_TIME);
+    const s = 1 - 0.97 * smooth(k);
+    const cube = cubes.find((candidate) => candidate.name === sink!.name);
+    if (cube) cube.mesh.scaling.set(s, s, s);
+    if (k >= 1) { sink = null; return "build"; }
+    return null;
+  }
+  if (growing.length > 0)
+  {
+    growT += seconds;
+    const k = Math.min(1, growT / GROW_TIME);
+    const s = 0.02 + 0.98 * smooth(k);
+    for (const plane of growing) plane.scaling.set(s, 1, s);
+    if (k >= 1) { for (const plane of growing) plane.scaling.set(1, 1, 1); growing = []; }
+  }
+  return null;
 }
 
 // The files a concept names: an operation's own files and the files of its steps, or a data entry's.
