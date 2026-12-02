@@ -33,9 +33,9 @@ function asBlocks(outline: IOutlineBlock[]): BlockInfo[]
   return outline.map((one, i) => ({ name: String(i), kind: one.kind, line: one.start, endLine: one.end, depth: 0, summary: "", fromComment: false, refs: [] }));
 }
 
-// Thin separated slabs on every lifted file, drawn in one batch. A file whose outline is missing
-// keeps its plain box, so a failed request costs nothing but the preview.
-export function buildSlabs(paths: string[], onChange: () => void): ISlabs
+// Thin separated slabs on every lifted file, drawn in one batch, amber for a file changed since HEAD. A file
+// whose outline is missing keeps its plain box, so a failed request costs nothing but the preview.
+export function buildSlabs(paths: string[], onChange: () => void, changed: ReadonlySet<string> = new Set()): ISlabs
 {
   const mesh = BABYLON.MeshBuilder.CreateBox("projection-slabs", { size: 1 }, scene);
   glow.addExcludedMesh(mesh);
@@ -73,7 +73,7 @@ export function buildSlabs(paths: string[], onChange: () => void): ISlabs
         const base = at.y - size.y / 2;
         previewSlabs(entry.blocks, size.y, MaxSlabs).forEach((slab, i) =>
         {
-          const color = colorOf(blockColor(slab.kind));
+          const color = colorOf(changed.has(path) ? "#f0a020" : blockColor(slab.kind));
           batch.place(entry.first + i, at.x, base + slab.y + slab.h / 2, at.z, size.x * 0.98, Math.max(0.004, slab.h), size.z * 0.98);
           batch.paint(entry.first + i, color.r, color.g, color.b);
         });

@@ -47,19 +47,19 @@ The file has:
   the `files` it lives in, the data it `reads` and `writes`, ordered plain-word `steps`
   `{text, files}`, and `rules`). Each data entry has a `summary`, the `layer` it is held on, the few `files` that
   define or hold it (drawn in a cluster under its hexagon), and `rules`. A file written before the rename that
-  still says `things` is read as `data`, and is rewritten with the new key on the next apply. Space, or the
-  Concepts button, zooms the map out to them: each operation's files gather into one column, and each data
-  entry is a hexagon floating at its layer's height, wired to the operations that read (dashed) and write
-  (solid) it. A key in the corner says which shape is which. Clicking an operation opens its process sheet
-  (In, Steps, Out, Rules); a step points at its files. At rest each operation wears a quiet stem badge and data stays
-  unnamed; hovering or choosing an item expands its full name and names what it touches. On desktop, the Concepts index
-  and process sheet dock into the right panel beside the Outliner (with a `Concepts | Outliner` toggle) and carry the
-  shape key in their footer; on a phone the sheet stays a folded bar above the bottom tabs. Hovering a row names it on
+  still says `things` is read as `data`, and is rewritten with the new key on the next apply. When a repository
+  declares operations, the page itself is the campus: each operation is a solid building on its group's tray, its
+  name on the roof, and the data entries are hexagons in one row along the front, wired to an operation only while
+  it is hovered or open — dashed into its `READS` port, solid out of its `WRITES` port. Clicking an operation sinks its box and opens its projection, with its folder zones along the floor, its numbered
+  steps on the front edge, and the chosen step's files lifted as slabs joined to the sheet by cyan leader lines; the
+  sheet lists In, Steps, Out, Rules. Hovering or choosing an item names what it touches. On desktop the Concepts index
+  and process sheet dock into the right panel beside the Outliner (a `Concepts | Outliner` toggle); on a phone the
+  sheet stays a folded bar above the bottom tabs. Hovering a row names it on
   the map. Choosing a file in this view opens its
   details without leaving it. Choosing a data entry traces it: its writers and readers stay lit, its links draw bright, and its sheet lists
   "Comes from" and "Goes to" with the steps that touch its files. The Outliner's system and layer filters narrow the
   design too: operations with no drawn file and data nothing remaining touches fade to ghosts and leave the
-  folded index ("showing 4 of 17 operations"). Files nothing names gather under "Not in an operation". Operations that share a `group` stand on one named tray; clicking the tray opens the group (the camera frames its columns and the rest dim), then an operation opens its projection, and a breadcrumb (`CODESPACE / LIVE MAP / SHOW ON THE MAP`) is the drill path, each crumb popping back to its level, as Escape does (file, operation, group, campus). Files named in the steps of at least half the operations (and three or more) are hubs: at rest they stand once as a low block beside the data spine, wired to each column that uses them, and clicking it opens a projection of the operations that use it. A `Concepts | Folders` lens bar (a segmented control in the sheet head on a phone) swaps the layout for one zone per top-two-level folder, each operation a bar across its zones (amber when scattered over more than three); a zone opens a projection of its operations and subfolders. `apply` edits the section
+  folded index ("showing 4 of 17 operations"). Files nothing names gather under "Not in an operation". Operations that share a `group` stand on one named tray, tagged along its front edge; clicking the tray opens the group, then an operation opens its projection, and a breadcrumb (`CODESPACE / LIVE MAP / SHOW ON THE MAP`) is the drill path, each crumb popping back to its level, as Escape does (file, operation, group, campus). A lens bar at the bottom of the map swaps the same campus: `Concepts` (the default), `Folders` (the old city: one zone per top-two-level folder, each operation a bar across its zones, amber when scattered over more than three), `Churn`, `Stress`, and `Flow`. The `City | Concepts` toggle and the Space shortcut are gone. `apply` edits the section
   (merged by name, `null` removes, same validation), and `concepts` hands out the work, like `next`: first
   every described file, paged (`--page N`), with nothing picked out, so the agent decides what the data and
   operations are; then the operations and data still missing steps, reads/writes, a layer, or files; then
@@ -332,7 +332,7 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
 - `src/server/` — the HTTP server, the endpoints, the tool list (`Tools.ts`), the view stream,
   the write guard, and the switchable workspace.
 - `src/agent/` — the built-in chat: its pi agent, what that agent is told, and which model it uses.
-- `public/` — the browser side: the 3D city, the Outliner with its system/layer filters,
+- `public/` — the browser side: the campus (the 3D map of operations, data, and files; `campus.ts` lays it out, `campusstyle.ts` styles its labels, and `topbar.ts` drives the top bar), the Outliner with its system/layer filters,
   the panels and controls, the chat, and the phone sheet. `insight.ts` is the Insights panel
   (recent work, flows, health), `viewcall.ts` makes the page's own view changes, and `neighbourhood.ts` isolates the files around one file. `public/endpoint.ts` builds every API address. `public/filter.ts`, `public/rules.ts`, and
   `public/symbols.ts` hold the pure filter, layout/visibility, and symbol rules; `public/blocks.ts` holds

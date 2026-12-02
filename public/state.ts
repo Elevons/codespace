@@ -14,6 +14,8 @@ export const AREA_PER_WEIGHT = 2.0;
 // Spacing: between sibling folder tiles, and from a tile's edge to what it holds.
 export const TILE_GAP = 0.7, MARGIN = 0.55, PLATE_H = 0.06, FLOOR_STEP = 0.035;
 export const DEFAULT_ALPHA = -Math.PI / 2 - 0.62, DEFAULT_BETA = 0.95;
+// The campus is read from the front-right with a long lens, so it looks nearly orthographic.
+export const CAMPUS_ALPHA = -Math.PI / 4 - Math.PI / 2, CAMPUS_FOV = 0.42, CITY_FOV = 0.8;
 const LAYER_GAP = 3;
 // The narrowest the spread slider allows, the gap the concept view collapses to.
 export const MIN_LAYER_GAP = 0.3;
@@ -44,7 +46,7 @@ export const S = {
   FILE_CHANGES: new Map<string, number>(),     // path -> changed lines since HEAD, for the changes colouring
   ARCH_NOTES: [] as string[],                  // problems found in the architecture file, to show
   CONCEPTS: { data: {}, operations: {} } as Concepts, // the operations and data the architecture file declares
-  conceptZoom: false,                          // whether the map is zoomed out to operations and data
+  conceptZoom: false,                          // whether the campus (operations and data) is drawn in place of the city
   FILE_LAYERS: new Map<string, string>(),      // path -> the layer the architecture file puts it in
   FILE_SYSTEMS: new Map<string, string>(),     // path -> the system the architecture file puts it in
   LAYERS: [] as string[],                      // the layer names, bottom plane first
@@ -476,7 +478,7 @@ if (softwareRenderer) engine.setHardwareScalingLevel(1.5);
 // A phone's screen can be three device pixels to each CSS pixel; past two, the extra pixels cost
 // frame time and battery without making the map any easier to read.
 else if (window.devicePixelRatio > 2) engine.setHardwareScalingLevel(1 / 2);
-const BACKGROUND = BABYLON.Color3.FromHexString("#04070d");
+const BACKGROUND = BABYLON.Color3.FromHexString("#070b14");
 scene.clearColor = BACKGROUND.toColor4(1);
 scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
 scene.fogColor = BABYLON.Color3.FromHexString("#0e3350");

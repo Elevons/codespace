@@ -11,6 +11,7 @@ import { rayBox } from "./rules.js";
  */
 let pair: PairedBatch | null = null;
 let covered: ReadonlySet<string> = new Set();
+let only: ReadonlySet<string> | null = null;
 const pool: BABYLON.Mesh[] = [];
 let poolUsed = 0;
 
@@ -43,11 +44,29 @@ export function coverBoxes(paths: ReadonlySet<string>): void
   S.dirty = true;
 }
 
+// While the campus is drawn only the files lifted into an open projection have a box; null draws every file.
+export function showOnly(paths: ReadonlySet<string> | null): void
+{
+  only = paths;
+  S.dirty = true;
+}
+
+export function isDrawn(path: string): boolean
+{
+  return only === null || only.has(path);
+}
+
 // Draws one file where its shape is now: in its batch, or as its own mesh when it has one.
 export function placeBox(rec: FileRecord): void
 {
   const p = pairOf();
   const { position: at, scaling: s } = rec.shape;
+  if (!isDrawn(rec.path))
+  {
+    p.hide(rec.slot);
+    rec.accent?.setEnabled(false);
+    return;
+  }
   if (rec.accent)
   {
     rec.accent.position.copyFrom(at);
@@ -114,7 +133,7 @@ export function pickFile(x: number, y: number): FileRecord | null
   for (const rec of S.fileRecords.values())
   {
     const { position: p, scaling: s } = rec.shape;
-    if (s.y < 0.05) continue;
+    if (s.y < 0.05 || !isDrawn(rec.path)) continue;
     const t = rayBox(ray.origin, ray.direction, p.x - s.x / 2, p.x + s.x / 2, p.y - s.y / 2, p.y + s.y / 2, p.z - s.z / 2, p.z + s.z / 2);
     if (t !== null && t < bestT) { bestT = t; best = rec; }
   }

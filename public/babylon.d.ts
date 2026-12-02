@@ -116,7 +116,9 @@ declare namespace BABYLON
         visibility: number;
         static DOUBLESIDE: number;
         static MergeMeshes(meshes: Mesh[], disposeSource?: boolean, allow32BitsIndices?: boolean): Mesh | null;
-        enableEdgesRendering(): void;
+        enableEdgesRendering(epsilon?: number): void;
+        getVerticesData(kind: string): number[] | Float32Array | null;
+        setVerticesData(kind: string, data: number[] | Float32Array, updatable?: boolean): void;
         getBoundingInfo(): { boundingBox: { minimumWorld: Vector3; maximumWorld: Vector3 } };
         alwaysSelectAsActiveMesh: boolean;
         doNotSyncBoundingInfo: boolean;

@@ -31,7 +31,7 @@ function applyHighlight(): void
     // of one keeps its colour and its brightness wherever the spotlight is.
     const stepped = spotlight && light === 0 && !chosen && !hovered && !shown && !emphasise;
     // A file off the layer picked from the legend goes grey as well as faint.
-    const hex = stepped || !inSpotLayer(rec.path) ? FADED_GREY : fileColor(rec.path);
+    const hex = stepped || !inSpotLayer(rec.path) ? FADED_GREY : S.conceptZoom && (S.FILE_CHANGES.get(rec.path) ?? 0) > 0 ? CHANGED_AMBER : fileColor(rec.path);
     rec.lit = lit && !stepped;
     if (chosen || emphasise || shown || hovered || light > 0)
     {
@@ -47,6 +47,7 @@ function applyHighlight(): void
 }
 
 const FADED_GREY = "#6e7681";
+const CHANGED_AMBER = "#f0a020";
 
 // While a layer is picked from the gauge, every other plane and its outline fade to a trace. The layer
 // pointed at on the gauge has its outline drawn bright, and the others fade while it is pointed at.

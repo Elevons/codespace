@@ -1,805 +1,785 @@
-import { S, V3, scene, camera, canvas, layerRank, MIN_LAYER_GAP, render, renderEdges, fileIndex, glow, hasFilters, inScene, revealFiles, filePath } from "./state.js";
-import { centerView, buildLayerPlanes, setConceptBounds, sceneryMeshes } from "./meshes.js";
-import { build, restack } from "./city.js";
-import { pickFile, coverBoxes } from "./boxes.js";
+import { S, V3, scene, camera, canvas, colorFor, layerRank, CAMPUS_ALPHA, CAMPUS_FOV, CITY_FOV, DEFAULT_ALPHA, DEFAULT_BETA, render, renderEdges, fileIndex, glow, hasFilters, inScene, revealFiles, filePath } from "./state.js";
+import { centerView, clearOfPanel, buildLayerPlanes, setConceptBounds, sceneryMeshes } from "./meshes.js";
+import { build } from "./city.js";
+import { pickFile, coverBoxes, showOnly } from "./boxes.js";
 import { buildSlabs, type ISlabs } from "./slabs.js";
 import { revealOutliner, renderOutliner, select, selectFile } from "./panels.js";
 import { pickFloor } from "./floors.js";
-import { drillLayout, drillCrumbs, folderLensLayout, groupOperations, hubFiles, zoneOf, type DrillLevel, type IDrillLayout } from "./drill.js";
+import { drillLayout, drillCrumbs, type DrillLevel, type IDrillLayout } from "./drill.js";
 import { buildProjection, dashPolyline, RimCyan, type IProjection } from "./projection.js";
-import { setLayerGap, setSpin } from "./controls.js";
-import { conceptSpineLayout, gridPack, conceptTrace, conceptFilterView, conceptFraming, conceptStems, folderColor, folderOf, type IConceptRoute, type IConceptFilterView, type IConceptTraceHop } from "./rules.js";
-import type { FileRecord } from "./types.js";
+import { setSpin } from "./controls.js";
+import { campusLayout, type ICampusLayout } from "./campus.js";
+import { conceptTrace, conceptFilterView, conceptFraming, folderColor, folderOf, type IConceptFilterView, type IConceptTraceHop } from "./rules.js";
+import { api } from "./endpoint.js";
+import type { IHistoryAnswer } from "./history.js";
+import "./campusstyle.js";
 
-const Unmapped = "Not in an operation";
-const DotSize = 0.32;
-const DotBig = 0.55;
-const ConceptAlpha = -Math.PI / 2 - 0.08;
 const DrillGap = 1.5;
-const HubShare = 0.5;
-const HubMin = 3;
-const Amber = new BABYLON.Color3(1, 0.72, 0.2);
+const Box = 2.6;
+const BuildingGap = 1.3;
+const GoldHex = "#e3b341";
+const Gold = BABYLON.Color3.FromHexString(GoldHex);
+const Amber = new BABYLON.Color4(1, 0.69, 0.16, 1);
+const EdgeBase = new BABYLON.Color4(0.62, 0.8, 1, 1);
+const EdgeHot = new BABYLON.Color4(0.4, 0.95, 1, 1);
+const SideColor = BABYLON.Color3.FromHexString("#1b2533");
+const RoofColor = BABYLON.Color3.FromHexString("#2d3d54");
+const TrayTints = ["#3fe0ff", "#4d8dff", "#a78bfa", "#8b98a8", "#3fcf9f", "#e08bd0"];
+const GreyTint = "#8b98a8";
 
 interface Spot
 {
   name: string;
-  at: BABYLON.Vector3;
-  color: BABYLON.Color3;
+  group: string | null;
   files: string[];
-  radius: number;
-  unmapped: boolean;
-  pill?: BABYLON.Mesh;
-  tag?: HTMLElement;
-  lowY: number;
-  highY: number;
-  bank: "top" | "bottom" | "tray";
+  count: number;
+  goalX: number;
+  goalZ: number;
+  x: number;
+  z: number;
+  height: number;
+  sink: number;
+  sinkGoal: number;
+  mesh: BABYLON.Mesh;
+  material: BABYLON.StandardMaterial;
+  roof: HTMLElement;
+  badge: HTMLElement;
+  changed: number;
 }
 
 interface Tray
 {
+  group: string | null;
+  tint: string;
+  goal: { x: number; z: number; w: number; d: number };
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  plate: BABYLON.Mesh;
+  edge: BABYLON.Mesh;
+  material: BABYLON.StandardMaterial;
+  tag: HTMLElement | null;
+}
+
+interface Datum
+{
   name: string;
+  goalX: number;
+  goalZ: number;
+  x: number;
+  z: number;
+  mesh: BABYLON.Mesh;
+  material: BABYLON.StandardMaterial;
+  tag: HTMLElement;
+}
+
+interface Pin
+{
+  el: HTMLElement;
+  at: () => BABYLON.Vector3 | null;
+  offset: string;
+  angle?: (project: (point: BABYLON.Vector3) => { x: number; y: number }) => number;
+}
+
+interface Campus
+{
   spots: Spot[];
-  x: number;
-  z: number;
-  halfW: number;
-  halfD: number;
-  mesh?: BABYLON.Mesh;
-  rim?: BABYLON.Mesh;
-  tag?: HTMLElement;
-}
-
-interface Hub
-{
-  x: number;
-  z: number;
-  radius: number;
-  files: string[];
-  users: Map<string, string[]>;
-  mesh?: BABYLON.Mesh;
-  wires?: BABYLON.Mesh;
-  wireKey?: string;
-  blockY?: number;
-  tag?: HTMLElement;
-}
-
-interface Zone
-{
-  folder: string;
-  x: number;
-  z: number;
-  halfW: number;
-  halfD: number;
-  files: string[];
-  operations: string[];
-  tag?: HTMLElement;
-}
-
-interface Marker
-{
-  name: string;
-  at: BABYLON.Vector3;
-  dockedTo: string | null;
-  y: number;
-  files: string[];
-  mesh?: BABYLON.Mesh;
-  tag?: HTMLElement;
-}
-
-interface Layout
-{
-  operations: Spot[];
-  data: Marker[];
-  home: Map<string, BABYLON.Vector3>;
-  center: BABYLON.Vector3;
-  spine: { minX: number; maxX: number; z: number; halfDepth: number } | null;
-  tray: { x: number; z: number; width: number; depth: number } | null;
-  routes: IConceptRoute[];
   trays: Tray[];
-  hub: Hub | null;
-  zones: Zone[];
-  zoneHome: Map<string, BABYLON.Vector3>;
-  scattered: Set<string>;
-  spineDeck?: BABYLON.Mesh;
-  spineRim?: BABYLON.Mesh;
-  spineRisers?: BABYLON.Mesh;
-  trayRim?: BABYLON.Mesh;
+  data: Datum[];
+  owner: Map<string, Spot>;
+  bus: BABYLON.Mesh;
+  meshes: BABYLON.Mesh[];
+  materials: BABYLON.Material[];
+  bounds: ICampusLayout["bounds"];
+  version: number;
 }
 
-interface Link { op: string; datum: string; kind: "reads" | "writes"; mesh: BABYLON.Mesh }
-
-const DataColor = new BABYLON.Color3(0.89, 0.7, 0.26);
-
-type Lens = "concepts" | "folders";
+type Lens = "concepts" | "folders" | "churn" | "stress" | "flow";
+const Lenses: [Lens, string][] = [["concepts", "Concepts"], ["folders", "Folders"], ["churn", "Churn"], ["stress", "Stress"], ["flow", "Flow"]];
 let lens: Lens = "concepts";
-let lensPending = false;
 const trail: { group: string | null; operation: string | null } = { group: null, operation: null };
-// A projection that is not one operation's steps: the shared hub, or one folder zone.
-let special: { kind: "hub" | "zone"; name: string } | null = null;
 
-let layout: Layout | null = null;
+let campus: Campus | null = null;
 let layoutKey = "";
-let meshes: BABYLON.Mesh[] = [];
-let lensMeshes: BABYLON.Mesh[] = [];
-let links: Link[] = [];
-let linkKey = "";
-let riserKey = "";
 let hiddenScenery: BABYLON.Mesh[] = [];
-// What the outliner's filters leave of the design; rebuilt with the layout.
 let filterView: IConceptFilterView | null = null;
 const opShown = (name: string): boolean => filterView === null || filterView.operations.has(name);
 const dataShown = (name: string): boolean => filterView === null || filterView.data.has(name);
-const sizes = new WeakMap<FileRecord, { rest: BABYLON.Vector3; mine: BABYLON.Vector3 }>();
+const sizes = new WeakMap<import("./types.js").FileRecord, { rest: BABYLON.Vector3; mine: BABYLON.Vector3 }>();
+let pins: Pin[] = [];
+let heat = new Map<string, number>();
+let enterPending = false;
+let instantEnter = true;
+let pendingConcept: string | null = new URLSearchParams(location.search).get("concept");
 
 const overlay = document.createElement("div");
 overlay.id = "concept-labels";
 overlay.hidden = true;
-// What the shapes are, kept in the concept sheet's footer on desktop.
-const key = document.createElement("div");
-key.id = "concept-key";
-key.hidden = true;
-key.innerHTML = '<div><span><i class="hex"></i><b>Data</b> hex</span><span><i class="op"></i><b>Op</b> column</span></div>' +
-  '<div><span><i class="read"></i>reads</span><span><i class="write"></i>writes</span></div>';
 const cityLabels = document.getElementById("labels");
 if (cityLabels) cityLabels.after(overlay); else document.body.appendChild(overlay);
-const button = document.getElementById("concept-zoom") as HTMLButtonElement | null;
 
-function hueColor(index: number, count: number): BABYLON.Color3
+const hasOperations = (): boolean => Object.keys(S.CONCEPTS.operations).length > 0;
+const declaredGroup = (name: string): string | null => S.CONCEPTS.operations[name]?.group?.trim() || null;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K]
 {
-  return BABYLON.Color3.FromHSV((index * 360 / Math.max(count, 1) + 20) % 360, 0.55, 0.95);
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (className) node.className = className;
+  return node;
 }
 
-// While zoomed out a file sits on its own layer's plane, not on its folder's tile: the columns read
-// by layer, and a deep folder must not lift a dot above the plane it belongs to. The dot's centre is
-// half a dot above the plane, so its base rests on it and its ring sits just under it.
-function stackY(path: string): number
+function cssColor(color: BABYLON.Color3): string
 {
-  const layer = S.FILE_LAYERS.get(path);
-  const rank = layer === undefined ? -1 : layerRank(layer);
-  return (rank < 0 ? 0 : rank * S.layerGap) + DotSize / 2;
+  return "rgb(" + [color.r, color.g, color.b].map((c) => Math.round(c * 255)).join(",") + ")";
 }
 
-// Operations line up in two banks flanking a central data spine of shared data; single-owner
-// data dock beside their parent column, and unmapped files sit in a quiet tray to the side.
-function buildLayout(): Layout | null
+function operationFiles(name: string): string[]
 {
-  const records = [...S.fileRecords.values()];
-  if (records.length === 0) return null;
-  let min = records[0].terrace.clone(), max = min.clone();
-  for (const rec of records) { min = V3.Minimize(min, rec.terrace); max = V3.Maximize(max, rec.terrace); }
-  const center = new V3((min.x + max.x) / 2, 0, (min.z + max.z) / 2);
-
-  const opCount = Object.keys(S.CONCEPTS.operations).length;
-  const hubMap = hubFiles(S.CONCEPTS.operations, HubShare, HubMin);
-  const plan = conceptSpineLayout({
-    center: { x: center.x, z: center.z },
-    files: records.map((rec) => ({ path: rec.path, y: stackY(rec.path) })),
-    data: S.CONCEPTS.data,
-    operations: S.CONCEPTS.operations,
-    unmappedName: Unmapped,
-    hubs: [...hubMap.keys()],
-  });
-
-  const home = new Map<string, BABYLON.Vector3>();
-  for (const [path, pos] of plan.home) home.set(path, new V3(pos.x, pos.y, pos.z));
-
-  const stackMid = (min.y + max.y) / 2;
-  const operations: Spot[] = plan.operations.map((op) =>
-  {
-    const color = op.unmapped ? new BABYLON.Color3(0.45, 0.5, 0.56) : hueColor(op.index, opCount);
-    let low = Infinity, high = -Infinity;
-    for (const path of op.files)
-    {
-      const y = S.fileRecords.get(path)?.terrace.y;
-      if (y === undefined) continue;
-      low = Math.min(low, y); high = Math.max(high, y);
-    }
-    if (low > high) { low = stackMid - 0.5; high = stackMid + 0.5; }
-    return { name: op.name, at: new V3(op.x, 0, op.z), color, files: op.files, radius: op.radius, unmapped: op.unmapped, lowY: low, highY: high, bank: op.bank };
-  });
-
-  const data: Marker[] = plan.data.map((datum) => ({
-    name: datum.name,
-    at: new V3(datum.x, 0, datum.z),
-    dockedTo: datum.dockedTo,
-    y: stackMid,
-    files: datum.files,
-  }));
-
-  const trays: Tray[] = [];
-  for (const entry of groupOperations(S.CONCEPTS.operations))
-  {
-    if (entry.group === null || entry.names.length < 2) continue;
-    for (const bank of ["top", "bottom"] as const)
-    {
-      const members = operations.filter((spot) => entry.names.includes(spot.name) && spot.bank === bank);
-      if (members.length === 0) continue;
-      const lo = { x: Math.min(...members.map((s) => s.at.x - s.radius)) - 0.55, z: Math.min(...members.map((s) => s.at.z - s.radius)) - 0.55 };
-      const hi = { x: Math.max(...members.map((s) => s.at.x + s.radius)) + 0.55, z: Math.max(...members.map((s) => s.at.z + s.radius)) + 0.55 };
-      trays.push({ name: entry.group, spots: members, x: (lo.x + hi.x) / 2, z: (lo.z + hi.z) / 2, halfW: (hi.x - lo.x) / 2, halfD: (hi.z - lo.z) / 2 });
-    }
-  }
-
-  const hub: Hub | null = plan.hub ? { ...plan.hub, users: new Map(plan.hub.files.map((path) => [path, hubMap.get(path) ?? []])) } : null;
-  const lensPlan = lens === "folders" ? buildZones(center) : { zones: [], zoneHome: new Map<string, BABYLON.Vector3>(), scattered: new Set<string>() };
-  return { operations, data, home, center, spine: plan.spine, tray: plan.tray, routes: plan.routes, trays, hub, ...lensPlan };
+  const op = S.CONCEPTS.operations[name];
+  return op ? [...new Set([...op.files, ...op.steps.flatMap((step) => step.files)])] : [];
 }
 
-// Folders lens: one square zone per top-two-level folder, laid out on a grid; files sit on their layer's plane within it.
-function buildZones(center: BABYLON.Vector3): { zones: Zone[]; zoneHome: Map<string, BABYLON.Vector3>; scattered: Set<string> }
+const isChanged = (path: string): boolean => (S.FILE_CHANGES.get(path) ?? 0) > 0;
+
+function pin(element: HTMLElement, at: () => BABYLON.Vector3 | null, offset = "-50%,-50%", angle?: Pin["angle"]): Pin
 {
-  const byZone = new Map<string, string[]>();
-  for (const path of S.fileRecords.keys())
-  {
-    const zone = zoneOf(folderOf(path));
-    byZone.set(zone, [...(byZone.get(zone) ?? []), path]);
-  }
-  const found = folderLensLayout(S.CONCEPTS.operations, folderOf);
-  const opsByZone = new Map(found.zones.map((entry) => [entry.folder, entry.operations]));
-  const order = [...byZone.keys()].sort((a, b) => ((opsByZone.get(b)?.length ?? 0) - (opsByZone.get(a)?.length ?? 0)) || a.localeCompare(b));
-  const packs = order.map((folder) =>
-  {
-    const files = byZone.get(folder)!.sort((a, b) => (stackY(a) - stackY(b)) || a.localeCompare(b));
-    return { folder, files, pack: gridPack(files.length) };
-  });
-  const cell = packs.reduce((most, one) => Math.max(most, one.pack.radius), 0.85) * 2 + 3;
-  const cols = Math.ceil(Math.sqrt(packs.length)), rows = Math.ceil(packs.length / Math.max(1, cols));
-  const zones: Zone[] = [];
-  const zoneHome = new Map<string, BABYLON.Vector3>();
-  packs.forEach((one, i) =>
-  {
-    const x = center.x + (i % cols - (cols - 1) / 2) * cell;
-    const z = center.z - (Math.floor(i / cols) - (rows - 1) / 2) * cell;
-    const half = one.pack.radius + 0.7;
-    zones.push({ folder: one.folder, x, z, halfW: half, halfD: half, files: one.files, operations: opsByZone.get(one.folder) ?? [] });
-    one.files.forEach((path, k) => zoneHome.set(path, new V3(x + one.pack.offsets[k].dx, stackY(path), z + one.pack.offsets[k].dz)));
-  });
-  return { zones, zoneHome, scattered: new Set(found.scattered) };
+  overlay.appendChild(element);
+  const one = { el: element, at, offset, angle };
+  pins.push(one);
+  return one;
 }
 
-// Updates the extra bounds passed to meshes.ts so layer planes and camera framing cover docked
-// badges, column rims, and the spine corridor without clipping at the edges.
-function updateBounds(at: Layout): void
+function unpin(list: Pin[]): void
 {
-  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
-  const expand = (x: number, y: number, z: number, rx: number, rz: number): void =>
-  {
-    minX = Math.min(minX, x - rx); maxX = Math.max(maxX, x + rx);
-    minY = Math.min(minY, y); maxY = Math.max(maxY, y);
-    minZ = Math.min(minZ, z - rz); maxZ = Math.max(maxZ, z + rz);
-  };
-  if (lens === "folders")
-  {
-    for (const zone of at.zones)
-    {
-      expand(zone.x, 0, zone.z, zone.halfW, zone.halfD);
-      expand(zone.x, 3, zone.z, zone.halfW, zone.halfD);
-    }
-    if (minX <= maxX) setConceptBounds({ min: new V3(minX, minY, minZ), max: new V3(maxX, maxY, maxZ) });
-    return;
-  }
-  for (const spot of at.operations)
-  {
-    expand(spot.at.x, spot.lowY, spot.at.z, spot.radius + 0.4, spot.radius + 0.4);
-    expand(spot.at.x, spot.highY, spot.at.z, spot.radius + 0.4, spot.radius + 0.4);
-  }
-  for (const marker of at.data) expand(marker.at.x, marker.y, marker.at.z, 1.1, 1.1);
-  if (at.spine)
-  {
-    const cx = (at.spine.minX + at.spine.maxX) / 2;
-    const hw = (at.spine.maxX - at.spine.minX) / 2;
-    // The deck sits just under the data, so the bounds reach below it too.
-    expand(cx, (minY === Infinity ? 0 : minY) - 0.3, at.spine.z, hw, at.spine.halfDepth);
-  }
-  if (at.tray) expand(at.tray.x, minY === Infinity ? 0 : minY, at.tray.z, at.tray.width / 2, at.tray.depth / 2);
-  if (at.hub) expand(at.hub.x, minY === Infinity ? 0 : minY - 0.6, at.hub.z, at.hub.radius + 0.7, at.hub.radius + 0.7);
-  if (minX <= maxX) setConceptBounds({ min: new V3(minX, minY, minZ), max: new V3(maxX, maxY, maxZ) });
+  for (const one of list) one.el.remove();
+  pins = pins.filter((one) => !list.includes(one));
 }
 
-function roundedRectPoints(cx: number, cz: number, hw: number, hd: number, radius: number): BABYLON.Vector3[]
+function paintBuilding(mesh: BABYLON.Mesh, side: BABYLON.Color3, roof: BABYLON.Color3): void
 {
-  const r = Math.min(radius, hw * 0.45, hd * 0.45);
-  const corners: [number, number, number, number][] = [
-    [cx + hw - r, cz + hd - r, 0, Math.PI / 2],
-    [cx - hw + r, cz + hd - r, Math.PI / 2, Math.PI],
-    [cx - hw + r, cz - hd + r, Math.PI, Math.PI * 1.5],
-    [cx + hw - r, cz - hd + r, Math.PI * 1.5, Math.PI * 2],
-  ];
-  const pts: BABYLON.Vector3[] = [];
-  for (const [ox, oz, a0, a1] of corners)
-    for (let s = 0; s <= 5; s++)
-    {
-      const a = a0 + (a1 - a0) * (s / 5);
-      pts.push(new V3(ox + Math.cos(a) * r, 0, oz + Math.sin(a) * r));
-    }
-  pts.push(pts[0].clone());
-  return pts;
+  const normals = mesh.getVerticesData("normal");
+  if (!normals) return;
+  const colors: number[] = [];
+  for (let i = 0; i < normals.length / 3; i++)
+  {
+    const nx = normals[i * 3], ny = normals[i * 3 + 1];
+    const base = ny > 0.5 ? roof : side;
+    const shade = ny > 0.5 ? 1 : Math.abs(nx) > 0.5 ? (nx > 0 ? 1 : 0.78) : 0.9;
+    colors.push(base.r * shade, base.g * shade, base.b * shade, 1);
+  }
+  mesh.setVerticesData("color", colors, true);
 }
 
-function dashedLoop(points: BABYLON.Vector3[], dash: number, gap: number): BABYLON.Vector3[][]
+const pinned = (value: number): number => Math.round(value * 100) / 100;
+
+function conceptsSignature(): string
 {
-  return dashPolyline(points, dash, gap);
+  const ops = Object.entries(S.CONCEPTS.operations).map(([name, op]) => name + ":" + (op.group ?? "") + ":" + op.files.length);
+  return ops.join("|") + "#" + Object.keys(S.CONCEPTS.data).join("|");
 }
 
-function disposeMeshes(): void
+function buildCampus(): Campus | null
 {
-  for (const mesh of meshes) mesh.dispose();
-  meshes = [];
-  for (const mesh of lensMeshes) mesh.dispose();
-  lensMeshes = [];
-  riserKey = "";
-  disposeLinks();
-}
-
-function disposeLinks(): void
-{
-  for (const link of links) link.mesh.dispose();
-  links = [];
-  linkKey = "";
-}
-
-// Builds the translucent column sleeves, hexagonal data plates, central spine corridor, and unmapped tray.
-function buildMeshes(at: Layout): void
-{
-  disposeMeshes();
-  if (at.spine)
+  const names = Object.keys(S.CONCEPTS.operations);
+  if (names.length === 0) return null;
+  const meshes: BABYLON.Mesh[] = [];
+  const materials: BABYLON.Material[] = [];
+  const keep = (mesh: BABYLON.Mesh, material: BABYLON.Material, glowing = false): void =>
   {
-    const width = at.spine.maxX - at.spine.minX, depth = at.spine.halfDepth * 2;
-    const cx = (at.spine.minX + at.spine.maxX) / 2, cz = at.spine.z;
-    const deck = BABYLON.MeshBuilder.CreateGround("concept-spine", { width, height: depth }, scene);
-    const deckMat = new BABYLON.StandardMaterial("concept-spine", scene);
-    deckMat.diffuseColor = new BABYLON.Color3(0.04, 0.08, 0.14);
-    deckMat.emissiveColor = new BABYLON.Color3(0.03, 0.07, 0.12);
-    deckMat.specularColor = BABYLON.Color3.Black();
-    deckMat.alpha = 0.34;
-    deckMat.backFaceCulling = false;
-    deck.material = deckMat;
-    deck.isPickable = false;
-    deck.position.set(cx, 0, cz);
-    glow.addExcludedMesh(deck);
-    at.spineDeck = deck;
-    meshes.push(deck);
-
-    const hw = width / 2, hd = depth / 2;
-    const outer = roundedRectPoints(0, 0, hw, hd, 0.55);
-    const inner = roundedRectPoints(0, 0, Math.max(0.2, hw - 0.18), Math.max(0.2, hd - 0.18), 0.42);
-    const rimLines: BABYLON.Vector3[][] = [outer, inner];
-    const outerC = new BABYLON.Color4(0.35, 0.68, 1, 0.62);
-    const innerC = new BABYLON.Color4(0.89, 0.7, 0.26, 0.25);
-    const rimColors: BABYLON.Color4[][] = [outer.map(() => outerC), inner.map(() => innerC)];
-    const railC = new BABYLON.Color4(0.35, 0.68, 1, 0.09);
-    for (const sign of [-1, 1])
-      for (let g = 0; g < 3; g++)
-      {
-        const z = sign * (0.95 + g * 0.32);
-        if (Math.abs(z) >= hd - 0.25) continue;
-        rimLines.push([new V3(-hw + 0.45, 0, z), new V3(hw - 0.45, 0, z)]);
-        rimColors.push([railC, railC]);
-      }
-    const rim = BABYLON.MeshBuilder.CreateLineSystem("concept-spine-rim", { lines: rimLines, colors: rimColors, useVertexAlpha: true }, scene);
-    rim.isPickable = false;
-    rim.position.set(cx, 0.01, cz);
-    at.spineRim = rim;
-    meshes.push(rim);
-  }
-
-  if (at.tray)
-  {
-    const pts = roundedRectPoints(0, 0, at.tray.width / 2, at.tray.depth / 2, 0.45);
-    const segs = dashedLoop(pts, 0.36, 0.26);
-    const col = new BABYLON.Color4(0.56, 0.63, 0.72, 0.45);
-    const rim = BABYLON.MeshBuilder.CreateLineSystem("concept-tray", {
-      lines: segs, colors: segs.map((s) => s.map(() => col)), useVertexAlpha: true,
-    }, scene);
-    rim.isPickable = false;
-    rim.position.set(at.tray.x, 0, at.tray.z);
-    at.trayRim = rim;
-    meshes.push(rim);
-  }
-
-  for (const group of at.trays)
-  {
-    const floor = BABYLON.MeshBuilder.CreateGround("concept-group", { width: group.halfW * 2, height: group.halfD * 2 }, scene);
-    const material = new BABYLON.StandardMaterial("concept-group", scene);
-    material.diffuseColor = BABYLON.Color3.Black();
-    material.emissiveColor = new BABYLON.Color3(0.1, 0.17, 0.26);
-    material.specularColor = BABYLON.Color3.Black();
-    material.alpha = 0.3;
-    material.backFaceCulling = false;
-    floor.material = material;
-    floor.isPickable = false;
-    glow.addExcludedMesh(floor);
-    group.mesh = floor;
-    meshes.push(floor);
-    const segs = dashedLoop(roundedRectPoints(0, 0, group.halfW, group.halfD, 0.6), 0.4, 0.24);
-    const col = new BABYLON.Color4(0.45, 0.7, 1, 0.5);
-    const rim = BABYLON.MeshBuilder.CreateLineSystem("concept-group-rim", { lines: segs, colors: segs.map((line) => line.map(() => col)), useVertexAlpha: true }, scene);
-    rim.isPickable = false;
-    group.rim = rim;
-    meshes.push(rim);
-  }
-
-  for (const spot of at.operations)
-  {
-    const pill = BABYLON.MeshBuilder.CreateCylinder("concept-op", { height: 2, diameter: 2, tessellation: 28 }, scene);
-    spot.pill = pill;
-    const material = new BABYLON.StandardMaterial("concept-op", scene);
-    material.diffuseColor = spot.color;
-    material.emissiveColor = BABYLON.Color3.Black();
-    material.specularColor = BABYLON.Color3.Black();
-    material.alpha = spot.unmapped ? 0.09 : 0.16;
-    material.backFaceCulling = false;
-    pill.material = material;
-    // Pickable only so hovering the column can name it; every other pick filters by metadata.
-    pill.isPickable = true;
-    pill.metadata = { op: spot.name };
-    glow.addExcludedMesh(pill);
-    meshes.push(pill);
-  }
-
-  // Shared spine data are full-sized hexagonal hubs; single-owner docked data entries are slightly smaller badges.
-  for (const marker of at.data)
-  {
-    const docked = marker.dockedTo !== null;
-    const plate = BABYLON.MeshBuilder.CreateCylinder("concept-data", {
-      height: docked ? 0.24 : 0.32,
-      diameter: docked ? 0.94 : 1.16,
-      tessellation: 6,
-    }, scene);
-    const material = new BABYLON.StandardMaterial("concept-data", scene);
-    material.emissiveColor = DataColor;
-    material.diffuseColor = BABYLON.Color3.Black();
-    material.alpha = 0.95;
-    plate.material = material;
-    plate.isPickable = true;
-    plate.metadata = { datum: marker.name };
-    marker.mesh = plate;
-    meshes.push(plate);
-  }
-
-  if (at.hub)
-  {
-    const side = at.hub.radius * 2 + 1;
-    const block = BABYLON.MeshBuilder.CreateBox("concept-hub", { width: side, height: 0.22, depth: side }, scene);
-    const material = new BABYLON.StandardMaterial("concept-hub", scene);
-    material.emissiveColor = new BABYLON.Color3(0.5, 0.58, 0.68);
-    material.diffuseColor = BABYLON.Color3.Black();
-    material.specularColor = BABYLON.Color3.Black();
-    material.alpha = 0.55;
-    block.material = material;
-    block.isPickable = true;
-    block.metadata = { hub: true };
-    glow.addExcludedMesh(block);
-    at.hub.mesh = block;
-    meshes.push(block);
-  }
-  if (lens === "folders") buildLens(at);
-}
-
-// Each operation is one bar over the zones it touches, amber when it is scattered; drop lines tie it to each zone's floor.
-const barAnchors = new Map<string, { x: number; y: number; z: number }>();
-function buildLens(at: Layout): void
-{
-  barAnchors.clear();
-  const dropLines: BABYLON.Vector3[][] = [], dropColors: BABYLON.Color4[][] = [];
-  let top = 0;
-  for (const path of S.fileRecords.keys()) top = Math.max(top, stackY(path));
-  for (const zone of at.zones)
-  {
-    const floor = BABYLON.MeshBuilder.CreateGround("concept-zone", { width: zone.halfW * 2, height: zone.halfD * 2 }, scene);
-    const material = new BABYLON.StandardMaterial("concept-zone", scene);
-    const tint = BABYLON.Color3.FromHexString(folderColor(zone.folder + "/x"));
-    material.diffuseColor = BABYLON.Color3.Black();
-    material.emissiveColor = tint.scale(0.4);
-    material.specularColor = BABYLON.Color3.Black();
-    material.alpha = 0.22;
-    material.backFaceCulling = false;
-    floor.material = material;
-    floor.isPickable = false;
-    floor.position.set(zone.x, 0.01, zone.z);
-    glow.addExcludedMesh(floor);
-    lensMeshes.push(floor);
-    const outline = roundedRectPoints(0, 0, zone.halfW, zone.halfD, 0.5);
-    const edge = BABYLON.MeshBuilder.CreateLineSystem("concept-zone-edge", { lines: [outline], colors: [outline.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.7))], useVertexAlpha: true }, scene);
-    edge.isPickable = false;
-    edge.position.set(zone.x, 0.02, zone.z);
-    lensMeshes.push(edge);
-  }
-  const named = at.operations.filter((spot) => !spot.unmapped);
-  named.forEach((spot, lane) =>
-  {
-    const touched = at.zones.filter((zone) => zone.operations.includes(spot.name));
-    if (touched.length === 0) return;
-    const color = at.scattered.has(spot.name) ? Amber : spot.color;
-    const y = top + 0.8 + lane * 0.14;
-    const dz = ((lane % 7) - 3) * 0.16;
-    const points = touched.map((zone) => new V3(zone.x, y, zone.z + dz)).sort((a, b) => (a.x - b.x) || (a.z - b.z));
-    const path = points.length > 1 ? points : [new V3(points[0].x - 0.5, y, points[0].z), new V3(points[0].x + 0.5, y, points[0].z)];
-    const bar = BABYLON.MeshBuilder.CreateTube("concept-bar", { path, radius: 0.05, tessellation: 6 }, scene);
-    const barMat = new BABYLON.StandardMaterial("concept-bar", scene);
-    barMat.emissiveColor = color;
-    barMat.diffuseColor = BABYLON.Color3.Black();
-    barMat.specularColor = BABYLON.Color3.Black();
-    bar.material = barMat;
-    bar.isPickable = true;
-    bar.metadata = { op: spot.name };
-    glow.addExcludedMesh(bar);
-    lensMeshes.push(bar);
-    for (const point of points)
-    {
-      dropLines.push([point, new V3(point.x, 0.03, point.z)]);
-      dropColors.push([new BABYLON.Color4(color.r, color.g, color.b, 0.5), new BABYLON.Color4(color.r, color.g, color.b, 0.5)]);
-    }
-    barAnchors.set(spot.name, { x: path[0].x, y: y + 0.1, z: path[0].z });
-  });
-  if (dropLines.length > 0)
-  {
-    const drops = BABYLON.MeshBuilder.CreateLineSystem("concept-bar-drops", { lines: dropLines, colors: dropColors, useVertexAlpha: true }, scene);
-    drops.isPickable = false;
-    lensMeshes.push(drops);
-  }
-}
-
-// Each pill follows its files as they glide, so a moving layer gap stretches the columns with it.
-function fitPills(at: Layout): void
-{
-  let sumY = 0, countY = 0;
-  for (const rec of S.fileRecords.values()) { sumY += rec.shape.position.y; countY++; }
-  const fallbackMid = countY === 0 ? 0 : sumY / countY;
-
-  for (const spot of at.operations)
-  {
-    if (!spot.pill) continue;
-    let low = Infinity, high = -Infinity;
-    for (const path of spot.files)
-    {
-      const rec = S.fileRecords.get(path);
-      if (!rec) continue;
-      low = Math.min(low, rec.shape.position.y); high = Math.max(high, rec.shape.position.y);
-    }
-    if (low > high) { low = fallbackMid - 0.5; high = fallbackMid + 0.5; }
-    const half = Math.max(0.7, (high - low) / 2 + 0.55);
-    const middle = (low + high) / 2;
-    spot.pill.scaling.set(spot.radius, half, spot.radius);
-    spot.pill.position.set(spot.at.x, middle, spot.at.z);
-    spot.lowY = middle - half; spot.highY = middle + half;
-    if (spot.tag && lens === "concepts") spot.tag.dataset.y = String(middle + half);
-    if (spot.unmapped && at.trayRim) at.trayRim.position.y = spot.lowY + 0.02;
-  }
-  for (const group of at.trays)
-  {
-    const y = Math.min(...group.spots.map((spot) => spot.lowY)) - 0.04;
-    group.mesh?.position.set(group.x, y, group.z);
-    group.rim?.position.set(group.x, y + 0.01, group.z);
-    if (group.tag) group.tag.dataset.y = String(y + 0.02);
-  }
-}
-
-// Each data entry sits below the files, on a deck of its own, so the hexagons read as the ground the
-// operations stand on rather than as more files among them.
-function fitData(at: Layout): void
-{
-  let lowest = Infinity;
-  for (const rec of S.fileRecords.values()) lowest = Math.min(lowest, stackY(rec.path));
-  const dataY = (lowest === Infinity ? 0 : lowest) - 0.55;
-  let minSpineY = Infinity;
-  for (const marker of at.data)
-  {
-    marker.y = dataY;
-    if (marker.dockedTo === null) minSpineY = Math.min(minSpineY, marker.y);
-    marker.mesh?.position.set(marker.at.x, marker.y, marker.at.z);
-    if (marker.tag)
-    {
-      marker.tag.dataset.x = String(marker.at.x);
-      marker.tag.dataset.z = String(marker.at.z);
-      marker.tag.dataset.y = String(marker.y + (marker.dockedTo !== null ? 0.34 : 0.42));
-    }
-  }
-  if (at.spine && minSpineY < Infinity)
-  {
-    const deckY = minSpineY - 0.28;
-    if (at.spineDeck) at.spineDeck.position.y = deckY;
-    if (at.spineRim) at.spineRim.position.y = deckY + 0.012;
-    fitSpineRisers(at, deckY);
-  }
-  fitHub(at, dataY - 0.55);
-  fitLinks(at);
-}
-
-// The hub's foundation block sits under the data deck; a wire runs from the foot of each column that uses it.
-function fitHub(at: Layout, blockY: number): void
-{
-  const hub = at.hub;
-  if (!hub?.mesh) return;
-  hub.blockY = blockY;
-  hub.mesh.position.set(hub.x, blockY, hub.z);
-  if (hub.tag)
-  {
-    hub.tag.dataset.x = String(hub.x);
-    hub.tag.dataset.z = String(hub.z);
-    hub.tag.dataset.y = String(blockY + 0.3);
-  }
-  const users = new Set([...hub.users.values()].flat());
-  const spots = at.operations.filter((spot) => users.has(spot.name));
-  const key = Math.round(blockY * 20) + "|" + spots.map((spot) => Math.round(spot.lowY * 20)).join(",");
-  if (key === hub.wireKey) return;
-  hub.wireKey = key;
-  if (hub.wires)
-  {
-    const at2 = meshes.indexOf(hub.wires);
-    if (at2 >= 0) meshes.splice(at2, 1);
-    hub.wires.dispose();
-    hub.wires = undefined;
-  }
-  const lines = spots.map((spot) => [new V3(spot.at.x, spot.lowY, spot.at.z), new V3(spot.at.x, blockY + 0.11, spot.at.z), new V3(hub.x, blockY + 0.11, hub.z)]);
-  if (lines.length === 0) return;
-  const wireColor = new BABYLON.Color4(0.6, 0.68, 0.78, 0.4);
-  hub.wires = BABYLON.MeshBuilder.CreateLineSystem("concept-hub-wires", { lines, colors: lines.map((line) => line.map(() => wireColor)), useVertexAlpha: true }, scene);
-  hub.wires.isPickable = false;
-  meshes.push(hub.wires);
-}
-
-// Anchors any shared data entry that floats above the deck down to its slot on the spine deck.
-function fitSpineRisers(at: Layout, deckY: number): void
-{
-  const key = Math.round(deckY * 20) + "|" + at.data.filter((m) => m.dockedTo === null).map((m) => Math.round(m.y * 20)).join(",");
-  if (key === riserKey) return;
-  riserKey = key;
-  if (at.spineRisers)
-  {
-    const idx = meshes.indexOf(at.spineRisers);
-    if (idx >= 0) meshes.splice(idx, 1);
-    at.spineRisers.dispose();
-    at.spineRisers = undefined;
-  }
-  const lines: BABYLON.Vector3[][] = [];
-  const colors: BABYLON.Color4[][] = [];
-  const stemCol = new BABYLON.Color4(0.89, 0.7, 0.26, 0.35);
-  const ringCol = new BABYLON.Color4(0.89, 0.7, 0.26, 0.45);
-  for (const marker of at.data)
-  {
-    if (marker.dockedTo !== null || marker.y - deckY < 0.42) continue;
-    lines.push([new V3(marker.at.x, deckY + 0.02, marker.at.z), new V3(marker.at.x, marker.y - 0.16, marker.at.z)]);
-    colors.push([stemCol, stemCol]);
-    const ring: BABYLON.Vector3[] = [];
-    for (let i = 0; i <= 6; i++)
-    {
-      const a = (i / 6) * Math.PI * 2;
-      ring.push(new V3(marker.at.x + Math.cos(a) * 0.28, deckY + 0.02, marker.at.z + Math.sin(a) * 0.28));
-    }
-    lines.push(ring);
-    colors.push(ring.map(() => ringCol));
-  }
-  if (lines.length > 0)
-  {
-    const mesh = BABYLON.MeshBuilder.CreateLineSystem("concept-risers", { lines, colors, useVertexAlpha: true }, scene);
+    mesh.material = material;
     mesh.isPickable = false;
-    at.spineRisers = mesh;
+    if (!glowing) glow.addExcludedMesh(mesh);
     meshes.push(mesh);
-  }
-}
-
-// Orthogonal bus tracks run flat along each data entry's layer inside the central spine, rising or
-// dropping only on the stem outside the operation's column.
-function fitLinks(at: Layout): void
-{
-  const key = at.data.map((marker) => Math.round(marker.y * 20)).join(",") + "|" + at.operations.map((spot) => Math.round(spot.lowY * 20) + ":" + Math.round(spot.highY * 20)).join(",");
-  if (key === linkKey) return;
-  disposeLinks();
-  linkKey = key;
-
-  const spotByName = new Map(at.operations.map((s) => [s.name, s]));
-  const markerByName = new Map(at.data.map((m) => [m.name, m]));
-
-  for (const route of at.routes)
+    materials.push(material);
+  };
+  const flat = (name: string, color: BABYLON.Color3, alpha: number): BABYLON.StandardMaterial =>
   {
-    const spot = spotByName.get(route.op);
-    const marker = markerByName.get(route.datum);
-    if (!spot || !marker || route.points.length < 2) continue;
+    const material = new BABYLON.StandardMaterial(name, scene);
+    material.diffuseColor = BABYLON.Color3.Black();
+    material.emissiveColor = color;
+    material.specularColor = BABYLON.Color3.Black();
+    material.disableLighting = true;
+    material.alpha = alpha;
+    material.backFaceCulling = false;
+    return material;
+  };
 
-    const lines: BABYLON.Vector3[][] = [];
-    addRouteLink(lines, spot, marker, route);
-    if (lines.length === 0) continue;
-    const mesh = BABYLON.MeshBuilder.CreateLineSystem("concept-link", { lines }, scene);
-    mesh.color = spot.color;
-    mesh.isPickable = false;
-    links.push({ op: spot.name, datum: marker.name, kind: route.kind, mesh });
-  }
-  applyActive();
-}
-
-function addRouteLink(lines: BABYLON.Vector3[][], spot: Spot, marker: Marker, route: IConceptRoute): void
-{
-  const yStart = Math.max(spot.lowY + 0.2, Math.min(spot.highY - 0.2, marker.y));
-  const yEnd = marker.y;
-  const trackLift = route.docked ? 0 : ((route.track % 7) - 3) * 0.014;
-  const pts2D = route.points;
-  const pts3D: BABYLON.Vector3[] = pts2D.map((p, idx) =>
+  const groups: (string | null)[] = [];
+  for (const name of names)
   {
-    if (idx === 0) return new V3(p.x, yStart, p.z);
-    if (idx === pts2D.length - 1) return new V3(p.x, yEnd, p.z);
-    return new V3(p.x, yEnd + trackLift, p.z);
+    const group = declaredGroup(name);
+    if (!groups.includes(group)) groups.push(group);
+  }
+  const named = groups.filter((group) => group !== null);
+  const tintOf = (group: string | null): string => group === null ? GreyTint : TrayTints[named.indexOf(group) % TrayTints.length];
+
+  const initial = campusLayout({
+    operations: names.map((name) => ({ name, group: declaredGroup(name), files: S.CONCEPTS.operations[name].files.length })),
+    data: Object.keys(S.CONCEPTS.data),
+    box: Box,
+    gap: BuildingGap,
   });
 
-  if (route.kind === "writes") lines.push(pts3D);
-  else lines.push(...dashPolyline(pts3D, 0.3, 0.24));
-
-  // The head sits where the data lands: on the data for a write, on the operation for a read.
-  const tip = route.kind === "writes" ? pts3D[pts3D.length - 1] : pts3D[0];
-  const prev = route.kind === "writes" ? pts3D[pts3D.length - 2] : pts3D[1];
-  const bx = prev.x - tip.x, by = prev.y - tip.y, bz = prev.z - tip.z;
-  const bl = Math.hypot(bx, by, bz) || 1;
-  const hx = bx / bl * 0.28, hy = by / bl * 0.28, hz = bz / bl * 0.28;
-  const hl = Math.hypot(bx, bz) || 1;
-  const px = -bz / hl * 0.13, pz = bx / hl * 0.13;
-  const wing = (sign: number) => new V3(tip.x + hx + px * sign, tip.y + hy, tip.z + hz + pz * sign);
-  lines.push([wing(1), tip, wing(-1)]);
-}
-
-function setScenery(visible: boolean): void
-{
-  if (!visible)
+  const half = Math.max(initial.bounds.maxX - initial.bounds.minX, initial.bounds.maxZ - initial.bounds.minZ) / 2 + 22;
+  const cx = (initial.bounds.minX + initial.bounds.maxX) / 2, cz = (initial.bounds.minZ + initial.bounds.maxZ) / 2;
+  const floor = BABYLON.MeshBuilder.CreateGround("campus-floor", { width: half * 2, height: half * 2 }, scene);
+  floor.position.set(cx, -0.04, cz);
+  keep(floor, flat("campus-floor", BABYLON.Color3.FromHexString("#0a1220"), 1));
+  const gridLines: BABYLON.Vector3[][] = [], gridColors: BABYLON.Color4[][] = [];
+  const gridColor = new BABYLON.Color4(0.5, 0.68, 1, 0.07);
+  for (let offset = -half; offset <= half; offset += 2)
   {
-    const all = sceneryMeshes();
-    // A rebuild replaces the ground; the old meshes are gone, so only the live ones are kept.
-    hiddenScenery = hiddenScenery.filter((mesh) => all.includes(mesh));
-    for (const mesh of all) if (!hiddenScenery.includes(mesh)) { mesh.setEnabled(false); hiddenScenery.push(mesh); }
-    return;
+    gridLines.push([new V3(cx + offset, -0.03, cz - half), new V3(cx + offset, -0.03, cz + half)], [new V3(cx - half, -0.03, cz + offset), new V3(cx + half, -0.03, cz + offset)]);
+    gridColors.push([gridColor, gridColor], [gridColor, gridColor]);
   }
-  for (const mesh of hiddenScenery) mesh.setEnabled(true);
-  hiddenScenery = [];
-}
+  const grid = BABYLON.MeshBuilder.CreateLineSystem("campus-grid", { lines: gridLines, colors: gridColors, useVertexAlpha: true }, scene);
+  grid.isPickable = false;
+  meshes.push(grid);
 
-function label(spot: Spot, stem: string): HTMLElement
-{
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = "concept-op stem" + (spot.unmapped ? " unmapped" : "");
-  element.style.setProperty("--op", cssColor(spot.color));
-  element.appendChild(el("span", stem, "stem-text"));
-  element.appendChild(el("span", spot.name, "full-text"));
-  const small = document.createElement("small");
-  const named = spot.unmapped ? spot.files.length : (S.CONCEPTS.operations[spot.name]?.files.length ?? spot.files.length);
-  small.textContent = named + (named === 1 ? " file" : " files");
-  element.dataset.weight = String(named);
-  element.appendChild(small);
-  element.title = S.CONCEPTS.operations[spot.name]?.summary ?? "";
-  element.addEventListener("pointerenter", () => { hoverFromMap = false; setHovered({ kind: "op", name: spot.name }); });
-  element.addEventListener("pointerleave", () => clearHovered("op", spot.name));
-  element.addEventListener("click", (event) =>
+  const owner = new Map<string, Spot>();
+  const spots: Spot[] = names.map((name) =>
   {
-    event.stopPropagation();
-    choose("op", spot.name);
-    // Inside an open group, or in the Folders lens, choosing an operation lifts its steps at once.
-    const inGroup = trail.group !== null && declaredGroup(spot.name) === trail.group;
-    if ((inGroup || lens === "folders") && !spot.unmapped && active?.kind === "op" && active.name === spot.name && trail.operation !== spot.name) openOperation(spot);
+    const mesh = BABYLON.MeshBuilder.CreateBox("campus-building", { size: 1 }, scene);
+    const material = new BABYLON.StandardMaterial("campus-building", scene);
+    material.disableLighting = true;
+    material.emissiveColor = BABYLON.Color3.White();
+    material.diffuseColor = BABYLON.Color3.Black();
+    material.specularColor = BABYLON.Color3.Black();
+    mesh.material = material;
+    mesh.metadata = { op: name };
+    mesh.isPickable = true;
+    paintBuilding(mesh, SideColor, RoofColor);
+    mesh.enableEdgesRendering();
+    mesh.edgesWidth = 5;
+    mesh.edgesColor = EdgeBase;
+    glow.addExcludedMesh(mesh);
+    meshes.push(mesh);
+    materials.push(material);
+    const roof = el("button", name, "cp-roof");
+    roof.type = "button";
+    roof.title = S.CONCEPTS.operations[name].summary ?? "";
+    roof.addEventListener("pointerenter", () => { hoverFromMap = false; setHovered({ kind: "op", name }); });
+    roof.addEventListener("pointerleave", () => clearHovered("op", name));
+    roof.addEventListener("click", (event) => { event.stopPropagation(); choose("op", name); });
+    const badge = el("div", "", "cp-badge");
+    const spot: Spot = { name, group: declaredGroup(name), files: operationFiles(name), count: S.CONCEPTS.operations[name].files.length, goalX: 0, goalZ: 0, x: 0, z: 0, height: 1.6, sink: 0, sinkGoal: 0, mesh, material, roof, badge, changed: 0 };
+    for (const path of spot.files) if (!owner.has(path)) owner.set(path, spot);
+    return spot;
   });
-  return element;
+  for (const spot of spots)
+  {
+    pin(spot.roof, () => spot.sink > 0.6 ? null : new V3(spot.x, 0.05 + spot.height * (1 - spot.sink), spot.z));
+    pin(spot.badge, () => spot.changed === 0 || spot.sink > 0.3 ? null : new V3(spot.x, 0.05 + spot.height * 0.42, spot.z - Box / 2));
+  }
+
+  const trays: Tray[] = groups.map((group) =>
+  {
+    const tint = BABYLON.Color3.FromHexString(tintOf(group));
+    const plate = BABYLON.MeshBuilder.CreateGround("campus-tray", { width: 1, height: 1 }, scene);
+    const material = flat("campus-tray", BABYLON.Color3.FromHexString("#0d1726"), 0.88);
+    keep(plate, material);
+    const loop = [new V3(-0.5, 0, -0.5), new V3(0.5, 0, -0.5), new V3(0.5, 0, 0.5), new V3(-0.5, 0, 0.5), new V3(-0.5, 0, -0.5)];
+    const edge = BABYLON.MeshBuilder.CreateLineSystem("campus-tray-edge", { lines: [loop], colors: [loop.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.85))], useVertexAlpha: true }, scene);
+    edge.isPickable = false;
+    meshes.push(edge);
+    const tray: Tray = { group, tint: tintOf(group), goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag: null };
+    if (group !== null)
+    {
+      const tag = el("button", group, "cp-tray");
+      tag.type = "button";
+      tag.title = "Open this group";
+      tag.style.setProperty("--c", tray.tint);
+      tag.addEventListener("click", (event) => { event.stopPropagation(); openGroup(group); });
+      tray.tag = tag;
+      const front = (): BABYLON.Vector3 => new V3(tray.x - tray.w / 2 - 0.55, 0.05, tray.z);
+      pin(tag, front, "-50%,-50%", (project) =>
+      {
+        const a = project(new V3(tray.x - tray.w / 2 - 0.55, 0.05, tray.z + tray.d / 2)), b = project(new V3(tray.x - tray.w / 2 - 0.55, 0.05, tray.z - tray.d / 2));
+        const angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+        return angle > 90 || angle < -90 ? angle + 180 : angle;
+      });
+    }
+    return tray;
+  });
+
+  const data: Datum[] = Object.keys(S.CONCEPTS.data).map((name) =>
+  {
+    const mesh = BABYLON.MeshBuilder.CreateCylinder("campus-data", { height: 0.3, diameter: 1.3, tessellation: 6 }, scene);
+    const material = new BABYLON.StandardMaterial("campus-data", scene);
+    material.emissiveColor = Gold;
+    material.diffuseColor = BABYLON.Color3.Black();
+    material.specularColor = BABYLON.Color3.Black();
+    material.alpha = 0.35;
+    mesh.material = material;
+    mesh.isPickable = true;
+    mesh.metadata = { datum: name };
+    meshes.push(mesh);
+    materials.push(material);
+    const tag = el("button", name, "cp-data");
+    tag.type = "button";
+    tag.title = S.CONCEPTS.data[name]?.summary ?? "";
+    tag.addEventListener("pointerenter", () => { hoverFromMap = false; setHovered({ kind: "datum", name }); });
+    tag.addEventListener("pointerleave", () => clearHovered("datum", name));
+    tag.addEventListener("click", (event) => { event.stopPropagation(); choose("datum", name); });
+    const datum: Datum = { name, goalX: 0, goalZ: 0, x: 0, z: 0, mesh, material, tag };
+    pin(tag, () => new V3(datum.x, 0.1, datum.z), "-50%,16px");
+    return datum;
+  });
+
+  const bus = BABYLON.MeshBuilder.CreateLines("campus-bus", { points: [new V3(0, 0, 0), new V3(1, 0, 0)] }, scene);
+  bus.color = Gold;
+  bus.alpha = 0.4;
+  bus.isPickable = false;
+  meshes.push(bus);
+
+  const made: Campus = { spots, trays, data, owner, bus, meshes, materials, bounds: initial.bounds, version: 0 };
+  return made;
 }
 
-function dataLabel(marker: Marker): HTMLElement
+function disposeCampus(): void
 {
-  const element = document.createElement("button");
-  element.type = "button";
-  element.className = "concept-data" + (marker.dockedTo !== null ? " docked" : " spine");
-  element.textContent = marker.name;
-  const datum = S.CONCEPTS.data[marker.name];
-  const held = datum?.files?.length ?? 0;
-  const small = document.createElement("small");
-  small.textContent = [datum?.layer ? datum.layer + " layer" : "data", held > 0 ? held + (held === 1 ? " file" : " files") : ""].filter((part) => part !== "").join(" \u00b7 ");
-  element.appendChild(small);
-  element.title = datum?.summary ?? "";
-  element.addEventListener("pointerenter", () => { hoverFromMap = false; setHovered({ kind: "datum", name: marker.name }); });
-  element.addEventListener("pointerleave", () => clearHovered("datum", marker.name));
-  element.addEventListener("click", (event) => { event.stopPropagation(); choose("datum", marker.name); });
-  return element;
+  disposeArcs();
+  disposeFlow();
+  if (!campus) return;
+  for (const mesh of campus.meshes) mesh.dispose();
+  for (const material of campus.materials) material.dispose();
+  for (const spot of campus.spots) spot.mesh.dispose();
+  for (const datum of campus.data) datum.mesh.dispose();
+  overlay.replaceChildren();
+  pins = [];
+  fileTags = [];
+  projectionKey = "";
+  campus = null;
 }
 
-// Choosing an operation or a data entry does not unpack the city: a small sheet opens beside the map,
-// and everything that does not touch the choice fades back.
+let openFoot: { name: string; width: number; depth: number; ox: number; oz: number } | null = null;
+let openKey = "";
+
+function placeGoals(at: Campus, snap: boolean): void
+{
+  const open = trail.operation !== null && openFoot !== null && openFoot.name === trail.operation ? openFoot : null;
+  const out = campusLayout({
+    operations: at.spots.map((spot) => ({ name: spot.name, group: spot.group, files: spot.count })),
+    data: at.data.map((datum) => datum.name),
+    open: open ? { name: open.name, width: open.width, depth: open.depth } : null,
+    box: Box,
+    gap: BuildingGap,
+  });
+  for (const spot of at.spots)
+  {
+    const cell = out.buildings.get(spot.name);
+    if (!cell) continue;
+    spot.goalX = cell.x; spot.goalZ = cell.z; spot.height = cell.height;
+    spot.sinkGoal = open !== null && open.name === spot.name ? 1 : 0;
+    if (snap) { spot.x = cell.x; spot.z = cell.z; spot.sink = spot.sinkGoal; }
+  }
+  out.trays.forEach((one, i) =>
+  {
+    const tray = at.trays[i];
+    if (!tray) return;
+    tray.goal = { x: one.x, z: one.z, w: one.width, d: one.depth };
+    if (snap) { tray.x = one.x; tray.z = one.z; tray.w = one.width; tray.d = one.depth; }
+  });
+  const bounds = { ...out.bounds };
+  busRow(out, at.data.length).forEach((spot, i) =>
+  {
+    const datum = at.data[i];
+    datum.goalX = spot.x; datum.goalZ = spot.z;
+    if (snap) { datum.x = spot.x; datum.z = spot.z; }
+    bounds.minX = Math.min(bounds.minX, spot.x); bounds.maxX = Math.max(bounds.maxX, spot.x);
+    bounds.minZ = Math.min(bounds.minZ, spot.z); bounds.maxZ = Math.max(bounds.maxZ, spot.z);
+  });
+  at.bounds = bounds;
+  at.version++;
+  setConceptBounds({ min: new V3(bounds.minX - 2, 0, bounds.minZ - 2), max: new V3(bounds.maxX + 2, 4, bounds.maxZ + 2) });
+}
+
+// The campus is read on a diagonal, so the bus is laid along the screen's own horizontal, in front of the nearest corner.
+function busRow(out: ICampusLayout, count: number): { x: number; z: number }[]
+{
+  const right = { x: -Math.sin(CAMPUS_ALPHA), z: Math.cos(CAMPUS_ALPHA) };
+  const near = { x: Math.cos(CAMPUS_ALPHA), z: Math.sin(CAMPUS_ALPHA) };
+  const cx = (out.bounds.minX + out.bounds.maxX) / 2, cz = (out.bounds.minZ + out.bounds.maxZ) / 2;
+  let ahead = 0, across = 0;
+  for (const tray of out.trays)
+    for (const sx of [-1, 1])
+      for (const sz of [-1, 1])
+      {
+        const dx = tray.x + sx * tray.width / 2 - cx, dz = tray.z + sz * tray.depth / 2 - cz;
+        ahead = Math.max(ahead, dx * near.x + dz * near.z);
+        across = Math.max(across, Math.abs(dx * right.x + dz * right.z));
+      }
+  const spacing = Math.max(4.6, count > 1 ? (across * 2) / (count - 1) : 0);
+  const distance = ahead + 3.5;
+  return Array.from({ length: count }, (_, i) =>
+  {
+    const along = (i - (count - 1) / 2) * spacing;
+    return { x: cx + near.x * distance + right.x * along, z: cz + near.z * distance + right.z * along };
+  });
+}
+
+let lastGlide = performance.now();
+function glide(at: Campus): void
+{
+  const now = performance.now();
+  const share = 1 - Math.pow(0.0004, Math.min(0.1, (now - lastGlide) / 1000));
+  lastGlide = now;
+  const step = (from: number, to: number): number => Math.abs(to - from) < 0.002 ? to : from + (to - from) * share;
+  for (const spot of at.spots)
+  {
+    spot.x = step(spot.x, spot.goalX); spot.z = step(spot.z, spot.goalZ); spot.sink = step(spot.sink, spot.sinkGoal);
+    const tall = Math.max(0.001, spot.height * (1 - spot.sink));
+    spot.mesh.scaling.set(Box, tall, Box);
+    spot.mesh.position.set(spot.x, 0.02 + tall / 2, spot.z);
+    spot.mesh.setEnabled(spot.sink < 0.985);
+  }
+  for (const tray of at.trays)
+  {
+    tray.x = step(tray.x, tray.goal.x); tray.z = step(tray.z, tray.goal.z); tray.w = step(tray.w, tray.goal.w); tray.d = step(tray.d, tray.goal.d);
+    tray.plate.scaling.set(tray.w, 1, tray.d);
+    tray.plate.position.set(tray.x, 0, tray.z);
+    tray.edge.scaling.set(tray.w, 1, tray.d);
+    tray.edge.position.set(tray.x, 0.01, tray.z);
+  }
+  for (const datum of at.data)
+  {
+    datum.x = step(datum.x, datum.goalX); datum.z = step(datum.z, datum.goalZ);
+    datum.mesh.position.set(datum.x, 0.18, datum.z);
+  }
+  at.bus.setEnabled(at.data.length > 0);
+  if (at.data.length > 0)
+  {
+    const first = at.data[0], last = at.data[at.data.length - 1];
+    const along = Math.hypot(last.x - first.x, last.z - first.z);
+    const ux = along > 0 ? (last.x - first.x) / along : -Math.sin(CAMPUS_ALPHA), uz = along > 0 ? (last.z - first.z) / along : Math.cos(CAMPUS_ALPHA);
+    at.bus.position.set(first.x - ux * 1.8, 0.05, first.z - uz * 1.8);
+    at.bus.rotation.set(0, Math.atan2(-uz, ux), 0);
+    at.bus.scaling.set(along + 3.6, 1, 1);
+  }
+}
+
+// What each chosen thing lights: a hovered or opened operation lights its data, a data entry its operations.
 type Choice = { kind: "op" | "datum"; name: string } | null;
 let active: Choice = null;
 let hovered: Choice = null;
-const expanded = new Set<number>();
+let chosenStep: number | null = null;
+let hoverFromMap = false;
+
+function setHovered(next: Choice): void
+{
+  hovered = next;
+  if (active === null) applyActive();
+}
+
+function clearHovered(kind: "op" | "datum", name: string): void
+{
+  if (hovered !== null && hovered.kind === kind && hovered.name === name)
+  {
+    hovered = null;
+    if (active === null) applyActive();
+  }
+}
+
+function choose(kind: "op" | "datum", name: string): void
+{
+  if (active !== null && active.kind === kind && active.name === name) { setActive(null); return; }
+  setActive({ kind, name });
+}
+
+function spotlightNow(): Set<string> | null
+{
+  if (trail.operation !== null)
+  {
+    const group = declaredGroup(trail.operation);
+    return new Set(group === null ? [trail.operation] : Object.keys(S.CONCEPTS.operations).filter((name) => declaredGroup(name) === group));
+  }
+  if (trail.group !== null) return new Set(Object.keys(S.CONCEPTS.operations).filter((name) => declaredGroup(name) === trail.group));
+  return null;
+}
+
+function applyActive(): void
+{
+  if (!campus) return;
+  const focus = active ?? hovered;
+  const operation = focus?.kind === "op" ? S.CONCEPTS.operations[focus.name] : undefined;
+  const trace = focus?.kind === "datum" ? conceptTrace(S.CONCEPTS.data, S.CONCEPTS.operations, focus.name) : null;
+  const related = new Set([...(trace?.comesFrom ?? []), ...(trace?.goesTo ?? [])].map((hop) => hop.op));
+  const lit = spotlightNow();
+  for (const spot of campus.spots)
+  {
+    const ghost = !opShown(spot.name);
+    const scoped = lit === null || lit.has(spot.name);
+    const touched = focus === null || (focus.kind === "op" ? focus.name === spot.name : related.has(spot.name));
+    const alpha = ghost ? 0.12 : !scoped ? 0.4 : !touched ? 0.55 : 1;
+    const hot = focus?.kind === "op" && focus.name === spot.name;
+    spot.material.alpha = alpha;
+    const base = spot.changed > 0 ? Amber : hot ? EdgeHot : EdgeBase;
+    spot.mesh.edgesColor = new BABYLON.Color4(base.r, base.g, base.b, Math.min(1, alpha + 0.1));
+    spot.mesh.edgesWidth = hot ? 8 : 5;
+    spot.roof.classList.toggle("hot", hot);
+    spot.roof.classList.toggle("faded", !ghost && (!scoped || !touched));
+    spot.roof.classList.toggle("ghost", ghost);
+    spot.badge.classList.toggle("faded", !scoped);
+  }
+  for (const tray of campus.trays)
+  {
+    const dim = lit !== null && !campus.spots.some((spot) => spot.group === tray.group && lit.has(spot.name));
+    tray.material.alpha = dim ? 0.35 : 0.88;
+    tray.tag?.classList.toggle("faded", dim);
+  }
+  const named = new Set(focus?.kind === "datum" ? [focus.name] : [...(operation?.reads ?? []), ...(operation?.writes ?? [])]);
+  for (const datum of campus.data)
+  {
+    const ghost = !dataShown(datum.name);
+    const on = !ghost && focus !== null && named.has(datum.name);
+    datum.material.alpha = ghost ? 0.1 : on ? 1 : 0.35;
+    datum.mesh.scaling.set(on ? 1.18 : 1, 1, on ? 1.18 : 1);
+    datum.tag.classList.toggle("lit", on);
+    datum.tag.classList.toggle("ghost", ghost);
+  }
+  syncArcs();
+  document.querySelectorAll<HTMLElement>("#concept-list .index-op[data-op]").forEach((row) =>
+  {
+    row.classList.toggle("hl", focus?.kind === "op" && row.dataset.op === focus.name);
+  });
+}
+
+// The arcs: tall quadratic curves between a data hexagon and an operation's port.
+const GoldMaterials = new Map<number, BABYLON.StandardMaterial>();
+function goldMaterial(alpha: number): BABYLON.StandardMaterial
+{
+  let material = GoldMaterials.get(alpha);
+  if (!material)
+  {
+    material = new BABYLON.StandardMaterial("campus-gold", scene);
+    material.emissiveColor = Gold;
+    material.diffuseColor = BABYLON.Color3.Black();
+    material.specularColor = BABYLON.Color3.Black();
+    material.disableLighting = true;
+    material.alpha = alpha;
+    GoldMaterials.set(alpha, material);
+  }
+  return material;
+}
+
+function arcPoints(a: BABYLON.Vector3, b: BABYLON.Vector3, samples = 28): BABYLON.Vector3[]
+{
+  const span = V3.Distance(a, b);
+  const top = Math.max(a.y, b.y) + 1.4 + span * 0.42;
+  const control = new V3((a.x + b.x) / 2, 2 * top - (a.y + b.y) / 2, (a.z + b.z) / 2);
+  const points: BABYLON.Vector3[] = [];
+  for (let i = 0; i <= samples; i++)
+  {
+    const t = i / samples, u = 1 - t;
+    points.push(new V3(u * u * a.x + 2 * u * t * control.x + t * t * b.x, u * u * a.y + 2 * u * t * control.y + t * t * b.y, u * u * a.z + 2 * u * t * control.z + t * t * b.z));
+  }
+  return points;
+}
+
+function arrowHead(tip: BABYLON.Vector3, from: BABYLON.Vector3): BABYLON.Mesh
+{
+  const head = BABYLON.MeshBuilder.CreateCylinder("campus-arrow", { height: 0.4, diameterTop: 0, diameterBottom: 0.24, tessellation: 8 }, scene);
+  const direction = tip.subtract(from).normalize();
+  const rotation = new BABYLON.Quaternion();
+  BABYLON.Quaternion.FromUnitVectorsToRef(V3.Up(), direction, rotation);
+  head.rotationQuaternion = rotation;
+  head.position.copyFrom(tip.subtract(direction.scale(0.2)));
+  head.material = goldMaterial(1);
+  head.isPickable = false;
+  return head;
+}
+
+function arcMesh(points: BABYLON.Vector3[], dashed: boolean): BABYLON.Mesh[]
+{
+  const pieces = dashed ? dashPolyline(points, 0.5, 0.34) : [points];
+  const tubes = pieces.filter((piece) => piece.length >= 2).map((piece) => BABYLON.MeshBuilder.CreateTube("campus-arc", { path: piece, radius: 0.05, tessellation: 5 }, scene));
+  if (tubes.length === 0) return [];
+  const merged = tubes.length > 1 ? BABYLON.Mesh.MergeMeshes(tubes, true) : tubes[0];
+  if (!merged) return [];
+  merged.material = goldMaterial(1);
+  merged.isPickable = false;
+  return [merged];
+}
+
+let arcMeshes: BABYLON.Mesh[] = [];
+let arcPins: Pin[] = [];
+let arcKey = "";
+let openBox: { minX: number; maxX: number; minZ: number } | null = null;
+
+function disposeArcs(): void
+{
+  for (const mesh of arcMeshes) mesh.dispose();
+  arcMeshes = [];
+  unpin(arcPins);
+  arcPins = [];
+  arcKey = "";
+}
+
+// A port sits on the front face of a building, or on the front edge of its projection while it is open.
+function portAt(spot: Spot, kind: "reads" | "writes"): BABYLON.Vector3
+{
+  const sign = kind === "reads" ? -1 : 1;
+  if (trail.operation === spot.name && openBox !== null)
+    return new V3(openBox.minX + (openBox.maxX - openBox.minX) * (kind === "reads" ? 0.18 : 0.82), 0.16, openBox.minZ);
+  return new V3(spot.goalX + sign * 0.62, 0.02 + spot.height * 0.4, spot.goalZ - Box / 2 - 0.06);
+}
+
+function dataTop(datum: Datum): BABYLON.Vector3
+{
+  return new V3(datum.goalX, 0.36, datum.goalZ);
+}
+
+function syncArcs(): void
+{
+  if (!campus) return;
+  const focus = active ?? hovered;
+  const key = (focus ? focus.kind + ":" + focus.name : "") + "|" + campus.version + "|" + (openBox ? [openBox.minX, openBox.maxX, openBox.minZ].map(pinned).join(",") : "") + "|" + (filterView ? "f" : "");
+  if (key === arcKey) return;
+  disposeArcs();
+  arcKey = key;
+  if (!focus) return;
+  const datumOf = new Map(campus.data.map((datum) => [datum.name, datum]));
+  const spotOf = new Map(campus.spots.map((spot) => [spot.name, spot]));
+  const links: { spot: Spot; datum: Datum; kind: "reads" | "writes" }[] = [];
+  if (focus.kind === "op")
+  {
+    const op = S.CONCEPTS.operations[focus.name];
+    const spot = spotOf.get(focus.name);
+    if (spot && op)
+    {
+      for (const name of op.reads) { const datum = datumOf.get(name); if (datum && dataShown(name)) links.push({ spot, datum, kind: "reads" }); }
+      for (const name of op.writes) { const datum = datumOf.get(name); if (datum && dataShown(name)) links.push({ spot, datum, kind: "writes" }); }
+    }
+  }
+  else
+  {
+    const datum = datumOf.get(focus.name);
+    const trace = conceptTrace(S.CONCEPTS.data, S.CONCEPTS.operations, focus.name);
+    if (datum)
+    {
+      for (const hop of trace.comesFrom) { const spot = spotOf.get(hop.op); if (spot) links.push({ spot, datum, kind: "writes" }); }
+      for (const hop of trace.goesTo) { const spot = spotOf.get(hop.op); if (spot) links.push({ spot, datum, kind: "reads" }); }
+    }
+  }
+  const ports = new Set<string>();
+  for (const { spot, datum, kind } of links)
+  {
+    const port = portAt(spot, kind);
+    const top = dataTop(datum);
+    const from = kind === "reads" ? top : port, to = kind === "reads" ? port : top;
+    arcMeshes.push(...arcMesh(arcPoints(from, to), kind === "reads"));
+    const points = arcPoints(from, to);
+    const tip = kind === "reads" ? points[points.length - 1] : points[points.length - 1];
+    arcMeshes.push(arrowHead(tip, points[points.length - 3]));
+    const portKey = spot.name + kind;
+    if (ports.has(portKey)) continue;
+    ports.add(portKey);
+    const block = BABYLON.MeshBuilder.CreateBox("campus-port", { width: 0.56, height: 0.3, depth: 0.14 }, scene);
+    block.position.copyFrom(port);
+    block.material = goldMaterial(1);
+    block.isPickable = false;
+    arcMeshes.push(block);
+    if (focus.kind === "op")
+    {
+      const label = el("div", kind === "reads" ? "READS" : "WRITES", "cp-port");
+      arcPins.push(pin(label, () => port, kind === "reads" ? "calc(-100% - 12px),-50%" : "12px,-50%"));
+    }
+  }
+}
+
+let flowMesh: BABYLON.Mesh | null = null;
+let flowVersion = -1;
+
+function disposeFlow(): void
+{
+  flowMesh?.dispose();
+  flowMesh = null;
+  flowVersion = -1;
+}
+
+// Every operation's arcs at once, dim, for the Flow lens.
+function syncFlow(): void
+{
+  if (!campus) return;
+  if (lens !== "flow") { flowMesh?.setEnabled(false); return; }
+  if (flowMesh && flowVersion === campus.version) { flowMesh.setEnabled(true); return; }
+  disposeFlow();
+  flowVersion = campus.version;
+  const lines: BABYLON.Vector3[][] = [], colors: BABYLON.Color4[][] = [];
+  const reads = new BABYLON.Color4(0.89, 0.7, 0.26, 0.3), writes = new BABYLON.Color4(0.89, 0.7, 0.26, 0.5);
+  const datumOf = new Map(campus.data.map((datum) => [datum.name, datum]));
+  for (const spot of campus.spots)
+  {
+    const op = S.CONCEPTS.operations[spot.name];
+    if (!op || !opShown(spot.name)) continue;
+    for (const kind of ["reads", "writes"] as const)
+      for (const name of op[kind])
+      {
+        const datum = datumOf.get(name);
+        if (!datum || !dataShown(name)) continue;
+        const port = new V3(spot.goalX + (kind === "reads" ? -0.4 : 0.4), 0.02 + spot.height * 0.4, spot.goalZ - Box / 2);
+        const points = kind === "reads" ? arcPoints(dataTop(datum), port) : arcPoints(port, dataTop(datum));
+        const pieces = kind === "reads" ? dashPolyline(points, 0.4, 0.3) : [points];
+        for (const piece of pieces) { lines.push(piece); colors.push(piece.map(() => kind === "reads" ? reads : writes)); }
+      }
+  }
+  if (lines.length === 0) return;
+  flowMesh = BABYLON.MeshBuilder.CreateLineSystem("campus-flow", { lines, colors, useVertexAlpha: true }, scene);
+  flowMesh.isPickable = false;
+}
+
+// The Churn and Stress lenses tint each building by how much of the repository's trouble its files hold.
+function lensHeat(): Map<string, number>
+{
+  const result = new Map<string, number>();
+  if (!campus) return result;
+  if (lens === "churn") return heat;
+  if (lens === "stress")
+  {
+    const rank = (path: string): number => { const layer = S.FILE_LAYERS.get(path); return layer === undefined ? -1 : S.LAYERS.indexOf(layer); };
+    const broken = S.FILE_EDGES.filter(([from, to]) => rank(from) >= 0 && rank(to) >= 0 && rank(from) < rank(to));
+    for (const spot of campus.spots)
+    {
+      const mine = new Set(spot.files);
+      result.set(spot.name, broken.filter(([from, to]) => mine.has(from) || mine.has(to)).length);
+    }
+  }
+  return result;
+}
+
+function paintSpots(): void
+{
+  if (!campus) return;
+  const values = lensHeat();
+  const most = Math.max(1, ...values.values());
+  const hot = BABYLON.Color3.FromHexString(lens === "stress" ? "#f85149" : "#e3b341");
+  for (const spot of campus.spots)
+  {
+    const t = Math.min(1, (values.get(spot.name) ?? 0) / most) * 0.8;
+    const mix = (base: BABYLON.Color3): BABYLON.Color3 => new BABYLON.Color3(base.r + (hot.r - base.r) * t, base.g + (hot.g - base.g) * t, base.b + (hot.b - base.b) * t);
+    paintBuilding(spot.mesh, mix(SideColor.scale(1)), mix(RoofColor.scale(1)));
+  }
+}
+
+async function loadChurn(): Promise<void>
+{
+  const answer = await fetch(api("history"));
+  if (!answer.ok) return;
+  const body = await answer.json() as IHistoryAnswer;
+  heat = new Map();
+  if (!campus) return;
+  for (const spot of campus.spots)
+  {
+    const mine = new Set(spot.files);
+    heat.set(spot.name, body.commits.filter((commit) => commit.files.some((path) => mine.has(path))).length);
+  }
+  if (lens === "churn") paintSpots();
+}
+
+// ---- the sheet ----
+
 const list = document.createElement("aside");
 list.id = "concept-list";
 list.className = "panel";
@@ -808,7 +788,7 @@ const listHead = document.createElement("div");
 listHead.className = "cl-head";
 const listBody = document.createElement("div");
 listBody.className = "cl-body";
-list.append(listHead, listBody, key);
+list.append(listHead, listBody);
 const dockRight = document.getElementById("dock-right");
 const rightTabs = document.getElementById("dock-right-tabs");
 const outlinerShow = document.getElementById("outliner-show");
@@ -849,40 +829,12 @@ window.addEventListener("codespace:right-tab", (event) =>
   const want = (event as CustomEvent<string>).detail;
   if (S.conceptZoom && (want === "concepts" || want === "outliner")) setRightTab(want);
 });
+
 const leaders = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 leaders.id = "concept-leaders";
 leaders.setAttribute("hidden", "");
 document.body.appendChild(leaders);
 const pointers: { path: string; row: HTMLElement; line: SVGLineElement }[] = [];
-let emphasised = new Set<string>();
-
-function setHovered(next: Choice): void
-{
-  hovered = next;
-  if (active === null) applyActive();
-}
-
-function clearHovered(kind: "op" | "datum", name: string): void
-{
-  if (hovered !== null && hovered.kind === kind && hovered.name === name)
-  {
-    hovered = null;
-    if (active === null) applyActive();
-  }
-}
-
-function choose(kind: "op" | "datum", name: string): void
-{
-  setActive(active !== null && active.kind === kind && active.name === name ? null : { kind, name });
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K]
-{
-  const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  if (className) node.className = className;
-  return node;
-}
 
 function section(title: string): HTMLElement
 {
@@ -907,7 +859,6 @@ function chips(parent: HTMLElement, kind: "op" | "datum", names: string[]): void
   parent.appendChild(row);
 }
 
-// Each operation that writes or reads a data entry, with the steps there that touch the entry's own files.
 function hops(parent: HTMLElement, items: IConceptTraceHop[]): void
 {
   const rows = el("ul", "", "hops");
@@ -925,10 +876,10 @@ function hops(parent: HTMLElement, items: IConceptTraceHop[]): void
   parent.appendChild(rows);
 }
 
-function head(name: string, color: string, open: (() => void) | null, leave: () => void = () => setActive(null)): void
+function head(name: string, color: string, leave: () => void): void
 {
   const header = el("header");
-  const back = el("button", "\u2190", "cl-back");
+  const back = el("button", "←", "cl-back");
   back.type = "button";
   back.title = "All concepts";
   back.setAttribute("aria-label", "Back to all concepts");
@@ -937,14 +888,6 @@ function head(name: string, color: string, open: (() => void) | null, leave: () 
   const title = el("strong", name);
   title.style.setProperty("--op", color);
   header.appendChild(title);
-  if (open)
-  {
-    const show = el("button", trail.operation === name ? "Close" : "Open here");
-    show.type = "button";
-    show.title = trail.operation === name ? "Put the projection away" : "Lift these files out by step and folder";
-    show.addEventListener("click", open);
-    header.appendChild(show);
-  }
   listHead.appendChild(header);
 }
 
@@ -962,112 +905,82 @@ function openFile(path: string): void
   if (node >= 0) selectFile(node, file);
 }
 
-// The files a chosen operation or data entry names, so choosing it can bring them back into the scene.
 function conceptFiles(choice: NonNullable<Choice>): string[]
 {
-  if (choice.kind === "op")
-  {
-    const op = S.CONCEPTS.operations[choice.name];
-    return op ? [...op.files, ...(op.steps ?? []).flatMap((step) => step.files)] : [];
-  }
+  if (choice.kind === "op") return operationFiles(choice.name);
   return S.CONCEPTS.data[choice.name]?.files ?? [];
 }
 
 function setActive(next: Choice): void
 {
-  const keep = next !== null && next.kind === "op" && next.name === trail.operation;
-  if ((trail.operation !== null || special !== null) && !keep) closeOperation();
+  if (next !== null && next.kind === "op") { openOperation(next.name); return; }
+  if (trail.operation !== null) closeOperation();
   active = next;
-  expanded.clear();
+  chosenStep = null;
   if (next !== null)
   {
-    // A chosen concept whose files an eye hid brings them back, so the sheet and the map agree.
     if (revealFiles(conceptFiles(next))) { build(); renderOutliner(); }
-    if (!phoneQuery.matches)
-    {
-      setRightTab("concepts");
-      revealOutliner();
-    }
+    if (!phoneQuery.matches) { setRightTab("concepts"); revealOutliner(); }
   }
   renderSheet();
   if (next !== null && document.body.classList.contains("phone")) frameChoice(next);
 }
 
-// On a phone the sheet covers the lower half, so the chosen column or hexagon is brought into the
-// upper half: the camera aims a quarter of the screen below it, at the distance it already has.
+// On a phone the sheet covers the lower half, so the chosen building or hexagon is brought into the upper half.
 function frameChoice(choice: NonNullable<Choice>): void
 {
-  if (!layout) return;
+  if (!campus) return;
   let point: BABYLON.Vector3 | null = null;
   if (choice.kind === "op")
   {
-    const spot = layout.operations.find((candidate) => candidate.name === choice.name);
-    if (spot) point = new V3(spot.at.x, (spot.lowY + spot.highY) / 2, spot.at.z);
+    const spot = campus.spots.find((candidate) => candidate.name === choice.name);
+    if (spot) point = new V3(spot.goalX, spot.height / 2, spot.goalZ);
   }
   else
   {
-    const marker = layout.data.find((candidate) => candidate.name === choice.name);
-    if (marker) point = new V3(marker.at.x, marker.y, marker.at.z);
-    // The entry is framed together with the operations that write and read it, so both ends are in view.
-    const trace = conceptTrace(S.CONCEPTS.data, S.CONCEPTS.operations, choice.name);
-    const ends = new Set([...trace.comesFrom, ...trace.goesTo].map((hop) => hop.op));
-    const points = layout.operations.filter((spot) => ends.has(spot.name)).map((spot) => ({ x: spot.at.x, y: (spot.lowY + spot.highY) / 2, z: spot.at.z }));
-    if (marker) points.push({ x: marker.at.x, y: marker.y, z: marker.at.z });
-    const frame = conceptFraming(points, camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), camera.radius);
-    if (frame && points.length > 1)
-    {
-      const a = camera.alpha, b = camera.beta;
-      const up = new V3(-Math.cos(a) * Math.cos(b), Math.sin(b), -Math.sin(a) * Math.cos(b));
-      const lift = frame.radius * Math.tan(camera.fov / 2) * 0.5;
-      S.camGoal = { target: new V3(frame.center.x, frame.center.y, frame.center.z).subtract(up.scale(lift)), radius: frame.radius };
-      return;
-    }
+    const datum = campus.data.find((candidate) => candidate.name === choice.name);
+    if (datum) point = new V3(datum.goalX, 0.2, datum.goalZ);
   }
   if (!point) return;
-  // The screen's up direction for an orbiting camera at (alpha, beta).
   const a = camera.alpha, b = camera.beta;
   const up = new V3(-Math.cos(a) * Math.cos(b), Math.sin(b), -Math.sin(a) * Math.cos(b));
   const lift = camera.radius * Math.tan(camera.fov / 2) * 0.5;
   S.camGoal = { target: point.subtract(up.scale(lift)), radius: camera.radius };
 }
 
-function toggleStep(index: number): void
+function setChosenStep(index: number | null): void
 {
-  if (!expanded.delete(index)) expanded.add(index);
+  chosenStep = index;
   renderSheet();
+  projection?.highlight(index);
 }
 
 function renderSheet(): void
 {
   pointers.length = 0;
-  emphasised = new Set();
   listHead.replaceChildren();
   listBody.replaceChildren();
   leaders.replaceChildren();
-  const spot = active?.kind === "op" ? layout?.operations.find((candidate) => candidate.name === active!.name) : undefined;
-  const marker = active?.kind === "datum" ? layout?.data.find((candidate) => candidate.name === active!.name) : undefined;
-  // With nothing chosen the sheet is the index, so a name whose label is hidden is still one click away.
-  const opened = !spot && !marker && special !== null && S.conceptZoom && layout !== null ? special : null;
-  const showIndex = !spot && !marker && !opened && S.conceptZoom && layout !== null;
-  list.hidden = !spot && !marker && !opened && !showIndex;
-  if (!spot && !marker && !opened) leaders.setAttribute("hidden", ""); else leaders.removeAttribute("hidden");
+  const spot = active?.kind === "op" ? campus?.spots.find((candidate) => candidate.name === active!.name) : undefined;
+  const datum = active?.kind === "datum" ? campus?.data.find((candidate) => candidate.name === active!.name) : undefined;
+  const showIndex = !spot && !datum && S.conceptZoom && campus !== null;
+  list.hidden = !spot && !datum && !showIndex;
+  if (!spot && !datum) leaders.setAttribute("hidden", ""); else leaders.removeAttribute("hidden");
   list.classList.toggle("index", showIndex);
   list.classList.toggle("folded", showIndex && phoneQuery.matches && !indexOpen);
   listBody.hidden = showIndex && phoneQuery.matches && !indexOpen;
+  listHead.hidden = spot !== undefined;
   if (spot) renderOperation(spot);
-  else if (marker) renderData(marker.name);
-  else if (opened) { active = null; renderSpecial(layout!, opened); }
-  else { active = null; if (showIndex) renderIndex(layout!); }
+  else if (datum) renderData(datum.name);
+  else { active = null; if (showIndex) renderIndex(campus!); }
   applyActive();
 }
 
-// On desktop the index sits inside the right panel alongside the outliner; on a phone it stays folded to one
-// bar above the tabs until opened.
 let indexOpen = false;
-function renderIndex(at: Layout): void
+function renderIndex(at: Campus): void
 {
-  const ops = at.operations.filter((spot) => !spot.unmapped && opShown(spot.name));
-  const shownData = at.data.filter((marker) => dataShown(marker.name));
+  const ops = at.spots.filter((spot) => opShown(spot.name));
+  const shownData = at.data.filter((datum) => dataShown(datum.name));
   const filtering = filterView !== null && filterView.filtering;
   if (phoneQuery.matches)
   {
@@ -1078,7 +991,6 @@ function renderIndex(at: Layout): void
     toggle.type = "button";
     toggle.addEventListener("click", () => { indexOpen = !indexOpen; renderSheet(); });
     listHead.appendChild(toggle);
-    listHead.appendChild(lensControl());
     if (!indexOpen) return;
   }
   else
@@ -1089,103 +1001,138 @@ function renderIndex(at: Layout): void
     listHead.appendChild(el("span", "Concepts", "panel-title"));
     listHead.appendChild(el("span", counts, "cl-count"));
   }
-  const opSection = section("Operations");
   const opList = el("div", "", "index-list");
-  for (const spot of at.operations)
+  for (const spot of ops)
   {
-    if (!spot.unmapped && !opShown(spot.name)) continue;
-    const row = el("button", "", "index-op" + (spot.unmapped ? " unmapped" : ""));
+    const row = el("button", "", "index-op");
     row.type = "button";
     row.dataset.op = spot.name;
-    row.style.setProperty("--op", cssColor(spot.color));
+    row.style.setProperty("--op", at.trays.find((tray) => tray.group === spot.group)?.tint ?? GreyTint);
     row.appendChild(el("span", spot.name));
-    const named = spot.unmapped ? spot.files.length : (S.CONCEPTS.operations[spot.name]?.files.length ?? 0);
-    row.appendChild(el("small", String(named)));
+    row.appendChild(el("small", String(spot.count)));
     row.addEventListener("click", () => setActive({ kind: "op", name: spot.name }));
     row.addEventListener("pointerenter", () => setHovered({ kind: "op", name: spot.name }));
     row.addEventListener("pointerleave", () => clearHovered("op", spot.name));
     opList.appendChild(row);
   }
-  opSection.appendChild(opList);
-  chips(section("Data"), "datum", shownData.map((marker) => marker.name));
+  section("Operations").appendChild(opList);
+  chips(section("Data"), "datum", shownData.map((datum) => datum.name));
 }
 
-// An operation reads as a process sheet: what comes in, the steps, what goes out, and the rules.
+function folderLabel(folder: string): string
+{
+  return folder === "" ? "(root)" : folder + "/";
+}
+
+function whereOf(paths: string[]): string
+{
+  const folders = [...new Set(paths.map(folderOf))];
+  if (folders.length === 0) return "";
+  if (folders.length === 1) return folderLabel(folders[0]);
+  return folders.map((folder) => folder.split("/").pop() || "(root)").join(" + ");
+}
+
+// An operation reads as a sheet: what it takes in and puts out, the folders it spans, then one card per step.
 function renderOperation(spot: Spot): void
 {
   const op = S.CONCEPTS.operations[spot.name];
-  const color = cssColor(spot.color);
-  head(spot.name, color, () => openOperation(spot));
-  if (op?.summary) listBody.appendChild(el("p", op.summary));
-  if (op && op.reads.length > 0) chips(section("In"), "datum", op.reads);
+  const known = (paths: readonly string[]): string[] => paths.filter((path) => S.fileRecords.has(path));
+  const sheet = el("div", "", "op-sheet");
+  const top = el("div", "", "op-head");
+  const back = el("button", "←", "op-back");
+  back.type = "button";
+  back.title = "Back to the campus";
+  back.setAttribute("aria-label", "Back to the campus");
+  back.addEventListener("click", () => stepBack());
+  top.append(back, el("h2", spot.name, "op-title"));
+  sheet.appendChild(top);
 
-  if (op && op.steps.length > 0)
+  const files = known(operationFiles(spot.name));
+  const folders = [...new Set(files.map(folderOf))];
+  const sub = [spot.group, files.length + (files.length === 1 ? " file" : " files"), folders.length + (folders.length === 1 ? " folder zone" : " folder zones")].filter((part) => part !== null);
+  sheet.appendChild(el("div", sub.join(" · "), "op-sub"));
+
+  if (op && (op.reads.length > 0 || op.writes.length > 0))
   {
-    const block = section("Steps");
-    const steps = el("ol");
-    op.steps.forEach((entry, index) =>
-    {
-      const row = el("li");
-      const open = expanded.has(index);
-      if (open) row.classList.add("on", "open");
-      const text = el("span", entry.text, "text");
-      row.appendChild(text);
-      const count = entry.files.length;
-      if (count > 0)
+    const io = el("div", "", "op-io");
+    for (const [kind, names] of [["reads", op.reads], ["writes", op.writes]] as const)
+      for (const name of names)
       {
-        const more = el("button", count + (count === 1 ? " file" : " files"), "more");
-        more.type = "button";
-        more.title = open ? "Hide the files that do this" : "List the files that do this";
-        more.addEventListener("click", (event) => { event.stopPropagation(); toggleStep(index); });
-        row.appendChild(more);
-        const names = el("ul", "", "files");
-        for (const path of entry.files)
-        {
-          const file = el("li", path.split("/").pop() ?? path);
-          file.title = path + (S.FILE_SUMMARIES.get(path) ? "\n" + S.FILE_SUMMARIES.get(path) : "");
-          file.addEventListener("click", (event) => { event.stopPropagation(); openFile(path); });
-          names.appendChild(file);
-          // Each listed file gets its own pointer to its dot, not one line for the whole step.
-          if (open) { emphasised.add(path); if (S.fileRecords.has(path)) addLeader(file, path, color); }
-        }
-        row.appendChild(names);
+        const chip = el("span", "", "io-chip " + kind);
+        chip.append(el("b", kind === "reads" ? "READS" : "WRITES"), document.createTextNode(" " + name));
+        chip.addEventListener("click", () => setActive({ kind: "datum", name }));
+        chip.addEventListener("pointerenter", () => setHovered({ kind: "datum", name }));
+        chip.addEventListener("pointerleave", () => clearHovered("datum", name));
+        io.appendChild(chip);
       }
-      row.addEventListener("click", () => toggleStep(index));
-      row.addEventListener("pointerenter", () => projection?.highlight(index));
-      row.addEventListener("pointerleave", () => projection?.highlight(null));
-      steps.appendChild(row);
-    });
-    block.appendChild(steps);
-  }
-  else
-  {
-    // An operation with no steps yet still lists its files, each with a line to its dot.
-    const block = section("Files");
-    const rows = el("ul", "", "files shown");
-    for (const path of spot.files)
-    {
-      const row = el("li", path.split("/").pop() ?? path);
-      row.title = path + (S.FILE_SUMMARIES.get(path) ? "\n" + S.FILE_SUMMARIES.get(path) : "");
-      row.addEventListener("click", () => openFile(path));
-      rows.appendChild(row);
-      addLeader(row, path, color);
-    }
-    block.appendChild(rows);
+    sheet.appendChild(io);
   }
 
-  if (op && op.writes.length > 0) chips(section("Out"), "datum", op.writes);
+  if (folders.length > 0)
+  {
+    const zones = el("div", "", "op-zones");
+    zones.appendChild(el("span", "ZONES", "zones-label"));
+    for (const folder of folders)
+    {
+      const chip = el("span", "", "zone-chip");
+      const dot = el("i", "", "dot");
+      dot.style.setProperty("--c", folderColor(folder + "/x"));
+      chip.append(dot, document.createTextNode(folderLabel(folder)));
+      zones.appendChild(chip);
+    }
+    sheet.appendChild(zones);
+  }
+
+  const steps = op && op.steps.length > 0 ? op.steps.map((step) => ({ text: step.text, files: known(step.files) })) : [{ text: "Files", files }];
+  const stepList = el("ol", "", "op-steps");
+  steps.forEach((entry, index) =>
+  {
+    const row = el("li", "", "op-step");
+    const on = chosenStep === index;
+    const changed = entry.files.filter(isChanged);
+    row.classList.toggle("on", on);
+    row.classList.toggle("changed", changed.length > 0);
+    row.appendChild(el("span", index + 1 + ".", "n"));
+    row.appendChild(el("span", entry.text, "text"));
+    const where = whereOf(entry.files);
+    row.appendChild(el("span", where + (changed.length > 0 ? " · " + changed.length + " changed" : ""), "where"));
+    if (on)
+    {
+      const pills = el("div", "", "step-files");
+      for (const path of entry.files)
+      {
+        const pill = el("button", path.split("/").pop() ?? path, "file-pill");
+        pill.type = "button";
+        pill.title = path + (S.FILE_SUMMARIES.get(path) ? "\n" + S.FILE_SUMMARIES.get(path) : "");
+        pill.addEventListener("click", (event) => { event.stopPropagation(); openFile(path); });
+        pills.appendChild(pill);
+        addLeader(pill, path, "#3fe0ff");
+      }
+      row.appendChild(pills);
+    }
+    row.addEventListener("click", () => setChosenStep(on ? null : index));
+    row.addEventListener("pointerenter", () => projection?.highlight(index));
+    row.addEventListener("pointerleave", () => projection?.highlight(chosenStep));
+    stepList.appendChild(row);
+  });
+  sheet.appendChild(stepList);
+
   if (op && op.rules.length > 0)
   {
-    const rules = el("ul", "", "rules");
+    const rules = el("ul", "", "op-rules");
     for (const rule of op.rules) rules.appendChild(el("li", rule));
-    section("Rules").appendChild(rules);
+    sheet.appendChild(rules);
   }
+  const foot = el("div", "", "op-foot");
+  foot.append(el("span", "Scroll slabs to inspect blocks"), el("span", "Esc back to campus"));
+  sheet.appendChild(foot);
+  listBody.appendChild(sheet);
 }
 
 function renderData(name: string): void
 {
   const datum = S.CONCEPTS.data[name];
-  head(name, cssColor(DataColor), null);
+  head(name, cssColor(Gold), () => setActive(null));
   if (datum?.summary) listBody.appendChild(el("p", datum.summary));
   if (datum?.layer) listBody.appendChild(el("p", "Held in the " + datum.layer + " layer", "meta"));
   const trace = conceptTrace(S.CONCEPTS.data, S.CONCEPTS.operations, name);
@@ -1201,8 +1148,7 @@ function renderData(name: string): void
       row.title = path + (S.FILE_SUMMARIES.get(path) ? "\n" + S.FILE_SUMMARIES.get(path) : "");
       row.addEventListener("click", () => openFile(path));
       rows.appendChild(row);
-      emphasised.add(path);
-      if (S.fileRecords.has(path)) addLeader(row, path, cssColor(DataColor));
+      if (S.fileRecords.has(path)) addLeader(row, path, cssColor(Gold));
     }
     section("Files").appendChild(rows);
   }
@@ -1214,110 +1160,6 @@ function renderData(name: string): void
   }
 }
 
-// A folder zone or the shared hub, opened as a projection: the operations it lifts, then its files.
-function renderSpecial(at: Layout, opened: { kind: "hub" | "zone"; name: string }): void
-{
-  const leave = (): void => { closeOperation(); renderSheet(); };
-  const zone = opened.kind === "zone" ? at.zones.find((candidate) => candidate.folder === opened.name) : undefined;
-  const title = opened.kind === "hub" ? "Shared files" : opened.name === "" ? "(root)" : opened.name + "/";
-  const color = zone ? folderColor(zone.folder + "/x") : cssColor(RimCyan);
-  head(title, color, null, leave);
-  const files = zone ? zone.files : at.hub?.files ?? [];
-  const operations = zone ? zone.operations : [...new Set([...(at.hub?.users.values() ?? [])].flat())];
-  listBody.appendChild(el("p", opened.kind === "hub"
-    ? "Files most operations use. Each step on the floor is an operation that uses them."
-    : "Each step on the floor is an operation with files in this folder.", "meta"));
-  const scattered = operations.filter((name) => at.scattered.has(name));
-  if (operations.length > 0) chips(section("Operations"), "op", operations);
-  if (scattered.length > 0) listBody.appendChild(el("p", "Spread over more than three folders: " + scattered.join(", "), "meta scattered"));
-  if (files.length > 0)
-  {
-    const rows = el("ul", "", "files shown");
-    for (const path of files)
-    {
-      const row = el("li", path.split("/").pop() ?? path);
-      row.title = path + (S.FILE_SUMMARIES.get(path) ? "\n" + S.FILE_SUMMARIES.get(path) : "");
-      row.addEventListener("click", () => openFile(path));
-      rows.appendChild(row);
-      if (S.fileRecords.has(path)) addLeader(row, path, color);
-    }
-    section(files.length === 1 ? "1 file" : files.length + " files").appendChild(rows);
-  }
-}
-
-function cssColor(color: BABYLON.Color3): string
-{
-  return "rgb(" + [color.r, color.g, color.b].map((c) => Math.round(c * 255)).join(",") + ")";
-}
-
-// Writes stay bright while passive reads rest quieter; hovering or choosing an item lights all of
-// its own reads and writes and fades everything else back.
-function applyActive(): void
-{
-  if (!layout) return;
-  const focus = active ?? hovered;
-  const operation = focus?.kind === "op" ? S.CONCEPTS.operations[focus.name] : undefined;
-  const trace = focus?.kind === "datum" ? conceptTrace(S.CONCEPTS.data, S.CONCEPTS.operations, focus.name) : null;
-  const writers = new Set(trace?.comesFrom.map((hop) => hop.op));
-  const readers = new Set(trace?.goesTo.map((hop) => hop.op));
-  const touches = (name: string): boolean =>
-  {
-    if (focus === null) return true;
-    if (focus.kind === "op") return operation !== undefined && (operation.reads.includes(name) || operation.writes.includes(name));
-    return name === focus.name;
-  };
-  const opTouches = (name: string): boolean =>
-  {
-    if (focus === null) return true;
-    if (focus.kind === "op") return name === focus.name;
-    return writers.has(name) || readers.has(name);
-  };
-  // An operation or data entry the filters leave nothing of stays in place as a ghost, so the layout does not
-  // jump as chips are toggled, but it gives way to what remains and drops out of the index.
-  const lit = spotlightNow();
-  for (const spot of layout.operations)
-  {
-    const ghost = !spot.unmapped && !opShown(spot.name);
-    const on = !ghost && opTouches(spot.name) && (lit === null || lit.has(spot.name));
-    const full = focus !== null && on;
-    const base = spot.unmapped ? 0.09 : 0.16;
-    if (spot.pill?.material) spot.pill.material.alpha = ghost ? 0.02 : !on ? 0.04 : focus === null ? (lit === null ? base : 0.3) : focus.kind === "op" ? 0.3 : 0.22;
-    spot.tag?.classList.toggle("stem", !full);
-    spot.tag?.classList.toggle("hot", focus?.kind === "op" && focus.name === spot.name);
-    spot.tag?.classList.toggle("faded", !on && !ghost);
-    spot.tag?.classList.toggle("ghost", ghost);
-    spot.tag?.classList.toggle("source", writers.has(spot.name));
-    spot.tag?.classList.toggle("sink", readers.has(spot.name) && !writers.has(spot.name));
-  }
-  for (const marker of layout.data)
-  {
-    const ghost = !dataShown(marker.name);
-    const on = !ghost && touches(marker.name);
-    if (marker.mesh?.material) marker.mesh.material.alpha = ghost ? 0.06 : on ? 0.95 : 0.18;
-    marker.tag?.classList.toggle("faded", !on && !ghost);
-    marker.tag?.classList.toggle("ghost", ghost);
-    marker.tag?.classList.toggle("chosen", focus?.kind === "datum" && focus.name === marker.name);
-  }
-  for (const link of links)
-  {
-    if (!opShown(link.op) || !dataShown(link.datum)) { link.mesh.alpha = 0.02; continue; }
-    if (focus === null)
-    {
-      link.mesh.alpha = link.kind === "writes" ? 0.84 : 0.28;
-      continue;
-    }
-    const on = focus.kind === "op" ? link.op === focus.name : link.datum === focus.name;
-    // A traced entry's own links are all bright, the writes and the reads alike.
-    link.mesh.alpha = on ? (link.kind === "writes" || focus.kind === "datum" ? 1 : 0.9) : 0.05;
-  }
-  const hotOp = focus?.kind === "op" ? focus.name : null;
-  listBody.querySelectorAll<HTMLElement>(".index-op[data-op]").forEach((row) =>
-  {
-    row.classList.toggle("hl", row.dataset.op === hotOp);
-  });
-}
-
-// Draws each listed file's pointer: from its own row in the sheet to its dot, where the dot is now.
 function placeLeaders(transform: BABYLON.Matrix, viewport: BABYLON.Viewport): void
 {
   if (pointers.length === 0) return;
@@ -1344,151 +1186,55 @@ function placeLeaders(transform: BABYLON.Matrix, viewport: BABYLON.Viewport): vo
   }
 }
 
-function buildLabels(at: Layout): void
-{
-  overlay.replaceChildren();
-  labelSize = new WeakMap();
-  const stems = conceptStems(at.operations.filter((spot) => !spot.unmapped).map((spot) => spot.name));
-  for (const spot of at.operations)
-  {
-    const stem = spot.unmapped ? "Unmapped" : (stems.get(spot.name) ?? spot.name);
-    const element = label(spot, stem);
-    element.dataset.x = String(spot.at.x);
-    element.dataset.z = String(spot.at.z);
-    spot.tag = element;
-    overlay.appendChild(element);
-  }
-  for (const group of at.trays)
-  {
-    const element = el("button", group.name, "concept-group");
-    element.type = "button";
-    element.title = "Open this group";
-    element.addEventListener("click", (event) => { event.stopPropagation(); openGroup(group.name); });
-    element.dataset.x = String(group.x - group.halfW + 0.3);
-    element.dataset.z = String(group.z - group.halfD + 0.1);
-    group.tag = element;
-    overlay.appendChild(element);
-  }
-  if (at.hub)
-  {
-    const element = el("button", "Shared", "concept-hub");
-    element.type = "button";
-    const users = new Set([...at.hub.users.values()].flat());
-    element.appendChild(el("small", at.hub.files.length + (at.hub.files.length === 1 ? " file" : " files") + " \u00b7 " + users.size + " operations"));
-    element.title = "Files most operations pass through: " + at.hub.files.join(", ");
-    element.addEventListener("click", (event) => { event.stopPropagation(); openHub(); });
-    at.hub.tag = element;
-    overlay.appendChild(element);
-  }
-  for (const marker of at.data)
-  {
-    const element = dataLabel(marker);
-    element.dataset.x = String(marker.at.x);
-    element.dataset.z = String(marker.at.z);
-    marker.tag = element;
-    overlay.appendChild(element);
-  }
-  for (const zone of at.zones)
-  {
-    const element = el("button", zone.folder === "" ? "(root)" : zone.folder + "/", "concept-zone");
-    element.type = "button";
-    element.title = "Open this folder";
-    element.appendChild(el("small", zone.files.length + (zone.files.length === 1 ? " file" : " files") + " \u00b7 " + zone.operations.length + " ops"));
-    element.dataset.x = String(zone.x);
-    element.dataset.y = "0.05";
-    element.dataset.z = String(zone.z + zone.halfD);
-    element.addEventListener("click", (event) => { event.stopPropagation(); openZone(zone.folder); });
-    zone.tag = element;
-    overlay.appendChild(element);
-  }
-  if (lens === "folders")
-    for (const spot of at.operations)
-    {
-      const anchor = barAnchors.get(spot.name);
-      if (!spot.tag || !anchor) continue;
-      spot.tag.dataset.x = String(anchor.x);
-      spot.tag.dataset.y = String(anchor.y);
-      spot.tag.dataset.z = String(anchor.z);
-      spot.tag.classList.toggle("scattered", at.scattered.has(spot.name));
-    }
-}
+// ---- the map's pointer ----
 
-// Labels that would cover a more important one are hidden rather than piled up; they come back as the
-// camera moves, and every name stays reachable from the sheet.
-let labelSize = new WeakMap<HTMLElement, { stem?: { w: number; h: number }; full?: { w: number; h: number } }>();
-window.addEventListener("resize", () => { labelSize = new WeakMap(); });
-function declutter(placed: { element: HTMLElement; x: number; y: number; rank: number }[], width: number, height: number): void
-{
-  placed.sort((a, b) => a.rank - b.rank);
-  const kept: { l: number; t: number; r: number; b: number }[] = [];
-  for (const { element, x, y } of placed)
-  {
-    const mode = element.classList.contains("stem") ? "stem" : "full";
-    let entry = labelSize.get(element);
-    let size = entry?.[mode];
-    if (!size || size.w === 0)
-    {
-      size = { w: element.offsetWidth, h: element.offsetHeight };
-      entry = { ...entry, [mode]: size };
-      labelSize.set(element, entry);
-    }
-    const box = { l: x - size.w / 2 - 2, t: y - size.h - 2, r: x + size.w / 2 + 2, b: y + 2 };
-    const onScreen = box.r > 0 && box.l < width && box.b > 0 && box.t < height;
-    const clear = onScreen && !kept.some((k) => box.l < k.r && box.r > k.l && box.t < k.b && box.b > k.t);
-    element.style.visibility = clear ? "" : "hidden";
-    if (clear) kept.push(box);
-  }
-}
+type Meta = { op?: string; datum?: string } | null;
 
-// At rest each shown operation wears a quiet stem badge and data stays unnamed; hovering or choosing an
-// item expands its full name and names what it touches, while the remaining stems step back behind them.
-function namedNow(): Set<HTMLElement>
-{
-  const named = new Set<HTMLElement>();
-  if (!layout) return named;
-  if (lens === "folders")
-  {
-    for (const zone of layout.zones) if (zone.tag) named.add(zone.tag);
-    for (const spot of layout.operations)
-      if (spot.tag && !spot.unmapped && opShown(spot.name) && barAnchors.has(spot.name)) named.add(spot.tag);
-    return named;
-  }
-  for (const spot of layout.operations)
-    if (spot.tag && (spot.unmapped || opShown(spot.name))) named.add(spot.tag);
-  for (const group of layout.trays) if (group.tag) named.add(group.tag);
-  if (layout.hub?.tag) named.add(layout.hub.tag);
-  const focus = active ?? hovered;
-  if (focus === null) return named;
-  const operation = focus.kind === "op" ? S.CONCEPTS.operations[focus.name] : undefined;
-  const data = new Set(focus.kind === "datum" ? [focus.name] : [...(operation?.reads ?? []), ...(operation?.writes ?? [])]);
-  for (const marker of layout.data)
-    if (marker.tag && dataShown(marker.name) && data.has(marker.name)) named.add(marker.tag);
-  return named;
-}
-
-// Hovering in the concept view names the first column or hexagon the pointer's ray meets, or the operation of a
-// file that stands outside any column.
-let hoverFromMap = false;
 export function conceptHover(x: number, y: number): void
 {
-  if (!S.conceptZoom || !layout) return;
+  if (!S.conceptZoom || !campus) return;
   const hit = scene.pick(x, y, (mesh) =>
   {
-    const meta = mesh.metadata as { op?: string; datum?: string } | null;
-    if (meta?.op !== undefined) return meta.op === Unmapped || opShown(meta.op);
+    const meta = mesh.metadata as Meta;
+    if (meta?.op !== undefined) return opShown(meta.op);
     return meta?.datum !== undefined && dataShown(meta.datum);
   });
-  const meta = hit.hit ? hit.pickedMesh!.metadata as { op?: string; datum?: string } : null;
-  let next: Choice = meta?.op !== undefined ? { kind: "op", name: meta.op } : meta?.datum !== undefined ? { kind: "datum", name: meta.datum } : null;
-  if (next === null)
-  {
-    const file = pickFile(x, y);
-    const spot = file ? layout.operations.find((candidate) => candidate.files.includes(file.path)) : undefined;
-    if (spot) next = { kind: "op", name: spot.name };
-  }
+  const meta = hit.hit ? hit.pickedMesh.metadata as Meta : null;
+  const next: Choice = meta?.op !== undefined ? { kind: "op", name: meta.op } : meta?.datum !== undefined ? { kind: "datum", name: meta.datum } : null;
   if (next === null && !hoverFromMap) return;
   hoverFromMap = next !== null;
   if (next?.kind !== hovered?.kind || next?.name !== hovered?.name) setHovered(next);
+}
+
+export function conceptTap(): boolean
+{
+  if (!S.conceptZoom) return false;
+  if (pickFloor(scene.pointerX, scene.pointerY) !== null) return false;
+  const file = pickFile(scene.pointerX, scene.pointerY);
+  if (file) { selectFile(file.node, file.file); return true; }
+  const hit = scene.pick(scene.pointerX, scene.pointerY, (mesh) =>
+  {
+    const meta = mesh.metadata as Meta;
+    return meta?.op !== undefined ? opShown(meta.op) : meta?.datum !== undefined && dataShown(meta.datum);
+  });
+  const meta = hit.hit ? hit.pickedMesh.metadata as Meta : null;
+  if (meta?.datum !== undefined) { choose("datum", meta.datum); return true; }
+  if (meta?.op !== undefined) { setActive({ kind: "op", name: meta.op }); return true; }
+  const tray = trayAt();
+  if (tray !== null && tray.group !== null) { openGroup(tray.group); return true; }
+  stepBack();
+  return true;
+}
+
+function trayAt(): Tray | null
+{
+  if (!campus) return null;
+  const ray = scene.createPickingRay(scene.pointerX, scene.pointerY, BABYLON.Matrix.IdentityReadOnly, camera);
+  if (Math.abs(ray.direction.y) < 1e-6) return null;
+  const t = -ray.origin.y / ray.direction.y;
+  if (t < 0) return null;
+  const x = ray.origin.x + ray.direction.x * t, z = ray.origin.z + ray.direction.z * t;
+  return campus.trays.find((tray) => Math.abs(x - tray.goal.x) <= tray.goal.w / 2 && Math.abs(z - tray.goal.z) <= tray.goal.d / 2) ?? null;
 }
 
 export function placeConceptLabels(): void
@@ -1497,123 +1243,238 @@ export function placeConceptLabels(): void
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const transform = scene.getTransformMatrix();
   const viewport = camera.viewport.toGlobal(width, height);
-  const placed: { element: HTMLElement; x: number; y: number; rank: number }[] = [];
-  const named = namedNow();
-  for (const element of overlay.children as HTMLCollectionOf<HTMLElement>)
+  const project = (point: BABYLON.Vector3): { x: number; y: number } => V3.Project(point, BABYLON.Matrix.IdentityReadOnly, transform, viewport);
+  for (const one of pins)
   {
-    if (!named.has(element)) { element.style.visibility = "hidden"; continue; }
-    const point = new V3(Number(element.dataset.x), Number(element.dataset.y ?? 0), Number(element.dataset.z));
-    const p = V3.Project(point, BABYLON.Matrix.IdentityReadOnly, transform, viewport);
-    element.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(-50%, -100%)";
-    // The focused label wins, followed by connected full operations and data, then quiet stem badges.
-    const weight = Number(element.dataset.weight ?? 0);
-    const primary = element.classList.contains("hot") || element.classList.contains("chosen");
-    const isStem = element.classList.contains("stem");
-    const isOp = element.classList.contains("concept-op");
-    const rank = primary ? 0
-      : !isStem ? (isOp ? 1e5 - weight : 2e5)
-      : element.classList.contains("unmapped") ? 2e6 : 1e6 - weight;
-    placed.push({ element, x: p.x, y: p.y, rank });
+    const point = one.at();
+    if (point === null) { one.el.style.visibility = "hidden"; continue; }
+    const p = project(point);
+    one.el.style.visibility = "";
+    one.el.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(" + one.offset + ")" + (one.angle ? " rotate(" + one.angle(project).toFixed(1) + "deg)" : "");
   }
   projection?.place(transform, viewport);
-  declutter(placed, width, height);
   placeLeaders(transform, viewport);
 }
+
+// ---- every frame ----
 
 function filterSignature(): string
 {
   return hasFilters() ? [...S.outliner.systems].sort().join(",") + "/" + [...S.outliner.layers].sort().join(",") + "/" + (S.tagFilter ?? "") + "/" + (S.isolatedFiles?.size ?? "") : "";
 }
 
-// Runs every frame, after a shown route has set its targets, so the zoom wins while it is on.
+let changesKey = "";
+
 export function conceptTargets(): void
 {
   if (!S.conceptZoom) return;
-  // The columns are laid out again only when the files or their imports change. The layer gap moves
-  // heights alone, and every vertical piece of the zoom reads the boxes' own heights as they glide,
-  // so a gap change refreshes the dots' resting heights in place instead of rebuilding the layout.
-  const key = S.graphSignature + "|" + S.fileRecords.size + "|" + filterSignature();
-  const rebuilt = layout === null || key !== layoutKey;
+  const key = S.graphSignature + "|" + S.fileRecords.size + "|" + filterSignature() + "|" + conceptsSignature();
+  const rebuilt = campus === null || key !== layoutKey;
   if (rebuilt)
   {
     filterView = conceptFilterView(S.CONCEPTS.data, S.CONCEPTS.operations, hasFilters(), inScene);
-    layout = buildLayout();
+    const closing = trail.operation;
+    disposeCampus();
+    campus = buildCampus();
     layoutKey = key;
-    if (layout) { buildMeshes(layout); buildLabels(layout); }
+    openKey = "";
+    openFoot = null;
+    changesKey = "";
+    if (campus) placeGoals(campus, true);
+    if (closing !== null && campus === null) trail.operation = null;
     renderSheet();
   }
-  if (!layout) return;
-  for (const map of [layout.home, layout.zoneHome]) for (const [path, spot] of map) if (S.fileRecords.has(path)) spot.y = stackY(path);
+  if (!campus) return;
   setScenery(false);
-  fitPills(layout);
-  fitData(layout);
-  syncLensVisibility(layout);
-  const view = currentDrill(layout);
-  const resting = lens === "folders" ? layout.zoneHome : layout.home;
+  syncOpen(campus);
+  glide(campus);
+  const view = currentDrill(campus);
+  const lifted = view ? new Set(view.drill.home.keys()) : new Set<string>();
   for (const rec of S.fileRecords.values())
   {
-    const lifted = view?.drill.home.get(rec.path);
-    const spot = lifted ?? resting.get(rec.path);
-    if (!spot) continue;
-    rec.target.set(spot.x, spot.y, spot.z);
+    const home = view?.drill.home.get(rec.path);
     let size = sizes.get(rec);
-    if (!size) { size = { rest: rec.targetSize, mine: new V3(DotSize, DotSize, DotSize) }; sizes.set(rec, size); }
+    if (!size) { size = { rest: rec.targetSize, mine: new V3(0.02, 0.02, 0.02) }; sizes.set(rec, size); }
     else if (rec.targetSize !== size.mine && rec.targetSize !== size.rest) { size = { rest: rec.targetSize, mine: size.mine }; sizes.set(rec, size); }
-    if (lifted) { rec.targetSize = size.rest; continue; }
+    if (home) { rec.target.set(home.x, home.y, home.z); rec.targetSize = size.rest; continue; }
+    const owner = campus.owner.get(rec.path);
+    rec.target.set(owner ? owner.x : 0, 0.5, owner ? owner.z : 0);
     rec.targetSize = size.mine;
-    const dot = emphasised.has(rec.path) ? DotBig : DotSize;
-    if (size.mine.x !== dot) size.mine.set(dot, dot, dot);
   }
+  showOnly(lifted);
   syncProjection(view);
   syncSlabs(view?.drill ?? null);
   syncCrumbs();
+  syncFlow();
+  const changes = S.FILE_CHANGES.size + ":" + [...S.FILE_CHANGES.values()].reduce((sum, lines) => sum + lines, 0);
+  if (rebuilt || changes !== changesKey)
+  {
+    changesKey = changes;
+    for (const spot of campus.spots)
+    {
+      spot.changed = spot.files.filter(isChanged).length;
+      spot.badge.textContent = spot.changed + " chg";
+    }
+    paintSpots();
+    applyActive();
+  }
   if (rebuilt)
   {
-    updateBounds(layout);
     buildLayerPlanes();
+    if (enterPending)
+    {
+      enterPending = false;
+      camera.alpha = CAMPUS_ALPHA;
+      camera.beta = DEFAULT_BETA;
+      centerView(instantEnter);
+      instantEnter = false;
+      if (S.camGoal) S.camGoal.alpha = CAMPUS_ALPHA;
+    }
   }
-  if (lensPending)
+  if (pendingConcept !== null)
   {
-    lensPending = false;
-    centerView(false);
-    if (S.camGoal) S.camGoal.alpha = ConceptAlpha;
+    const wanted = pendingConcept.toLowerCase();
+    const name = Object.keys(S.CONCEPTS.operations).find((one) => one.toLowerCase() === wanted);
+    pendingConcept = null;
+    if (name) openOperation(name);
   }
 }
 
-// Concept pieces are hidden in the Folders lens; links and risers are rebuilt as heights move, so this runs every frame.
-let conceptsHidden = false;
-function syncLensVisibility(at: Layout): void
+function setScenery(visible: boolean): void
 {
-  const hide = lens === "folders";
-  if (!hide && !conceptsHidden) return;
-  conceptsHidden = hide;
-  for (const mesh of meshes) mesh.setEnabled(!hide);
-  for (const link of links) link.mesh.setEnabled(!hide);
-  for (const spot of at.operations) spot.pill?.setEnabled(!hide);
+  if (!visible)
+  {
+    const all = sceneryMeshes();
+    hiddenScenery = hiddenScenery.filter((mesh) => all.includes(mesh));
+    for (const mesh of all) if (!hiddenScenery.includes(mesh)) { mesh.setEnabled(false); hiddenScenery.push(mesh); }
+    return;
+  }
+  for (const mesh of hiddenScenery) mesh.setEnabled(true);
+  hiddenScenery = [];
 }
 
-// The projection now drawn, whether it is an operation's steps, the shared hub, or a folder zone, and
-// whether the camera still owes it a frame.
+// ---- the open operation's projection ----
+
 let projection: IProjection | null = null;
 let projectionKey = "";
 let framePending = false;
-
-interface ICurrentDrill { id: string; drill: IDrillLayout; color: BABYLON.Color3; badges: { text: string; x: number; y: number; z: number }[]; center: { x: number; z: number } }
-
 let slabs: ISlabs | null = null;
 let slabsFor = "";
+let fileTags: Pin[] = [];
 
-const declaredGroup = (name: string): string | null => S.CONCEPTS.operations[name]?.group?.trim() || null;
+interface ICurrentDrill { id: string; drill: IDrillLayout; box: { minX: number; maxX: number; minZ: number; maxZ: number; height: number } }
+
+function drillFor(name: string, center: { x: number; z: number }): IDrillLayout | null
+{
+  const op = S.CONCEPTS.operations[name];
+  if (!op) return null;
+  const known = (paths: readonly string[]): string[] => paths.filter((path) => S.fileRecords.has(path));
+  const layerY = (path: string): number =>
+  {
+    const layer = S.FILE_LAYERS.get(path);
+    const rank = layer === undefined ? -1 : layerRank(layer);
+    return (rank < 0 ? 0 : rank * DrillGap) + (sizes.get(S.fileRecords.get(path)!)?.rest.y ?? 0.6) / 2;
+  };
+  return drillLayout({ steps: op.steps.map((step) => ({ text: step.text, files: known(step.files) })), files: known(operationFiles(name)), layerY, folderOf, center });
+}
+
+const boxOf = (bounds: IDrillLayout["bounds"]): ICurrentDrill["box"] => ({ minX: bounds.minX - 0.4, maxX: bounds.maxX + 0.4, minZ: bounds.minZ - 1, maxZ: bounds.maxZ + 0.4, height: Math.max(3, bounds.maxY + 2.5) });
+
+// The projection's footprint takes the building's cell, so the layout is worked out again with it.
+function syncOpen(at: Campus): void
+{
+  const name = trail.operation;
+  if ((name ?? "") === openKey) return;
+  openKey = name ?? "";
+  if (name === null) { openFoot = null; openBox = null; placeGoals(at, false); return; }
+  const flat = drillFor(name, { x: 0, z: 0 });
+  if (!flat) { closeOperation(); return; }
+  const box = boxOf(flat.bounds);
+  openFoot = { name, width: box.maxX - box.minX, depth: box.maxZ - box.minZ, ox: (box.minX + box.maxX) / 2, oz: (box.minZ + box.maxZ) / 2 };
+  placeGoals(at, false);
+}
+
+function currentDrill(at: Campus): ICurrentDrill | null
+{
+  const name = trail.operation;
+  if (name === null || openFoot === null || openFoot.name !== name) { openBox = null; return null; }
+  const spot = at.spots.find((candidate) => candidate.name === name);
+  if (!spot) { closeOperation(); return null; }
+  const drill = drillFor(name, { x: spot.goalX - openFoot.ox, z: spot.goalZ - openFoot.oz });
+  if (!drill) { closeOperation(); return null; }
+  const box = boxOf(drill.bounds);
+  openBox = { minX: box.minX, maxX: box.maxX, minZ: box.minZ };
+  return { id: "op:" + name, drill, box };
+}
+
+function syncProjection(view: ICurrentDrill | null): void
+{
+  if (view === null)
+  {
+    if (projection) { projection.dispose(); projection = null; projectionKey = ""; }
+    unpin(fileTags);
+    fileTags = [];
+    return;
+  }
+  const drill = view.drill, box = view.box;
+  const key = view.id + "|" + JSON.stringify([box, drill.strips, drill.slots.map((slot) => [slot.x, slot.label]), [...drill.home]]);
+  if (key === projectionKey) return;
+  projectionKey = key;
+  projection?.dispose();
+  unpin(fileTags);
+  fileTags = [];
+  const stepZ = box.minZ + 0.5;
+  const layers = new Map<string, number>();
+  for (const path of drill.home.keys())
+  {
+    const layer = S.FILE_LAYERS.get(path);
+    if (layer !== undefined && !layers.has(layer)) layers.set(layer, Math.max(0, layerRank(layer)) * DrillGap);
+  }
+  projection = buildProjection(scene, box, RimCyan, {
+    strips: drill.strips.map((strip) => ({ ...strip, color: folderColor(strip.folder + "/x") })),
+    slots: drill.slots,
+    stepZ,
+    layers: [...layers].map(([name, y]) => ({ name: name.toUpperCase(), y, color: colorFor(name) })),
+    returns: drill.returns.flatMap((back) =>
+    {
+      const to = drill.home.get(back.path), slot = drill.slots[back.slot];
+      return to && slot ? [{ from: { x: slot.x, y: 0.05, z: stepZ }, to }] : [];
+    }),
+    drops: [...drill.home.values()].map((spot) => ({ x: spot.x, y: spot.y, z: spot.z })),
+  });
+  projection.highlight(chosenStep);
+  for (const path of drill.home.keys())
+  {
+    const changed = isChanged(path);
+    const tag = el("button", "", "cp-file" + (changed ? " changed" : ""));
+    tag.type = "button";
+    if (changed) tag.appendChild(el("span", "CHANGED", "chg"));
+    tag.appendChild(el("span", path.split("/").pop() ?? path, "name"));
+    tag.title = path + (S.FILE_SUMMARIES.get(path) ? "\n" + S.FILE_SUMMARIES.get(path) : "");
+    tag.addEventListener("click", (event) => { event.stopPropagation(); openFile(path); });
+    fileTags.push(pin(tag, () =>
+    {
+      const rec = S.fileRecords.get(path);
+      return rec ? new V3(rec.shape.position.x, rec.shape.position.y + rec.shape.scaling.y / 2 + 0.05, rec.shape.position.z) : null;
+    }, "-50%,-100%"));
+  }
+  if (framePending)
+  {
+    framePending = false;
+    centerView(false);
+    if (S.camGoal) S.camGoal.alpha = CAMPUS_ALPHA;
+  }
+}
 
 function syncSlabs(view: IDrillLayout | null): void
 {
-  const id = viewId();
+  const id = trail.operation === null ? null : "op:" + trail.operation;
   if (view === null || id === null) { dropSlabs(); return; }
   if (slabs === null || slabsFor !== id)
   {
     slabs?.dispose();
     slabsFor = id;
-    slabs = buildSlabs([...view.home.keys()], () => { if (slabs) coverBoxes(slabs.covered()); });
+    slabs = buildSlabs([...view.home.keys()], () => { if (slabs) coverBoxes(slabs.covered()); }, new Set([...view.home.keys()].filter(isChanged)));
   }
   slabs.sync(S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : null);
 }
@@ -1627,135 +1488,23 @@ function dropSlabs(): void
   coverBoxes(new Set());
 }
 
-function viewId(): string | null
-{
-  if (special !== null) return special.kind + ":" + special.name;
-  return trail.operation === null ? null : "op:" + trail.operation;
-}
+// ---- going in and out ----
 
-const shortName = (name: string): string => name.length > 16 ? name.slice(0, 15) + "…" : name;
-
-function operationFiles(name: string): string[]
-{
-  const op = S.CONCEPTS.operations[name];
-  return op ? [...new Set([...op.files, ...op.steps.flatMap((step) => step.files)])] : [];
-}
-
-// The operations to keep lit: a hub's users, a zone's operations, or the open group's members.
-function spotlightNow(): Set<string> | null
-{
-  if (special?.kind === "hub" && layout?.hub) return new Set([...layout.hub.users.values()].flat());
-  if (special?.kind === "zone") return new Set(layout?.zones.find((zone) => zone.folder === special!.name)?.operations ?? []);
-  if (trail.group !== null) return new Set(Object.keys(S.CONCEPTS.operations).filter((name) => declaredGroup(name) === trail.group));
-  return null;
-}
-
-function currentDrill(at: Layout): ICurrentDrill | null
-{
-  const id = viewId();
-  if (id === null) return null;
-  const known = (paths: readonly string[]): string[] => paths.filter((path) => S.fileRecords.has(path));
-  const center = lens === "folders" || !at.spine ? { x: at.center.x, z: at.center.z } : { x: (at.spine.minX + at.spine.maxX) / 2, z: at.spine.z };
-  const layerY = (path: string): number =>
-  {
-    const layer = S.FILE_LAYERS.get(path);
-    const rank = layer === undefined ? -1 : layerRank(layer);
-    return (rank < 0 ? 0 : rank * DrillGap) + (sizes.get(S.fileRecords.get(path)!)?.rest.y ?? 0.6) / 2;
-  };
-  const make = (steps: { text: string; files: string[] }[], files: string[], labels: string[] | null): IDrillLayout =>
-  {
-    const result = drillLayout({ steps, files, layerY, folderOf, center });
-    if (labels) result.slots.forEach((slot, i) => { if (labels[i] !== undefined) slot.label = labels[i]; });
-    return result;
-  };
-
-  if (special?.kind === "hub")
-  {
-    if (!at.hub) { closeOperation(); return null; }
-    const hub = at.hub;
-    const users = [...new Set([...hub.users.values()].flat())];
-    const steps = users.map((name) => ({ text: name, files: known(hub.files.filter((path) => hub.users.get(path)?.includes(name))) }));
-    return { id, drill: make(steps, known(hub.files), users.map(shortName)), color: DataColor, badges: [], center };
-  }
-  if (special?.kind === "zone")
-  {
-    const zone = at.zones.find((candidate) => candidate.folder === special!.name);
-    if (!zone) { closeOperation(); return null; }
-    const steps = zone.operations.map((name) => ({ text: name, files: known(operationFiles(name).filter((path) => zoneOf(folderOf(path)) === zone.folder)) }));
-    return { id, drill: make(steps, known(zone.files), zone.operations.map(shortName)), color: new BABYLON.Color3(0.35, 0.68, 1), badges: [], center };
-  }
-
-  const spot = at.operations.find((candidate) => candidate.name === trail.operation);
-  const op = trail.operation === null ? undefined : S.CONCEPTS.operations[trail.operation];
-  if (!spot || !op) { closeOperation(); return null; }
-  const result = make(op.steps.map((step) => ({ text: step.text, files: known(step.files) })), known(operationFiles(spot.name)), null);
-  const badges = (at.hub?.files ?? []).flatMap((path) =>
-  {
-    const home = result.home.get(path);
-    return home ? [{ text: "hub", x: home.x, y: home.y + 0.5, z: home.z }] : [];
-  });
-  return { id, drill: result, color: spot.color, badges, center };
-}
-
-function syncProjection(view: ICurrentDrill | null): void
-{
-  if (view === null)
-  {
-    if (projection) { projection.dispose(); projection = null; projectionKey = ""; }
-    return;
-  }
-  const drill = view.drill;
-  const key = view.id + "|" + JSON.stringify([drill.bounds, drill.strips, drill.slots.map((slot) => [slot.x, slot.label]), [...drill.home]]);
-  if (key === projectionKey) return;
-  projectionKey = key;
-  projection?.dispose();
-  const bounds = drill.bounds;
-  const box = { minX: bounds.minX - 0.4, maxX: bounds.maxX + 0.4, minZ: bounds.minZ - 1, maxZ: bounds.maxZ + 0.4, height: Math.max(3, bounds.maxY + 2.5) };
-  const stepZ = box.minZ + 0.5;
-  const layers = new Map<string, number>();
-  for (const path of drill.home.keys())
-  {
-    const layer = S.FILE_LAYERS.get(path);
-    if (layer !== undefined && !layers.has(layer)) layers.set(layer, Math.max(0, layerRank(layer)) * DrillGap);
-  }
-  projection = buildProjection(scene, box, view.color, {
-    strips: drill.strips.map((strip) => ({ ...strip, color: folderColor(strip.folder + "/x") })),
-    slots: drill.slots,
-    stepZ,
-    layers: [...layers].map(([name, y]) => ({ name, y })),
-    returns: drill.returns.flatMap((back) =>
-    {
-      const to = drill.home.get(back.path), slot = drill.slots[back.slot];
-      return to && slot ? [{ from: { x: slot.x, y: 0.05, z: stepZ }, to }] : [];
-    }),
-    badges: view.badges,
-  });
-  if (framePending)
-  {
-    framePending = false;
-    const top = Math.min(box.height, bounds.maxY + 1);
-    const corners = [box.minX, box.maxX].flatMap((x) => [box.minZ, box.maxZ].flatMap((z) => [0, top].map((y) => ({ x, y, z }))));
-    const frame = conceptFraming(corners, camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
-    if (frame) S.camGoal = { target: new V3(frame.center.x, frame.center.y, frame.center.z), radius: frame.radius, alpha: ConceptAlpha };
-  }
-}
-
-// The camera goes to an open group's columns, or back to the whole campus.
 function frameGroup(name: string | null): void
 {
-  if (!layout) return;
-  const members = name === null ? [] : layout.operations.filter((spot) => declaredGroup(spot.name) === name);
-  const points = members.flatMap((spot) => [spot.lowY, spot.highY].flatMap((y) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: spot.at.x + sx * spot.radius, y, z: spot.at.z + sz * spot.radius })))));
-  const frame = lens === "folders" ? null : conceptFraming(points, camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
-  if (frame) { S.camGoal = { target: new V3(frame.center.x, frame.center.y, frame.center.z), radius: frame.radius, alpha: ConceptAlpha }; return; }
+  if (!campus) return;
+  const members = name === null ? [] : campus.spots.filter((spot) => spot.group === name);
+  const points = members.flatMap((spot) => [0, spot.height].flatMap((y) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: spot.goalX + sx * Box / 2, y, z: spot.goalZ + sz * Box / 2 })))));
+  const frame = conceptFraming(points, camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
+  if (frame) { S.camGoal = { target: clearOfPanel(new V3(frame.center.x, frame.center.y, frame.center.z), frame.radius, CAMPUS_ALPHA), radius: frame.radius, alpha: CAMPUS_ALPHA, beta: DEFAULT_BETA }; return; }
   centerView(false);
-  if (S.camGoal) S.camGoal.alpha = ConceptAlpha;
+  if (S.camGoal) S.camGoal.alpha = CAMPUS_ALPHA;
 }
 
 function openGroup(name: string): void
 {
-  if (trail.group === name && trail.operation === null && special === null) return;
-  if (trail.operation !== null || special !== null) closeOperation();
+  if (trail.group === name && trail.operation === null) return;
+  if (trail.operation !== null) closeOperation();
   if (active !== null) setActive(null);
   trail.group = name;
   frameGroup(name);
@@ -1774,273 +1523,188 @@ function closeGroup(): void
 
 function closeOperation(): void
 {
-  if (trail.operation === null && special === null) return;
-  const hadSheet = special !== null;
+  if (trail.operation === null) return;
   trail.operation = null;
-  special = null;
+  if (active?.kind === "op") active = null;
+  chosenStep = null;
   framePending = false;
   projection?.dispose();
   projection = null;
   projectionKey = "";
+  unpin(fileTags);
+  fileTags = [];
   dropSlabs();
   if (S.selectedFile >= 0) select(-1);
   frameGroup(trail.group);
-  if (hadSheet) renderSheet(); else applyActive();
-  render();
-}
-
-function openProjection(next: { kind: "hub" | "zone"; name: string }): void
-{
-  if (special?.kind === next.kind && special.name === next.name) { closeOperation(); return; }
-  if (active !== null) setActive(null);
-  trail.operation = null;
-  special = next;
-  framePending = true;
-  projectionKey = "";
   renderSheet();
   render();
 }
 
-function openHub(): void
+function openOperation(name: string): void
 {
-  if (layout?.hub) openProjection({ kind: "hub", name: "hub" });
-}
-
-function openZone(folder: string): void
-{
-  openProjection({ kind: "zone", name: folder });
-}
-
-// The city's layer gap before the concept view collapsed it, so leaving can put it back.
-let cityLayerGap: number | null = null;
-
-function setZoom(on: boolean): void
-{
-  if (on === S.conceptZoom) return;
-  if (on && Object.keys(S.CONCEPTS.operations).length === 0)
-  {
-    flashHint("This repository has no operations yet: add a \"concepts\" section to its architecture file.");
-    return;
-  }
-  S.conceptZoom = on;
-  document.body.classList.toggle("concept-zoom", on);
-  overlay.hidden = !on;
-  key.hidden = !on;
-  lensBar.hidden = !on;
-  if (on) lensBar.replaceChildren(lensControl());
-  button?.classList.toggle("on", on);
-  button?.setAttribute("aria-pressed", String(on));
-  if (on)
-  {
-    // The concept view reads by column, not by layer height, so collapse the planes to their narrowest.
-    cityLayerGap = S.layerGap;
-    setLayerGap(MIN_LAYER_GAP);
-    if (rightTabs) rightTabs.hidden = false;
-    setRightTab("concepts");
-    // Labels that drift with a spinning camera are hard to click, and a steady front angle lines
-    // up the central data spine horizontally across the screen.
-    setSpin(false);
-    hovered = null;
-    layout = null;
-    conceptTargets();
-    centerView(false);
-    if (S.camGoal) S.camGoal.alpha = ConceptAlpha;
-  }
-  else
-  {
-    if (cityLayerGap !== null)
-    {
-      setLayerGap(cityLayerGap);
-      restack(false);
-      cityLayerGap = null;
-    }
-    if (rightTabs) rightTabs.hidden = true;
-    document.body.classList.remove("rtab-concepts", "rtab-outliner");
-    if (outlinerShow) outlinerShow.textContent = "Outliner";
-    for (const rec of S.fileRecords.values())
-    {
-      rec.target.copyFrom(rec.terrace);
-      const size = sizes.get(rec);
-      if (size && rec.targetSize === size.mine) rec.targetSize = size.rest;
-      sizes.delete(rec);
-    }
-    closeOperation();
-    trail.group = null;
-    lens = "concepts";
-    lensPending = false;
-    syncCrumbs();
-    active = null;
-    hovered = null;
-    renderSheet();
-    disposeMeshes();
-    overlay.replaceChildren();
-    layout = null;
-    filterView = null;
-    setConceptBounds(null);
-    setScenery(true);
-    buildLayerPlanes();
-    centerView(false);
-  }
-  renderEdges();
-  render();
-}
-
-function openOperation(spot: Spot): void
-{
-  if (trail.operation === spot.name) { closeOperation(); renderSheet(); return; }
-  special = null;
-  trail.operation = spot.name;
-  trail.group = declaredGroup(spot.name);
+  if (!campus || !campus.spots.some((spot) => spot.name === name)) return;
+  if (trail.operation === name) { closeOperation(); return; }
+  if (trail.operation !== null) closeOperation();
+  active = { kind: "op", name };
+  trail.operation = name;
+  trail.group = declaredGroup(name);
+  chosenStep = null;
   framePending = true;
   projectionKey = "";
+  if (revealFiles(operationFiles(name))) { build(); renderOutliner(); }
+  if (!phoneQuery.matches) { setRightTab("concepts"); revealOutliner(); }
   renderSheet();
   render();
 }
 
-// Back out one level: an open file, then the opened operation, then the chosen concept.
+// Back out one level: an open file, then the opened operation, then the chosen data, then the open group.
 function stepBack(): boolean
 {
   if (S.selectedFile >= 0)
   {
     select(-1);
-    if (trail.operation !== null || special !== null) { framePending = true; projectionKey = ""; }
+    if (trail.operation !== null) { framePending = true; projectionKey = ""; }
     return true;
   }
-  if (trail.operation !== null || special !== null)
-  {
-    const was = trail.operation;
-    closeOperation();
-    // With a group in play the operation and its sheet are one level, so one step leaves both.
-    if (was !== null && trail.group !== null && active?.kind === "op" && active.name === was) setActive(null);
-    renderSheet();
-    return true;
-  }
+  if (trail.operation !== null) { closeOperation(); return true; }
   if (active !== null) { setActive(null); return true; }
   if (trail.group !== null) { closeGroup(); return true; }
   return false;
 }
 
-// A crumb pops the drill path back to its own level.
 function popTo(level: DrillLevel): void
 {
   if (S.selectedFile >= 0) select(-1);
   if (level === "operation") return;
-  if (trail.operation !== null || special !== null) closeOperation();
+  if (trail.operation !== null) closeOperation();
   if (active !== null) setActive(null);
   if (level === "campus") closeGroup();
   renderSheet();
 }
 
-const crumbs = document.createElement("div");
-crumbs.id = "concept-crumbs";
-crumbs.hidden = true;
-document.body.appendChild(crumbs);
+const floatingCrumbs = document.createElement("div");
+floatingCrumbs.id = "concept-crumbs";
+floatingCrumbs.hidden = true;
+document.body.appendChild(floatingCrumbs);
 let crumbsKey = "";
 
-// The path from the campus to what is open: group, operation, file; a hub or zone replaces the operation.
 function syncCrumbs(): void
 {
+  if (!hasOperations()) return;
+  const host = document.getElementById("crumbs") ?? floatingCrumbs;
   const file = S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : null;
-  const items: { label: string; pop: DrillLevel }[] = special === null
-    ? drillCrumbs({ group: trail.group, operation: trail.operation, file }, S.CONCEPTS.operations, S.repoName)
-    : [{ label: S.repoName, pop: "campus" }, ...(trail.group !== null ? [{ label: trail.group, pop: "group" as DrillLevel }] : []),
-       { label: special.kind === "hub" ? "Shared files" : special.name === "" ? "(root)" : special.name + "/", pop: "operation" }];
-  const shown = S.conceptZoom && items.length > 1;
-  const signature = shown ? JSON.stringify(items) : "";
+  const items = drillCrumbs({ group: trail.group, operation: trail.operation, file }, S.CONCEPTS.operations, S.repoName);
+  const signature = JSON.stringify(items) + (host === floatingCrumbs ? "f" : "");
   if (signature === crumbsKey) return;
   crumbsKey = signature;
-  crumbs.hidden = !shown;
-  crumbs.replaceChildren();
+  floatingCrumbs.hidden = host !== floatingCrumbs || items.length < 2;
+  host.replaceChildren();
   items.forEach((item, i) =>
   {
-    if (i > 0) crumbs.appendChild(el("span", "/", "crumb-sep"));
+    if (i > 0) host.appendChild(el("span", "/", "crumb-sep"));
     const here = i === items.length - 1;
-    const crumb = el("a", item.label, "crumb" + (here ? " here" : ""));
+    const crumb = el("a", item.label, "crumb" + (item.pop === "group" ? " group" : "") + (here ? " here" : ""));
     if (!here) crumb.addEventListener("click", () => popTo(item.pop));
-    crumbs.appendChild(crumb);
+    host.appendChild(crumb);
   });
 }
 
-// Which of the two concept layouts is drawn; the City stays on its own button.
-const lensBar = document.createElement("div");
-lensBar.id = "concept-lens";
-lensBar.hidden = true;
-document.body.appendChild(lensBar);
+// ---- the campus and the city ----
 
-function lensControl(): HTMLElement
+const lensBar = document.getElementById("lens-bar") ?? (() =>
 {
-  const group = el("div", "", "lens-seg");
-  for (const [value, text] of [["concepts", "Concepts"], ["folders", "Folders"]] as const)
+  const bar = document.createElement("div");
+  bar.id = "concept-lens";
+  document.body.appendChild(bar);
+  return bar;
+})();
+lensBar.hidden = true;
+
+function renderLensBar(): void
+{
+  lensBar.hidden = !hasOperations();
+  lensBar.replaceChildren();
+  for (const [value, text] of Lenses)
   {
     const choice = el("button", text, "lens-btn");
     choice.type = "button";
     choice.dataset.lens = value;
     choice.setAttribute("aria-pressed", String(lens === value));
     choice.addEventListener("click", () => setLens(value));
-    group.appendChild(choice);
+    lensBar.appendChild(choice);
   }
-  return group;
 }
 
 function setLens(next: Lens): void
 {
   if (next === lens) return;
-  closeOperation();
-  if (active !== null) setActive(null);
-  trail.group = null;
+  const fromCity = lens === "folders";
   lens = next;
-  layoutKey = "";
-  lensPending = true;
-  lensBar.replaceChildren(lensControl());
+  if (next === "folders") leaveCampus();
+  else
+  {
+    if (fromCity) enterCampus();
+    paintSpots();
+    syncFlow();
+    if (next === "churn") { flashHint("Churn: each building is tinted by the commits that touched its files, over the last 400."); void loadChurn(); }
+    if (next === "stress") flashHint("Stress: each building is tinted by the layer breaks among its files.");
+  }
+  renderLensBar();
+}
+
+function enterCampus(): void
+{
+  if (S.conceptZoom || !hasOperations()) return;
+  S.conceptZoom = true;
+  document.body.classList.add("concept-zoom");
+  overlay.hidden = false;
+  camera.fov = CAMPUS_FOV;
+  scene.fogDensity = 0.0012;
+  setSpin(false);
+  if (rightTabs) rightTabs.hidden = false;
+  setRightTab("concepts");
+  hovered = null;
+  active = null;
+  campus = null;
+  enterPending = true;
+  conceptTargets();
+  renderEdges();
+  render();
+}
+
+function leaveCampus(): void
+{
+  if (!S.conceptZoom) return;
+  closeOperation();
+  trail.group = null;
+  S.conceptZoom = false;
+  document.body.classList.remove("concept-zoom", "rtab-concepts", "rtab-outliner");
+  overlay.hidden = true;
+  camera.fov = CITY_FOV;
+  scene.fogDensity = 0.007;
+  if (rightTabs) rightTabs.hidden = true;
+  if (outlinerShow) outlinerShow.textContent = "Outliner";
+  for (const rec of S.fileRecords.values())
+  {
+    rec.target.copyFrom(rec.terrace);
+    const size = sizes.get(rec);
+    if (size && rec.targetSize === size.mine) rec.targetSize = size.rest;
+    sizes.delete(rec);
+  }
+  showOnly(null);
+  active = null;
+  hovered = null;
+  syncCrumbs();
   renderSheet();
-}
-
-// A tap in the concept view stays in it: a file opens its details, and empty space steps back.
-export function conceptTap(): boolean
-{
-  if (!S.conceptZoom) return false;
-  const plate = scene.pick(scene.pointerX, scene.pointerY, (mesh) => (mesh.metadata as { datum?: string } | null)?.datum !== undefined);
-  if (plate.hit) { choose("datum", (plate.pickedMesh.metadata as { datum: string }).datum); return true; }
-  // A slab of an open file is not a file box; the page's own tap handler opens its block.
-  if (pickFloor(scene.pointerX, scene.pointerY) !== null) return false;
-  const hit = pickFile(scene.pointerX, scene.pointerY);
-  if (!hit)
-  {
-    const block = scene.pick(scene.pointerX, scene.pointerY, (mesh) => (mesh.metadata as { hub?: boolean } | null)?.hub === true);
-    if (block.hit && lens === "concepts") { openHub(); return true; }
-    const flat = floorAt();
-    if (flat?.kind === "group") { openGroup(flat.name); return true; }
-    if (flat?.kind === "zone") { openZone(flat.name); return true; }
-    stepBack();
-    return true;
-  }
-  selectFile(hit.node, hit.file);
-  return true;
-}
-
-// The tray or zone under the pointer, found on its floor plane so the flat meshes need not be pickable.
-function floorAt(): { kind: "group" | "zone"; name: string } | null
-{
-  if (!layout) return null;
-  const ray = scene.createPickingRay(scene.pointerX, scene.pointerY, BABYLON.Matrix.IdentityReadOnly, camera);
-  const at = (y: number): { x: number; z: number } | null =>
-  {
-    if (Math.abs(ray.direction.y) < 1e-6) return null;
-    const t = (y - ray.origin.y) / ray.direction.y;
-    return t < 0 ? null : { x: ray.origin.x + ray.direction.x * t, z: ray.origin.z + ray.direction.z * t };
-  };
-  if (lens === "folders")
-  {
-    const point = at(0.01);
-    const zone = point ? layout.zones.find((one) => Math.abs(point.x - one.x) <= one.halfW && Math.abs(point.z - one.z) <= one.halfD) : undefined;
-    return zone ? { kind: "zone", name: zone.folder } : null;
-  }
-  for (const group of layout.trays)
-  {
-    const point = at(group.mesh?.position.y ?? 0);
-    if (point && Math.abs(point.x - group.x) <= group.halfW && Math.abs(point.z - group.z) <= group.halfD) return { kind: "group", name: group.name };
-  }
-  return null;
+  disposeCampus();
+  filterView = null;
+  setConceptBounds(null);
+  setScenery(true);
+  buildLayerPlanes();
+  centerView(false);
+  if (S.camGoal) S.camGoal.alpha = DEFAULT_ALPHA;
+  renderEdges();
+  render();
 }
 
 let hintTimer = 0;
@@ -2051,28 +1715,31 @@ function flashHint(text: string): void
   hint.textContent = text;
   hint.hidden = false;
   clearTimeout(hintTimer);
-  hintTimer = window.setTimeout(() => { hint!.hidden = true; }, 4000);
+  hintTimer = window.setTimeout(() => { hint!.hidden = true; }, 5000);
 }
 
-export function toggleConceptZoom(): void
-{
-  setZoom(!S.conceptZoom);
-}
-
-button?.addEventListener("click", toggleConceptZoom);
 document.addEventListener("keydown", (event) =>
 {
   if (event.key !== "Escape" || !S.conceptZoom) return;
   if ((event.target as HTMLElement).closest?.("input, textarea, select")) return;
   if (stepBack()) event.stopPropagation();
 }, true);
-window.addEventListener("codespace:concept-zoom", toggleConceptZoom);
 
-// Concepts are the page's first view once the design has operations; turning it off later is left alone.
-let startedOnConcepts = false;
+// The campus is the page whenever the design has operations; with none, the city stays, with a hint.
+let hinted = false;
 window.addEventListener("codespace:built", () =>
 {
-  if (startedOnConcepts || Object.keys(S.CONCEPTS.operations).length === 0) return;
-  startedOnConcepts = true;
-  setZoom(true);
+  if (hasOperations())
+  {
+    if (!S.conceptZoom && lens !== "folders") enterCampus();
+    renderLensBar();
+    return;
+  }
+  if (S.conceptZoom) { lens = "concepts"; leaveCampus(); }
+  lensBar.hidden = true;
+  if (!hinted && S.fileRecords.size > 0)
+  {
+    hinted = true;
+    flashHint("Describe this repository's concepts and the city becomes a campus.");
+  }
 });

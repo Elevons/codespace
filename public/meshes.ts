@@ -1,4 +1,4 @@
-import { S, V3, scene, camera, engine, DEFAULT_BETA, colorFor, materialFor, fileColor } from "./state.js";
+import { S, V3, scene, camera, engine, CAMPUS_ALPHA, DEFAULT_BETA, colorFor, materialFor, fileColor } from "./state.js";
 import { resizeBoxes, paintBox, flushBoxes } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { resizePads } from "./pads.js";
@@ -8,8 +8,7 @@ let plateMesh: BABYLON.Mesh | null = null;
 let plateLines: BABYLON.Mesh | null = null;
 let extraBounds: { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null = null;
 
-// Extra reach added while the concept zoom is on, so the layer planes and camera frame docked
-// plates and column rims as well as the file dots.
+// The campus's own extent, which frames the camera and sizes the layer planes while it is drawn.
 function setConceptBounds(bounds: { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null): void
 {
   extraBounds = bounds;
@@ -121,6 +120,8 @@ function buildLayerPlanes(): void
     border.parent = plane;
     border.isPickable = false;
     plane.metadata = { layer: name, rank: index, border };
+    // The campus keeps the planes only so the gauge can list the layers; they are not drawn.
+    plane.setEnabled(!S.conceptZoom);
     S.layerPlanes.push(plane);
   });
 }
@@ -154,7 +155,7 @@ function buildGrid(): void
 function sceneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
 {
   let min: BABYLON.Vector3 | null = null, max: BABYLON.Vector3 | null = null;
-  for (const rec of S.fileRecords.values())
+  for (const rec of S.conceptZoom && extraBounds ? [] : S.fileRecords.values())
   {
     const half = rec.targetSize.scale(0.5);
     const low = rec.target.subtract(half), high = rec.target.add(half);
@@ -184,9 +185,18 @@ function centerView(instant: boolean): void
   const reach = V3.Distance(bounds.min, bounds.max) / 2;
   const aspect = engine.getAspectRatio(camera);
   const fit = Math.min(camera.fov, 2 * Math.atan(Math.tan(camera.fov / 2) * aspect));
-  const radius = Math.max(6, (reach / Math.sin(fit / 2)) * 0.95);
-  S.camGoal = { target: center, radius, beta: DEFAULT_BETA };
+  const radius = Math.max(6, (reach / Math.sin(fit / 2)) * (S.conceptZoom ? 0.6 : 0.95));
+  S.camGoal = { target: S.conceptZoom ? clearOfPanel(center, radius, CAMPUS_ALPHA) : center, radius, beta: DEFAULT_BETA };
   if (instant) settleCamera(1);
+}
+
+// The right panel covers a strip of the canvas, so the campus is aimed a little to the right of the middle,
+// which leaves it standing clear of the panel.
+function clearOfPanel(target: BABYLON.Vector3, radius: number, alpha: number): BABYLON.Vector3
+{
+  if (document.body.classList.contains("phone")) return target;
+  const across = radius * Math.tan(camera.fov / 2) * engine.getAspectRatio(camera) * 0.2;
+  return target.add(new V3(-Math.sin(alpha), 0, Math.cos(alpha)).scale(across));
 }
 
 // Moves the camera's aim back to the middle, leaving how far away it is alone.
@@ -289,4 +299,4 @@ function sceneryMeshes(): BABYLON.Mesh[]
   return [gridMesh, plateMesh, plateLines].filter((mesh): mesh is BABYLON.Mesh => mesh !== null);
 }
 
-export { syncMeshes, buildLayerPlanes, setConceptBounds, centerView, recenterTarget, settleCamera, sceneryMeshes };
+export { syncMeshes, buildLayerPlanes, setConceptBounds, centerView, clearOfPanel, recenterTarget, settleCamera, sceneryMeshes };

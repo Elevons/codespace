@@ -1,4 +1,4 @@
-import { S, V3, scene, glowMaterial, materialFor, filePath, matchesFilters, hasFilters, inScene, inSpotLayer, layerRank } from "./state.js";
+import { S, V3, scene, glowMaterial, materialFor, filePath, matchesFilters, hasFilters, inScene, inSpotLayer } from "./state.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import type { FileRecord } from "./types.js";
 
@@ -365,8 +365,8 @@ function breakTraceColors(points: BABYLON.Vector3[], start: number, end: number)
 function collectTethers(): Tether[]
 {
   const tethers: Tether[] = [];
+  if (S.conceptZoom) return tethers;
   const hues = routeFolderHues();
-  const zoomed = S.conceptZoom;
   const active = S.trace !== null || S.focusSet !== null || S.spotLayer !== null || hasFilters();
   for (const rec of S.fileRecords.values())
   {
@@ -375,16 +375,8 @@ function collectTethers(): Tether[]
     const lit = matchesFilters(rec.path) && inSpotLayer(rec.path) && (S.trace === null || S.trace.set.has(rec.path)) && (S.focusSet === null || S.focusSet.has(rec.node));
     const pos = rec.shape.position;
     const bottomY = pos.y - rec.shape.scaling.y / 2;
-    const routed = !zoomed && S.trace !== null && S.trace.trace && S.trace.set.has(rec.path);
-    // Zoomed out to the concepts, the file has left its folder for a column and the plates are put
-    // away, so its thread drops to the plane of its own layer instead of a folder top.
-    let anchorY = folder.topY;
-    if (zoomed)
-    {
-      const layer = S.FILE_LAYERS.get(rec.path);
-      const rank = layer === undefined ? -1 : layerRank(layer);
-      anchorY = rank < 0 ? 0 : rank * S.layerGap + 0.012;
-    }
+    const routed = S.trace !== null && S.trace.trace && S.trace.set.has(rec.path);
+    const anchorY = folder.topY;
     if (routed && rec.terrace)
     {
       const floor = new V3(pos.x, folder.topY, pos.z);
@@ -402,8 +394,8 @@ function collectTethers(): Tether[]
   return tethers;
 }
 
-// The tethers: a file that floats above the ground is tied straight down to its plate, or, while
-// the map is zoomed out to the concepts, to the plane of its own layer under its column.
+// The tethers: a file that floats above the ground is tied straight down to its plate. The campus
+// draws none; an open projection has its own drop lines.
 // They are batched into one line system, because a tube and a disc per file was the single
 // heaviest part of a redraw on a large map. Only a routed file keeps its own tube.
 function drawTethers(): void

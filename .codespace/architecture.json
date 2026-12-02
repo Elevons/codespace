@@ -102,6 +102,33 @@
       "tags": ["core"],
       "summary": "Draws and places every file box, batching the crowd, leaving out boxes a slab preview stands in for, and answering which box sits under the pointer."
     },
+    "public/campus.ts": {
+      "system": "browser",
+      "layer": "model",
+      "tags": ["core"],
+      "summary": "Pure layout of the concepts campus: operations as buildings packed onto group trays, and the data bus along the front.",
+      "notes": {
+        "ICampusInput": "What the layout needs: operations in declaration order with group and file count, data names, the open operation's projection footprint, and the cell sizes.",
+        "ICampusLayout": "The result: tray rectangles, each building's footprint and height, the bus points, the bus line, and bounds covering all of it.",
+        "BUS_SPACING": "The least distance between neighbouring bus points.",
+        "buildingHeight": "Height grows with the operation's file count, clamped between 1.6 and 3.2.",
+        "ITrayPlan": "One tray measured on its own, with cell offsets from its corner.",
+        "planTray": "Packs a tray's operations in a near-square grid; the open operation's cell takes its given footprint and its row and column grow to fit.",
+        "campusLayout": "Groups operations into trays by first appearance, packs the trays in a near-square grid centred on the origin, then spaces the data evenly in a row in front of the front-most tray.",
+        "campusLayout:1": "Collect operations into trays by group, with ungrouped ones sharing one null tray.",
+        "campusLayout:2": "Plan each tray, then pack the trays in a grid centred on the origin.",
+        "campusLayout:3": "Place the buildings inside their trays and the bus row in front."
+      }
+    },
+    "public/campusstyle.ts": {
+      "system": "browser",
+      "layer": "render",
+      "tags": ["ui"],
+      "summary": "The campus labels' styles: roof names, tray tags, data names, read/write ports, changed badges, and file pills.",
+      "notes": {
+        "css": "Scoped to body.concept-zoom and #concept-labels; a phone block shrinks the roof and tray type and hides the ports."
+      }
+    },
     "public/chat.ts": {
       "system": "browser",
       "layer": "panels",
@@ -436,6 +463,17 @@
       "tags": ["core"],
       "summary": "The one ordered tag vocabulary and its colours, shared by the browser and the server."
     },
+    "public/topbar.ts": {
+      "system": "browser",
+      "layer": "panels",
+      "tags": ["ui"],
+      "summary": "Wires the top bar's hamburger to show or hide the left dock, and keeps the breadcrumb's newest crumb in view.",
+      "notes": {
+        "setLeftDock": "Toggles body.dock-left-open, mirrors it on the menu button, and nudges layout with a resize event.",
+        "menu click": "On a phone opens the Files tab; otherwise flips the left dock.",
+        "crumbs observer": "Scrolls #crumbs to its end whenever the drill path changes, so a long path truncates from the left."
+      }
+    },
     "public/types.ts": {
       "system": "browser",
       "layer": "model",
@@ -717,6 +755,16 @@
       "layer": "tests",
       "tags": ["test"],
       "summary": "Tests reading a file's blocks, their summaries, references, exports, and imported files, the floor stack they make, and the preview slabs."
+    },
+    "tests/Campus.test.ts": {
+      "system": "browser",
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Checks the campus layout for overlaps, containment, bus placement, heights, and determinism.",
+      "notes": {
+        "check": "Lays out the sample with or without an open operation and asserts no overlaps, buildings inside their trays, and the bus in front.",
+        "overlap": "True when two footprints intrude on each other."
+      }
     },
     "tests/Chat.test.ts": {
       "system": "meta",

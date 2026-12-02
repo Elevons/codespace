@@ -1,4 +1,4 @@
-import { S, camera, canvas, DEFAULT_ALPHA, filePath, frameBlock, frameFile, frameFolder, glow, hasFilters, isFileVisible, matchesTagFilter, MIN_LAYER_GAP, render, renderEdges, fileIndex, pathIndex, revealFiles, sliceValue } from "./state.js";
+import { S, camera, canvas, CAMPUS_ALPHA, DEFAULT_ALPHA, filePath, frameBlock, frameFile, frameFolder, glow, hasFilters, isFileVisible, matchesTagFilter, MIN_LAYER_GAP, render, renderEdges, fileIndex, pathIndex, revealFiles, sliceValue } from "./state.js";
 import { api } from "./endpoint.js";
 import { build, restack } from "./city.js";
 import { centerView, recenterTarget, pulseFile } from "./meshes.js";
@@ -239,7 +239,7 @@ function isTyping(target: EventTarget | null): boolean
 
 function resetView(): void
 {
-  camera.alpha = DEFAULT_ALPHA;
+  camera.alpha = S.conceptZoom ? CAMPUS_ALPHA : DEFAULT_ALPHA;
   centerView(false);
   select(-1);
 }
@@ -350,7 +350,6 @@ document.addEventListener("keydown", (event) =>
     return;
   }
   if (event.key === "/") { event.preventDefault(); openSearch(); return; }
-  if (event.key === " ") { event.preventDefault(); window.dispatchEvent(new Event("codespace:concept-zoom")); return; }
   if (event.key === "r" || event.key === "R") { resetView(); return; }
   if (event.key === "f" || event.key === "F") { frameSelection(); return; }
   if (event.key === "[") { stepFile(-1); return; }
@@ -376,7 +375,7 @@ let spreadFrame = 0;
 spreadSlider.addEventListener("input", () =>
 {
   S.layerGap = Number(spreadSlider.value);
-  // The concept view reads the gap every frame and has no city boxes to re-stack.
+  // The campus does not draw the layers' heights, so there is nothing to re-stack.
   if (S.conceptZoom) return;
   if (spreadFrame !== 0) return;
   spreadFrame = requestAnimationFrame(() =>
@@ -386,13 +385,6 @@ spreadSlider.addEventListener("input", () =>
     recenterTarget();
   });
 });
-
-/** Sets the layer gap from code and keeps the slider in step, without re-stacking the city. */
-export function setLayerGap(gap: number): void
-{
-  S.layerGap = gap;
-  spreadSlider.value = String(gap);
-}
 
 // What the boxes are coloured by: role, layer, folder, size, or recent changes.
 const colorSelect = document.getElementById("colorby") as HTMLSelectElement;
