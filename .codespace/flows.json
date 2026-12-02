@@ -1,0 +1,32 @@
+{
+  "flows": [
+    {
+      "name": "Concept 1",
+      "title": "Concept 1",
+      "note": "A concept of 5 files.",
+      "trace": false,
+      "files": [
+        {
+          "path": "src/agent/ModelSettings.ts",
+          "note": ""
+        },
+        {
+          "path": "src/cli/Options.ts",
+          "note": ""
+        },
+        {
+          "path": "src/repo/Repo.ts",
+          "note": ""
+        },
+        {
+          "path": "src/repo/Snapshot.ts",
+          "note": ""
+        },
+        {
+          "path": "src/repo/Sync.ts",
+          "note": ""
+        }
+      ]
+    }
+  ]
+}
