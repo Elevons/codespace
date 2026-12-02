@@ -1,7 +1,6 @@
 import { S, isLitRecord, inSpotLayer, materialFor, fileColor, historyMark, changeWeight } from "./state.js";
 import { placeBox, paintBox, releaseAccents, accent, retireAccents } from "./boxes.js";
 import { colorOf } from "./batch.js";
-import { paintConceptCity } from "./conceptcity.js";
 
 // Paints every file for the current choice. The crowd is tinted in its batch; the few files
 // that stand out (chosen, hovered, the start of a route, the files shown) get a mesh of their own.
@@ -62,7 +61,6 @@ function lightLayerPlanes(): void
     meta.border.visibility = faded ? 0.3 : 1;
     meta.border.alpha = meta.layer === lit ? 1 : 0.38;
   }
-  paintConceptCity();
 }
 
 export { applyHighlight, lightLayerPlanes };

@@ -116,41 +116,43 @@
       "system": "browser",
       "layer": "render",
       "tags": ["ui", "core"],
-      "summary": "Draws the tactical concepts campus: flat system districts, hollow cyan operation reticles with drop-pins, hollow amber data hexagons along a central bus, chamfered write/read vectors, and roomy step-order runways when concepts open.",
+      "summary": "Draws the concepts city: one cube per concept (an operation) standing on its own layer's plane, faint links where one concept's output is another's input, and each open concept's files laid out in the order it runs; several can be open at once.",
       "notes": {
         "addOpenedConcept": "Adds a concept to the open ones, kept in the order they were opened.",
         "clearOpenedConcepts": "Closes every concept at once, with no closing to play, when the map goes back to the campus.",
-        "openedConcepts": "The concepts whose workspaces are open, in the order they were opened, so the layout lays out their runways.",
+        "openedConcepts": "The concepts whose workspaces are open, in the order they were opened, so the layout lays out their rows.",
         "openedFiles": "Every file the open concepts name, the set the map is narrowed to, or null when none is open.",
-        "conceptSystem": "Finds an operation's home system from which declared system holds most of its files.",
+        "grid": "Where each concept's cube stands: a grid centred on the origin, ordered by layer, each raised to its own plane. It ignores what is open, so a closed cube comes back to the spot its row was laid out on.",
+        "conceptCityOn": "Whether the architecture file declares any concept (operation) to draw.",
         "conceptLayer": "The layer a concept stands on: the one it declares, or, until it declares one, the layer most of its files sit on.",
-        "conceptLayers": "Every declared layer where an operation or declared data entry stands, bottom first.",
-        "buildDistricts": "Draws a translucent ground plate, border, and corner brackets for each system district when systems are declared.",
-        "placeConceptCity": "Lays out the tactical campus using tacticalConceptLayout and builds flat system districts, hollow cyan operation reticles with drop-pins, and hollow amber data hexagons.",
-        "paintConceptCity": "Paints reticles, data hexagons, and districts for the active hover, layer-gauge spotlight, open-runway dimming, and chosen-file import wiring.",
-        "chamferVector": "Routes a 45-degree chamfered link trimmed outside the operation reticle and data hexagon rims, stepping cleanly between layer heights.",
-        "drawLinks": "Draws 45-degree chamfered write (solid cyan with chevron) and read (dashed amber) links; hidden while runways are open.",
-        "hoverConcept": "Points the map at one operation reticle or none, lighting its links and connected data hexagons.",
-        "hoverDatum": "Points the map at one data hexagon or none, lighting its links and connected operation reticles.",
-        "clearConceptCity": "Takes down all districts, reticles, data hexagons, links, and open runways.",
-        "conceptCityBounds": "The bounding box covering all districts, operation reticles, and data hexagons.",
-        "pickConceptCube": "Returns the operation reticle under a screen point, or null.",
-        "pickConceptDatum": "Returns the data hexagon under a screen point, or null.",
-        "conceptCubeCenter": "Where an operation reticle sits on its layer plane, so the camera can frame it.",
-        "wireConcepts": "Names the closed operations a chosen file's wires reach, lighting their reticles back up while runways are open.",
-        "conceptCubeFor": "Where a wire to a file outside open runways lands: the centre of the first closed operation reticle that names it, or null.",
-        "layoutRows": "Plans each open concept's roomy runway in front of the campus front edge: Reads data hexes, one numbered station per step (folding reuse-only steps into \"1\u20133\"), unstepped files, then Writes data hexes.",
-        "drawerCentre": "The middle of a concept's runway, so the camera can glide to it.",
-        "conceptRows": "Draws each open runway's translucent deck, cyan frame, step-flow spine, hollow amber data hexes, origin ring, and 45-degree origin tether, returning file box spots.",
+        "conceptLayers": "The layers some concept stands on, bottom first: the planes the concepts city draws, which the layout hands to the layer planes.",
+        "cubeHeight": "How tall a cube stands: a full cube where the layers leave room, flatter when they sit close, so a cube never pokes through the plane above.",
+        "collectLinks": "Every hand-off between two concepts: the data one writes that the other reads, grouped by the pair.",
+        "placeConceptCity": "Draws one cube per closed concept on its grid spot. Open concepts' cubes are left out; a cube rising back up after a close is drawn from its base.",
+        "isLit": "Whether a cube is drawn bright: at rest unless something else is hovered; while workspaces are open, only when a chosen file's wires reach it.",
+        "paint": "Colours the cubes: while a workspace is open the others fade back, except those a chosen file's wires reach; at rest the hovered concept and its partners stay bright and the rest dim.",
+        "partners": "The hovered concept and every concept it shares a hand-off with.",
+        "arc": "The path a link follows from one cube's top to another's, bowed upward so it clears the cubes between.",
+        "drawLinks": "Draws every hand-off as a faint arc; the hovered concept's brighten, teal for what it hands on and gold for what it takes in. Hidden while a workspace is open.",
+        "hoverConcept": "Points the map at one concept or none: its links brighten and their labels name the data they carry. Answers whether it changed.",
+        "clearConceptCity": "Takes the cubes, links, and any opened row down.",
+        "conceptCityBounds": "The space the cubes take, so the camera, the ground grid, and the layer planes frame them.",
+        "pickConceptCube": "The cube under a screen point, by name, so a double-click can open it.",
+        "conceptCubeCenter": "Where a cube's middle stands, on its own layer, so the camera can frame it.",
+        "wireConcepts": "Names the closed concepts a chosen file's wires reach, so their cubes light up while the rest stay faded.",
+        "conceptCubeFor": "Where a wire to a file outside the open rows lands: the top of the first declared closed concept that names it, or null when no drawn cube does.",
+        "layoutRows": "Plans each named concept's row in the order it runs: the data it reads, one numbered station per step holding the files that step names first (a step that brings no new file shares the station before it, headed \"1\u20133\"), any files no step names, then the data it writes. A file stands once, in the first concept named; a later station that uses it again reaches back to it. Each row is pulled out of the grid like a drawer to a line of its own in front of the cubes, on the side the camera starts on, at its own layer's height and centred on where its cube stood: the highest layer's line nearest the grid, so a lower one, closer to the camera, never hides it, and on one layer the cube that stood further left first.",
+        "drawerCentre": "The middle of a concept's drawer, were these concepts open, so the camera can glide to it.",
+        "conceptRows": "Draws the open concepts' drawers and answers each file's spot: the data tiles as named gold tiles, the station headings, each row's name, faint lines from a reusing station, and a faint outline where each open concept's cube stood.",
         "columnsOf": "How many columns a station needs to keep at most four items deep.",
-        "clearRow": "Disposes open runway decks, frames, data hexes, and headings.",
-        "sinkConcept": "Pulses the double-clicked reticle outward and fades it out before its runway opens.",
-        "stepConceptOpen": "Advances the opening reticle pulse and reports \"build\" when the runway should appear.",
-        "conceptFileWait": "How long the runway files wait before rising, on top of their own staggered build-in.",
-        "startConceptClose": "Begins closing one open concept or all of them by shrinking the files only they name.",
-        "stepConceptClose": "Waits for closing files to retract, rebuilds the campus, and pulses their reticles back in.",
+        "clearRow": "Puts away the open rows' data tiles, reuse lines, and headings.",
+        "sinkConcept": "Starts the double-clicked cube squashing down onto its plane, the first beat of the opening.",
+        "stepConceptOpen": "Advances the opening one frame and reports the moment the cube is down, so the row can be drawn.",
+        "conceptFileWait": "How long the files wait before rising along the row, on top of their own staggered build-in.",
+        "startConceptClose": "Begins closing one open concept, or every one: tells the files only the closing concepts name to shrink to a point.",
+        "stepConceptClose": "Advances the closing one frame: waits for the files to retract, drops the closing concepts from the open ones and asks for the map to be redrawn, then grows their cubes back up on their planes.",
         "conceptFiles": "The files a concept names: an operation's own files and its steps' files, or a data entry's files.",
-        "conceptCityLabels": "Collects labels for operation reticles, data hexagons, system districts, and open runway stations."
+        "conceptCityLabels": "The names on the concepts map: each cube's plate, the data on the hovered concept's links, and the open rows' names, station headings, and data."
       }
     },
     "public/conceptpanel.ts": {
@@ -163,8 +165,7 @@
         "renderSheet": "The chosen concept's sheet. Back returns to the list and leaves the concept open, so another can be opened beside it; an open concept's sheet has a close button that closes that one alone. The sheet shows an operation's summary, what it reads and writes, its files, its steps with the files each touches, and its rules; a data entry's summary, layer, files, and rules.",
         "fileButton": "One file as a button that points the map at it, named by its last path segment with the full path on hover; a path the map does not know is left inert.",
         "fileButtons": "A run of file buttons, one per file a step or an operation names.",
-        "openConcept": "Clicking a concept's row asks the map to open it, the same opening a reticle has. A data entry is what concepts hand each other, so its row only opens its sheet here.",
-        "row": "Renders a clickable operation or data row and dispatches codespace:hover-concept on pointer enter/leave to highlight its reticle or hexagon and links on the map."
+        "openConcept": "Clicking a concept's row asks the map to open it, the same opening a cube has. A data entry is what concepts hand each other, so its row only opens its sheet here."
       }
     },
     "public/concepts.ts": {
@@ -252,8 +253,7 @@
       "tags": ["core"],
       "summary": "Paints each file for the current choice, tinting the batched crowd, lighting every selected file, fading a file that was just edited, one the history scrubber's commit touched, or one the Changes tab lists, while stepping back every file no light marks, greying the layers left out when one is picked from the gauge, and drawing bright the plane pointed at on it.",
       "notes": {
-        "applyHighlight": "Gives each file its batch tint or, when it is chosen, hovered, shown, at the start of a route, freshly edited, lit by the commit under the history scrubber, or listed by the Changes tab, a mesh of its own with the glow its recency or its changed lines earn. While any of those lights is on, every file it does not mark goes grey and faint, and a file the user is on — chosen, hovered, or shown — never does. The panel's light button and the panel being off screen leave both insight lights out; a live edit still flashes.",
-        "lightLayerPlanes": "Dims or lights layer planes to match the layer gauge and repaints concept reticles and data hexagons via paintConceptCity."
+        "applyHighlight": "Gives each file its batch tint or, when it is chosen, hovered, shown, at the start of a route, freshly edited, lit by the commit under the history scrubber, or listed by the Changes tab, a mesh of its own with the glow its recency or its changed lines earn. While any of those lights is on, every file it does not mark goes grey and faint, and a file the user is on — chosen, hovered, or shown — never does. The panel's light button and the panel being off screen leave both insight lights out; a live edit still flashes."
       }
     },
     "public/history.ts": {
@@ -314,10 +314,10 @@
       "tags": ["entry"],
       "summary": "Boots the page: pointer interaction that picks files, folders, and floors, shift-click selection, the render loop with the edit flash, and the first load.",
       "notes": {
-        "openConcept": "Opens a concept reticle beside any already open (one at a time; an open one just shows its sheet again): moves the camera to it, keeping its distance, pulses its reticle outward, then draws its roomy runway.",
-        "backOut": "Double-clicking empty space backs out of every open concept by reversing the opening: the files retract and the reticles pulse back in. Only a file, operation reticle, or data hexagon stops backOut.",
-        "conceptPanel": "The concepts list in the right dock opens, hovers, and closes concepts through custom window events.",
-        "isolateConcept": "Adds the concept to the open ones, narrows the map to every open concept's files, and glides the camera to its runway, keeping its distance; its files rise along its step-order stations there."
+        "openConcept": "Opens a concept cube beside any already open (one at a time; an open one just shows its sheet again): moves the camera to it, keeping its distance, and starts the cube squashing at once rather than waiting for the camera, then lets the layers rise and the files rise where it stood, so a tap reads as the cube opening one level up.",
+        "backOut": "Double-clicking empty space backs out of every open concept by reversing the opening: the files retract and the cubes grow back up. Only a file or a concept cube counts as a hit, so the ground, the folder tiles, and the layers read as empty.",
+        "conceptPanel": "The concepts list in the right dock opens and closes concepts through the same opening: a row asks the map to open its concept, and the panel's Back asks it to close.",
+        "isolateConcept": "Adds the concept to the open ones, narrows the map to every open concept's files, and glides the camera to its drawer, keeping its distance; its files rise along its run-order row there."
       }
     },
     "public/meshes.ts": {
@@ -326,10 +326,9 @@
       "tags": ["core"],
       "summary": "Builds, reuses, and retires each file's mesh so its box sits on its folder's tile and animates into place.",
       "notes": {
-        "fileBounds": "The box that holds the drawn files and folder tiles, without the tactical campus: the layer planes hug this and conceptCityBounds together.",
-        "sceneBounds": "The box that holds everything on screen: the files and tiles, the tactical concept campus (districts, operation reticles, and data hexagons), and any extra reach.",
-        "buildLayerPlanes": "One translucent plane per layer above the ground grid, softened slightly when the tactical concepts view is active so stacked planes and hollow reticles stay legible.",
-        "buildGrid": "Draws the ruled ground grid, adding faint concentric sensor range rings and 72 compass bearing ticks when the tactical concepts view is active."
+        "fileBounds": "The box that holds the drawn files and folder tiles, without the concept cubes: the layer planes hug this, so they sit on the opened concept's own workspace.",
+        "sceneBounds": "The box that holds everything on screen: the files and tiles, the concept cubes so the ground and the camera frame the whole campus while a concept is open, and any extra reach.",
+        "buildLayerPlanes": "One translucent plane per layer above the tile grid, on one square footprint: an opened concept's layers take that cube's own footprint so they match it, otherwise a square wide enough to hold the drawn files. Stacked so a file can rise to its layer."
       }
     },
     "public/mobile.ts": {
@@ -397,8 +396,7 @@
         "conceptTrace": "For a data entry, the operations that write it (comes from) and read it (goes to), each with the step text that touches the entry's files.",
         "conceptFilterView": "Which operations and data stay under the Outliner's filters: an operation with a drawn file, and data a remaining operation reads or writes.",
         "conceptFraming": "The camera aim and distance that hold a set of points, never closer than the camera already is.",
-        "conceptStems": "Gives each operation a quiet one-word stem for its resting badge, adding a distinguishing word only when two operations open with the same verb.",
-        "tacticalConceptLayout": "Deterministic two-bank tactical campus layout grouping operations into flat system districts flanking a central data bus ordered by touching operations, keeping lower-layer systems behind higher-layer ones."
+        "conceptStems": "Gives each operation a quiet one-word stem for its resting badge, adding a distinguishing word only when two operations open with the same verb."
       }
     },
     "public/shown.ts": {

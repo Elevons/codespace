@@ -2,7 +2,7 @@ import { S, V3, scene, camera, engine, DEFAULT_BETA, colorFor, materialFor, file
 import { resizeBoxes, paintBox, flushBoxes } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { resizePads } from "./pads.js";
-import { conceptCityBounds, conceptCityOn } from "./conceptcity.js";
+import { conceptCityBounds } from "./conceptcity.js";
 
 let gridMesh: BABYLON.Mesh | null = null;
 let plateMesh: BABYLON.Mesh | null = null;
@@ -106,13 +106,12 @@ function buildLayerPlanes(): void
   const width = side, depth = side;
   const cx = bounds ? (bounds.min.x + bounds.max.x) / 2 : 0;
   const cz = bounds ? (bounds.min.z + bounds.max.z) / 2 : 0;
-  const tactical = conceptCityOn();
   S.shownLayers.forEach((name, index) =>
   {
     const plane = BABYLON.MeshBuilder.CreateGround("layer:" + name, { width, height: depth }, scene);
     plane.position.set(cx, index * S.layerGap, cz);
     // The sheet is barely there; its coloured outline and the file rings do the reading.
-    plane.material = materialFor(colorFor(name), tactical ? 0.025 : 0.04, tactical ? 0.05 : 0.06);
+    plane.material = materialFor(colorFor(name), 0.04, 0.06);
     (plane.material as BABYLON.StandardMaterial).backFaceCulling = false;
     plane.isPickable = false;
 
@@ -121,7 +120,7 @@ function buildLayerPlanes(): void
       points: [new V3(-hx, 0, -hz), new V3(hx, 0, -hz), new V3(hx, 0, hz), new V3(-hx, 0, hz), new V3(-hx, 0, -hz)],
     }, scene);
     border.color = BABYLON.Color3.FromHexString(colorFor(name));
-    border.alpha = tactical ? 0.32 : 0.38;
+    border.alpha = 0.38;
     border.parent = plane;
     border.isPickable = false;
     plane.metadata = { layer: name, rank: index, border };
@@ -130,7 +129,7 @@ function buildLayerPlanes(): void
 }
 
 // A ground grid under everything, the clearest hint of which way is up. A plain ruled
-// sheet for the folder treemap, plus faint sensor range rings and compass ticks at concept altitude.
+// sheet: the sweeps and range rings that used to sit here fought the folder tiles.
 function buildGrid(): void
 {
   if (gridMesh) gridMesh.dispose();
@@ -149,34 +148,6 @@ function buildGrid(): void
     lines.push([new V3(cx + offset, y, cz - half), new V3(cx + offset, y, cz + half)]);
     lines.push([new V3(cx - half, y, cz + offset), new V3(cx + half, y, cz + offset)]);
     colors.push([color, color], [color, color]);
-  }
-  if (conceptCityOn())
-  {
-    for (const [scale, alpha] of [[0.42, 0.07], [0.72, 0.08], [1.0, 0.14]] as const)
-    {
-      const radius = half * scale;
-      const ringColor = new BABYLON.Color4(0.35, 0.82, 0.78, alpha);
-      const pts: BABYLON.Vector3[] = [];
-      for (let i = 0; i <= 96; i++)
-      {
-        const angle = (i / 96) * Math.PI * 2;
-        pts.push(new V3(cx + Math.cos(angle) * radius, y, cz + Math.sin(angle) * radius));
-      }
-      lines.push(pts);
-      colors.push(pts.map(() => ringColor));
-    }
-    for (let i = 0; i < 72; i++)
-    {
-      const angle = (i / 72) * Math.PI * 2;
-      const major = i % 6 === 0;
-      const tickColor = new BABYLON.Color4(0.35, 0.82, 0.78, major ? 0.24 : 0.09);
-      const r0 = half, r1 = half + (major ? 0.85 : 0.35);
-      lines.push([
-        new V3(cx + Math.cos(angle) * r0, y, cz + Math.sin(angle) * r0),
-        new V3(cx + Math.cos(angle) * r1, y, cz + Math.sin(angle) * r1),
-      ]);
-      colors.push([tickColor, tickColor]);
-    }
   }
   gridMesh = BABYLON.MeshBuilder.CreateLineSystem("grid", { lines, colors, useVertexAlpha: true }, scene);
   gridMesh.isPickable = false;

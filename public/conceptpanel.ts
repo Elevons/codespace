@@ -86,8 +86,6 @@ function row(name: string, datum: boolean): HTMLElement
   button.type = "button";
   button.append(el("span", name), el("small", countLabel(name)));
   button.addEventListener("click", () => openConcept(name));
-  button.addEventListener("pointerenter", () => window.dispatchEvent(new CustomEvent("codespace:hover-concept", { detail: { name, datum } })));
-  button.addEventListener("pointerleave", () => window.dispatchEvent(new CustomEvent("codespace:hover-concept", { detail: { name: null, datum } })));
   return button;
 }
 
@@ -120,9 +118,6 @@ function renderList(): void
     body.appendChild(group("Data"));
     for (const name of data) body.appendChild(row(name, true));
   }
-  const key = el("div", "", "cc-key");
-  key.innerHTML = '<span><i class="op"></i>Operation</span><span><i class="hex"></i>Data</span><span><i class="write"></i>writes</span><span><i class="read"></i>reads</span>';
-  body.appendChild(key);
 }
 
 function rules(list: readonly string[] | undefined): HTMLElement | null

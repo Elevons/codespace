@@ -1174,23 +1174,13 @@ body.rtab-concepts:not(.phone) #outliner-hide { display: none; }
 #city-concepts .cc-file.cc-missing { color: #6e7681; border-color: #30363d; background: none; cursor: default; }
 #city-concepts .cc-file.cc-missing:hover { background: none; color: #6e7681; }
 /* The concepts map's name plates: sans text on a dark plate, edged in the kind's colour. */
-.label.conceptcube { padding: 3px 8px; border: 1px solid rgba(90,209,200,.24); border-left: 3px solid #5ad1c8; background: rgba(10,15,24,.90); color: #e6edf3;
-  font: 600 11.5px ui-sans-serif, system-ui, sans-serif; border-radius: 2px; }
-.label.conceptcube.data { border-color: rgba(224,159,62,.24); border-left: 3px solid #e09f3e; font-weight: 500; font-size: 11px; color: #f0d9a8; }
-.label.conceptcube.district { border: 0; border-left: 0; background: rgba(6,10,17,.65); padding: 2px 6px;
-  font: 600 10px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; }
+.label.conceptcube { padding: 3px 8px; border-left: 3px solid #5ad1c8; background: rgba(13,17,23,.84); color: #e6edf3;
+  font: 600 12px ui-sans-serif, system-ui, sans-serif; }
+.label.conceptcube.data { border-left-color: #d1a24a; font-weight: 500; color: #d8dee6; }
 .label.conceptcube.link { font-size: 11px; padding: 2px 6px; }
 /* An opened concept's station headings: its step numbers, and where it reads, writes, or holds loose files. */
 .label.station { padding: 2px 8px; border-radius: 10px; background: rgba(13,17,23,.88); color: #e6edf3;
   border: 1px solid #5ad1c8; font: 600 11px ui-sans-serif, system-ui, sans-serif; }
-.label.station.in, .label.station.out { border-color: #e09f3e; color: #f0d9a8; }
+.label.station.in, .label.station.out { border-color: #d1a24a; color: #f0d9a8; }
 .label.station.loose { border-color: #6e7681; color: #9aa7b4; font-weight: 500; }
-#city-concepts .cc-key { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 12px; padding-top: 8px;
-  border-top: 1px solid #21262d; font: 10.5px ui-sans-serif, system-ui, sans-serif; color: #8b949e; }
-#city-concepts .cc-key span { display: inline-flex; align-items: center; gap: 5px; }
-#city-concepts .cc-key i { display: inline-block; width: 11px; height: 9px; }
-#city-concepts .cc-key i.op { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #5ad1c8; }
-#city-concepts .cc-key i.hex { background: #e09f3e; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
-#city-concepts .cc-key i.write { height: 0; border-top: 2px solid #5ad1c8; }
-#city-concepts .cc-key i.read { height: 0; border-top: 2px dashed #e09f3e; }
 #city-concepts .cc-rules li { padding: 2px 0 2px 10px; color: #9aa7b4; border-left: 2px solid #30363d; margin-bottom: 3px; }

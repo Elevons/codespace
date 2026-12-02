@@ -11,7 +11,7 @@ import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { pickConceptCube, pickConceptDatum, hoverConcept, hoverDatum, conceptCubeCenter, sinkConcept, stepConceptOpen, addOpenedConcept, openedConcepts, openedFiles, drawerCentre, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
+import { pickConceptCube, hoverConcept, conceptCubeCenter, sinkConcept, stepConceptOpen, addOpenedConcept, openedConcepts, openedFiles, drawerCentre, conceptFileWait, startConceptClose, stepConceptClose } from "./conceptcity.js";
 import { build } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
@@ -85,7 +85,6 @@ function backOut(): void
 {
   if (S.isolatedFiles === null) return;
   if (pickConceptCube(scene.pointerX, scene.pointerY) !== null) return;
-  if (pickConceptDatum(scene.pointerX, scene.pointerY) !== null) return;
   if (pickFile(scene.pointerX, scene.pointerY)) return;
   // A map with no open concept to reverse just drops its isolation at once.
   if (startConceptClose(null)) return;
@@ -127,11 +126,8 @@ scene.onPointerObservable.add((info) =>
     return;
   }
   if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || event.button === 2) return;
-  // A single tap on a concept reticle does nothing: it takes a double-click to open one.
-  // Tapping a data hexagon opens its sheet in the Concepts panel without closing runways.
+  // A single tap on a concept cube does nothing: it takes a double-click to open one.
   if (pickConceptCube(scene.pointerX, scene.pointerY) !== null) return;
-  const datum = pickConceptDatum(scene.pointerX, scene.pointerY);
-  if (datum !== null) { window.dispatchEvent(new CustomEvent("codespace:concept-open", { detail: datum })); return; }
   if (conceptTap()) return;
 
   // An open file's floors win over its cube, so a tap lands on the block it looks like it does.
@@ -209,15 +205,11 @@ engine.runRenderLoop(() =>
   {
     pickWanted = false;
     conceptHover(scene.pointerX, scene.pointerY);
-    // Pointing at a concept reticle or data hexagon brightens its write/read vectors.
-    const opHit = pickConceptCube(scene.pointerX, scene.pointerY);
-    const datumHit = opHit === null ? pickConceptDatum(scene.pointerX, scene.pointerY) : null;
-    if (opHit !== null) { if (hoverConcept(opHit)) render(); }
-    else if (datumHit !== null) { if (hoverDatum(datumHit)) render(); }
-    else if (hoverConcept(null) || hoverDatum(null)) render();
+    // Pointing at a concept cube brightens its links and names the data they carry.
+    if (hoverConcept(pickConceptCube(scene.pointerX, scene.pointerY))) render();
     const hit = pickFile(scene.pointerX, scene.pointerY);
     const path = hit ? hit.path : null;
-    canvas.style.cursor = path || opHit !== null || datumHit !== null ? "pointer" : "";
+    canvas.style.cursor = path ? "pointer" : "";
     if (path !== S.hoveredPath)
     {
       S.hoveredPath = path;
@@ -292,11 +284,4 @@ window.addEventListener("codespace:close-concept", (event) =>
   build();
   renderOutliner();
   renderEdges();
-});
-window.addEventListener("codespace:hover-concept", (event) =>
-{
-  const detail = (event as CustomEvent<{ name: string | null; datum?: boolean }>).detail;
-  const changed = detail?.datum ? hoverDatum(detail.name) : hoverConcept(detail?.name ?? null);
-  if (detail?.name === null) hoverDatum(null);
-  if (changed) render();
 });
