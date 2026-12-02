@@ -1036,6 +1036,7 @@
     "operations": {
       "Read a repository": {
         "summary": "Turns a folder into the snapshot every other operation reads.",
+        "layer": "repo",
         "reads": ["Your folder"],
         "writes": ["Snapshot"],
         "steps": [
@@ -1051,6 +1052,7 @@
       },
       "Describe files": {
         "summary": "An agent reads the code in batches and writes each file's summary, system, layer, and tags into the architecture file.",
+        "layer": "entry",
         "reads": ["Your folder", "Snapshot", "Architecture file", "Description record"],
         "writes": ["Architecture file", "Description record"],
         "steps": [
@@ -1070,6 +1072,7 @@
       },
       "Refine layers": {
         "summary": "Checks the layers and systems against the imports so the picture of the stack is honest.",
+        "layer": "repo",
         "reads": ["Snapshot", "Architecture file"],
         "writes": ["Architecture file"],
         "steps": [
@@ -1081,6 +1084,7 @@
       },
       "Chat": {
         "summary": "The built-in agent answers questions and drives the map and the describe commands.",
+        "layer": "panels",
         "reads": ["Your folder"],
         "writes": ["Chat transcript", "Architecture file", "View"],
         "steps": [
@@ -1095,6 +1099,7 @@
       },
       "Show on the map": {
         "summary": "Lights up, isolates, selects, or frames files on every open page, as a route or a set.",
+        "layer": "api",
         "reads": ["Your folder"],
         "writes": ["View"],
         "steps": [
@@ -1109,6 +1114,7 @@
       },
       "Open a repository": {
         "summary": "Points the map at another folder and makes every open page follow.",
+        "layer": "api",
         "reads": ["Your folder"],
         "writes": ["View"],
         "steps": [
@@ -1123,6 +1129,7 @@
       },
       "Describe concepts": {
         "summary": "An agent writes down the design as data and operations, for the person to confirm.",
+        "layer": "entry",
         "reads": ["Snapshot", "Architecture file"],
         "writes": ["Architecture file"],
         "steps": [
@@ -1138,6 +1145,7 @@
       },
       "Keep flows": {
         "summary": "Saves named walks through the code with the repository, and drafts a start-here tour from the descriptions.",
+        "layer": "api",
         "reads": ["Architecture file", "Snapshot", "Flows"],
         "writes": ["Flows", "View"],
         "steps": [
@@ -1149,6 +1157,7 @@
       },
       "Report on the codebase": {
         "summary": "Answers what is large, undescribed, recently changed, or tangled, and what surrounds one file.",
+        "layer": "panels",
         "reads": ["Snapshot", "Architecture file", "Your folder"],
         "steps": [
           { "text": "Count the files and lines, the files nobody described, the largest files, and the imports that go up the layers.", "files": ["src/repo/Health.ts", "public/health.ts"] },
@@ -1164,6 +1173,7 @@
       },
       "Explain a file": {
         "summary": "Opens a file into its blocks, each with a sentence on what it is for.",
+        "layer": "panels",
         "reads": ["Your folder", "Architecture file"],
         "steps": [
           { "text": "Read the file's text and split it into declarations and groups, with their line ranges and what they refer to.", "files": ["src/repo/Blocks.ts", "src/server/Server.ts"] },
@@ -1174,6 +1184,7 @@
       },
       "Draw the map": {
         "summary": "Turns the snapshot and the architecture file into the 3D city, and redraws it when they change.",
+        "layer": "render",
         "reads": ["Snapshot", "Architecture file", "View"],
         "writes": ["Drawn map"],
         "steps": [
