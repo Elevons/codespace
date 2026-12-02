@@ -140,7 +140,9 @@
       "summary": "The concepts list in the City view: every operation and data entry in the right dock's Concepts tab, with a process sheet for the chosen one.",
       "notes": {
         "renderList": "Lists every operation, then every data entry, each naming how many files it holds; a concept with no files shows its sheet here instead of opening on the map.",
-        "renderSheet": "The chosen concept's sheet: an operation's summary, what it reads and writes, its steps with their files, and its rules; a data entry's summary, layer, files, and rules.",
+        "renderSheet": "The chosen concept's sheet: an operation's summary, what it reads and writes, its files, its steps with the files each touches, and its rules; a data entry's summary, layer, files, and rules.",
+        "fileButton": "One file as a button that points the map at it, named by its last path segment with the full path on hover; a path the map does not know is left inert.",
+        "fileButtons": "A run of file buttons, one per file a step or an operation names.",
         "openConcept": "Clicking a row asks the map to open that concept, the same opening a concept cube has."
       }
     },

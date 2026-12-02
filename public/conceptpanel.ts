@@ -1,5 +1,6 @@
-import { S } from "./state.js";
+import { S, pathIndex } from "./state.js";
 import { conceptFiles } from "./conceptcity.js";
+import { focusPath } from "./view.js";
 
 /**
  * The concepts list, brought into the City view. It sits in the right dock's Concepts tab and lists
@@ -47,6 +48,26 @@ function section(label: string, text: string): HTMLElement
   const block = el("section");
   block.append(el("h4", label), el("p", text, "cc-line"));
   return block;
+}
+
+// One file as a button that points the map at it, named by its last path segment with the whole path
+// on hover. A path the map does not know is left inert, so a stale entry never looks clickable.
+function fileButton(path: string): HTMLElement
+{
+  const button = el("button", path.split("/").pop() ?? path, "cc-file");
+  button.type = "button";
+  button.title = path;
+  if (pathIndex().files.has(path)) button.addEventListener("click", () => focusPath(path));
+  else button.classList.add("cc-missing");
+  return button;
+}
+
+// A run of file buttons, one per file a step or an operation names.
+function fileButtons(paths: readonly string[]): HTMLElement
+{
+  const row = el("div", "", "cc-filelist");
+  for (const path of paths) row.appendChild(fileButton(path));
+  return row;
 }
 
 function countLabel(name: string): string
@@ -125,6 +146,7 @@ function renderSheet(name: string): void
   {
     if (operation.summary) body.appendChild(el("p", operation.summary, "cc-line"));
     if (operation.reads?.length) body.appendChild(section("In", operation.reads.join(", ")));
+    if (operation.files?.length) { body.appendChild(group("Files")); body.appendChild(fileButtons(operation.files)); }
     if (operation.steps?.length)
     {
       body.appendChild(group("Steps"));
@@ -132,7 +154,7 @@ function renderSheet(name: string): void
       operation.steps.forEach((step) =>
       {
         const item = el("li", step.text);
-        if (step.files?.length) item.appendChild(el("div", step.files.join("  "), "cc-files"));
+        if (step.files?.length) item.appendChild(fileButtons(step.files));
         ol.appendChild(item);
       });
       body.appendChild(ol);
@@ -145,7 +167,7 @@ function renderSheet(name: string): void
   const datum = S.CONCEPTS.data[name];
   if (datum?.summary) body.appendChild(el("p", datum.summary, "cc-line"));
   if (datum?.layer) body.appendChild(section("Held in", datum.layer));
-  if (datum?.files?.length) body.appendChild(section("Files", datum.files.join(", ")));
+  if (datum?.files?.length) { body.appendChild(group("Files")); body.appendChild(fileButtons(datum.files)); }
   const block = rules(datum?.rules);
   if (block) body.appendChild(block);
 }

@@ -1164,5 +1164,9 @@ body.rtab-concepts:not(.phone) #outliner-hide { display: none; }
 #city-concepts ol.cc-steps { counter-reset: step; }
 #city-concepts ol.cc-steps > li { counter-increment: step; position: relative; padding: 4px 6px 4px 24px; color: #c9d1d9; }
 #city-concepts ol.cc-steps > li::before { content: counter(step); position: absolute; left: 6px; top: 4px; font-size: 10px; color: #7d8a97; }
-#city-concepts .cc-files { margin-top: 2px; font: 11px ui-monospace, monospace; color: #9aa7b4; }
+#city-concepts .cc-filelist { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
+#city-concepts .cc-file { padding: 2px 9px; border-radius: 11px; font: 11px ui-monospace, monospace; color: #a9c7ff; border-color: #2b3b57; background: #1a2230; }
+#city-concepts .cc-file:hover { color: #e6edf3; background: #24303f; }
+#city-concepts .cc-file.cc-missing { color: #6e7681; border-color: #30363d; background: none; cursor: default; }
+#city-concepts .cc-file.cc-missing:hover { background: none; color: #6e7681; }
 #city-concepts .cc-rules li { padding: 2px 0 2px 10px; color: #9aa7b4; border-left: 2px solid #30363d; margin-bottom: 3px; }
