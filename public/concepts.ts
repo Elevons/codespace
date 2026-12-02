@@ -876,6 +876,18 @@ function hops(parent: HTMLElement, items: IConceptTraceHop[]): void
   parent.appendChild(rows);
 }
 
+// A phone shows the walkthrough in a sheet over the map; this folds it to its title bar.
+function foldControl(): HTMLElement
+{
+  const fold = el("button", opFolded ? "▴" : "▾", "cl-fold");
+  fold.type = "button";
+  fold.title = opFolded ? "Show the walkthrough" : "Fold the walkthrough";
+  fold.setAttribute("aria-label", fold.title);
+  fold.setAttribute("aria-expanded", opFolded ? "false" : "true");
+  fold.addEventListener("click", (event) => { event.stopPropagation(); opFolded = !opFolded; renderSheet(); });
+  return fold;
+}
+
 function head(name: string, color: string, leave: () => void): void
 {
   const header = el("header");
@@ -888,6 +900,7 @@ function head(name: string, color: string, leave: () => void): void
   const title = el("strong", name);
   title.style.setProperty("--op", color);
   header.appendChild(title);
+  if (phoneQuery.matches) header.appendChild(foldControl());
   listHead.appendChild(header);
 }
 
@@ -967,8 +980,10 @@ function renderSheet(): void
   list.hidden = !spot && !datum && !showIndex;
   if (!spot && !datum) leaders.setAttribute("hidden", ""); else leaders.removeAttribute("hidden");
   list.classList.toggle("index", showIndex);
-  list.classList.toggle("folded", showIndex && phoneQuery.matches && !indexOpen);
-  listBody.hidden = showIndex && phoneQuery.matches && !indexOpen;
+  const phone = phoneQuery.matches;
+  const foldedNow = phone && (spot !== undefined || datum !== undefined ? opFolded : showIndex && !indexOpen);
+  list.classList.toggle("folded", foldedNow);
+  listBody.hidden = foldedNow && spot === undefined;
   listHead.hidden = spot !== undefined;
   if (spot) renderOperation(spot);
   else if (datum) renderData(datum.name);
@@ -976,7 +991,7 @@ function renderSheet(): void
   applyActive();
 }
 
-let indexOpen = false;
+let indexOpen = false, opFolded = false;
 function renderIndex(at: Campus): void
 {
   const ops = at.spots.filter((spot) => opShown(spot.name));
@@ -1045,6 +1060,7 @@ function renderOperation(spot: Spot): void
   back.setAttribute("aria-label", "Back to the campus");
   back.addEventListener("click", () => stepBack());
   top.append(back, el("h2", spot.name, "op-title"));
+  if (phoneQuery.matches) top.appendChild(foldControl());
   sheet.appendChild(top);
 
   const files = known(operationFiles(spot.name));

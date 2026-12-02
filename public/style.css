@@ -1103,10 +1103,15 @@ body.phone #concept-labels .concept-op { font-size: 11px; padding: 2px 7px; max-
 body.phone #concept-labels .concept-op.stem { font-size: 9.5px; padding: 1px 5px; }
 body.phone #concept-labels .concept-op small { display: none; }
 body.phone #concept-labels .concept-data { font-size: 10px; padding: 1px 5px; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
-body.phone #concept-list { position: fixed; left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right)); top: auto; width: auto;
+body.phone #concept-list { position: fixed; left: 6px; right: 6px; top: auto; width: auto;
+  max-width: calc(100vw - 12px); box-sizing: border-box;
+  left: max(6px, env(safe-area-inset-left)); right: max(6px, env(safe-area-inset-right));
   bottom: calc(var(--tabs-h, 67px) + 6px); max-height: 46dvh; z-index: 5; display: flex; flex-direction: column; padding: 0;
   font-size: 13px; border-radius: 14px; overflow: hidden; color: #c9d1d9; }
 body.phone #concept-list.folded .cl-head { border-bottom: 0; padding: 6px; }
+body.phone #concept-list .cl-fold { margin-left: auto; flex: none; min-width: 34px; }
+body.phone #concept-list.folded .cl-body > .op-sheet { min-height: 0; padding: 8px 10px; gap: 0; }
+body.phone #concept-list.folded .cl-body > .op-sheet > *:not(.op-head) { display: none; }
 body.phone #concept-list .index-op { padding: 8px 10px; }
 body.phone #concept-list button { min-height: 36px; }
 body.phone #concept-leaders { display: none; }
@@ -1190,8 +1195,7 @@ body.phone #concept-lens { display: none; }
 #topbar-actions #live.warn::before { background: #d29922; }
 #topbar-actions .state { display: none; }
 body.phone #topbar { height: calc(40px + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); gap: 8px; padding-right: 10px; }
-body.phone #crumbs { direction: rtl; text-overflow: clip; font-size: 11px; letter-spacing: .1em; gap: 6px; }
-body.phone #crumbs > * { direction: ltr; }
+body.phone #crumbs { text-overflow: clip; font-size: 11px; letter-spacing: .1em; gap: 6px; }
 body.phone #topbar-actions .insight-open, body.phone #topbar-actions #chat-btn { display: none; }
 body.phone #topbar-actions #live { padding: 0 9px; font-size: 11px; }
 

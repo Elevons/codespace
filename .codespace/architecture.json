@@ -192,7 +192,9 @@
         "openHub": "Opens a projection whose slots are the operations that use the hub files.",
         "openZone": "Opens a projection whose slots are a zone's operations and whose strips are its subfolders.",
         "renderSpecial": "The sheet for an opened folder zone or the shared hub: the operations the projection lifts as chips, the scattered ones named in amber, then its files with a leader to each. Its back arrow closes the projection.",
-        "head": "The sheet's header: a back arrow (all concepts by default, or the given leave action), the name in its colour, and an Open here / Close button when the item can be opened as a projection."
+        "head": "The sheet's header: a back arrow (all concepts by default, or the given leave action), the name in its colour, and an Open here / Close button when the item can be opened as a projection, plus a fold control on a phone.",
+        "foldControl": "The chevron that folds the phone's sheet to its title bar, so the walkthrough does not cover the map.",
+        "renderSheet": "Fills the sheet for the chosen operation, data entry, or the index, and folds it on a phone when the walkthrough has been folded."
       }
     },
     "public/controls.ts": {
