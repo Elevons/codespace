@@ -18,6 +18,7 @@ import "./view.js";
 import "./repo-switch.js";
 import "./chat.js";
 import "./insight.js";
+import "./conceptpanel.js";
 import "./mobile.js";
 
 /* -------------------------------------------------------- interaction ---- */
@@ -71,6 +72,7 @@ function isolateConcept(name: string): void
   for (const rec of S.fileRecords.values()) if (rec.delay !== undefined) rec.delay += conceptFileWait;
   renderOutliner();
   renderEdges();
+  window.dispatchEvent(new CustomEvent("codespace:concept-open", { detail: name }));
 }
 
 // Double-clicking empty space backs out of an opened concept: the opening runs in reverse — files
@@ -254,3 +256,19 @@ setSpin(true);
 select(-1);
 refreshGraph();
 loadRepo().then(() => { S.graphSignature = ""; refreshGraph(); });
+
+// The concepts panel drives the same opening a cube does: a row opens its concept, its Back closes it.
+window.addEventListener("codespace:open-concept", (event) =>
+{
+  const name = (event as CustomEvent<string>).detail;
+  if (typeof name === "string" && name !== "") openConcept(name);
+});
+window.addEventListener("codespace:close-concept", () =>
+{
+  if (S.isolatedFiles === null) return;
+  if (startConceptClose()) return;
+  S.isolatedFiles = null;
+  build();
+  renderOutliner();
+  renderEdges();
+});

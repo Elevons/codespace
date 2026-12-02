@@ -133,6 +133,17 @@
         "conceptFiles": "The files a concept names: an operation's own files and its steps' files, or a data entry's files."
       }
     },
+    "public/conceptpanel.ts": {
+      "system": "browser",
+      "layer": "panels",
+      "tags": ["ui"],
+      "summary": "The concepts list in the City view: every operation and data entry in the right dock's Concepts tab, with a process sheet for the chosen one.",
+      "notes": {
+        "renderList": "Lists every operation, then every data entry, each naming how many files it holds; a concept with no files shows its sheet here instead of opening on the map.",
+        "renderSheet": "The chosen concept's sheet: an operation's summary, what it reads and writes, its steps with their files, and its rules; a data entry's summary, layer, files, and rules.",
+        "openConcept": "Clicking a row asks the map to open that concept, the same opening a concept cube has."
+      }
+    },
     "public/concepts.ts": {
       "system": "browser",
       "layer": "render",
@@ -142,6 +153,7 @@
         "buildLayout": "Places each operation in one of the two banks with a spine of shared data between them, docks the data only one operation touches beside its column, and gives every file a spot in its owning operation's column. Files no operation names gather under 'Not in an operation'.",
         "conceptTargets": "Runs each frame after the route has set its targets, so while the zoom is on every file glides to its operation and shrinks to a dot; the size it had is kept so zooming back restores it.",
         "setZoom": "Turns the zoom on or off, but is off for now: the concept view is disabled (CONCEPT_VIEW_DISABLED) and the city draws the concepts itself, so the Space key and the hidden button do nothing.",
+        "setRightTab": "Switches the right dock between the Concepts list and the Outliner; it works in the City view, not only the old concept zoom.",
         "conceptTap": "A tap in the concept view stays in it: a file opens its details and empty space puts the sheet away.",
         "openOperation": "Clicking an operation's name zooms back in and shows its files lit in place, with the operation's summary as the note.",
         "declutter": "Of the names shown, hides one that would cover a more important one (the chosen one and what it touches, then operations by size, then data).",
@@ -276,6 +288,7 @@
       "notes": {
         "openConcept": "Opens a concept cube: moves the camera to it, keeping its distance, and starts the cube squashing at once rather than waiting for the camera, then lets the layers rise and the files rise where it stood, so a tap reads as the cube opening one level up.",
         "backOut": "Double-clicking empty space backs out of an opened concept by reversing the opening: the files retract, the layers sink, and the cube grows back up. Only a file or a concept cube counts as a hit, so the ground, the folder tiles, and the layers read as empty.",
+        "conceptPanel": "The concepts list in the right dock opens and closes concepts through the same opening: a row asks the map to open its concept, and the panel's Back asks it to close.",
         "isolateConcept": "Narrows the map to that concept's files and lays them out on its cube's footprint, marks it open so its cube is left out, then lifts the layer planes and lets the files rise on them; the campus and the camera stay put. Lifting the isolation (Escape, the Outliner's Clear, or a double-click on empty space) brings the full campus back."
       }
     },

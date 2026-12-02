@@ -594,13 +594,14 @@ phoneQuery.addEventListener("change", () => { mountSheet(); if (S.conceptZoom) r
 
 function setRightTab(next: "concepts" | "outliner"): void
 {
-  document.body.classList.toggle("rtab-concepts", S.conceptZoom && next === "concepts");
-  document.body.classList.toggle("rtab-outliner", S.conceptZoom && next === "outliner");
+  // The switch works in the City view too, so the Concepts list and the Outliner share this dock.
+  document.body.classList.toggle("rtab-concepts", next === "concepts");
+  document.body.classList.toggle("rtab-outliner", next === "outliner");
   rightTabs?.querySelectorAll<HTMLButtonElement>("[data-rtab]").forEach((btn) =>
   {
     btn.setAttribute("aria-selected", String(btn.dataset.rtab === next));
   });
-  if (outlinerShow) outlinerShow.textContent = S.conceptZoom && next === "concepts" ? "Concepts" : "Outliner";
+  if (outlinerShow) outlinerShow.textContent = next === "concepts" ? "Concepts" : "Outliner";
 }
 rightTabs?.addEventListener("click", (event) =>
 {

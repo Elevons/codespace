@@ -30,6 +30,8 @@ function build(): void
     for (const n of S.NODES) n.cx = undefined;
     syncMeshes();
     renderEdges();
+    // Back on the campus, so any concept sheet in the right panel returns to the list.
+    window.dispatchEvent(new Event("codespace:concept-close"));
     return;
   }
   S.boxes.length = 0;
