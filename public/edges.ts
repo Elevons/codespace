@@ -1,6 +1,7 @@
 import { S, V3, scene, glowMaterial, materialFor, filePath, matchesFilters, hasFilters, inScene, inSpotLayer, layerRank } from "./state.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import type { FileRecord } from "./types.js";
+import { openedConcept } from "./conceptcity.js";
 
 /** The width of a folder's bus, the corridor its traces to one other folder share. */
 const STRIP_WIDTH = 1.25;
@@ -202,6 +203,9 @@ function collectEdges(): Edge[]
   const onUsedAnchor = chosenBlock !== undefined && chosenBlock === usedAnchor;
   // The bus each chosen folder's wire joins: its direction and the folder at its other end.
   const busOf: string[] = [];
+  // An opened concept draws its files in a row with no folder tiles, so there its wires need only
+  // both files to be in the row.
+  const row = openedConcept() !== null ? new Set(S.boxes.map((box) => box.path)) : null;
   if (folderChosen || chosen !== null)
   {
     for (const [from, to] of S.FILE_EDGES)
@@ -224,7 +228,8 @@ function collectEdges(): Edge[]
         state = userRec.node === S.selected ? "out" : "in";
       }
       const user = S.NODES[userRec.node], used = S.NODES[usedRec.node];
-      if (!user || !used || user.hidden || used.hidden || user.cx === undefined || used.cx === undefined) continue;
+      if (!user || !used) continue;
+      if (row !== null ? !row.has(from) || !row.has(to) : user.hidden || used.hidden || user.cx === undefined || used.cx === undefined) continue;
       const broken = S.LAYERS.length > 0 ? pointsUp(from, to) : user.rank < used.rank;
       // A chosen file's wires join its floors when it is open, and its box until then,
       // with nothing drawn on the folder pads. A chosen block dims the wires that are not its own.

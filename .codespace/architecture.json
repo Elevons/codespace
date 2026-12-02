@@ -204,7 +204,8 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Draws import edges, tethers, route strands, a route's import graph, and block wires, landing an incoming wire on the exported block the importer names."
+      "summary": "Draws import edges, tethers, route strands, a route's import graph, and block wires, landing an incoming wire on the exported block the importer names.",
+      "notes": "collectEdges: inside an opened concept there are no folder tiles, so a chosen file's wires there need only both files to be in the concept's row; elsewhere both folders must be drawn."
     },
     "public/endpoint.ts": {
       "system": "browser",
