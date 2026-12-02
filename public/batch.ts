@@ -42,6 +42,8 @@ export class Batch
     // The copies move every frame while they glide, so skip culling and bounds upkeep entirely.
     mesh.alwaysSelectAsActiveMesh = true;
     mesh.doNotSyncBoundingInfo = true;
+    // With no copies, Babylon draws the source box itself: a stray white cube at the origin.
+    mesh.setEnabled(false);
   }
 
   // Makes room for exactly `count` slots, every one hidden until it is placed.
@@ -54,6 +56,7 @@ export class Batch
     this.mesh.thinInstanceSetBuffer("matrix", this.matrices, 16, false);
     this.mesh.thinInstanceSetBuffer("color", this.colors, 4, false);
     this.mesh.thinInstanceCount = count;
+    this.mesh.setEnabled(count > 0);
     this.matricesDirty = this.colorsDirty = false;
   }
 

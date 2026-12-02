@@ -73,7 +73,10 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Draws many copies of one shape in a single Babylon batch, tinted per slot for the file boxes and layer pads."
+      "summary": "Draws many copies of one shape in a single Babylon batch, tinted per slot for the file boxes and layer pads.",
+      "notes": {
+        "Batch.resize": "Makes room for exactly that many slots, every one hidden until placed. A batch with no slots is switched off, since Babylon would otherwise draw the source shape itself as a stray box at the origin."
+      }
     },
     "public/blocks.ts": {
       "system": "browser",
