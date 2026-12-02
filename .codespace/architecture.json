@@ -119,6 +119,7 @@
         "conceptCityOn": "Whether the architecture file declares any concept to draw, so the city knows to show the concepts and not the files.",
         "placeConceptCity": "Lays out one large cube per concept, operations first then data, in a grid centred on the origin, and disposes the last set. The concept whose workspace is open is drawn squashed to a base the layers sit on.",
         "setOpenedConcept": "Names the concept whose workspace is open, or null, so its cube draws flattened while the rest of the campus stands.",
+        "openedFootprint": "The opened concept's cube size and centre, so its layer planes match the cube that spawned them.",
         "conceptCityBounds": "The space the concept cubes take, so the camera and the ground grid frame them.",
         "conceptCityLabels": "One label over each concept cube, naming it.",
         "pickConceptCube": "The concept cube under a screen point, by name, so a tap can step into the workspace that concept stands for.",
@@ -283,7 +284,7 @@
       "notes": {
         "fileBounds": "The box that holds the drawn files and folder tiles, without the concept cubes: the layer planes hug this, so they sit on the opened concept's own workspace.",
         "sceneBounds": "The box that holds everything on screen: the files and tiles, the concept cubes so the ground and the camera frame the whole campus while a concept is open, and any extra reach.",
-        "buildLayerPlanes": "One translucent plane per layer above the tile grid, all on one square footprint wide enough to hold the drawn files, stacked so a file can rise to its layer."
+        "buildLayerPlanes": "One translucent plane per layer above the tile grid, on one square footprint: an opened concept's layers take that cube's own footprint so they match it, otherwise a square wide enough to hold the drawn files. Stacked so a file can rise to its layer."
       }
     },
     "public/mobile.ts": {

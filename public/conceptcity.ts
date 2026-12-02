@@ -108,6 +108,15 @@ export function conceptCubeCenter(name: string): { x: number; y: number; z: numb
   return cube ? { x: cube.x, y: CUBE / 2, z: cube.z } : null;
 }
 
+// The footprint of the concept whose workspace is open: its cube's size and centre, so the layer
+// planes match the cube that spawned them rather than the spread of the files beneath.
+export function openedFootprint(): { cx: number; cz: number; size: number } | null
+{
+  if (opened === null) return null;
+  const cube = cubes.find((candidate) => candidate.name === opened);
+  return cube ? { cx: cube.x, cz: cube.z, size: CUBE } : null;
+}
+
 /* --------------------------------------------------- opening a concept ---- */
 
 // The opening has three beats, like a file cube's: the cube shrinks down, the layer planes grow up

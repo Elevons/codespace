@@ -2,7 +2,7 @@ import { S, V3, scene, camera, engine, DEFAULT_BETA, colorFor, materialFor, file
 import { resizeBoxes, paintBox, flushBoxes } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { resizePads } from "./pads.js";
-import { conceptCityBounds } from "./conceptcity.js";
+import { conceptCityBounds, openedFootprint } from "./conceptcity.js";
 
 let gridMesh: BABYLON.Mesh | null = null;
 let plateMesh: BABYLON.Mesh | null = null;
@@ -100,12 +100,13 @@ function buildLayerPlanes(): void
   S.layerPlanes = [];
   if (S.LAYERS.length === 0) return;
   const bounds = fileBounds();
-  // One square footprint for every layer, wide enough to hold the drawn files, so the planes match
-  // each other in x and z rather than tracing a wide or shallow workspace.
-  const side = bounds ? Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) + 6 : 12;
+  // An opened concept's layers take its own cube's footprint, so they match the cube that spawned
+  // them; otherwise one square footprint wide enough to hold the drawn files, matching in x and z.
+  const scope = openedFootprint();
+  const side = scope ? scope.size : bounds ? Math.max(bounds.max.x - bounds.min.x, bounds.max.z - bounds.min.z) + 6 : 12;
   const width = side, depth = side;
-  const cx = bounds ? (bounds.min.x + bounds.max.x) / 2 : 0;
-  const cz = bounds ? (bounds.min.z + bounds.max.z) / 2 : 0;
+  const cx = scope ? scope.cx : bounds ? (bounds.min.x + bounds.max.x) / 2 : 0;
+  const cz = scope ? scope.cz : bounds ? (bounds.min.z + bounds.max.z) / 2 : 0;
   S.shownLayers.forEach((name, index) =>
   {
     const plane = BABYLON.MeshBuilder.CreateGround("layer:" + name, { width, height: depth }, scene);
