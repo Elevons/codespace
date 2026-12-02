@@ -285,6 +285,9 @@ function updateGauge(width: number, height: number): ScreenBox[]
   if (planes.length === 0)
   {
     if (gauge) gauge.style.display = "none";
+    // No plane is drawn, so a pick left over from another view lets the map back.
+    if (S.spotLayer !== null) { S.spotLayer = null; renderEdges(); }
+    if (S.gaugeLayer !== null) { S.gaugeLayer = null; lightLayerPlanes(); }
     return [];
   }
   if (!gauge)

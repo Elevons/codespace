@@ -387,11 +387,15 @@ export function drawZones(): void
         colors.push([shield, shield, shield, shield, shield]);
       }
     }
-    // A floor line for each layer the zone holds, so its own stack reads through the glass.
-    for (const rank of zone.ranks)
+    // A floor line for each layer the zone holds, but only once a building is stepped into: layers
+    // are not drawn on the glass campus, and inside a building they stay within its own footprint.
+    if (!campus)
     {
-      lines.push(rectangle(x0 + 0.15, z0 + 0.15, x1 - 0.15, z1 - 0.15, floorY(rank) + 0.01));
-      colors.push([floor, floor, floor, floor, floor]);
+      for (const rank of zone.ranks)
+      {
+        lines.push(rectangle(x0 + 0.15, z0 + 0.15, x1 - 0.15, z1 - 0.15, floorY(rank) + 0.01));
+        colors.push([floor, floor, floor, floor, floor]);
+      }
     }
   }
   // Inside a zone, each folder is a sub-zone: a footprint on its lowest floor and a roof line, in the
@@ -805,6 +809,17 @@ export function zoneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | n
     max.set(Math.max(max.x, zone.x + zone.w), Math.max(max.y, high), Math.max(max.z, zone.z + zone.d));
   }
   return { min, max };
+}
+
+// The building the view stands in, for the layer floors: its footprint and the layers it holds.
+// Null on the campus, where layers are not drawn, and while the concept zoom is on.
+export function localFloorScope(): { x: number; z: number; w: number; d: number; ranks: number[] } | null
+{
+  if (!S.zones || S.conceptZoom || S.localZone === null) return null;
+  const zone = zones.find((candidate) => candidate.name === S.localZone);
+  if (!zone) return null;
+  const rect = localRect ?? zone;
+  return { x: rect.x, z: rect.z, w: rect.w, d: rect.d, ranks: zone.ranks };
 }
 
 /** What the details panel shows for the zone stepped into. */

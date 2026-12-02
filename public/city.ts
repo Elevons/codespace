@@ -58,11 +58,11 @@ function restack(snap = true): void
     // A box lifted onto a shown route's lane glides instead, since that lane is not its resting spot.
     if (snap && (S.trace === null || !S.trace.trace || !S.trace.set.has(b.path))) rec.shape.position.y = b.terrace.y;
   }
-  S.shownLayers.forEach((_name, index) =>
+  for (const plane of S.layerPlanes)
   {
-    const plane = S.layerPlanes[index];
-    if (plane) plane.position.y = index * S.layerGap;
-  });
+    const rank = (plane.metadata as { rank: number }).rank;
+    plane.position.y = rank * S.layerGap;
+  }
   drawZones();
   S.dirty = true;
   S.edgesDirty = true;

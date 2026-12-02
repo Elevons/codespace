@@ -262,7 +262,10 @@
       "system": "browser",
       "layer": "render",
       "tags": ["core"],
-      "summary": "Builds, reuses, and retires each file's mesh so its box sits on its folder's tile and animates into place."
+      "summary": "Builds, reuses, and retires each file's mesh so its box sits on its folder's tile and animates into place.",
+      "notes": {
+        "buildLayerPlanes": "One translucent plane per layer above the tile grid; in the zones view the layers belong to the building stepped into, cut to its footprint and only where it holds a file, and none are drawn on the campus."
+      }
     },
     "public/mobile.ts": {
       "system": "browser",
@@ -442,12 +445,13 @@
       "summary": "Draws the zones view: the campus of glass zones and bridges (or dark wireframe shells during a Flow Movie), the inside of one zone with directional port badges, plumbing filtering, stubs and leaning files, and steps in and out; describes the zone stepped into for the details panel.",
       "notes": {
         "placeZones": "Lays out every laid-out box into its system's zone, works out the bridges and the files leaning away, then keeps only the boxes the current height draws: none on the campus, the chosen zone's inside it; clears every folder's tile centre so no folder tile, label, or folder wire is drawn.",
-        "drawZones": "Rebuilds the glass, the floor outlines, and on the campus the bridges it shows (cyan one way, amber both ways, red with an upward import), or inside a zone a stub toward each neighbour; the layer gap sets their heights, so the restack calls it too.",
+        "drawZones": "Rebuilds the glass and, inside a zone only, its floor outlines, plus on the campus the bridges it shows (cyan one way, amber both ways, red with an upward import), or inside a zone a stub toward each neighbour; the layer gap sets their heights, so the restack calls it too.",
         "zoneLabels": "Each drawn zone's name, count, and stress on its roof; the pointed-at zone's bridge counts; inside a zone each stub's neighbour and each leaning file's zone.",
         "zoneMeshes": "The zone meshes, handed to the scenery list so the concept zoom hides them with the ground.",
         "zoneTap": "On the campus steps into the zone under the tap; inside a crowded zone drills into the folder block under it.",
         "leaveZone": "Steps up one folder, or from the top of a zone out to the campus; Esc calls it.",
         "zoneBounds": "The space the drawn zones take, so the camera can frame a campus with no files on it.",
+        "localFloorScope": "The building the view stands in, for the layer floors: its footprint and the layers it holds; null on the campus, where layers are not drawn.",
         "shownBridges": "The bridges the campus draws: the pointed-at zone's own, or at rest the calm set.",
         "stressNote": "A zone's roof stress: imports to or from it that point up a layer, and how many of its files lean away.",
         "zoneHover": "Points at the block under the pointer: on the campus its bridges show, inside a crowded zone the folder block brightens.",

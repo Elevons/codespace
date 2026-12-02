@@ -1,8 +1,8 @@
-import { S, V3, scene, camera, engine, DEFAULT_BETA, colorFor, materialFor, fileColor } from "./state.js";
+import { S, V3, scene, camera, engine, DEFAULT_BETA, colorFor, materialFor, fileColor, layerRank } from "./state.js";
 import { resizeBoxes, paintBox, flushBoxes } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { resizePads } from "./pads.js";
-import { zoneMeshes, zoneBounds } from "./zones.js";
+import { zoneMeshes, zoneBounds, localFloorScope } from "./zones.js";
 
 let gridMesh: BABYLON.Mesh | null = null;
 let plateMesh: BABYLON.Mesh | null = null;
@@ -93,21 +93,37 @@ function syncMeshes(): void
   buildLayerPlanes();
 }
 
-// One translucent plane per layer, stacked so each layer's files can rise to it.
+// One translucent plane per layer, stacked so each layer's files can rise to it. In the zones view
+// the layers are not a sheet over the whole campus: they belong to the building stepped into, cut
+// to its footprint, and only the layers that building holds are drawn. On the campus, none.
 function buildLayerPlanes(): void
 {
   for (const plane of S.layerPlanes) plane.dispose();
   S.layerPlanes = [];
   if (S.LAYERS.length === 0) return;
-  const bounds = sceneBounds();
-  const width = bounds ? bounds.max.x - bounds.min.x + 6 : 12;
-  const depth = bounds ? bounds.max.z - bounds.min.z + 6 : 12;
-  const cx = bounds ? (bounds.min.x + bounds.max.x) / 2 : 0;
-  const cz = bounds ? (bounds.min.z + bounds.max.z) / 2 : 0;
-  S.shownLayers.forEach((name, index) =>
+  const zonesView = S.zones && !S.conceptZoom;
+  const scope = zonesView ? localFloorScope() : null;
+  if (zonesView && scope === null) return;
+  let cx: number, cz: number, width: number, depth: number;
+  if (scope !== null)
   {
+    cx = scope.x + scope.w / 2; cz = scope.z + scope.d / 2;
+    width = scope.w; depth = scope.d;
+  }
+  else
+  {
+    const bounds = sceneBounds();
+    width = bounds ? bounds.max.x - bounds.min.x + 6 : 12;
+    depth = bounds ? bounds.max.z - bounds.min.z + 6 : 12;
+    cx = bounds ? (bounds.min.x + bounds.max.x) / 2 : 0;
+    cz = bounds ? (bounds.min.z + bounds.max.z) / 2 : 0;
+  }
+  const layers = scope === null ? S.shownLayers : S.shownLayers.filter((name) => scope.ranks.includes(layerRank(name)));
+  for (const name of layers)
+  {
+    const rank = layerRank(name);
     const plane = BABYLON.MeshBuilder.CreateGround("layer:" + name, { width, height: depth }, scene);
-    plane.position.set(cx, index * S.layerGap, cz);
+    plane.position.set(cx, rank * S.layerGap, cz);
     // The sheet is barely there; its coloured outline and the file rings do the reading.
     plane.material = materialFor(colorFor(name), 0.04, 0.06);
     (plane.material as BABYLON.StandardMaterial).backFaceCulling = false;
@@ -121,9 +137,9 @@ function buildLayerPlanes(): void
     border.alpha = 0.38;
     border.parent = plane;
     border.isPickable = false;
-    plane.metadata = { layer: name, rank: index, border };
+    plane.metadata = { layer: name, rank, border };
     S.layerPlanes.push(plane);
-  });
+  }
 }
 
 // A ground grid under everything, the clearest hint of which way is up. A plain ruled
