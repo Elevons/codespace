@@ -1,16 +1,18 @@
-import { S, V3, scene, camera, canvas, engine, loadingNote, render } from "./state.js";
-import { settleCamera, updatePulses } from "./meshes.js";
+import { S, V3, scene, camera, canvas, engine, loadingNote, render, renderEdges } from "./state.js";
+import { settleCamera, updatePulses, recenterTarget } from "./meshes.js";
 import { pickFile, placeBox, flushBoxes } from "./boxes.js";
 import { rayBox } from "./rules.js";
 import { applyHighlight } from "./highlight.js";
 import { pickFloor, syncFloors } from "./floors.js";
 import { rebuildEdges, updateFlow } from "./edges.js";
 import { updateLabels } from "./labels.js";
-import { openBlockAt, select, selectFile, toggleFileSelection } from "./panels.js";
+import { openBlockAt, select, selectFile, toggleFileSelection, renderOutliner } from "./panels.js";
 import { setSpin, refreshGraph } from "./controls.js";
 import { loadRepo } from "./repo.js";
 import { routeTargets } from "./route.js";
 import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
+import { pickConceptCube, conceptFiles } from "./conceptcity.js";
+import { build } from "./city.js";
 import { syncPads } from "./pads.js";
 import "./view.js";
 import "./repo-switch.js";
@@ -40,6 +42,18 @@ function pickFolder(x: number, y: number): number
   return best;
 }
 
+// Narrows the map to one concept's files, so only their folders and layers stand: an isolation, so
+// clearing it (Escape, or the Outliner's Clear) lifts it and brings the concept city back.
+function isolateConcept(name: string): void
+{
+  const files = conceptFiles(name);
+  S.isolatedFiles = files.length > 0 ? new Set(files) : null;
+  build();
+  recenterTarget();
+  renderOutliner();
+  renderEdges();
+}
+
 // A pointer move only marks a pick as wanted; the frame loop does one pick at most per frame,
 // so a fast mouse does not cost a scene-wide hit test on every event.
 let pickWanted = false;
@@ -62,6 +76,10 @@ scene.onPointerObservable.add((info) =>
     return;
   }
   if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || event.button === 2) return;
+  // A tap on a concept cube steps into its workspace: only that concept's files, in their folders,
+  // on their layers. Nothing drew a file, so this comes before the file and folder picks.
+  const concept = pickConceptCube(scene.pointerX, scene.pointerY);
+  if (concept !== null) { isolateConcept(concept); return; }
   if (conceptTap()) return;
 
   // An open file's floors win over its cube, so a tap lands on the block it looks like it does.

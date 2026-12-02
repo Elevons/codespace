@@ -52,7 +52,8 @@ export function placeConceptCity(): void
     const mesh = BABYLON.MeshBuilder.CreateBox("concept:" + entry.kind + ":" + entry.name, { size: CUBE }, scene);
     mesh.position.set(x, CUBE / 2, z);
     mesh.material = materialFor(color, 0.8, 0.4);
-    mesh.isPickable = false;
+    mesh.isPickable = true;
+    mesh.metadata = { concept: entry.name, kind: entry.kind };
     cubes.push({ name: entry.name, kind: entry.kind, x, z, mesh, color });
   });
 }
@@ -80,7 +81,27 @@ export function conceptCityBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector
   return { min: new V3(minX, 0, minZ), max: new V3(maxX, CUBE, maxZ) };
 }
 
-// What to name on screen: one label over each concept cube.
+// The concept cube under a screen point, by name, or null. The cubes carry their own name in their
+// metadata, so a tap can step into the workspace the concept stands for.
+export function pickConceptCube(x: number, y: number): string | null
+{
+  const hit = scene.pick(x, y, (mesh) => (mesh.metadata as { concept?: string } | null)?.concept !== undefined);
+  const mesh = hit.pickedMesh;
+  return mesh ? (mesh.metadata as { concept: string }).concept : null;
+}
+
+// The files a concept names: an operation's own files and the files of its steps, or a data entry's.
+export function conceptFiles(name: string): string[]
+{
+  const operation = S.CONCEPTS.operations[name];
+  if (operation)
+  {
+    const files = [...(operation.files ?? []), ...(operation.steps ?? []).flatMap((step) => step.files ?? [])];
+    return [...new Set(files)];
+  }
+  return [...(S.CONCEPTS.data[name]?.files ?? [])];
+}
+
 export function conceptCityLabels(): { key: string; text: string; pos: BABYLON.Vector3; cls: string; caption: string; priority: number; color: string; opacity: number }[]
 {
   return cubes.map((cube) => ({
