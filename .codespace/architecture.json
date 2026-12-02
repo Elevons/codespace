@@ -121,7 +121,7 @@
       "summary": "Draws the concepts city: one large cube per operation and per data entry, laid out in a grid, with its bounds and its on-screen labels.",
       "notes": {
         "conceptCityOn": "Whether the architecture file declares any concept to draw, so the city knows to show the concepts and not the files.",
-        "placeConceptCity": "Lays out one large cube per concept, operations first then data, in a grid centred on the origin, and disposes the last set. A cube that has been dragged keeps the spot it was dragged to. The open concept is left out (its cube sank away when it opened), and a cube that is rising back up is drawn from its base so the closing can grow it in.",
+        "placeConceptCity": "Lays out one large cube per concept, operations first then data, in a grid centred on the origin, and disposes the last set. A cube that has been dragged keeps the spot it was dragged to. The open concept is left out (its cube sank away when it opened), and a cube that is rising back up is drawn from its base so the closing can grow it in. While a workspace is open the other cubes, and their names, fade back so they never stand in front of it.",
         "startConceptClose": "Begins the reverse of the opening: tells every file to shrink to a point and marks each layer's height, so the closing can sink them.",
         "stepConceptClose": "Advances the closing one frame, mirroring the opening in reverse: waits for the files to retract, sinks the layers to the base, then asks the caller to redraw the campus so the cube can grow back up from its base.",
         "setOpenedConcept": "Names the concept whose workspace is open, or null, and keeps that cube's footprint for the layers and the file layout, since its cube is not drawn once open.",
