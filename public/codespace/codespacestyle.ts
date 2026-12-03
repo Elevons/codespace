@@ -8,6 +8,13 @@ body.design-zoom #labels > *:not(#layer-gauge) { display: none; }
 #design-labels > .cp-roof.ghost { opacity: .15; }
 #design-labels > .cp-tray { z-index: 1; pointer-events: none; padding: 2px 4px; border: 0; background: none;
   font: 700 12px ui-sans-serif, system-ui, sans-serif; letter-spacing: .32em; text-transform: uppercase; color: var(--c, #7aa7d6); text-shadow: 0 1px 3px #070b14; transform-origin: center; }
+/* A narrow canvas packs the trays together, so the names shrink, and any that would still collide
+   is culled by the label claimer rather than drawn over its neighbour. */
+@media (max-width: 900px)
+{
+  #design-labels > .cp-tray { font-size: 10px; letter-spacing: .18em; }
+}
+#design-labels > .cp-tray.culled, #design-labels > .cp-roof.culled { opacity: 0; }
 #design-labels > .cp-tray.faded { opacity: .35; }
 #design-labels > .cp-data { z-index: 2; pointer-events: none; padding: 1px 4px; border: 0; background: none;
   font: 700 9.5px ui-sans-serif, system-ui, sans-serif; letter-spacing: .02em; text-transform: uppercase; color: #e3b341; opacity: .55; }

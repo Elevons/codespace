@@ -1235,3 +1235,16 @@ body.phone #design-list .op-sheet .op-foot { display: none; }
 #design-list .op-sheet .file-pill { background: rgba(63,224,255,.08); border: 1px solid #3fe0ff; padding: 3px 14px 3px 8px; }
 #design-list .op-sheet .file-pill:hover { background: rgba(63,224,255,.18); color: #fff; }
 #design-list .cl-head:empty { display: none; }
+
+/* Narrow desktops: the centred view switcher and the right-hand controls share the bottom line, so
+   below about 1040px the switcher moves to the left edge, where nothing else wants the room. */
+@media (max-width: 1040px)
+{
+  #lens-bar { left: 14px; right: auto; transform: none; }
+}
+
+/* And below about 920px the right dock gives the map back some width instead of holding 284px. */
+@media (max-width: 920px)
+{
+  :root { --dock-right-w: min(var(--user-right-w, clamp(220px, 26vw, 284px)), 44vw); }
+}

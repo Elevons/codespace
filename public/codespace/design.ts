@@ -1403,6 +1403,7 @@ function stepFiles(): Set<string>
 const plainSizes = new WeakMap<HTMLElement, { w: number; h: number; key: string }>();
 const claimTags = stableClaimer();
 const claimNames = stableClaimer();
+const claimPlain = stableClaimer();
 
 function sizeOf(element: HTMLElement): { w: number; h: number }
 {
@@ -1432,12 +1433,21 @@ export function placeDesignLabels(): void
     if (p !== null && one.file === undefined && one.datum === undefined && one.offset === "-50%,-50%" && one.el.style.display !== "none" && !one.el.classList.contains("quiet")) plain.push({ one, p });
     else if (p !== null && (one.file !== undefined || one.datum !== undefined)) sizeOf(one.el);
   }
-  for (const { one, p } of plain)
+  // The tray names (and any roof name a hover revealed) are the map's own furniture. A narrow canvas
+  // packs the trays together, so they claim their boxes the way the file and data names do, and a name
+  // that loses its place is culled rather than drawn over its neighbour.
+  if (plain.length > 0)
   {
-    const key = one.el.className + "|" + one.el.textContent;
-    let size = plainSizes.get(one.el);
-    if (!size || size.key !== key || size.w === 0) { size = { w: one.el.offsetWidth, h: one.el.offsetHeight, key }; plainSizes.set(one.el, size); }
-    taken.push({ left: p.x - size.w / 2, right: p.x + size.w / 2, top: p.y - size.h / 2, bottom: p.y + size.h / 2 });
+    const candidates: ICandidate[] = plain.map(({ one, p }) =>
+    {
+      const key = one.el.className + "|" + one.el.textContent;
+      let size = plainSizes.get(one.el);
+      if (!size || size.key !== key || size.w === 0) { size = { w: one.el.offsetWidth, h: one.el.offsetHeight, key }; plainSizes.set(one.el, size); }
+      return { key, box: { left: p.x - size.w / 2, right: p.x + size.w / 2, top: p.y - size.h / 2, bottom: p.y + size.h / 2 }, tier: 0, shown: true, depth: p.z };
+    });
+    const kept = claimPlain(candidates, []);
+    for (const { one } of plain) one.el.classList.toggle("culled", !kept.has(one.el.className + "|" + one.el.textContent));
+    for (const candidate of candidates) if (kept.has(candidate.key)) taken.push(candidate.box);
   }
   for (const { one, p } of placed)
   {
