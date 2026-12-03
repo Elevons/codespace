@@ -1,4 +1,5 @@
 import { S, V3, scene, camera, canvas, labelLayer, colorFor, filePath, matchesFilters, nodeMatchesFilters, renderEdges } from "./state.js";
+import { gaugeNames } from "./rules.js";
 import { labelOf, plateLabel } from "./repo.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import { lightLayerPlanes } from "./highlight.js";
@@ -299,8 +300,11 @@ function setGaugeCollapsed(next: boolean): void
 function updateGauge(width: number, height: number): ScreenBox[]
 {
   const planes = [...S.layerPlanes].sort((a, b) => (b.metadata as { rank: number }).rank - (a.metadata as { rank: number }).rank);
-  if (planes.length === 0)
+  const shown = gaugeNames(planes.map((plane) => (plane.metadata as { layer: string }).layer), S.gaugeOnly);
+  if (shown.length === 0)
   {
+    if (S.spotLayer !== null) { S.spotLayer = null; renderEdges(); }
+    if (S.gaugeLayer !== null) { S.gaugeLayer = null; lightLayerPlanes(); }
     if (gauge) gauge.style.display = "none";
     return [];
   }
@@ -319,7 +323,7 @@ function updateGauge(width: number, height: number): ScreenBox[]
   const box = gauge;
   box.style.display = "";
 
-  const names = planes.map((plane) => (plane.metadata as { layer: string }).layer);
+  const names = shown;
   // A picked layer that is no longer drawn lets the others back.
   if (S.spotLayer !== null && !names.includes(S.spotLayer)) { S.spotLayer = null; renderEdges(); }
   if (S.gaugeLayer !== null && !names.includes(S.gaugeLayer)) { S.gaugeLayer = null; lightLayerPlanes(); }

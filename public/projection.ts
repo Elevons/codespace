@@ -1,4 +1,5 @@
 import { V3, glow } from "./state.js";
+import type { IDrillBand, IDrillStrip } from "./drill.js";
 
 export interface IProjectionBox
 {
@@ -11,7 +12,8 @@ export interface IProjectionBox
 
 export interface IProjectionDetail
 {
-  strips: { folder: string; z: number; depth: number; color: string }[];
+  rows: ({ color: string } & (IDrillBand | IDrillStrip))[];
+  toggle: (folder: string) => void;
   slots: { index: number; label: string; x: number }[];
   stepZ: number;
   layers: { name: string; y: number; color: string }[];
@@ -27,6 +29,7 @@ export interface IProjection
 }
 
 const FadeShare = 0.25;
+const Indent = 0.3;
 export const RimCyan = new BABYLON.Color3(0.25, 0.88, 1);
 
 const labels = document.createElement("div");
@@ -132,8 +135,6 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
     return element;
   };
 
-  const width = box.maxX - box.minX;
-  const cx = (box.minX + box.maxX) / 2;
 
   keep(wallsMesh(scene, box, rim));
 
@@ -147,19 +148,26 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
 
   if (detail)
   {
-    detail.strips.forEach((strip, i) =>
+    detail.rows.forEach((row, i) =>
     {
-      const tint = BABYLON.Color3.FromHexString(strip.color);
-      const mesh = BABYLON.MeshBuilder.CreateGround("projection-strip", { width, height: Math.max(0.2, strip.depth - 0.08) }, scene);
-      const material = flatMaterial(scene, "projection-strip", tint.scale(0.7), 0.22);
+      const tint = BABYLON.Color3.FromHexString(row.color);
+      const left = box.minX + Math.min(row.level, 6) * Indent;
+      const mesh = BABYLON.MeshBuilder.CreateGround("projection-strip", { width: box.maxX - left, height: Math.max(0.2, row.depth - 0.08) }, scene);
+      const material = flatMaterial(scene, "projection-strip", tint.scale(0.7), row.kind === "band" ? 0.34 : 0.22);
       material.disableDepthWrite = true;
       material.zOffset = -2;
       mesh.material = material;
       mesh.alphaIndex = 10 + i;
-      mesh.position.set(cx, 0.018 + i * 0.0005, strip.z);
+      mesh.position.set((left + box.maxX) / 2, 0.018 + i * 0.0005, row.z);
       keep(mesh);
-      tag(strip.folder === "" ? "(root)" : strip.folder + "/", "projection-folder", box.minX + 0.1, 0.05, strip.z);
-      const rim = [new V3(box.minX, 0.022, strip.z - strip.depth / 2), new V3(box.maxX, 0.022, strip.z - strip.depth / 2)];
+      if (row.kind === "band")
+      {
+        const text = (row.open ? "\u25be " : "\u25b8 ") + row.label + (row.open ? "" : " \u00b7 " + row.count + (row.count === 1 ? " file" : " files"));
+        const element = tag(text, "projection-folder toggle", left + 0.1, 0.05, row.z);
+        element.title = row.folder === "" ? "(root)" : row.folder + "/";
+        element.addEventListener("click", (event) => { event.stopPropagation(); detail.toggle(row.folder); });
+      }
+      const rim = [new V3(left, 0.022, row.z - row.depth / 2), new V3(box.maxX, 0.022, row.z - row.depth / 2)];
       const line = BABYLON.MeshBuilder.CreateLineSystem("projection-strip-edge", { lines: [rim], colors: [rim.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.5))], useVertexAlpha: true }, scene);
       keep(line);
     });

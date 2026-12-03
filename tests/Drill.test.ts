@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { drillCrumbs, drillLayout, folderLensLayout, groupOperations, hubFiles } from '../public/drill.ts'
+import { defaultOpen, drillCrumbs, drillLayout, folderTree, folderLensLayout, groupOperations, hubFiles } from '../public/drill.ts'
 import { folderOf } from '../public/rules.ts'
 
 const base = { layerY: (path: string) => (path.startsWith('src/') ? 1 : 3), folderOf, center: { x: 10, z: 20 } }
@@ -25,22 +25,83 @@ test('A file in two steps sits at its first slot and returns at the later one', 
     assert.deepEqual(layout.slots[1].files, ['src/b.ts'])
 })
 
-test('Folders become strips in order of first appearance, and files sit at their layer height', () =>
+const strips = (layout: ReturnType<typeof drillLayout>) => layout.rows.filter((row) => row.kind === 'strip')
+const bands = (layout: ReturnType<typeof drillLayout>) => layout.rows.filter((row) => row.kind === 'band')
+
+test('Top-level folders are open bands with a strip each, and files sit at their layer height', () =>
 {
     const layout = drillLayout({ ...base, steps: [{ text: 'a', files: ['src/a.ts', 'public/p.ts'] }], files: ['src/a.ts', 'public/p.ts'] })
-    assert.deepEqual(layout.strips.map((strip) => strip.folder), ['src', 'public'])
-    assert.equal(layout.home.get('src/a.ts')?.z, layout.strips[0].z)
-    assert.equal(layout.home.get('public/p.ts')?.z, layout.strips[1].z)
+    assert.deepEqual(bands(layout).map((band) => band.folder), ['public', 'src'])
+    assert.deepEqual(strips(layout).map((strip) => strip.folder), ['public', 'src'])
+    assert.equal(layout.home.get('src/a.ts')?.z, strips(layout)[1].z)
+    assert.equal(layout.home.get('public/p.ts')?.z, strips(layout)[0].z)
     assert.equal(layout.home.get('src/a.ts')?.y, 1)
     assert.equal(layout.home.get('public/p.ts')?.y, 3)
+})
+
+test('A folder holding only one subfolder merges with it, and labels are relative', () =>
+{
+    const files = ['m/p/q/a.ts', 'm/p/q/r/b.ts', 'm/p/q/s/c.ts']
+    const tree = folderTree(files, folderOf)
+    assert.equal(tree.length, 1)
+    assert.equal(tree[0].path, 'm/p/q')
+    assert.equal(tree[0].label, 'm/p/q/')
+    assert.deepEqual(tree[0].children.map((kid) => kid.label), ['r/', 's/'])
+    assert.equal(tree[0].count, 3)
+})
+
+test('Only top-level folders are open by default; folded bands hide their files and give anchors', () =>
+{
+    const files = ['src/a.ts', 'src/deep/b.ts', 'src/deep/c.ts', 'src/other/d.ts']
+    const layout = drillLayout({ ...base, steps: [{ text: 'a', files }], files })
+    const deep = bands(layout).find((band) => band.folder === 'src/deep')!
+    assert.equal(deep.open, false)
+    assert.equal(deep.count, 2)
+    assert.equal(deep.level, 1)
+    assert.ok(layout.home.has('src/a.ts'))
+    assert.ok(!layout.home.has('src/deep/b.ts'))
+    assert.equal(layout.hidden.get('src/deep/b.ts')?.band, 'src/deep')
+    assert.equal(layout.hidden.get('src/deep/b.ts')?.z, deep.z)
+    assert.equal(layout.hidden.get('src/other/d.ts')?.band, 'src/other')
+})
+
+test('An open set reveals a folder, and a chosen step forces its folders and ancestors open', () =>
+{
+    const files = ['src/a.ts', 'src/deep/b.ts', 'src/deep/x/c.ts', 'src/other/d.ts']
+    const steps = [{ text: 'a', files: ['src/a.ts', 'src/other/d.ts'] }, { text: 'b', files: ['src/deep/x/c.ts'] }]
+    const user = drillLayout({ ...base, steps, files, open: new Set(['src', 'src/deep']) })
+    assert.ok(user.home.has('src/deep/b.ts'))
+    assert.ok(!user.home.has('src/deep/x/c.ts'))
+    assert.equal(user.hidden.get('src/deep/x/c.ts')?.band, 'src/deep/x')
+    const forced = drillLayout({ ...base, steps, files, open: new Set(['src']), step: 1 })
+    assert.ok(forced.home.has('src/deep/x/c.ts'))
+    assert.ok(!forced.home.has('src/other/d.ts'))
+    const unchosen = drillLayout({ ...base, steps, files, open: new Set(['src']), step: null })
+    assert.ok(!unchosen.home.has('src/deep/x/c.ts'))
+})
+
+test('defaultOpen is the top-level nodes', () =>
+{
+    assert.deepEqual([...defaultOpen(['src/a/b.ts', 'src/c/d.ts', 'x.ts'], folderOf)].sort(), ['', 'src'])
+})
+
+test('Many files in one cell wrap into rows and deepen the strip', () =>
+{
+    const files = Array.from({ length: 9 }, (_, i) => `src/f${i}.ts`)
+    const layout = drillLayout({ ...base, steps: [{ text: 'a', files }], files })
+    assert.ok(strips(layout)[0].depth > 1.6)
+    const points = files.map((path) => layout.home.get(path)!)
+    for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++)
+        assert.ok(Math.hypot(points[i].x - points[j].x, points[i].z - points[j].z) >= 0.5 - 1e-9)
 })
 
 test('Files crowded into one cell never overlap', () =>
 {
     const files = Array.from({ length: 6 }, (_, i) => `src/f${i}.ts`)
     const layout = drillLayout({ ...base, steps: [{ text: 'a', files }], files })
-    const xs = files.map((path) => layout.home.get(path)!.x).sort((a, b) => a - b)
-    for (let i = 1; i < xs.length; i++) assert.ok(xs[i] - xs[i - 1] >= 0.5 - 1e-9)
+    const points = files.map((path) => layout.home.get(path)!)
+    for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++)
+        assert.ok(Math.hypot(points[i].x - points[j].x, points[i].z - points[j].z) >= 0.5 - 1e-9)
 })
 
 test('Bounds cover every home', () =>

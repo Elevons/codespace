@@ -859,3 +859,10 @@ export function conceptStems(names: readonly string[]): Map<string, string>
   }
   return stems;
 }
+
+export function gaugeNames(names: readonly string[], only: ReadonlySet<string> | readonly string[] | null): string[]
+{
+  if (only === null) return [...names];
+  const keep = new Set(only);
+  return names.filter((name) => keep.has(name));
+}

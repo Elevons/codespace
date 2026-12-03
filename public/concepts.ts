@@ -5,7 +5,7 @@ import { pickFile, coverBoxes, showOnly } from "./boxes.js";
 import { buildSlabs, type ISlabs } from "./slabs.js";
 import { revealOutliner, renderOutliner, select, selectFile } from "./panels.js";
 import { pickFloor } from "./floors.js";
-import { drillLayout, drillCrumbs, type DrillLevel, type IDrillLayout } from "./drill.js";
+import { drillLayout, drillCrumbs, defaultOpen, type DrillLevel, type IDrillLayout } from "./drill.js";
 import { buildProjection, dashPolyline, RimCyan, type IProjection } from "./projection.js";
 import { routeCircuit, usingFiles } from "./circuit.js";
 import { setSpin } from "./controls.js";
@@ -352,6 +352,7 @@ function disposeCampus(): void
 
 let openFoot: { name: string; width: number; depth: number; ox: number; oz: number } | null = null;
 let openKey = "";
+let openFolders: Set<string> | null = null;
 
 function placeGoals(at: Campus, snap: boolean): void
 {
@@ -572,6 +573,7 @@ let arcPins: Pin[] = [];
 let arcKey = "";
 let openBox: { minX: number; maxX: number; minZ: number } | null = null;
 let openHome: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
+let openHidden: ReadonlyMap<string, { band: string; x: number; y: number; z: number }> = new Map();
 let homeVersion = 0;
 const TraceY = 0.09;
 
@@ -579,8 +581,23 @@ function traceMeshes(port: BABYLON.Vector3, datum: Datum, kind: "reads" | "write
 {
   if (!openHome) return [];
   const files = S.CONCEPTS.data[datum.name]?.files ?? [];
-  const users = usingFiles(files, [...openHome.keys()], S.FILE_EDGES);
-  const targets = users.flatMap((path) => { const home = openHome?.get(path); return home ? [{ x: home.x, z: home.z }] : []; });
+  const users = usingFiles(files, [...openHome.keys(), ...openHidden.keys()], S.FILE_EDGES);
+  const targets: { x: number; z: number }[] = [];
+  const folded = new Map<string, { x: number; z: number; count: number }>();
+  for (const path of users)
+  {
+    const home = openHome.get(path);
+    if (home) { targets.push({ x: home.x, z: home.z }); continue; }
+    const band = openHidden.get(path);
+    if (!band) continue;
+    const one = folded.get(band.band);
+    if (one) one.count++; else folded.set(band.band, { x: band.x, z: band.z, count: 1 });
+  }
+  for (const one of folded.values())
+  {
+    targets.push({ x: one.x, z: one.z });
+    if (one.count > 1) arcPins.push(pin(el("div", "\u00d7" + one.count, "cp-port"), () => new V3(one.x, TraceY, one.z), "12px,-50%"));
+  }
   const circuit = routeCircuit({ port: { x: port.x, z: port.z }, targets, lane });
   if (circuit.lines.length === 0) return [];
   const made: BABYLON.Mesh[] = [];
@@ -1348,8 +1365,18 @@ function filterSignature(): string
 
 let changesKey = "";
 
+function syncGaugeLayers(): void
+{
+  if (!S.conceptZoom || lens !== "concepts") { S.gaugeOnly = null; return; }
+  const only = new Set<string>();
+  if (trail.operation !== null && openHome !== null)
+    for (const path of openHome.keys()) { const layer = S.FILE_LAYERS.get(path); if (layer !== undefined) only.add(layer); }
+  S.gaugeOnly = [...only];
+}
+
 export function conceptTargets(): void
 {
+  syncGaugeLayers();
   if (!S.conceptZoom) return;
   const key = S.graphSignature + "|" + S.fileRecords.size + "|" + filterSignature() + "|" + conceptsSignature();
   const rebuilt = campus === null || key !== layoutKey;
@@ -1458,7 +1485,17 @@ function drillFor(name: string, center: { x: number; z: number }): IDrillLayout 
     const rank = layer === undefined ? -1 : layerRank(layer);
     return (rank < 0 ? 0 : rank * DrillGap) + (sizes.get(S.fileRecords.get(path)!)?.rest.y ?? 0.6) / 2;
   };
-  return drillLayout({ steps: op.steps.map((step) => ({ text: step.text, files: known(step.files) })), files: known(operationFiles(name)), layerY, folderOf, center });
+  return drillLayout({ steps: op.steps.map((step) => ({ text: step.text, files: known(step.files) })), files: known(operationFiles(name)), layerY, folderOf, center, open: openFolders ?? undefined, step: chosenStep });
+}
+
+function toggleFolder(folder: string): void
+{
+  const name = trail.operation;
+  if (name === null) return;
+  const next = new Set(openFolders ?? defaultOpen(operationFiles(name).filter((path) => S.fileRecords.has(path)), folderOf));
+  if (next.has(folder)) next.delete(folder); else next.add(folder);
+  openFolders = next;
+  render();
 }
 
 const boxOf = (bounds: IDrillLayout["bounds"]): ICurrentDrill["box"] => ({ minX: bounds.minX - 0.4, maxX: bounds.maxX + 0.4, minZ: bounds.minZ - 1, maxZ: bounds.maxZ + 0.4, height: Math.max(3, bounds.maxY + 2.5) });
@@ -1467,8 +1504,9 @@ const boxOf = (bounds: IDrillLayout["bounds"]): ICurrentDrill["box"] => ({ minX:
 function syncOpen(at: Campus): void
 {
   const name = trail.operation;
-  if ((name ?? "") === openKey) return;
-  openKey = name ?? "";
+  const sig = name === null ? "" : name + "|" + chosenStep + "|" + (openFolders ? [...openFolders].join(",") : "*");
+  if (sig === openKey) return;
+  openKey = sig;
   if (name === null) { openFoot = null; openBox = null; placeGoals(at, false); return; }
   const flat = drillFor(name, { x: 0, z: 0 });
   if (!flat) { closeOperation(); return; }
@@ -1497,14 +1535,15 @@ function syncProjection(view: ICurrentDrill | null): void
     if (projection) { projection.dispose(); projection = null; projectionKey = ""; }
     unpin(fileTags);
     fileTags = [];
-    if (openHome !== null) { openHome = null; homeVersion++; syncArcs(); }
+    if (openHome !== null) { openHome = null; openHidden = new Map(); homeVersion++; syncArcs(); }
     return;
   }
   const drill = view.drill, box = view.box;
-  const key = view.id + "|" + JSON.stringify([box, drill.strips, drill.slots.map((slot) => [slot.x, slot.label]), [...drill.home]]);
+  const key = view.id + "|" + JSON.stringify([box, drill.rows, drill.slots.map((slot) => [slot.x, slot.label]), [...drill.home], [...drill.hidden]]);
   if (key === projectionKey) return;
   projectionKey = key;
   openHome = drill.home;
+  openHidden = drill.hidden;
   homeVersion++;
   syncArcs();
   projection?.dispose();
@@ -1518,7 +1557,8 @@ function syncProjection(view: ICurrentDrill | null): void
     if (layer !== undefined && !layers.has(layer)) layers.set(layer, Math.max(0, layerRank(layer)) * DrillGap);
   }
   projection = buildProjection(scene, box, RimCyan, {
-    strips: drill.strips.map((strip) => ({ ...strip, color: folderColor(strip.folder + "/x") })),
+    rows: drill.rows.map((row) => ({ ...row, color: folderColor(row.folder + "/x") })),
+    toggle: toggleFolder,
     slots: drill.slots,
     stepZ,
     layers: [...layers].map(([name, y]) => ({ name: name.toUpperCase(), y, color: colorFor(name) })),
@@ -1562,10 +1602,11 @@ function syncSlabs(view: IDrillLayout | null): void
 {
   const id = trail.operation === null ? null : "op:" + trail.operation;
   if (view === null || id === null) { dropSlabs(); return; }
-  if (slabs === null || slabsFor !== id)
+  const shown = id + "|" + [...view.home.keys()].join("\n");
+  if (slabs === null || slabsFor !== shown)
   {
     slabs?.dispose();
-    slabsFor = id;
+    slabsFor = shown;
     slabs = buildSlabs([...view.home.keys()], () => { if (slabs) coverBoxes(slabs.covered()); }, new Set([...view.home.keys()].filter(isChanged)));
   }
   slabs.sync(S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : null);
@@ -1639,6 +1680,7 @@ function closeOperation(): void
   if (active?.kind === "op") active = null;
   chosenStep = null;
   hoverStep = null;
+  openFolders = null;
   framePending = false;
   projection?.dispose();
   projection = null;
@@ -1660,6 +1702,7 @@ function openOperation(name: string): void
   active = { kind: "op", name };
   trail.operation = name;
   trail.group = declaredGroup(name);
+  openFolders = null;
   chosenStep = null;
   hoverStep = null;
   framePending = true;

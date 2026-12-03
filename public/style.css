@@ -1140,6 +1140,8 @@ body:not(.concept-zoom) #projection-labels { display: none; }
 #projection-labels { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 #projection-labels > * { position: absolute; left: 0; top: 0; white-space: nowrap; }
 #projection-labels .projection-folder { font: 600 10px ui-monospace, SFMono-Regular, Menlo, monospace; color: #9ecbff; letter-spacing: .04em; opacity: .85; }
+#projection-labels .projection-folder.toggle { pointer-events: auto; cursor: pointer; padding: 3px 6px; margin: -3px -6px; touch-action: manipulation; }
+#projection-labels .projection-folder.toggle:hover { opacity: 1; color: #fff; }
 #projection-labels .projection-layer { font: 600 9px ui-sans-serif, system-ui, sans-serif; text-transform: uppercase; letter-spacing: .12em; color: #8aa0b6; padding-left: 6px; }
 #projection-labels .projection-step { font: 700 12px ui-sans-serif, system-ui, sans-serif; color: #dbe7f3; }
 #projection-labels .projection-step.on { color: #fff; text-shadow: 0 0 8px #7cc4ff; }

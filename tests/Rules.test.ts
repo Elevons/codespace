@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { folderColor, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox } from '../public/rules.ts'
+import { folderColor, gaugeNames, folderOf, isFileVisible, labelFor, layerRank, nodeMatchesFilters, rayBox } from '../public/rules.ts'
 
 test('folderOf names the folder a path lives in, and nothing for the root', () =>
 {
@@ -128,4 +128,12 @@ test('An extras folder re-shown by its eye is hidden again when Extras is turned
     reShown.clear()
     assert.equal(isFileVisible('tests/a.test.ts', state), false)
     assert.equal(isFileVisible('docs/a.md', state), true, 'a folder that is not an extra stays visible')
+})
+
+test('gaugeNames keeps every layer for null and only the named ones, in order, otherwise', () =>
+{
+    const names = ['tests', 'api', 'model']
+    assert.deepEqual(gaugeNames(names, null), names)
+    assert.deepEqual(gaugeNames(names, ['model', 'tests', 'nope']), ['tests', 'model'])
+    assert.deepEqual(gaugeNames(names, []), [])
 })

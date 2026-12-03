@@ -90,6 +90,7 @@ export const S = {
   insightShown: false,                         // whether the Insights panel is on screen, so its light never outlives the tab that casts it
   tagFilter: null as string | null,            // the tag the tag filter is set to, or null for none
   spotLayer: null as string | null,           // the layer picked from the gauge: it stays bright and every other layer fades in place
+  gaugeOnly: null as string[] | null,         // the layers the gauge may list: null for all of them, a list (maybe empty) when the campus narrows it
   gaugeLayer: null as string | null,          // the layer pointed at or tapped on the gauge: its plane's outline is drawn bright
   isolatedFiles: null as Set<string> | null,   // an ad-hoc filter: only these files are drawn, or null for none
   fingerprint: "",                             // the repository's change stamp from the last full read
