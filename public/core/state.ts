@@ -524,12 +524,15 @@ sky.groundColor = new BABYLON.Color3(0.22, 0.25, 0.3);
 
 // One material per colour, opacity, and glow, shared by every shape that uses it.
 const materials = new Map<string, BABYLON.StandardMaterial>();
+// The quiet grey a box wears when its entry gives it no colour at all: a file with no entry, or a colour
+// that never arrived. White is never a colour the map means to draw, so it is never used as a fallback.
+const NoColour = "#6e7681";
 export function materialFor(hex: string, alpha: number, glow: number): BABYLON.StandardMaterial
 {
   const key = hex + "|" + alpha.toFixed(2) + "|" + glow.toFixed(2);
   let material = materials.get(key);
   if (material) return material;
-  const color = BABYLON.Color3.FromHexString(hex);
+  const color = BABYLON.Color3.FromHexString(hex === "" ? NoColour : hex);
   material = new BABYLON.StandardMaterial("m" + materials.size, scene);
   material.diffuseColor = color;
   material.emissiveColor = color.scale(glow);

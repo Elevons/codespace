@@ -26,10 +26,13 @@ export function colorOf(hex: string): BABYLON.Color3
  * slot per copy, each slot with its own spot, size, and colour. A thousand file boxes cost one
  * draw this way instead of a thousand. A slot is hidden by giving it no size.
  */
-// The colour a slot wears until it is given one of its own: the quiet grey a file box takes when it is
+// The colour a copy wears until it is given one of its own: the quiet grey a file box takes when it is
 // stepped back, so a copy that slips past the highlight pass reads as part of the map, never as a print
 // of the batch's plain white box.
 const Quiet = { r: 0.43, g: 0.46, b: 0.51 };
+
+/** The quiet grey, for the places that need the same colour from outside a batch. */
+export const QuietHex = "#6e7681";
 
 export class Batch
 {
@@ -99,8 +102,12 @@ export class Batch
   {
     if (slot >= this.painted.length) return;
     this.painted[slot] = 1;
+    // No copy is ever drawn in the batch's plain white prototype colour. The colour buffer starts white
+    // and a copy painted before its colour was worked out would show as a solid white box — the map's
+    // palettes never use white, so a white here is always that forgotten copy and takes the quiet grey.
+    const blank = r > 0.98 && g > 0.98 && b > 0.98;
     const c = this.colors, o = slot * 4;
-    c[o] = r; c[o + 1] = g; c[o + 2] = b; c[o + 3] = 1;
+    c[o] = blank ? Quiet.r : r; c[o + 1] = blank ? Quiet.g : g; c[o + 2] = blank ? Quiet.b : b; c[o + 3] = 1;
     this.colorsDirty = true;
   }
 
