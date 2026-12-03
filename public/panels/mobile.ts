@@ -310,8 +310,7 @@ body.phone #mpane-details #info .chosen-file { padding: 10px 12px; border-radius
 body.phone #mpane-details #info .chosen-name { font-size: 14px; }
 body.phone #mpane-details #showing { margin-bottom: 10px; border-radius: 12px; }
 
-body.phone #mpeek { bottom: calc(var(--tabs-h, 55px) + 6px); padding: 3px; border-radius: 12px; }
-body.phone #mpeek-open { min-height: 38px; gap: 9px; padding: 4px 8px; border-radius: 10px; }
+body.phone #mpeek { bottom: calc(var(--tabs-h, 55px) + 6px); padding: 3px; border-radius: 12px; }body.phone #mpeek-open { min-height: 38px; gap: 9px; padding: 4px 8px; border-radius: 10px; }
 body.phone #mpeek-dot { width: 10px; height: 10px; }
 body.phone #mpeek-name { font-size: 13px; }
 
@@ -320,9 +319,28 @@ body.phone #design-list .cl-head { padding: 4px 10px; gap: 5px; font-size: 11.5p
 body.phone #design-list.folded .cl-head { padding: 4px 10px; }
 body.phone #design-list .cl-head .panel-title { font-size: 10.5px; }
 body.phone #design-list .cl-head .cl-count { font-size: 11.5px; }
-body.phone #design-list .cl-fold { min-width: 26px; min-height: 26px; }
+body.phone #design-list .cl-fold { min-width: 24px; min-height: 24px; padding: 0 4px; font-size: 12px; }
 body.phone #design-list .index-op { padding: 6px 8px; }
 body.phone #design-list button { min-height: 30px; }
+
+/* An operation's process sheet: the folded bar is the head alone, so the head is what has to shrink. */
+body.phone #design-list .op-sheet { padding: 6px 8px; gap: 6px; }
+body.phone #design-list.folded .cl-body > .op-sheet { padding: 4px 8px; }
+body.phone #design-list.folded .cl-body { padding: 0; }
+body.phone #design-list .op-sheet .op-head { gap: 6px; }
+body.phone #design-list .op-sheet .op-back { font-size: 14px; padding: 0 2px; }
+body.phone #design-list .op-sheet .op-title { font-size: 12.5px; letter-spacing: .05em; }
+body.phone #design-list .op-sheet .op-sub { margin: -2px 0 0; font-size: 11px; }
+body.phone #design-list .op-sheet .op-io { gap: 5px; }
+body.phone #design-list .op-sheet .io-chip { padding: 2px 8px; font-size: 11.5px; }
+body.phone #design-list .op-sheet .op-zones { padding: 6px 8px; gap: 4px 6px; }
+body.phone #design-list .op-sheet .zone-chip { padding: 1px 6px; font-size: 11px; }
+body.phone #design-list .op-sheet .op-steps { gap: 5px; }
+body.phone #design-list .op-sheet .op-step { padding: 6px 8px; }
+body.phone #design-list .op-sheet .op-step .text { font-size: 12.5px; }
+body.phone #design-list .op-sheet .op-step .where { font-size: 10.5px; }
+body.phone #design-list .op-sheet .step-files { margin-top: 5px; gap: 4px; }
+body.phone #design-list .op-sheet .file-pill { padding: 2px 10px 2px 7px; font-size: 11.5px; }
 body.phone #design-crumbs { top: calc(46px + env(safe-area-inset-top)); }
 
 body.phone #legend { top: calc(6px + env(safe-area-inset-top)); left: 6px; right: 6px; bottom: calc(var(--tabs-h, 55px) + 6px);
