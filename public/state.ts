@@ -77,6 +77,7 @@ export const S = {
   edgesDirty: false,                           // the import strands and pillars need rebuilding, not just recolouring
   hoveredPath: null as string | null,          // the file under the pointer, named while hovered
   camGoal: null as CamGoal | null,             // where the camera is gliding to, or null once it is there
+  followCamera: false,                         // whether the map may glide the camera by itself when a choice is made
   liveOn: true,
   hasCentered: false,
   graphSignature: "",
@@ -253,6 +254,13 @@ export function isLitRecord(rec: FileRecord): boolean
   return true;
 }
 
+// Moves the camera to follow a choice, unless the person has turned that off. Explicit commands
+// (Reset, frame the choice) still set the goal directly, so a command always answers.
+export function glideTo(goal: CamGoal): void
+{
+  if (S.followCamera) S.camGoal = goal;
+}
+
 // Glides the camera to one file, close enough to read it and the block stack it opens into.
 export function frameFile(rec: FileRecord): void
 {
@@ -266,7 +274,7 @@ export function frameFile(rec: FileRecord): void
     const lift = document.body.classList.contains("phone") ? radius * Math.tan(camera.fov / 2) * 0.5 : 0;
     const a = camera.alpha, b = camera.beta;
     const up = new V3(-Math.cos(a) * Math.cos(b), Math.sin(b), -Math.sin(a) * Math.cos(b));
-    S.camGoal = { target: rec.target.subtract(up.scale(lift)), radius };
+    glideTo({ target: rec.target.subtract(up.scale(lift)), radius });
     return;
   }
   // Frame the box and its block stack, not only the closed box: the stack stands 1.5× the box's
@@ -274,10 +282,10 @@ export function frameFile(rec: FileRecord): void
   // every floor on screen and pulls a small file close enough to read.
   const height = rec.targetSize.y;
   const stack = height * STACK_SCALE;
-  S.camGoal = {
+  glideTo({
     target: new V3(rec.target.x, rec.target.y + height * (STACK_SCALE - 1) / 2, rec.target.z),
     radius: Math.max(3, stack * 1.8),
-  };
+  });
 }
 
 /** Glides the camera to the chosen block's floor, so one sliver of a tall stack can be read. */
@@ -290,7 +298,7 @@ export function frameBlock(rec: FileRecord): boolean
   // Fit the floor's own box: a thin block still leaves its neighbours in view, and a thick one
   // steps back rather than filling the screen.
   const { center, size } = anchors.chosenBox;
-  S.camGoal = { target: center.clone(), radius: Math.max(2.5, Math.min(12, Math.max(size.y, size.x) * 6)) };
+  glideTo({ target: center.clone(), radius: Math.max(2.5, Math.min(12, Math.max(size.y, size.x) * 6)) });
   return true;
 }
 
@@ -302,7 +310,7 @@ export function frameFolder(n: GraphNode, currentRadius: number): void
   const reach = Math.max(n.tileW ?? 8, n.tileD ?? 8);
   S.autoSpin = false;
   window.dispatchEvent(new Event("codespace:spin"));
-  S.camGoal = { target: new V3(n.cx, n.topY!, n.cz!), radius: Math.max(8, Math.min(currentRadius, reach * 0.9 + 6)) };
+  glideTo({ target: new V3(n.cx, n.topY!, n.cz!), radius: Math.max(8, Math.min(currentRadius, reach * 0.9 + 6)) });
 }
 
 /** Whether any filter is active, from the tag filter or the filter strip. */

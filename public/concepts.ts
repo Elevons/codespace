@@ -1,4 +1,4 @@
-import { S, V3, scene, camera, canvas, colorFor, layerRank, CAMPUS_ALPHA, CAMPUS_FOV, CITY_FOV, DEFAULT_ALPHA, DEFAULT_BETA, render, renderEdges, fileIndex, glow, hasFilters, inScene, revealFiles, filePath } from "./state.js";
+import { S, V3, scene, camera, canvas, colorFor, layerRank, CAMPUS_ALPHA, CAMPUS_FOV, CITY_FOV, DEFAULT_ALPHA, DEFAULT_BETA, render, renderEdges, fileIndex, glow, hasFilters, inScene, revealFiles, filePath, glideTo } from "./state.js";
 import { centerView, clearOfPanel, buildLayerPlanes, setConceptBounds, sceneryMeshes } from "./meshes.js";
 import { build } from "./city.js";
 import { pickFile, coverBoxes, showOnly } from "./boxes.js";
@@ -958,7 +958,7 @@ function frameChoice(choice: NonNullable<Choice>): void
   const a = camera.alpha, b = camera.beta;
   const up = new V3(-Math.cos(a) * Math.cos(b), Math.sin(b), -Math.sin(a) * Math.cos(b));
   const lift = camera.radius * Math.tan(camera.fov / 2) * 0.5;
-  S.camGoal = { target: point.subtract(up.scale(lift)), radius: camera.radius };
+  glideTo({ target: point.subtract(up.scale(lift)), radius: camera.radius });
 }
 
 function setChosenStep(index: number | null): void
@@ -1477,8 +1477,11 @@ function syncProjection(view: ICurrentDrill | null): void
   if (framePending)
   {
     framePending = false;
-    centerView(false);
-    if (S.camGoal) S.camGoal.alpha = CAMPUS_ALPHA;
+    if (S.followCamera)
+    {
+      centerView(false);
+      if (S.camGoal) S.camGoal.alpha = CAMPUS_ALPHA;
+    }
   }
 }
 
@@ -1512,7 +1515,8 @@ function frameGroup(name: string | null): void
   const members = name === null ? [] : campus.spots.filter((spot) => spot.group === name);
   const points = members.flatMap((spot) => [0, spot.height].flatMap((y) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: spot.goalX + sx * Box / 2, y, z: spot.goalZ + sz * Box / 2 })))));
   const frame = conceptFraming(points, camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
-  if (frame) { S.camGoal = { target: clearOfPanel(new V3(frame.center.x, frame.center.y, frame.center.z), frame.radius, CAMPUS_ALPHA), radius: frame.radius, alpha: CAMPUS_ALPHA, beta: DEFAULT_BETA }; return; }
+  if (frame) { glideTo({ target: clearOfPanel(new V3(frame.center.x, frame.center.y, frame.center.z), frame.radius, CAMPUS_ALPHA), radius: frame.radius, alpha: CAMPUS_ALPHA, beta: DEFAULT_BETA }); return; }
+  if (!S.followCamera) return;
   centerView(false);
   if (S.camGoal) S.camGoal.alpha = CAMPUS_ALPHA;
 }

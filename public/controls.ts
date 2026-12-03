@@ -1113,6 +1113,17 @@ ingestedBox.addEventListener("change", () =>
   void refreshGraph(true);
 });
 
+// Whether the map may glide the camera to what is chosen. Off by default, since a map that moves
+// on its own is hard to read; the Reset and frame commands still answer.
+const followBox = document.getElementById("opt-follow") as HTMLInputElement;
+try { followBox.checked = S.followCamera = localStorage.getItem("codespace.camera-follow") === "1"; } catch { followBox.checked = S.followCamera; }
+followBox.addEventListener("change", () =>
+{
+  S.followCamera = followBox.checked;
+  if (!followBox.checked) S.camGoal = null;
+  try { localStorage.setItem("codespace.camera-follow", followBox.checked ? "1" : "0"); } catch { /* a private window keeps the choice for this page only */ }
+});
+
 function setSpin(on: boolean): void
 {
   S.autoSpin = on;
