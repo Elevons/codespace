@@ -2003,6 +2003,7 @@ function setLens(next: Lens): void
   if (next === lens) return;
   const fromCity = lens === "folders";
   lens = next;
+  clearHint();
   if (next === "folders") leaveCodespace();
   else
   {
@@ -2070,6 +2071,15 @@ function leaveCodespace(): void
 }
 
 let hintTimer = 0;
+
+/** Hides the hint now, so a view's hint never outlives the view it describes. */
+function clearHint(): void
+{
+  clearTimeout(hintTimer);
+  const hint = document.getElementById("design-hint");
+  if (hint) hint.hidden = true;
+}
+
 function flashHint(text: string): void
 {
   let hint = document.getElementById("design-hint");
