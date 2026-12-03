@@ -378,6 +378,12 @@ export class Server
         }
     }
 
+    /** The architecture file's notes on one file, or undefined when it has none. */
+    private static async NotesOfAsync(workspace: Workspace, path: string, files: readonly string[]): Promise<Record<string, string> | undefined>
+    {
+        return (await Architecture.ReadAsync(workspace.repo.Root, files)).files[path]?.notes
+    }
+
     /**
      * Sends the blocks one file is made of: its declarations and its groups of declarations. Every
      * function and class stays one block, however long it is. The page reads them when a file is
@@ -399,7 +405,7 @@ export class Server
             const text = await workspace.repo.ReadFileAsync(path)
             const files = await workspace.repo.ListFilesAsync()
             const known = new Set(files)
-            const notes = (await Architecture.ReadAsync(workspace.repo.Root, files)).files[path]?.notes
+            const notes = await Server.NotesOfAsync(workspace, path, files)
             // Each block carries the files its own text imports, so a chosen block can show its wires,
             // and the notes the architecture file keeps on it.
             SendJson(response, 200, Blocks.Read(path, text, (specifier) => Graph.ResolveImport(path, specifier, known), notes))
@@ -425,7 +431,7 @@ export class Server
             try
             {
                 const report = Blocks.Read(path, await workspace.repo.ReadFileAsync(path))
-                outline[path] = report.blocks.filter((block) => block.depth === 0).map((block) => ({ kind: block.kind, start: block.line, end: block.endLine }))
+                outline[path] = report.blocks.map((block) => ({ kind: block.kind, start: block.line, end: block.endLine }))
             }
             catch { /* a missing or unreadable file has no outline; the page keeps its plain box */ }
         }
@@ -461,7 +467,7 @@ export class Server
             return
         }
 
-        const notes = (await Architecture.ReadAsync(workspace.repo.Root, await workspace.repo.ListFilesAsync())).files[path]?.notes
+        const notes = await Server.NotesOfAsync(workspace, path, await workspace.repo.ListFilesAsync())
         const report = Blocks.Read(path, text, undefined, notes)
         const lines = text.split('\n')
         const wanted = report.blocks.filter((block) => block.fromComment === false).slice(0, MaxBlocks)

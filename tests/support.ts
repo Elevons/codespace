@@ -1,4 +1,4 @@
-import { createServer, request as httpRequest, type Server } from 'node:http'
+import { createServer, request as httpRequest, type ClientRequest, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -150,6 +150,14 @@ export function raw(port: number, path: string, headers: Record<string, string> 
         req.on('error', fail)
         req.end()
     })
+}
+
+/** Opens a page's view event stream, collecting every message into `messages`, for a test to await. */
+export function watchStream(port: number, path: string, messages: string[]): ClientRequest
+{
+    const req = httpRequest({ host: '127.0.0.1', port, path }, (res) => res.on('data', (chunk) => messages.push(String(chunk))))
+    req.on('error', () => undefined)
+    return req
 }
 
 /** The model settings a test supplies, so nothing is read from the environment. */

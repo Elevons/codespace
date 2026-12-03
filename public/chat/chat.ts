@@ -6,7 +6,7 @@
 
 import { api } from "../net/endpoint.js";
 import { S } from "../core/state.js";
-import { escapeHtml } from "../panels/panels.js";
+import { escapeHtml } from "../panels/code.js";
 import { focusPath } from "../panels/view.js";
 
 import type { ChatEvent, IChatLine as ChatLine, IChatState as ChatState } from "./chatwire.js";

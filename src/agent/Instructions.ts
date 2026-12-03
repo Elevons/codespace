@@ -72,7 +72,7 @@ ${DesignGuide(cli, root)}`
  * so the chat learns of a new tool the moment it is added to MapTools.
  * @param mapUrl the map server's address
  */
-export function ToolReference(mapUrl: string): string
+function ToolReference(mapUrl: string): string
 {
     return MapTools.map((tool) =>
     {

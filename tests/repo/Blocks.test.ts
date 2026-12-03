@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Blocks } from '../../src/repo/read/Blocks.ts'
-import { hasChildren, previewSlabs, stackLayout, type BlockInfo } from '../../public/core/blocks.ts'
+import { previewSlabs, stackLayout, type BlockInfo } from '../../public/core/blocks.ts'
 
 const Source = [
     "import { Helper } from './Helper.ts'",
@@ -127,7 +127,6 @@ test('A function of more than 40 lines stays one block, however many comments it
     const blocks = Blocks.Read('src/Long.ts', body).blocks
     assert.equal(blocks.length, 1)
     assert.equal(blocks[0].kind, 'function')
-    assert.equal(blocks[0].depth, 0)
     assert.equal(blocks[0].line, 2)
     assert.equal(blocks[0].endLine, 50)
 })
@@ -158,7 +157,6 @@ test('A class of more than 40 lines stays one block too', () =>
     assert.equal(blocks.length, 1)
     assert.equal(blocks[0].kind, 'class')
     assert.equal(blocks[0].name, 'Wide')
-    assert.equal(blocks[0].depth, 0)
     assert.equal(blocks[0].endLine, 57)
 })
 
@@ -201,30 +199,26 @@ test('A text file with no declarations is one block of the whole file', () =>
     assert.equal(blocks[0].endLine, 4)
 })
 
-test('Stack layout gives every block a slab, and a parent with children a thin header', () =>
+test('Stack layout gives every block a slab, in reading order', () =>
 {
     const blocks: BlockInfo[] = [
-        { name: 'imports', kind: 'import', line: 1, endLine: 1, depth: 0, summary: '', fromComment: false, refs: [] },
-        { name: 'Work', kind: 'function', line: 3, endLine: 60, depth: 0, summary: '', fromComment: false, refs: [] },
-        { name: '¶1', kind: 'section', line: 4, endLine: 30, depth: 1, parent: 'Work', summary: '', fromComment: false, refs: [] },
-        { name: '¶2', kind: 'section', line: 31, endLine: 60, depth: 1, parent: 'Work', summary: '', fromComment: false, refs: [] },
+        { name: 'imports', kind: 'import', line: 1, endLine: 1, summary: '', fromComment: false, refs: [] },
+        { name: 'Work', kind: 'function', line: 3, endLine: 60, summary: '', fromComment: false, refs: [] },
+        { name: '¶1', kind: 'section', line: 4, endLine: 30, summary: '', fromComment: false, refs: [] },
+        { name: '¶2', kind: 'section', line: 31, endLine: 60, summary: '', fromComment: false, refs: [] },
     ]
-    assert.equal(hasChildren(blocks, blocks[1]), true)
     const floors = stackLayout(blocks, 10)
     assert.equal(floors.length, 4)
     // Reading order runs top to bottom: the last block sits at the foot of the stack.
     assert.equal(floors[0].block.name, '¶2')
     assert.equal(floors[3].block.name, 'imports')
     assert.ok(Math.abs(floors.reduce((sum, floor) => sum + floor.thickness, 0) - 10) < 1e-9)
-    // The parent is only a header over its two children, so each child gets real height.
-    const header = floors.find((floor) => floor.block.name === 'Work')!
-    assert.ok(header.thickness < floors[0].thickness)
     assert.deepEqual(stackLayout([], 10), [])
 })
 
 function previewBlock(kind: BlockInfo['kind'], line: number, endLine: number): BlockInfo
 {
-    return { name: kind + line, kind, line, endLine, depth: 0, summary: '', fromComment: false, refs: [] }
+    return { name: kind + line, kind, line, endLine, summary: '', fromComment: false, refs: [] }
 }
 
 test('previewSlabs merges the thinnest neighbours down to the limit, keeps order, and leaves gaps', () =>

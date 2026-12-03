@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defaultOpen, drillCrumbs, drillLayout, folderTree, folderLensLayout, hubFiles, trayOperations } from '../../public/codespace/drill.ts'
+import { defaultOpen, drillCrumbs, drillLayout, folderTree, trayOperations } from '../../public/codespace/drill.ts'
 import { folderOf } from '../../public/core/rules.ts'
 
 const base = { layerY: (path: string) => (path.startsWith('src/') ? 1 : 3), folderOf, center: { x: 10, z: 20 } }
@@ -137,25 +137,4 @@ test('drillCrumbs names each level and the level a click pops to', () =>
         { label: 'Codespace', pop: 'codespace' }, { label: 'Live map', pop: 'subsystem' }, { label: 'Show', pop: 'operation' }, { label: 'a.ts', pop: 'operation' },
     ])
     assert.deepEqual(drillCrumbs({ subsystem: null, operation: 'Solo', file: null }, owner).map((c) => c.label), ['Codespace', 'Solo'])
-})
-
-test('hubFiles keeps files used by half the operations and at least three', () =>
-{
-    const step = (...files: string[]) => ({ steps: [{ files }] })
-    const ops = { A: step('x.ts', 'a.ts'), B: step('x.ts'), C: step('x.ts', 'a.ts'), D: step('d.ts') }
-    assert.deepEqual([...hubFiles(ops)], [['x.ts', ['A', 'B', 'C']]])
-    assert.equal(hubFiles(ops, 0.5, 4).size, 0)
-    assert.deepEqual([...hubFiles({ A: step('x.ts'), B: step('x.ts') })], [])
-    assert.equal(hubFiles({}).size, 0)
-})
-
-test('folderLensLayout zones by two folder levels and flags scattered operations', () =>
-{
-    const step = (...files: string[]) => ({ steps: [{ files }] })
-    const ops = { Wide: step('src/a/x.ts', 'src/b/y.ts', 'public/p.ts', 'tests/t.ts'), Narrow: step('src/a/deep/z.ts', 'src/a/w.ts'), Empty: {} }
-    const lens = folderLensLayout(ops, folderOf)
-    assert.deepEqual(lens.zones[0], { folder: 'src/a', operations: ['Wide', 'Narrow'] })
-    assert.deepEqual(lens.zones.map((zone) => zone.folder).sort(), ['public', 'src/a', 'src/b', 'tests'])
-    assert.deepEqual(lens.scattered, ['Wide'])
-    assert.deepEqual(folderLensLayout(ops, folderOf, 5).scattered, [])
 })

@@ -7,7 +7,8 @@
 
 import { api } from "../net/endpoint.js";
 import { S, copyText, pathIndex, render as paintMap } from "../core/state.js";
-import { escapeHtml, selectFile } from "./panels.js";
+import { selectFile } from "./panels.js";
+import { escapeHtml } from "./code.js";
 import { MaxFlowName, type IFlow } from "../data/flows.js";
 import type { IHealthAnswer } from "../data/health.js";
 import { buildTimeline, historyHeat, type IHistoryCommit } from "../data/history.js";

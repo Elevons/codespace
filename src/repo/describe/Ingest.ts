@@ -167,8 +167,14 @@ export async function StatusAsync(repo: Repo, architecture: IArchitecture): Prom
     const plan = await PlanAsync(repo, architecture)
     return {
         files: plan.pending.length, incomplete: plan.incomplete.length, changed: plan.changed.length, stale: plan.stale, folders: plan.folders.length,
-        remaining: plan.pending.length + plan.incomplete.length + plan.changed.length + plan.stale + plan.folders.length,
+        remaining: RemainingOf(plan),
     }
+}
+
+/** How much is still to describe: undescribed, incomplete, and changed files, and the folders left. */
+function RemainingOf(plan: Awaited<ReturnType<typeof PlanAsync>>): number
+{
+    return plan.pending.length + plan.incomplete.length + plan.changed.length + plan.stale + plan.folders.length
 }
 
 /**
@@ -180,10 +186,11 @@ export async function StatusAsync(repo: Repo, architecture: IArchitecture): Prom
  */
 export async function NextBatchAsync(repo: Repo, architecture: IArchitecture, graph: Graph, size: number): Promise<IIngestBatch>
 {
-    const { known, pending, changed, incomplete, stale, skipped, folders } = await PlanAsync(repo, architecture)
+    const plan = await PlanAsync(repo, architecture)
+    const { known, pending, changed, incomplete, skipped, folders } = plan
     const summaries = new Map<string, string>()
     for (const [path, entry] of Object.entries(architecture.files)) if (entry.summary !== undefined) summaries.set(path, entry.summary)
-    const remaining = pending.length + incomplete.length + changed.length + stale + folders.length
+    const remaining = RemainingOf(plan)
     const layers = architecture.layers
     const subsystems = Object.fromEntries(Object.entries(architecture.subsystems).map(([name, entry]) => [name, entry.folders]))
 

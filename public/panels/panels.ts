@@ -6,14 +6,8 @@ import { showNeighbourhood } from "../data/neighbourhood.js";
 import { changeView } from "../net/viewcall.js";
 import { blockColor, type BlockInfo, type IBlocksReport } from "../core/blocks.js";
 import type { FileSpot, GroupAxis } from "../core/types.js";
+import { escapeHtml, renderCode } from "./code.js";
 /* --------------------------------------------------------------- panels ---- */
-
-// Escapes the characters that would otherwise break the info panel's HTML.
-const HTML_ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
-function escapeHtml(text: string): string
-{
-  return String(text).replace(/[&<>"']/g, (c) => HTML_ENTITIES[c]);
-}
 
 // Keeps the address bar in step with the choice, so a view can be shared or reloaded.
 function syncHash(path: string | null): void
@@ -38,50 +32,6 @@ function crumbsHtml(path: string, file: boolean): string
   });
   if (file) rows.push('<span class="crumb-sep">/</span><span class="crumb here">' + escapeHtml(parts[parts.length - 1]!) + "</span>");
   return '<nav class="crumbs">' + rows.join("") + "</nav>";
-}
-
-// The words a language reserves, so the code panel can colour them.
-const KEYWORDS = new Set(("const let var function class interface type enum import export from default return if else for while do " +
-  "switch case break continue new await async yield this super extends implements public private protected readonly static " +
-  "true false null undefined typeof instanceof in of try catch finally throw void as satisfies declare abstract").split(" "));
-
-// Wraps the parts of one line a reader's eye looks for first: comments, strings, numbers, keywords.
-function highlightLine(line: string, hashComments: boolean): string
-{
-  const pattern = hashComments
-    ? /(\/\/[^\n]*|\/\*.*?\*\/|#[^\n]*|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][\w$]*\b)/g
-    : /(\/\/[^\n]*|\/\*.*?\*\/|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`(?:[^`\\]|\\.)*`|\b\d+(?:\.\d+)?\b|\b[A-Za-z_$][\w$]*\b)/g;
-  let out = "", last = 0;
-  let match: RegExpExecArray | null;
-  while ((match = pattern.exec(line)) !== null)
-  {
-    out += escapeHtml(line.slice(last, match.index));
-    const token = match[0];
-    let cls = "";
-    if (token.startsWith("//") || token.startsWith("/*") || (hashComments && token.startsWith("#"))) cls = "c";
-    else if (/^["'`]/.test(token)) cls = "s";
-    else if (/^\d/.test(token)) cls = "n";
-    else if (KEYWORDS.has(token)) cls = "k";
-    else if (/^[A-Z]/.test(token)) cls = "t";
-    out += cls ? '<span class="' + cls + '">' + escapeHtml(token) + "</span>" : escapeHtml(token);
-    last = match.index + token.length;
-  }
-  return out + escapeHtml(line.slice(last));
-}
-
-// A run of lines with a line-number gutter and coloured tokens, numbered from the line it
-// starts on, so a block's fragment reads in the file's own numbering.
-function renderCode(code: string, name: string, first = 1): string
-{
-  const hashComments = /\.(py|sh|bash|zsh|ya?ml|rb|ex|exs|toml|ini|tf)$/i.test(name);
-  const lines = code.split("\n");
-  const gutter: string[] = [], body: string[] = [];
-  lines.forEach((line, index) =>
-  {
-    gutter.push("<span>" + (index + first) + "</span>");
-    body.push('<div class="code-line">' + (highlightLine(line, hashComments) || " ") + "</div>");
-  });
-  return '<div class="code-wrap"><pre class="code-gutter">' + gutter.join("\n") + '</pre><div class="code-body">' + body.join("") + "</div></div>";
 }
 
 /** The path of the chosen file, whose blocks are open, or null when a folder or nothing is chosen. */
@@ -114,7 +64,7 @@ export function toggleFileSelection(nodeIndex: number, fileIndex: number): void
 }
 
 // Takes one extra file out of the selection, keeping the one whose blocks are open.
-export function removeExtraFile(path: string): void
+function removeExtraFile(path: string): void
 {
   if (!S.extraFiles.delete(path)) return;
   renderSelection();
@@ -246,7 +196,7 @@ async function showBlocks(path: string): Promise<void>
     {
       const fresh = report!.blocks[at];
       return block.name === fresh.name && block.kind === fresh.kind && block.line === fresh.line &&
-        block.endLine === fresh.endLine && block.depth === fresh.depth && block.parent === fresh.parent &&
+        block.endLine === fresh.endLine &&
         block.exported === fresh.exported && (block.members?.join("\u0000") ?? "") === (fresh.members?.join("\u0000") ?? "");
     });
   if (!unchanged) S.BLOCKS.set(path, report);
@@ -273,7 +223,7 @@ function railHtml(report: IBlocksReport): string
   {
     const top = (block.line - 1) / total * 100;
     const height = Math.max(0.8, (block.endLine - block.line + 1) / total * 100);
-    return '<i class="rail-mark' + (block.depth > 0 ? " sub" : "") + '" data-block="' + index +
+    return '<i class="rail-mark" data-block="' + index +
       '" style="top:' + top.toFixed(2) + "%;height:" + height.toFixed(2) + "%;background:" + blockColor(block.kind) +
       '" title="' + escapeHtml(block.name) + '"></i>';
   }).join("");
@@ -309,7 +259,7 @@ function railRow(block: BlockInfo, index: number): string
 {
   const range = "L" + block.line + (block.endLine > block.line ? "–" + block.endLine : "");
   const refs = block.refs.length === 0 ? "" : '<span class="rail-refs">uses ' + escapeHtml(block.refs.join(", ")) + "</span>";
-  return '<button type="button" class="rail-row' + (block.depth > 0 ? " sub" : "") + '" data-block="' + index + '">' +
+  return '<button type="button" class="rail-row" data-block="' + index + '">' +
     '<span class="rail-kind" style="background:' + blockColor(block.kind) + '"></span>' +
     '<span class="rail-text"><span class="rail-head"><span class="rail-name">' + escapeHtml(block.name) + '</span>' +
     '<span class="rail-lines">' + range + '</span></span>' +
@@ -1121,4 +1071,4 @@ document.getElementById("outliner-show")?.addEventListener("click", () => setOut
 try { if (localStorage.getItem(OutlinerHiddenKey) === "1") setOutlinerHidden(true); }
 catch { /* storage can be off; the panel starts open */ }
 
-export { collapseAllOutliner, escapeHtml, folderNode, select, selectFile, setOutlinerFocus, openSymbol, openFile, renderOutliner, toggleFold };
+export { collapseAllOutliner, folderNode, select, selectFile, setOutlinerFocus, openSymbol, openFile, renderOutliner, toggleFold };

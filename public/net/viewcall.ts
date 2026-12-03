@@ -18,12 +18,6 @@ export const LocalViewEvent = "codespace:view";
 /** Whether the server refused a view write, so later calls go straight to this page. */
 let readOnly = false;
 
-/** Whether the last view write was refused, so the page knows it cannot save or share. */
-export function viewIsReadOnly(): boolean
-{
-  return readOnly;
-}
-
 /** The request body the server's view endpoint takes for a change. */
 function body(change: ViewChange): Record<string, unknown>
 {

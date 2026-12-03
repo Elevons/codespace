@@ -172,11 +172,7 @@ function PlacedFiles(architecture: IArchitecture): Set<string>
 {
     const placed = new Set<string>()
     for (const datum of Object.values(architecture.data)) for (const path of datum.files ?? []) placed.add(path)
-    for (const op of Object.values(architecture.operations))
-    {
-        for (const path of op.files) placed.add(path)
-        for (const step of op.steps) for (const path of step.files) placed.add(path)
-    }
+    for (const op of Object.values(architecture.operations)) for (const path of OperationFiles(op)) placed.add(path)
     return placed
 }
 
@@ -220,14 +216,43 @@ function OperationFiles(operation: { files: readonly string[], steps: ReadonlyAr
     return [...new Set([...operation.files, ...operation.steps.flatMap((step) => step.files)])]
 }
 
+/** Which operations read and write each datum, and the layers those operations' files sit on. */
+function DataUsage(architecture: IArchitecture): { readBy: Map<string, string[]>, writtenBy: Map<string, string[]>, touchedLayers: Map<string, Set<string>> }
+{
+    const readBy = new Map<string, string[]>()
+    const writtenBy = new Map<string, string[]>()
+    const touchedLayers = new Map<string, Set<string>>()
+    for (const name of Object.keys(architecture.data))
+    {
+        readBy.set(name, [])
+        writtenBy.set(name, [])
+        touchedLayers.set(name, new Set())
+    }
+    for (const [opName, op] of Object.entries(architecture.operations))
+    {
+        const opLayers = op.files.map((path) => architecture.files[path]?.layer).filter((layer): layer is string => layer !== undefined)
+        for (const name of op.reads)
+        {
+            readBy.get(name)?.push(opName)
+            for (const layer of opLayers) touchedLayers.get(name)?.add(layer)
+        }
+        for (const name of op.writes)
+        {
+            writtenBy.get(name)?.push(opName)
+            for (const layer of opLayers) touchedLayers.get(name)?.add(layer)
+        }
+    }
+    return { readBy, writtenBy, touchedLayers }
+}
+
 // An entry is only compared with the stamps it was written with; one written before stamps existed has none and counts as current.
 export async function DesignDriftAsync(repo: Repo, architecture: IArchitecture): Promise<IDesignDrift>
 {
     const stamps = await Ledger.ReadDesignAsync(repo.Root)
     const wanted = new Set<string>()
     for (const kind of ['operations', 'data'] as const)
-        for (const [name, entries] of Object.entries(kind === 'operations' ? architecture.operations : architecture.data))
-            if (entries !== undefined) for (const path of Object.keys(stamps[kind][name] ?? {})) wanted.add(path)
+        for (const name of Object.keys(kind === 'operations' ? architecture.operations : architecture.data))
+            for (const path of Object.keys(stamps[kind][name] ?? {})) wanted.add(path)
     if (wanted.size === 0) return NoDrift
     const hashes = await Ledger.HashesAsync(repo, wanted)
     const drifted = (recorded: Record<string, string> | undefined, named: readonly string[]): string[] =>
@@ -365,20 +390,13 @@ export function ReviewDesign(architecture: IArchitecture, graph: Graph, known: r
     const opEntries = Object.entries(operations)
     const placed = new Set<string>()
     const opFiles = new Map<string, Set<string>>()
-    const readers = new Map<string, string[]>()
-    const writers = new Map<string, string[]>()
-    for (const [name, datum] of Object.entries(data))
-    {
-        readers.set(name, []); writers.set(name, [])
-        for (const path of datum.files ?? []) placed.add(path)
-    }
+    const { readBy: readers, writtenBy: writers } = DataUsage(architecture)
+    for (const datum of Object.values(data)) for (const path of datum.files ?? []) placed.add(path)
     for (const [name, op] of opEntries)
     {
-        const set = new Set<string>([...op.files, ...op.steps.flatMap((step) => step.files)].filter((path) => inDesign.has(path)))
+        const set = new Set(OperationFiles(op).filter((path) => inDesign.has(path)))
         for (const path of set) placed.add(path)
         opFiles.set(name, set)
-        for (const datum of op.reads) readers.get(datum)?.push(name)
-        for (const datum of op.writes) writers.get(datum)?.push(name)
     }
 
     const placedFiles = files.filter((path) => placed.has(path)).length
@@ -522,29 +540,7 @@ export async function DesignNextAsync(repo: Repo, architecture: IArchitecture, g
     }
 
     const { data, operations } = architecture
-    const readBy = new Map<string, string[]>()
-    const writtenBy = new Map<string, string[]>()
-    const touchedLayers = new Map<string, Set<string>>()
-    for (const name of Object.keys(data))
-    {
-        readBy.set(name, [])
-        writtenBy.set(name, [])
-        touchedLayers.set(name, new Set())
-    }
-    for (const [opName, op] of Object.entries(operations))
-    {
-        const opLayers = op.files.map((path) => architecture.files[path]?.layer).filter((layer): layer is string => layer !== undefined)
-        for (const name of op.reads)
-        {
-            readBy.get(name)?.push(opName)
-            for (const layer of opLayers) touchedLayers.get(name)?.add(layer)
-        }
-        for (const name of op.writes)
-        {
-            writtenBy.get(name)?.push(opName)
-            for (const layer of opLayers) touchedLayers.get(name)?.add(layer)
-        }
-    }
+    const { readBy, writtenBy, touchedLayers } = DataUsage(architecture)
 
     const dataRows = Object.entries(data).map(([name, datum]) => ({
         name,
@@ -646,7 +642,7 @@ export async function DesignNextAsync(repo: Repo, architecture: IArchitecture, g
         const addHome = (path: string, home: string): void => { const set = homes.get(path) ?? new Set(); set.add(home); homes.set(path, set) }
         for (const [name, datum] of Object.entries(data)) for (const path of datum.files ?? []) addHome(path, `data: ${name}`)
         for (const [name, op] of Object.entries(operations))
-            for (const path of [...op.files, ...op.steps.flatMap((step) => step.files)]) addHome(path, `operation: ${name}`)
+            for (const path of OperationFiles(op)) addHome(path, `operation: ${name}`)
         batch.mode = 'place'
         batch.unplaced = unplaced.slice(0, Math.max(size, MaxPlaceBatch)).map((path) =>
         {

@@ -30,10 +30,6 @@ export interface BlockInfo
   line: number;
   /** The line the block ends on, counting from 1 and included. */
   endLine: number;
-  /** 0 for a block of the file, 1 for a block nested inside another. */
-  depth: number;
-  /** The block this one sits inside, when it is nested. */
-  parent?: string;
   /** What the block is for: its own comment when it has one, else a plain mechanical line. */
   summary: string;
   /** Whether the summary was written in the source, rather than made up from the block's shape. */
@@ -64,7 +60,7 @@ export interface IBlocksReport
   path: string;
   /** The file's line count. */
   lines: number;
-  /** The blocks in reading order, a parent before anything nested inside it. */
+  /** The blocks in reading order. */
   blocks: BlockInfo[];
 }
 
@@ -84,20 +80,10 @@ export const STACK_SCALE = 1.5;
 /** The longest span, in lines, that still gets its own thickness; longer blocks stop growing. */
 const MaxFloorLines = 60;
 
-/** The thickness of a parent slab that is drawn as a header over its children. */
-const HeaderWeight = 3;
-
-/** Whether a block holds child blocks, and so is drawn as a header. */
-export function hasChildren(blocks: ReadonlyArray<BlockInfo>, block: BlockInfo): boolean
-{
-  return block.depth === 0 && blocks.some((other) => other.parent === block.name);
-}
-
-/** How much of a stack's height one block takes: its line span, or a thin header over its children.
+/** How much of a stack's height one block takes: its line span.
  * The span is square-rooted, so a small block still gets a floor thick enough to see and click. */
-function floorWeight(blocks: ReadonlyArray<BlockInfo>, block: BlockInfo): number
+function floorWeight(block: BlockInfo): number
 {
-  if (hasChildren(blocks, block)) return HeaderWeight;
   return Math.sqrt(Math.max(1, Math.min(MaxFloorLines, block.endLine - block.line + 1)));
 }
 
@@ -111,7 +97,7 @@ function floorWeight(blocks: ReadonlyArray<BlockInfo>, block: BlockInfo): number
 export function stackLayout(blocks: ReadonlyArray<BlockInfo>, height: number): IFloor[]
 {
   if (blocks.length === 0 || height <= 0) return [];
-  const lifts = blocks.map((block) => ({ block, weight: floorWeight(blocks, block) }));
+  const lifts = blocks.map((block) => ({ block, weight: floorWeight(block) }));
   const total = lifts.reduce((sum, lift) => sum + lift.weight, 0);
   const scale = height / total;
   const floors: IFloor[] = [];

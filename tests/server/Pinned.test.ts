@@ -1,9 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { request as httpRequest } from 'node:http'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { makeRepo, makeTemp, removeTemp, request, send, startServer, waitFor } from '../support.ts'
+import { makeRepo, makeTemp, removeTemp, request, send, startServer, waitFor, watchStream } from '../support.ts'
 
 /** Two repositories and a public folder: the server's own, one a page asks for with ?repo=, and the page. */
 async function setup(): Promise<{ main: string, other: string, publicRoot: string }>
@@ -19,8 +18,7 @@ async function setup(): Promise<{ main: string, other: string, publicRoot: strin
 function watch(port: number, path: string): { messages: string[], stop: () => void }
 {
     const messages: string[] = []
-    const req = httpRequest({ host: '127.0.0.1', port, path }, (res) => res.on('data', (chunk) => messages.push(String(chunk))))
-    req.on('error', () => undefined)
+    const req = watchStream(port, path, messages)
     req.end()
     return { messages, stop: () => req.destroy() }
 }

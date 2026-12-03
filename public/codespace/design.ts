@@ -835,7 +835,7 @@ function syncArcs(): void
     const from = kind === "reads" ? top : port, to = kind === "reads" ? port : top;
     arcMeshes.push(...arcMesh(arcPoints(from, to), kind === "reads"));
     const points = arcPoints(from, to);
-    const tip = kind === "reads" ? points[points.length - 1] : points[points.length - 1];
+    const tip = points[points.length - 1];
     arcMeshes.push(arrowHead(tip, points[points.length - 3]));
     const portKey = spot.name + kind;
     if (trail.operation === spot.name && openBox !== null) quiet.push(...traceMeshes(port, datum, kind, lanes.get(portKey) ?? 0));

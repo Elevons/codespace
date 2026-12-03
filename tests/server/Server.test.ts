@@ -1,12 +1,11 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { request as httpRequest } from 'node:http'
 import { execFile } from 'node:child_process'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { gunzipSync } from 'node:zlib'
-import { makeRepo, makeTemp, raw, removeTemp, request, send, startServer, waitFor } from '../support.ts'
+import { makeRepo, makeTemp, raw, removeTemp, request, send, startServer, waitFor, watchStream } from '../support.ts'
 
 const Run = promisify(execFile)
 
@@ -262,7 +261,7 @@ test('Switching repositories takes down what was shown and tells watching pages'
         try
         {
             const messages: string[] = []
-            const stream = httpRequest({ host: '127.0.0.1', port, path: '/api/view/events' }, (res) => res.on('data', (chunk) => messages.push(String(chunk))))
+            const stream = watchStream(port, '/api/view/events', messages)
             stream.end()
             await waitFor(() => messages.join('').includes(': connected'))
 

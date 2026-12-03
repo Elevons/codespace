@@ -17,7 +17,7 @@ import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
 import { Snapshot } from '../repo/read/Snapshot.ts'
 import { ReadJsonAsync, RefuseOutside, RefuseWrite, SendJson } from './Guard.ts'
 import { MapTools, RepoQueryDescription, type IToolList } from './Tools.ts'
-import type { IShownFile } from './View.ts'
+import type { IShownFile } from '../../public/data/shown.ts'
 import type { Workspace } from './Workspace.ts'
 import { MaxFlows } from '../../public/data/flows.ts'
 import type { IHealthAnswer } from '../../public/data/health.ts'
@@ -294,6 +294,17 @@ export class Api
         else throw new Error('action must be "send", "stop", "new", "describe", "refine", or "open".')
     }
 
+    /** The paths a view request names, capped, and kept apart into the repository's files and the rest. */
+    private static KnownRequests(value: unknown, known: ReadonlySet<string>): { files: string[], unknown: string[] }
+    {
+        const listed = Array.isArray(value) ? value.slice(0, MaxShown) : []
+        const requested = listed.map((item) => typeof item === 'string' ? item : (item as { path?: unknown })?.path).filter((path): path is string => typeof path === 'string')
+        const files: string[] = []
+        const unknown: string[] = []
+        for (const path of requested) if (known.has(path)) { if (!files.includes(path)) files.push(path) } else unknown.push(path)
+        return { files, unknown }
+    }
+
     /**
      * Shows files, isolates files, focuses one, or clears what is shown.
      * @param response the response to write
@@ -312,28 +323,20 @@ export class Api
         }
         else if (body.action === 'isolate')
         {
-            const listed = Array.isArray(body.files) ? body.files.slice(0, MaxShown) : []
-            const requested = listed.map((item) => typeof item === 'string' ? item : (item as { path?: unknown })?.path).filter((path): path is string => typeof path === 'string')
-            if (requested.length === 0)
+            const { files, unknown } = Api.KnownRequests(body.files, known)
+            if (files.length === 0 && unknown.length === 0)
             {
                 view.Isolate(null)
                 SendJson(response, 200, { ok: true, isolated: 0, unknown: [] })
                 return
             }
-            const files: string[] = []
-            const unknown: string[] = []
-            for (const path of requested) if (known.has(path)) { if (!files.includes(path)) files.push(path) } else unknown.push(path)
             if (files.length === 0) throw new Error('None of those paths are files in the repository.')
             view.Isolate(files)
             SendJson(response, 200, { ok: true, isolated: files.length, unknown })
         }
         else if (body.action === 'select')
         {
-            const listed = Array.isArray(body.files) ? body.files.slice(0, MaxShown) : []
-            const requested = listed.map((item) => typeof item === 'string' ? item : (item as { path?: unknown })?.path).filter((path): path is string => typeof path === 'string')
-            const files: string[] = []
-            const unknown: string[] = []
-            for (const path of requested) if (known.has(path)) { if (!files.includes(path)) files.push(path) } else unknown.push(path)
+            const { files, unknown } = Api.KnownRequests(body.files, known)
             if (files.length === 0) throw new Error('None of those paths are files in the repository.')
             // The selection draws its own import wires, so a route the map was showing steps aside.
             view.Clear()

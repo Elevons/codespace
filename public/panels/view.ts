@@ -1,6 +1,7 @@
 import { api } from "../net/endpoint.js";
 import { S, V3, camera, renderEdges, pathIndex, revealFiles } from "../core/state.js";
-import { escapeHtml, select, selectFile, renderOutliner, setSelection } from "./panels.js";
+import { select, selectFile, renderOutliner, setSelection } from "./panels.js";
+import { escapeHtml } from "./code.js";
 import { refreshGraph, setSpin } from "./controls.js";
 import { build } from "../render/city.js";
 import { recenterTarget } from "../render/meshes.js";

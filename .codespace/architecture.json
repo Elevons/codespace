@@ -256,6 +256,11 @@
       "tags": ["io"],
       "summary": "Makes the page's own view changes, through the server or, when it is read only, in this page alone."
     },
+    "public/panels/code.ts": {
+      "layer": "panels",
+      "tags": ["ui"],
+      "summary": "The shared HTML escaper and the coloured, line-numbered code view."
+    },
     "public/panels/controls.ts": {
       "layer": "panels",
       "tags": ["ui"],
@@ -946,7 +951,7 @@
         "reads": ["Block report", "Live map state"],
         "writes": ["Live map state"],
         "steps": [
-          { "text": "Show the outliner, and the rail of the file's blocks.", "files": ["public/panels/panels.ts"] },
+          { "text": "Show the outliner, and the rail of the file's blocks.", "files": ["public/panels/panels.ts", "public/panels/code.ts"] },
           { "text": "Lift the chosen file into one floor per block.", "files": ["public/render/floors.ts"] },
           { "text": "Show a few separated slabs before a file is chosen.", "files": ["public/render/slabs.ts"] }
         ]

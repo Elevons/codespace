@@ -1,13 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { request as httpRequest } from 'node:http'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Chat } from '../../src/agent/Chat.ts'
 import { Ledger } from '../../src/repo/describe/Ledger.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../../src/repo/ShowLimits.ts'
-import { makeRepo, makeTemp, removeTemp, request, send, startApi, waitFor, ChatSettings, ChatStateKeys } from '../support.ts'
+import { makeRepo, makeTemp, removeTemp, request, send, startApi, waitFor, watchStream, ChatSettings, ChatStateKeys } from '../support.ts'
 
 /** A small repository with two files, an architecture file, and one folder. */
 function repo(): Promise<string>
@@ -98,7 +97,7 @@ test('The view shows files, replays to a late page, and rejects unknown paths', 
 
         // A page that connects now is told what is already shown, then hears later changes.
         const messages: string[] = []
-        const stream = httpRequest({ host: '127.0.0.1', port, path: '/api/view/events' }, (res) => res.on('data', (chunk) => messages.push(String(chunk))))
+        const stream = watchStream(port, '/api/view/events', messages)
         stream.end()
         await waitFor(() => /"type":"show".*"title":"A to B"/.test(messages.join('')))
         await request(port, 'POST', '/api/view', { action: 'focus', path: 'src' })
@@ -125,7 +124,7 @@ test('The view isolates an ad-hoc set of files, replays it, and clears it', asyn
 
         // A page that connects now is told what is isolated.
         const messages: string[] = []
-        const stream = httpRequest({ host: '127.0.0.1', port, path: '/api/view/events' }, (res) => res.on('data', (chunk) => messages.push(String(chunk))))
+        const stream = watchStream(port, '/api/view/events', messages)
         stream.end()
         await waitFor(() => /"type":"isolate","files":\["src\/a.ts"\]/.test(messages.join('')))
         stream.destroy()
@@ -166,7 +165,7 @@ test('Changing the architecture tells watching pages to read it again', async ()
     try
     {
         const messages: string[] = []
-        const stream = httpRequest({ host: '127.0.0.1', port, path: '/api/view/events' }, (res) => res.on('data', (chunk) => messages.push(String(chunk))))
+        const stream = watchStream(port, '/api/view/events', messages)
         stream.end()
         // Wait for the stream's first chunk, so the page is subscribed before the change is written.
         await waitFor(() => messages.join('').includes(': connected'))

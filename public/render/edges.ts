@@ -184,21 +184,15 @@ function pointsUp(userPath: string, usedPath: string): boolean
 // (collectBreaks) still show. A chosen file shows only its own imports, not its folder's as well.
 // Without declared layers, an import into a folder nested deeper is drawn as a break; with them,
 // it is a file using a higher layer.
-function collectEdges(): Edge[]
+function collectEdges(chosen: ReadonlySet<string> | null, folderChosen: boolean): Edge[]
 {
   const result: Edge[] = [];
-  const folderChosen = S.selected >= 0 && S.selectedFile < 0 && S.trace === null;
-  // A chosen file keeps its wires while a route is shown too, so a step that is opened still shows
-  // its own imports beside the route, but only those to the route's files. A chosen folder keeps its bus only when no route is shown.
-  const chosen = S.selected >= 0 && S.selectedFile >= 0
-    ? new Set([filePath(S.selected, S.selectedFile), ...S.extraFiles])
-    : null;
   // A chosen block keeps the wires it names bright and starts them at its own floor; the rest fade.
   const openPath = chosen !== null ? filePath(S.selected, S.selectedFile) : null;
   const openReport = openPath === null ? undefined : S.BLOCKS.get(openPath);
   const chosenBlock = openReport !== undefined && S.selectedBlock >= 0 ? openReport.blocks[S.selectedBlock] : undefined;
   const brightImports = new Set(chosenBlock?.imports ?? []);
-  const usedAnchor = openReport?.blocks.find((block) => block.kind !== "import" && block.depth === 0);
+  const usedAnchor = openReport?.blocks.find((block) => block.kind !== "import");
   const onUsedAnchor = chosenBlock !== undefined && chosenBlock === usedAnchor;
   // The bus each chosen folder's wire joins: its direction and the folder at its other end.
   const busOf: string[] = [];
@@ -319,16 +313,10 @@ function footOf(rec: FileRecord): BABYLON.Vector3 | null
 
 // Every file import that points up the declared layers, foot to foot on the folder plates. The
 // chosen file's or folder's own breaks are left out, since collectEdges draws them as its wires.
-function collectBreaks(): Break[]
+function collectBreaks(chosen: ReadonlySet<string> | null, folderChosen: boolean): Break[]
 {
   const result: Break[] = [];
   if (S.LAYERS.length === 0) return result;
-  // A chosen file keeps its wires while a route is shown too, so a step that is opened still shows
-  // its own imports beside the route, but only those to the route's files. A chosen folder keeps its bus only when no route is shown.
-  const chosen = S.selected >= 0 && S.selectedFile >= 0
-    ? new Set([filePath(S.selected, S.selectedFile), ...S.extraFiles])
-    : null;
-  const folderChosen = S.selected >= 0 && S.selectedFile < 0 && S.trace === null;
   for (const [from, to] of S.FILE_EDGES)
   {
     if (!pointsUp(from, to) || (chosen !== null && (chosen.has(from) || chosen.has(to)))) continue;
@@ -462,11 +450,17 @@ function rebuildEdges(): void
   drawTethers();
   if (S.designZoom) return;
 
+  // What is chosen is the same for the wires and the layer breaks, so it is worked out once here.
+  const folderChosen = S.selected >= 0 && S.selectedFile < 0 && S.trace === null;
+  const chosen = S.selected >= 0 && S.selectedFile >= 0
+    ? new Set([filePath(S.selected, S.selectedFile), ...S.extraFiles])
+    : null;
+
   // Every wire is for something chosen (a folder, a file, or a route), so each is a solid strand
   // with a travelling dot: green along a route, red for a layer break, blue going out, amber coming in.
   // A wire that belongs to another block when one is chosen is drawn faint, with no travelling dot.
   const lines: BABYLON.Vector3[][] = [], colors: BABYLON.Color4[][] = [];
-  for (const edge of collectEdges())
+  for (const edge of collectEdges(chosen, folderChosen))
   {
     const length = V3.Distance(edge.user, edge.used);
     const bow = edge.bow !== undefined ? edge.bow : Math.min(6, 0.25 * length + 0.3);
@@ -490,7 +484,7 @@ function rebuildEdges(): void
   // that uses the import, so direction reads without an arrowhead per line. Each follows the same
   // circuit routing as a chosen folder's traces, so a break bends with the rest of the wiring
   // instead of cutting straight across the plates.
-  const breaks = collectBreaks();
+  const breaks = collectBreaks(chosen, folderChosen);
   const breakEdges: Edge[] = breaks.map(({ user, used }) => ({ user, used, broken: true, state: "break" }));
   routeTraces(breakEdges, breaks.map(({ from, to }) => `break:${Math.min(from, to)}>${Math.max(from, to)}`));
   breaks.forEach(({ user, used, lit }, i) =>

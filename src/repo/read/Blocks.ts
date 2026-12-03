@@ -102,7 +102,7 @@ function ScriptBlocks(text: string, path: string, resolve: (specifier: string) =
             const kind: BlockKind = ts.isClassDeclaration(node) ? 'class' : 'function'
             const written = CommentAbove(text, line)
             blocks.push({
-                name, kind, line, endLine, depth: 0,
+                name, kind, line, endLine,
                 summary: written.summary !== '' ? written.summary : FallbackSummary(kind, name, endLine - line + 1),
                 fromComment: written.summary !== '',
                 exported: HasExport(node),
@@ -193,7 +193,7 @@ function GroupBlock(text: string, source: ts.SourceFile, group: ts.Statement[], 
         : family === 'import'
             ? `The ${names.length === 1 ? 'module' : names.length + ' modules'} this file uses.`
             : `${family === 'constant' ? 'Constants' : 'Types'}: ${names.join(', ')}.`
-    return { name, kind, line, endLine, depth: 0, summary, fromComment: written.summary !== '', members: names, exported: group.some(HasExport), refs: [] }
+    return { name, kind, line, endLine, summary, fromComment: written.summary !== '', members: names, exported: group.some(HasExport), refs: [] }
 }
 
 /** A block's summary when the source gives it no comment: a plain description of its shape. */
@@ -269,7 +269,7 @@ function LineBlocks(text: string, path: string): BlockInfo[]
     {
         const name = path.split('/').pop() ?? path
         return [{
-            name, kind: 'declaration', line: 1, endLine: lines.length, depth: 0,
+            name, kind: 'declaration', line: 1, endLine: lines.length,
             summary: `The whole of ${name}.`, fromComment: false, refs: [],
         }]
     }
@@ -280,7 +280,7 @@ function LineBlocks(text: string, path: string): BlockInfo[]
         const endLine = next === undefined ? lines.length : Math.max(start.line, next.line - 1)
         const written = CommentAbove(text, start.line)
         return {
-            name: start.name, kind: start.kind, line: start.line, endLine, depth: 0,
+            name: start.name, kind: start.kind, line: start.line, endLine,
             summary: written.summary !== '' ? written.summary : FallbackSummary(start.kind, start.name, endLine - start.line + 1),
             fromComment: written.summary !== '', exported: start.exported, refs: [],
         }
@@ -332,8 +332,6 @@ function AddReferences(text: string, blocks: BlockInfo[]): void
         for (const other of blocks)
         {
             if (other === block || other.kind === 'import') continue
-            // A block and anything nested inside it use each other by definition, so they are not refs.
-            if (other.parent === block.name || block.parent === other.name) continue
             const names = other.members !== undefined && GenericName.test(other.name) ? other.members : [other.name]
             const hit = names.find((name) => words.has(name))
             if (hit === undefined) continue

@@ -3,6 +3,7 @@ import { gaugeNames } from "../core/rules.js";
 import { labelOf, plateLabel } from "../data/repo.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import { lightLayerPlanes } from "./highlight.js";
+import { boxesOverlap, type IScreenBox } from "../core/declutter.js";
 
 /** One name, tag, or step the page wants on screen this frame. */
 interface LabelItem
@@ -16,9 +17,6 @@ interface LabelItem
   color: string;
   opacity: number;
 }
-
-/** A screen box already claimed, so names never pile up. */
-interface ScreenBox { left: number; right: number; top: number; bottom: number }
 
 const labelPool: HTMLDivElement[] = [];
 
@@ -126,7 +124,7 @@ function openSpan(width: number): [number, number]
 
 // Places the rail, its leader lines, and the pins for this frame, and returns the screen
 // boxes they take so the other labels keep clear of them.
-function updateRail(width: number, height: number, transform: BABYLON.Matrix, viewport: BABYLON.Viewport): ScreenBox[]
+function updateRail(width: number, height: number, transform: BABYLON.Matrix, viewport: BABYLON.Viewport): IScreenBox[]
 {
   const steps = S.trace && S.trace.trace ? S.trace.paths : [];
   if (steps.length === 0)
@@ -297,7 +295,7 @@ function setGaugeCollapsed(next: boolean): void
   applyGaugeCollapsed();
 }
 
-function updateGauge(width: number, height: number): ScreenBox[]
+function updateGauge(width: number, height: number): IScreenBox[]
 {
   const planes = [...S.layerPlanes].sort((a, b) => (b.metadata as { rank: number }).rank - (a.metadata as { rank: number }).rank);
   const shown = gaugeNames(planes.map((plane) => (plane.metadata as { layer: string }).layer), S.gaugeOnly);
@@ -395,8 +393,8 @@ function updateLabels(): void
     // Try the label with its caption, nudged a little up or down if its spot is crowded;
     // failing that, the name alone; failing that, it is left off this frame.
     const nameHalf = item.text.length * (item.cls.startsWith("file") ? 3.1 : 3.5) + 6;
-    const fits = (b: ScreenBox) => !taken.some((t) => b.left < t.right && b.right > t.left && b.top < t.bottom && b.bottom > t.top);
-    let caption = "", box: ScreenBox | null = null, shift = 0;
+    const fits = (b: IScreenBox) => !taken.some((t) => boxesOverlap(b, t));
+    let caption = "", box: IScreenBox | null = null, shift = 0;
     const tries: [boolean, number][] = [];
     for (const withCaption of item.caption ? [true, false] : [false])
     {

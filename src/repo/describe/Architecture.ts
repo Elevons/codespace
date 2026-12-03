@@ -8,7 +8,7 @@ import { ArchitecturePath, CodespaceFolder, JsonStore } from '../JsonStore.ts'
 export const MaxSummary = 2000
 
 /** The longest name a note may be kept under, in characters. */
-export const MaxNoteKey = 200
+const MaxNoteKey = 200
 
 /** Whether a value is a plain JSON object, not null and not a list. */
 function IsObject(value: unknown): value is Record<string, unknown>
@@ -34,7 +34,7 @@ interface IFileEntry
 }
 
 /** What the architecture file says about one subsystem: a named bundle of folders. */
-export interface ISubsystemEntry
+interface ISubsystemEntry
 {
     /** What the subsystem is for, in a sentence. */
     summary?: string
@@ -42,7 +42,7 @@ export interface ISubsystemEntry
     folders: string[]
 }
 
-export interface IDataEntry
+interface IDataEntry
 {
     summary?: string
     layer?: string
@@ -50,13 +50,13 @@ export interface IDataEntry
     rules?: string[]
 }
 
-export interface IStep
+interface IStep
 {
     text: string
     files: string[]
 }
 
-export interface IOperation
+interface IOperation
 {
     summary?: string
     files: string[]
@@ -66,7 +66,7 @@ export interface IOperation
     rules: string[]
 }
 
-export interface IDataPatch
+interface IDataPatch
 {
     summary?: string | null
     layer?: string | null
@@ -74,7 +74,7 @@ export interface IDataPatch
     rules?: string[] | null
 }
 
-export interface IOperationPatch
+interface IOperationPatch
 {
     summary?: string | null
     files?: string[] | null

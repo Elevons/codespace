@@ -3,7 +3,7 @@
 // repository keeps reading that one whatever the server's own repository is.
 
 /** The repository this page reads, from ?repo= in its own address, or null for the server's own. */
-export const pinnedRepo: string | null = new URLSearchParams(location.search).get("repo") || null;
+const pinnedRepo: string | null = new URLSearchParams(location.search).get("repo") || null;
 
 /**
  * The address of one endpoint, relative to the page.

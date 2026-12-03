@@ -2,7 +2,8 @@ import { S, colorFor, colorForSubsystem, camera, canvas, CODESPACE_ALPHA, DEFAUL
 import { api } from "../net/endpoint.js";
 import { build, restack } from "../render/city.js";
 import { centerView, recenterTarget, pulseFile } from "../render/meshes.js";
-import { collapseAllOutliner, escapeHtml, folderNode, select, selectFile, setOutlinerFocus, openSymbol, openFile, renderOutliner, renderSelection, revealOutliner, sliceSet, toggleFileSelection, toggleFold } from "./panels.js";
+import { collapseAllOutliner, folderNode, select, selectFile, setOutlinerFocus, openSymbol, openFile, renderOutliner, renderSelection, revealOutliner, sliceSet, toggleFileSelection, toggleFold } from "./panels.js";
+import { escapeHtml } from "./code.js";
 import { buildChanged, loadGraph } from "../data/repo.js";
 import { lightLayerPlanes } from "../render/highlight.js";
 import type { ColorBy, GroupAxis } from "../core/types.js";

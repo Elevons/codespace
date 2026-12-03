@@ -321,12 +321,6 @@ export function hasFilters(): boolean
   return S.isolatedFiles !== null || S.tagFilter !== null || S.outliner.subsystems.size > 0 || S.outliner.layers.size > 0;
 }
 
-// Whether isolation hides this file, whichever eyes and filters it passes.
-export function isIsolated(path: string): boolean
-{
-  return S.isolatedFiles !== null && !S.isolatedFiles.has(path);
-}
-
 // Whether a folder holds a file that passes both filters.
 export function nodeMatchesFilters(nodeIndex: number): boolean
 {

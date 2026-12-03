@@ -30,7 +30,7 @@ async function fetchOutline(paths: string[]): Promise<Map<string, IOutlineBlock[
 
 function asBlocks(outline: IOutlineBlock[]): BlockInfo[]
 {
-  return outline.map((one, i) => ({ name: String(i), kind: one.kind, line: one.start, endLine: one.end, depth: 0, summary: "", fromComment: false, refs: [] }));
+  return outline.map((one, i) => ({ name: String(i), kind: one.kind, line: one.start, endLine: one.end, summary: "", fromComment: false, refs: [] }));
 }
 
 // Thin separated slabs on every lifted file, drawn in one batch, amber for a file changed since HEAD. A file

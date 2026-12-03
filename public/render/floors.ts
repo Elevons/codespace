@@ -178,8 +178,8 @@ function AnchorOf(floors: IFloor[], role: "user" | "used", position: BABYLON.Vec
   const top = floors[floors.length - 1];
   const target = role === "user"
     ? top
-    : (floors.find((floor) => floor.block.depth === 0 && floor.block.kind !== "import" && floor.block.exported) ??
-       floors.find((floor) => floor.block.depth === 0 && floor.block.kind !== "import") ?? top);
+    : (floors.find((floor) => floor.block.kind !== "import" && floor.block.exported) ??
+       floors.find((floor) => floor.block.kind !== "import") ?? top);
   const y = base + target.center + target.thickness / 2;
   return new V3(position.x + (role === "user" ? width * 0.25 : -width * 0.25), y, position.z);
 }
