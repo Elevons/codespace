@@ -217,3 +217,121 @@ function apply(): void
 narrow.addEventListener("change", apply);
 apply();
 
+/* ------------------------------------------------------------ density ---- */
+
+// The sheet, the tabs, and nearly every control were built finger-sized a while back. At 411 px that
+// now reads as oversized: 72 px tiles for Reset, 44 px file rows, a sheet always 62% tall. This layer
+// tightens the phone chrome — the sheet hugs its content, the subsystem chips sit three or four to a
+// row, the View controls are a compact grid, and the Legend card no longer runs under the tab bar.
+// It lives here rather than in style.css so the whole phone layout is in one file, and it is injected
+// last so it wins on equal specificity.
+const PHONE_DENSITY = `
+body.phone #topbar { height: calc(38px + env(safe-area-inset-top)); }
+body.phone #topbar-actions button { height: 26px; padding: 0 10px; font-size: 11.5px; }
+body.phone #topbar-actions #live { padding: 0 8px; font-size: 10.5px; }
+
+body.phone #mtabs { padding: 4px max(4px, env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) max(4px, env(safe-area-inset-left)); gap: 2px; }
+body.phone #mtabs button { min-height: 44px; gap: 2px; border-radius: 10px; font-size: 9.5px; }
+body.phone #mtabs svg { width: 19px; height: 19px; }
+body.phone .mbadge { top: 2px; left: calc(50% + 5px); min-width: 14px; height: 14px; padding: 0 3px; border-radius: 7px; font-size: 9px; line-height: 14px; }
+body.phone .mbadge.dot { min-width: 8px; width: 8px; height: 8px; top: 3px; }
+
+body.phone #msheet { height: auto; max-height: 58dvh; bottom: calc(var(--tabs-h, 55px) + 5px); border-radius: 14px; }
+body.phone #msheet[data-pane="view"] { max-height: 58dvh; }
+body.phone #msheet-head { padding: 12px 6px 6px 14px; }
+body.phone #msheet-grip { top: 5px; width: 30px; height: 3px; margin-left: -15px; }
+body.phone #msheet-title { font-size: 11.5px; }
+body.phone #msheet-close { width: 32px; height: 28px; border-radius: 9px; }
+body.phone #msheet-close svg { width: 15px; height: 15px; }
+body.phone .mpane { padding: 2px 10px 10px; }
+
+body.phone #mpane-files > #outliner { font-size: 13.5px; }
+body.phone #mpane-files #outliner-head { gap: 4px; padding: 0 8px 6px 0; }
+body.phone #mpane-files #outliner-head .hicon { width: 32px; height: 32px; border-radius: 9px; }
+body.phone #mpane-files #outliner-head .hicon svg { width: 15px; height: 15px; }
+body.phone #mpane-files #outliner-clear { min-height: 32px; padding: 3px 10px; border-radius: 9px; font-size: 12px; }
+body.phone #mpane-files #outliner-search { height: 34px; margin: 0 6px 6px 10px; border-radius: 10px; }
+body.phone #mpane-files #outliner-tree { padding: 0 6px 8px; }
+body.phone #mpane-files .orow { height: 30px; gap: 6px; border-radius: 8px; padding-left: calc(2px + var(--depth, 0) * 13px); }
+body.phone #mpane-files .orow.grp .ocaret { width: 22px; height: 28px; }
+body.phone #mpane-files .orow.grp .ocaret::before { left: 8px; top: 11px; }
+body.phone #mpane-files .oicon { width: 28px; height: 28px; }
+body.phone #mpane-files .oicon svg { width: 15px; height: 15px; }
+body.phone #mpane-files .odot { width: 9px; height: 9px; }
+body.phone #mpane-files .odots { gap: 8px; }
+body.phone #mpane-files .otag { font-size: 10.5px; line-height: 18px; padding: 0 5px; border-radius: 5px; }
+body.phone #mpane-files .osym { font-size: 12.5px; }
+body.phone #mpane-files .oempty { font-size: 12.5px; padding: 12px 8px; }
+
+body.phone #mpane-filters #outliner-filters { gap: 12px; }
+body.phone #mpane-filters .fgroup { gap: 6px; }
+body.phone #mpane-filters .fchips { grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 6px; }
+body.phone #mpane-filters .fchip { display: flex; align-items: center; gap: 6px; min-height: 34px; padding: 5px 8px;
+  border-radius: 10px; font-size: 12.5px; line-height: 1.15; white-space: normal; }
+body.phone #mpane-filters .fname { min-width: 0; overflow-wrap: anywhere; }
+body.phone #mpane-filters .fcount { font-size: 12px; margin-left: auto; }
+body.phone #mpane-filters #outliner-chips { padding: 10px 0 0; }
+body.phone #mpane-filters .ochip { font-size: 12.5px; padding: 3px 3px 3px 10px; border-radius: 10px; }
+body.phone #mpane-filters .ochip button { min-width: 32px; min-height: 30px; font-size: 13px; }
+body.phone #mpane-filters #outliner-options { gap: 8px; padding: 12px 0 0; }
+body.phone #mpane-filters #outliner-options label { min-height: 36px; font-size: 12.5px; border-radius: 10px; }
+body.phone #mpane-filters #outliner-options input { width: 15px; height: 15px; }
+body.phone #mpane-filters #outliner-bulk { gap: 6px; padding: 12px 0 0; font-size: 12px; }
+body.phone #mpane-filters #outliner-bulk button { min-height: 36px; border-radius: 10px; font-size: 12.5px; }
+
+body.phone #mpane-insight #insight-head { padding: 0 0 8px; }
+body.phone #mpane-insight #insight-tabs button { min-height: 32px; font-size: 12.5px; }
+body.phone #mpane-insight #insight-body { padding: 8px 0 0; font-size: 12.5px; }
+body.phone #mpane-insight .iact { min-height: 32px; padding: 5px 10px; font-size: 12.5px; }
+body.phone #mpane-insight .iact.small { min-height: 26px; }
+body.phone #mpane-insight .irow { padding: 7px 0; font-size: 12.5px; }
+body.phone #mpane-insight #flow-name { min-height: 34px; font-size: 16px; }
+body.phone #mpane-insight .hint { font-size: 12px; }
+body.phone #mpane-insight #insight-head .hicon { width: 32px; height: 30px; border-radius: 9px; }
+body.phone #mpane-insight #insight-head .hicon svg { width: 15px; height: 15px; }
+
+body.phone #mpane-view .bar { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+body.phone #mpane-view .bar button { min-height: 44px; padding: 5px 6px; border-radius: 10px; font-size: 12.5px; }
+body.phone #mpane-view .bar button .state { font-size: 10.5px; }
+body.phone #mpane-view #repo .repo-name { font-size: 10.5px; }
+body.phone #mpane-view #controls { gap: 6px; margin-top: 12px; }
+body.phone #mpane-view #controls label { padding: 2px 0 0; font-size: 10px; }
+body.phone #mpane-view #controls select { min-height: 36px; border-radius: 10px; }
+body.phone #mpane-view #glow { min-height: 40px; }
+
+body.phone #mpane-details #info { font-size: 13.5px; }
+body.phone #mpane-details #info h3 { font-size: 15px; }
+body.phone #mpane-details #info ul { font-size: 12.5px; }
+body.phone #mpane-details #info li { padding: 6px 0; }
+body.phone #mpane-details .stats { gap: 6px; }
+body.phone #mpane-details .stat { padding: 8px 10px; border-radius: 10px; }
+body.phone #mpane-details .stat b { font-size: 18px; }
+body.phone #mpane-details #info .chosen-file { padding: 10px 12px; border-radius: 12px; }
+body.phone #mpane-details #info .chosen-name { font-size: 14px; }
+body.phone #mpane-details #showing { margin-bottom: 10px; border-radius: 12px; }
+
+body.phone #mpeek { bottom: calc(var(--tabs-h, 55px) + 6px); padding: 3px; border-radius: 12px; }
+body.phone #mpeek-open { min-height: 38px; gap: 9px; padding: 4px 8px; border-radius: 10px; }
+body.phone #mpeek-dot { width: 10px; height: 10px; }
+body.phone #mpeek-name { font-size: 13px; }
+
+body.phone #design-list { bottom: calc(var(--tabs-h, 55px) + 5px); border-radius: 12px; font-size: 12px; max-height: 40dvh; }
+body.phone #design-list .cl-head { padding: 4px 10px; gap: 5px; font-size: 11.5px; }
+body.phone #design-list.folded .cl-head { padding: 4px 10px; }
+body.phone #design-list .cl-head .panel-title { font-size: 10.5px; }
+body.phone #design-list .cl-head .cl-count { font-size: 11.5px; }
+body.phone #design-list .cl-fold { min-width: 26px; min-height: 26px; }
+body.phone #design-list .index-op { padding: 6px 8px; }
+body.phone #design-list button { min-height: 30px; }
+body.phone #design-crumbs { top: calc(46px + env(safe-area-inset-top)); }
+
+body.phone #legend { top: calc(6px + env(safe-area-inset-top)); left: 6px; right: 6px; bottom: calc(var(--tabs-h, 55px) + 6px);
+  width: auto; transform: none; max-height: none; }
+body.phone #legend-close { min-height: 28px; padding: 3px 12px; font-size: 12.5px; border-radius: 8px; }
+`;
+const densityStyle = document.createElement("style");
+densityStyle.id = "phone-density";
+densityStyle.textContent = PHONE_DENSITY;
+document.head.appendChild(densityStyle);
+
+
