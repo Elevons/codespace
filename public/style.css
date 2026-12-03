@@ -4,7 +4,7 @@
     --dock-bottom-h: 54px; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; background: #070b14; color: #e6edf3;
-    font: 14px/1.45 ui-sans-serif, system-ui, -apple-subsystem, Segoe UI, Roboto, sans-serif; }
+    font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
   #scene { display: block; width: 100vw; height: 100vh; height: 100dvh; touch-action: none; cursor: grab; }
   #scene:active { cursor: grabbing; }
 
