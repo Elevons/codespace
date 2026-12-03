@@ -202,6 +202,16 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
       tag(slot.label, "projection-step", slot.x, 0.1, detail.stepZ, slot.index);
     }
     if (outlines.length > 0) keep(BABYLON.MeshBuilder.CreateLineSystem("projection-tile-edges", { lines: outlines, colors: outlines.map((line) => line.map(() => new BABYLON.Color4(rim.r, rim.g, rim.b, 0.45))), useVertexAlpha: true }, scene));
+    // Dotted dividers make each step's column readable, since files sit above their step's slot.
+    const xs = detail.slots.map((slot) => slot.x).sort((a, b) => a - b);
+    if (xs.length >= 2) {
+      const dividers: BABYLON.Vector3[][] = [];
+      for (let i = 1; i < xs.length; i++) {
+        const x = (xs[i - 1] + xs[i]) / 2;
+        dividers.push(...dashPolyline([new V3(x, 0.026, box.minZ), new V3(x, 0.026, box.maxZ)], 0.2, 0.14));
+      }
+      keep(BABYLON.MeshBuilder.CreateLineSystem("projection-step-dividers", { lines: dividers, colors: dividers.map((line) => line.map(() => new BABYLON.Color4(rim.r, rim.g, rim.b, 0.7))), useVertexAlpha: true }, scene));
+    }
 
     const dropLines: BABYLON.Vector3[][] = [], dropColors: BABYLON.Color4[][] = [];
     const dropColor = new BABYLON.Color4(rim.r, rim.g, rim.b, 0.5), diamondColor = new BABYLON.Color4(rim.r, rim.g, rim.b, 0.85);
