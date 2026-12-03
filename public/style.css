@@ -1114,7 +1114,7 @@ body.phone #design-list.folded .cl-body > .op-sheet { min-height: 0; padding: 8p
 body.phone #design-list.folded .cl-body > .op-sheet > *:not(.op-head) { display: none; }
 body.phone #design-list .index-op { padding: 8px 10px; }
 body.phone #design-list button { min-height: 36px; }
-body.phone #design-leaders { display: none; }
+/* On a phone the sheet is a bar along the bottom, so a chosen step's leader lines still run up to the map. */
 
 
 #design-list .hops { list-style: none; margin: 0; padding: 0; }

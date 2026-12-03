@@ -1449,6 +1449,9 @@ function placeLeaders(transform: BABYLON.Matrix, viewport: BABYLON.Viewport): vo
   }
   const bodyBox = listBody.getBoundingClientRect();
   const midX = (box.left + box.right) / 2;
+  // On a phone the sheet is a bar across the bottom, so a leader leaves the row itself and runs up to
+  // the map. On desktop the sheet is a side column, so the line starts at the edge facing the file.
+  const bottomBar = phoneQuery.matches;
   const rows = pointers.map(({ path, row, line }) => ({ path, line, rowBox: row.getBoundingClientRect() }));
   for (const { path, line, rowBox } of rows)
   {
@@ -1457,8 +1460,8 @@ function placeLeaders(transform: BABYLON.Matrix, viewport: BABYLON.Viewport): vo
     line.style.display = hidden ? "none" : "";
     if (hidden) continue;
     const p = V3.Project(rec.shape.position, BABYLON.Matrix.IdentityReadOnly, transform, viewport);
-    line.setAttribute("x1", String(p.x < midX ? box.left : box.right));
-    line.setAttribute("y1", String(Math.min(rowBox.bottom, Math.max(rowBox.top, (rowBox.top + rowBox.bottom) / 2))));
+    line.setAttribute("x1", String(bottomBar ? (rowBox.left + rowBox.right) / 2 : (p.x < midX ? box.left : box.right)));
+    line.setAttribute("y1", String(bottomBar ? rowBox.top : Math.min(rowBox.bottom, Math.max(rowBox.top, (rowBox.top + rowBox.bottom) / 2))));
     line.setAttribute("x2", p.x.toFixed(1));
     line.setAttribute("y2", p.y.toFixed(1));
   }
