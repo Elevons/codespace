@@ -17,6 +17,12 @@ Two ideas:
 - An operation is something that changes data, started by one entry point, command, endpoint, handler, or loop: "Read a repository", "Describe files", "Advance one simulation tick". It reads some data and writes other data. About 6 to 15 operations cover a typical repository; cover every working system rather than stopping after one or two entry points, and merge near-duplicates.
 Supporting work gets one operation per kind, not one per area: all the tests in one operation ("Run the tests", a step per area tested), the docs in one, and the build and dev tooling in one.
 
+How the map draws it, so the shape of an entry matters:
+- One operation stands as one building, its height its file count. Operations that share a "group" stand together on one named tray, so group the operations of one flow and leave off any group that would only restate them.
+- Open an operation and its steps rise inside it: a step's "files" become the slabs lifted over a floor zoned by their folders, with the step tiles along the front. Keep a step's files to the few that do that work, and let a step span the folders it really touches.
+- Data stands in one row along the front of the map and joins an operation only while that operation is open: "reads" draws a dashed link, "writes" a solid one. Data nothing touches leaves a gap in the row.
+- The Folders lens shows the same operations on disk, so an operation whose files scatter over many folders reads as scattered — a sign that it is really several operations, or that one step is doing too much.
+
 How to write an operation, as a process sheet:
 - "group" (optional): a short plain name such as "Live map" that sits related operations together on the map; leave it off when nothing relates.
 - "steps": 3 to 8, in order, in plain words, each saying what happens to which data ("Read every file and its imports into the snapshot"). No function, class, or file names in the text. Tie every step to the files that do it with "files" (they are the evidence, not the subject), and do not leave files in the operation untied to any step.

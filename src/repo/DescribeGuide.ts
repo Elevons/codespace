@@ -22,7 +22,7 @@ Then write each batch to a JSON file and save it with:
 A batch is one JSON object shaped like this:
 {
   "systems": {
-    "browser": { "summary": "The page: the 3D city and everything drawn and driven in the browser." },
+    "browser": { "summary": "The page: the campus and everything drawn and driven in the browser." },
     "server": { "summary": "The server side: reading repositories and serving the map." }
   },
   "layers": ["meta", "data", "api", "ui", "entry"],
