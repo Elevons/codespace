@@ -10,7 +10,7 @@ import { openBlockAt, select, selectFile, toggleFileSelection } from "./panels/p
 import { setSpin, refreshGraph } from "./panels/controls.js";
 import { loadRepo } from "./data/repo.js";
 import { routeTargets } from "./render/route.js";
-import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./campus/concepts.js";
+import { designHover, designTargets, designTap, placeDesignLabels } from "./codespace/design.js";
 import { syncPads } from "./render/pads.js";
 import "./panels/view.js";
 import "./panels/repo-switch.js";
@@ -62,7 +62,7 @@ scene.onPointerObservable.add((info) =>
     return;
   }
   if (info.type !== BABYLON.PointerEventTypes.POINTERTAP || event.button === 2) return;
-  if (conceptTap()) return;
+  if (designTap()) return;
 
   // An open file's floors win over its cube, so a tap lands on the block it looks like it does.
   const blockHit = pickFloor(scene.pointerX, scene.pointerY);
@@ -103,7 +103,7 @@ engine.runRenderLoop(() =>
 
   // A shown route lifts its files onto an arch; everyone else heads back to their terrace.
   routeTargets();
-  conceptTargets();
+  designTargets();
 
   let moving = false;
   for (const rec of S.fileRecords.values())
@@ -124,7 +124,7 @@ engine.runRenderLoop(() =>
   if (pickWanted)
   {
     pickWanted = false;
-    conceptHover(scene.pointerX, scene.pointerY);
+    designHover(scene.pointerX, scene.pointerY);
     const hit = pickFile(scene.pointerX, scene.pointerY);
     const path = hit ? hit.path : null;
     canvas.style.cursor = path ? "pointer" : "";
@@ -158,9 +158,9 @@ engine.runRenderLoop(() =>
   else if (moving)
   {
     edgeClock += seconds;
-    // Zoomed out to the concepts, only the files' own threads redraw, so they can follow every
+    // Zoomed out to the design, only the files' own threads redraw, so they can follow every
     // frame; in the city the full wire set waits for its steady rate.
-    if (S.conceptZoom || edgeClock >= EDGE_INTERVAL) { rebuildEdges(); edgeClock = 0; }
+    if (S.designZoom || edgeClock >= EDGE_INTERVAL) { rebuildEdges(); edgeClock = 0; }
     // The layer rings are cheap to move and should not stutter behind a gliding box.
     syncPads();
   }
@@ -174,7 +174,7 @@ engine.runRenderLoop(() =>
 
   loadingNote.style.display = S.NODES.length > 0 ? "none" : "";
   scene.render();
-  placeConceptLabels();
+  placeDesignLabels();
   labelClock += seconds;
   if (labelClock >= LABEL_INTERVAL) { labelClock = 0; updateLabels(); }
 });

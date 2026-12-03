@@ -25,52 +25,36 @@ move, rename, or repurpose a file, update its entry in the same change**, by edi
 file or with `src/cli/Cli.ts apply` (all or nothing; it validates and reports problems).
 The file has:
 
-- `layers` — bottom plane first (`config`, `docs`, `model`, `repo`, `api`, `render`,
-  `panels`, `shell`, `entry`, `tests` here). Layers are shared, so one layer can hold files from several systems.
-- `systems` — keyed by name (`browser`, `server`, `meta` here), each with an optional `summary`.
-  A system groups files; it does not own a private layer list.
-- A layer is a file's level or role in the stack — its job — not its system and not its folder.
-  One system's files normally land on several layers. If every file in a system lands on one
-  layer, or a layer's name repeats a system's name, the layering is wrong. The map groups and filters by
-  system and layer in its Outliner, and the filter strip narrows the 3D scene to the selected
-  values; until a repository declares systems, those controls stay hidden.
-- `files` — keyed by repository-relative path: optional `system`, `layer`, `tags`, `summary`, and `notes`:
+- `layers` — bottom plane first (`config`, `docs`, `model`, `repo`, `api`, `render`, `panels`, `shell`, `entry`,
+  `tests` here). Layers are shared, so one layer can hold files from several subsystems.
+- `subsystems` — keyed by name, each with an optional `summary` and the `folders` it owns (`src/repo`, `public/render`
+  and so on). A subsystem is a named bundle of folders, declared once; a folder belongs to at most one, and a
+  subsystem owns at least one. **A file has no subsystem field:** it belongs to the declared subsystem whose
+  folder is the longest prefix of its path, by whole path segments (`SubsystemOf` in `Architecture.ts`,
+  `subsystemOfPath` in `public/core/subsystems.ts`). A folder that exists but belongs to no subsystem is a
+  warning. The map groups and filters by subsystem and layer in its Outliner, and the filter strip narrows the 3D
+  scene to the selected values; until a repository declares subsystems, those controls stay hidden.
+- A layer is a file's level or role in the stack — its job — not its subsystem and not its folder.
+  One subsystem's files normally land on several layers. If every file in a subsystem lands on one
+  layer, or a layer's name repeats a subsystem's name, the layering is wrong.
+- `files` — keyed by repository-relative path: optional `layer`, `tags`, `summary`, and `notes`:
   what the file's declarations are for, by name (`Name`, `Class.member`, and a function's steps as `Name:1`,
   `Name:2`). Notes are where explanations of the code live, **not comments in the code**: do not add JSDoc
   summaries or step-by-step comments to source files; keep code comments to a short *why*. `apply` merges
   notes by name (null removes one; `replaceNotes: true` replaces them all). Every summary and note is at most
   2000 characters.
 - `folders` — keyed by folder path: optional `summary`.
-- `concepts` (optional) — what the code does, above the files: `data` (what is kept or passed, keyed by name)
-  and `operations` (what changes the data, keyed by a plain name such as "Read a repository", each with a
-  `summary`, an optional `group` (a short name, at most 120 characters, that sits related operations together on one tray),
-  the `files` it lives in, the data it `reads` and `writes`, ordered plain-word `steps`
-  `{text, files}`, and `rules`). Each data entry has a `summary`, the `layer` it is held on, the few `files` that
-  define or hold it (drawn in a cluster under its hexagon), and `rules`. A file written before the rename that
-  still says `things` is read as `data`, and is rewritten with the new key on the next apply. When a repository
-  declares operations, the page itself is the campus: each operation is a solid building on its group's tray, its
-  name on the roof, and the data entries are hexagons in a compact honeycomb just in front of the trays (each sits nearest the operations that use it, and the block stays on one world side so it does not move with the camera), wired to an operation only while
-  it is hovered or open — dashed into its `READS` port, solid out of its `WRITES` port. While the operation is open, circuit-board traces run on from that port across the projection floor to each of its files that uses the data (a file of the entry or one that imports it; a file in a folded folder ends at that folder's header, with a ×N count when several do), dashed for reads and solid for writes. Clicking an operation sinks its box and opens its projection, with its folders along the floor as a collapsible tree (a folder holding only one subfolder merges with it; top-level folders start open and the rest folded, a folded folder shows its file count and hides its files, clicking or tapping a folder name toggles it, and the chosen step's folders stay open), its numbered
-  steps on the front edge, and the chosen step's files lifted as slabs joined to the sheet by cyan leader lines; the
-  sheet lists In, Steps, Out, Rules. Hovering or choosing an item names what it touches. On desktop the Concepts index
-  and process sheet dock into the right panel beside the Outliner (a `Concepts | Outliner` toggle); on a phone the
-  sheet stays a folded bar above the bottom tabs. Hovering a row names it on
-  the map. Choosing a file in this view opens its
-  details without leaving it. Choosing a data entry traces it: its writers and readers stay lit, its links draw bright, and its sheet lists
-  "Comes from" and "Goes to" with the steps that touch its files. The Outliner's system and layer filters narrow the
-  design too: operations with no drawn file and data nothing remaining touches fade to ghosts and leave the
-  folded index ("showing 4 of 17 operations"). Files nothing names gather under "Not in an operation". Operations that share a `group` stand on one named tray, tagged along its front edge; clicking the tray opens the group, then an operation opens its projection, and a breadcrumb (`CODESPACE / LIVE MAP / SHOW ON THE MAP`) is the drill path, each crumb popping back to its level, as Escape does (file, operation, group, campus). A lens bar at the bottom of the map swaps the same campus: `Concepts` (the default), `Folders` (the old city: one zone per top-two-level folder, each operation a bar across its zones, amber when scattered over more than three), `Churn`, `Stress`, and `Flow`. The `City | Concepts` toggle and the Space shortcut are gone. `apply` edits the section
-  (merged by name, `null` removes, same validation), and `concepts` hands out the work, like `next`: first
-  every described file, paged (`--page N`), with nothing picked out, so the agent decides what the data and
-  operations are; then the operations and data still missing steps, reads/writes, a layer, or files; then
-  every described file nothing names yet, until each is in an operation's steps or a data entry's files; then the operations
-  and data whose files changed since they were written (`reason: "changed"`; `apply` stamps every file an entry
-  names in `.codespace/ingested.json`, entries written before stamps count as current; re-apply the entry,
-  rewritten if it no longer fits); then a review. There is no separate button for
-  it: Ingest Codebase (and Update Map) writes the files, refines the layers, then runs this pass, and the
-  Repo panel's status counts what is left of the design. One operation is one feature and never a whole
-  subsystem: its count scales with the code, an operation that swallows the codebase is split into several,
-  and a subsystem's operations share one `group`.
+- `operations` and `data` (optional, top-level keys) — what the software does, above the files. `data` is what is
+  kept or passed, keyed by name: each entry has a `summary`, the `layer` it is held on, the few `files` that define
+  or hold it (drawn in a cluster under its hexagon), and `rules`. `operations` is what changes the data, keyed by a
+  plain name such as "Read a repository": each has a `summary`, the `files` it lives in, the data it `reads` and
+  `writes`, ordered plain-word `steps` `{text, files}`, and `rules`. An operation is one thing the software does,
+  from one entry point to one outcome, and never a whole subsystem: its count scales with the code, and one
+  that swallows the codebase is split into several. An operation names no subsystem: the subsystems it runs
+  through are the ones owning the files its steps name, and it stands on the tray of the one owning most of
+  them (ties to the name first in the alphabet); an operation naming no file in any subsystem stands alone on
+  its own tray. When a repository declares operations the page is the map: each operation is a solid building on the tray of its principal subsystem (the one owning most of the files its steps name, ties to the name first in the alphabet), its name on the roof; an operation whose files sit in no subsystem stands alone on its own tray. Hovering or opening an operation draws a dashed cyan link from its building to the tray of every other subsystem its files touch. Each data entry is a hexagon in a compact honeycomb just in front of the trays (each sits nearest the operations that use it, on a fixed world side so it does not move with the camera), wired to an operation only while it is hovered or open — dashed into its `READS` port, solid out of its `WRITES` port; while the operation is open, circuit-board traces run on from that port across the projection floor to each of its files that uses the data (a file of the entry or one that imports it), dashed for reads and solid for writes (a file in a folded folder ends at that folder's header, one pad with a ×N count when several do). Clicking an operation sinks its box and opens its projection, whose floor is the operation's folder tree: a folder holding only one subfolder merges with it, top-level folders start open and the rest folded, a folded folder's header shows its file count and hides its files, a click or tap on a header toggles it, and the chosen step's folders are held open while it is chosen. Its numbered steps stand on the front edge, and the chosen step's files are lifted as slabs joined to the sheet by cyan leader lines; the sheet lists In, Steps, Out, Rules. Choosing a data entry traces it: its writers and readers stay lit, its links draw bright, and its sheet lists "Comes from" and "Goes to" with the steps that touch its files. Choosing an operation or data entry also brings back any of its files an eye hid, so the sheet and the map agree. The Outliner's subsystem and layer filters narrow the design too: an operation with no drawn file and data no remaining operation touches fade to ghosts (they keep their places, so the layout does not jump) and drop out of the folded index, which says "showing 4 of 17 operations". Files nothing names gather under "Not in an operation". Clicking a tray opens its subsystem, an operation then opens its projection, and the breadcrumb (`CODESPACE / LIVE MAP / SHOW ON THE MAP`) is the drill path that Escape and each crumb walk back (file, operation, subsystem, Codespace). On desktop the Design index and process sheet dock into the right panel beside the Outliner (a `Design | Outliner` toggle); on a phone the sheet stays a folded bar above the bottom tabs. A lens bar at the bottom of the map swaps the same map: `Design` (the default), `Folders` (the old city: one zone per top-two-level folder with each operation as a bar across its zones, amber when scattered over more than three, and a zone opens a projection of its operations and subfolders), `Churn`, `Stress`, and `Flow`.
+  `apply` edits the sections with the same all-or-nothing validation (merged by name, `null` removes one, a list replaces the old list), and the `design` command hands out what is left to write, like `next`: first an overview of every described file, paged with `--page N`, so the agent decides what the operations and data are; then the operations and data still incomplete (data needs files too); then every described file no operation or data entry names, until all are placed; then the operations and data whose files changed since they were written (`reason: "changed"`, with the changed paths and the current entry; `apply` records each file an entry names in `.codespace/ingested.json`, and an entry written before that has no stamps and counts as current); then a review. The review blocks on data no operation reads or writes and on a subsystem with no file in any operation or data entry, and flags an operation whose files span more than one subsystem (naming the others), data holding more than 15 files, data named like a folder or a file path, near-duplicate operations, a step whose text names a file, files listed on an operation but tied to no step, unplaced files, and a missing summary. No file count limits an operation: the prompt asks for one operation per entry point and outcome, never a whole subsystem. There is no separate button for it: Ingest Codebase (and Update Map) writes the files, refines the layers, then runs this pass, and the Repo panel's status counts what is left of the design. The old `systems`, `concepts`, per-file `system`, and operation `group` keys are gone: a file that still has them opens with a warning, its old keys are ignored, and `apply` refuses them.
 
 Tags come only from: `entry`, `orchestrate`, `core`, `data`, `io`, `ui`, `config`,
 `test`. Other tags are accepted and stored, but drawn grey. Summaries are one plain sentence
@@ -89,22 +73,23 @@ node --experimental-transform-types src/cli/Cli.ts repo --repo .
 node --experimental-transform-types src/cli/Cli.ts status --repo .
 node --experimental-transform-types src/cli/Cli.ts next --repo . --size 12
 node --experimental-transform-types src/cli/Cli.ts apply --file batch.json --repo .
-node --experimental-transform-types src/cli/Cli.ts concepts --repo . --size 8   # the concepts pass
+node --experimental-transform-types src/cli/Cli.ts design --repo . --size 8   # the design pass
 ```
 
 `next` prints the files (or folders) that still need describing, with their source, imports,
 and importers, and says what each one's entry still lacks in `missing`. Write each entry to a
 JSON file shaped like
-`{"files": {"src/a.ts": {"summary": "...", "system": "server", "tags": ["core"], "layer": "repo"}}, "folders": {"src": {"summary": "..."}}}`
-and pass it to `apply`. **Every ordinary file entry needs a summary, a system, tags, and a layer.**
+`{"files": {"src/a.ts": {"summary": "...", "tags": ["core"], "layer": "repo"}}, "folders": {"src": {"summary": "..."}}, "subsystems": {"server": {"summary": "...", "folders": ["src"]}}}`
+and pass it to `apply`. **Every ordinary file entry needs a summary, tags, and a layer.**
 Generated and vendored files are the exception: `Ingest.SkippedSummary` settles them with a summary
 alone (`package-lock.json` and `.codespace/architecture.json` here), so they never need the other three. The
 architecture file covers the repository's readable text files; tracked root files with no extension,
-such as `.gitignore` and `.env.example`, are outside it and need no entry. A system
-and a layer must already be declared, so if the file has none yet, declare them in the first
-apply — for example `{"systems": {"browser": {}}, "layers": ["model", "render", "entry"]}` — before
-entries can name them. Layers are shared by every system, so a layer may span systems.
-`next` also hands back files that have a summary but no system, layer, or tags, so fill those in too.
+such as `.gitignore` and `.env.example`, are outside it and need no entry. A layer
+must already be declared, so if the file has none yet, declare them in the first
+apply — for example `{"layers": ["model", "render", "entry"]}` — before entries can name them. Layers are
+shared by every subsystem, so a layer may span subsystems. Declare the `subsystems` with the folder summaries,
+once the files are described; each lists folders that exist, and no folder is listed twice.
+`next` also hands back files that have a summary but no layer or tags, so fill those in too.
 Repeat until `next` reports `"remaining": 0`; folders come last.
 Generated and vendored files are settled for you and never handed back. `--size` is at most
 40. Each `apply` writes immediately, so a stopped run picks up where it left off.
@@ -134,10 +119,10 @@ node --experimental-transform-types src/cli/Cli.ts lift-notes --repo . # move JS
 `install` leaves the upkeep rules in the repository being mapped: a short marked block in its `AGENTS.md`
 (or `CLAUDE.md`, if that is the one it has), and the full rules in its `.codespace/README.md`, so any agent
 that later works there keeps `architecture.json` true in the same change. It is safe to run again.
-`refine` is the second pass: it checks the layers and systems against the imports and prints the imports
+`refine` is the second pass: it checks the layers and subsystems against the imports and prints the imports
 that point up the layers (the map's red lines, grouped by pair of layers), files that would sit in fewer
-breaks on another layer, files whose neighbours are mostly in another system, and layering problems. It
-decides nothing; read the files it names, then `apply` the layer, system, and file changes it calls for, and
+breaks on another layer, folders no subsystem owns, and layering problems with the layers and subsystems. It
+decides nothing; read the files it names, then `apply` the layer, subsystem, and file changes it calls for, and
 run it again. A `tests` layer belongs at the top, since tests import what they test.
 
 The page's Repo panel shows the current repository and its absolute path, and copies these
@@ -173,7 +158,7 @@ curl -s -X POST localhost:5190/api/view -H 'Content-Type: application/json' -d @
   Limits: 1000 files, 2000 characters per file note, 120 for the title, 2000 for the overall note.
   While a route is shown, the imports between its files are drawn too, as thin blue wires, so the
   route reads as a line graph and not only a chain; opening a step shows its own wires beside it, only to
-  the route's other files, and the Showing panel lists, under each step, its layer, system, and tags and which
+  the route's other files, and the Showing panel lists, under each step, its layer, subsystem, and tags and which
   other steps it uses and is used by.
   The reply is `{"ok": true, "shown": n, "unknown": [...]}`; any path in `unknown` was not drawn,
   so fix it and send again.
@@ -252,7 +237,7 @@ Reading, for finding the right files and steps before you show them:
 | `GET /api/repo` | the repository being read (`name`, `root`) and recent ones |
 | `POST /api/repo` | `{"path": "/abs/folder"}` switches the map to another repository |
 | `GET /api/files` | every repository-relative file path the map knows |
-| `GET /api/architecture` | the architecture file: layers, systems, and each file's summary, tags, and layer |
+| `GET /api/architecture` | the architecture file: layers, subsystems, each file's summary, tags, and layer, and the operations and data |
 | `GET /api/graph?folder=src` | the import edges, optionally only those under a folder |
 | `GET /api/neighbours?path=src/a.ts&depth=1` | one file and the files around it, by one or two steps |
 | `GET /api/source?path=src/a.ts` | one file's text |
@@ -318,7 +303,7 @@ comes from `.env` beside `package.json` (git-ignored; see `.env.example`): `CODE
 `src/agent/Instructions.ts`; its endpoint list is made from `MapTools`, so a new tool reaches it on its own.
 **When the CLI or how the chat should use the map changes, change it there too**, as well as in the sections above. `/api/chat` takes `GET` for the chat and `POST` with `{"action": "send", "text"}`, `"stop"`,
 `"new"`, `"describe"` (Ingest Codebase, which describes the files, refines the layers, then writes the
-concepts), `"refine"` (Refine layers alone), or `{"action": "open", "id"}`; its progress reaches pages on this
+design), `"refine"` (Refine layers alone), or `{"action": "open", "id"}`; its progress reaches pages on this
 machine as `chat` events on the view stream. Chats and pi's settings live in `~/.codespace/agent`.
 
 ## Layout worth knowing
@@ -330,9 +315,9 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
     edges, `Blocks.ts` a file's blocks on demand, `Snapshot.ts` the cached picture, and `LiftNotes.ts`
     (which moves JSDoc and step comments out of scripts into notes).
   - `describe/` — writing what the code is for: `Architecture.ts` the file itself; `Ingest.ts` and `Next.ts`
-    the describe loop (`Next.ts` is the one `next`, shared by the CLI and the API); `Concepts.ts` the concepts
+    the describe loop (`Next.ts` is the one `next`, shared by the CLI and the API); `Design.ts` the design
     pass; `Sync.ts`, `Install.ts`, and `Ledger.ts`; `Refine.ts` with `RefineGuide.ts`; and `DescribeGuide.ts`
-    with `ConceptsGuide.ts`, the first-pass instructions.
+    with `DesignGuide.ts`, the design instructions.
   - `report/` — answers about a repository: `Flows.ts` saved views and the tour, `Health.ts` the health report
     and the secret scan, `History.ts` the commit log, and `Neighbours.ts` the files around one file.
 - `src/server/` — the HTTP server, the endpoints, the tool list (`Tools.ts`), the view stream,
@@ -343,7 +328,7 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
     one tag vocabulary), `blocks.ts` (block kinds, colours, and the stacking rule), `filter.ts`, `rules.ts`, `declutter.ts`.
   - `render/` — the 3D city: `city.ts` lays it out, with `boxes.ts`, `meshes.ts`, `edges.ts` (the wires),
     `floors.ts` and `slabs.ts` (the blocks), `labels.ts`, `route.ts`, `pads.ts`, `batch.ts`, `highlight.ts`.
-  - `campus/` — the concepts view: `concepts.ts`, with `campus.ts` (the layout), `campusstyle.ts`, `projection.ts`, `circuit.ts`, `drill.ts`.
+  - `codespace/` — the design view: `design.ts`, with `codespace.ts` (the layout), `codespacestyle.ts`, `projection.ts`, `circuit.ts`, `drill.ts`.
   - `panels/` — the screens: `panels.ts` (the Outliner and details), `insight.ts` (recent work, flows, history,
     health), `controls.ts`, `view.ts`, `mobile.ts` (the phone sheet), `topbar.ts`, `repo-switch.ts`.
   - `data/` — loading and holding answers: `repo.ts`, `ingest.ts`, and the shapes and limits the page and the

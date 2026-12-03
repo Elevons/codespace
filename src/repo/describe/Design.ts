@@ -1,12 +1,13 @@
 import { dirname } from 'node:path'
-import type { IArchitecture, IArchitecturePatch } from './Architecture.ts'
-import { ConceptsGuide } from './ConceptsGuide.ts'
+import { SubsystemOf, type IArchitecture, type IArchitecturePatch } from './Architecture.ts'
+import { DesignGuide } from './DesignGuide.ts'
 import type { Graph } from '../read/Graph.ts'
 import { SkippedSummary } from './Ingest.ts'
 import { Ledger } from './Ledger.ts'
 import type { Repo } from '../read/Repo.ts'
+import { spreadOfFiles } from '../../../public/core/subsystems.ts'
 
-export const DefaultConceptsSize = 8
+export const DefaultDesignSize = 8
 
 // Budgets keep every response comfortably under host tool caps (e.g. 40 KB) even on large repos;
 // the overview is paged rather than trimmed, so the agent always sees every file.
@@ -22,19 +23,14 @@ const MaxUncoveredImportsPerOp = 6
 const MaxUnplacedListed = 150
 const MaxPlaceBatch = 20
 const MaxDataFiles = 15
-const MinSystemFilesForCoverageCheck = 3
-/** A system this large whose files all fall in one operation is one mega-concept, and is flagged for splitting. */
-const LargeSystemFiles = 12
-/** The most files one operation may hold before the review calls it a subsystem rather than a feature. */
-const MaxOperationFiles = 40
 const CodeFileMention = /\b[\w-]+\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|go|rs|java|kt|rb|php|swift|cpp|hpp|c|h|vue|svelte)\b/
 
-export interface IConceptFile
+export interface IDesignFile
 {
     path: string
     summary: string
     layer: string
-    system: string
+    subsystem: string
     tags: string[]
     source: string
     truncated: boolean
@@ -42,20 +38,20 @@ export interface IConceptFile
     usedBy: string[]
 }
 
-export interface IConceptNearby
+export interface IDesignNearby
 {
     path: string
     relation: 'imports' | 'usedBy'
     layer: string
-    system: string
+    subsystem: string
     tags: string[]
     summary: string
 }
 
-export interface IConceptUnplaced
+export interface IDesignUnplaced
 {
     path: string
-    system: string
+    subsystem: string
     layer: string
     tags: string[]
     summary: string
@@ -64,10 +60,10 @@ export interface IConceptUnplaced
     near: string[]
 }
 
-export interface IConceptOverviewFile
+export interface IDesignOverviewFile
 {
     path: string
-    system: string
+    subsystem: string
     layer: string
     tags: string[]
     summary: string
@@ -75,51 +71,51 @@ export interface IConceptOverviewFile
     usedBy: number
 }
 
-export interface IConceptOverview
+export interface IDesignOverview
 {
     fileCount: number
     page: number
     pages: number
-    systems: Record<string, { summary: string, files: number, layers: string[] }>
+    subsystems: Record<string, { summary: string, folders: string[], files: number, layers: string[] }>
     folders: Array<{ path: string, summary: string, files: number }>
-    files: IConceptOverviewFile[]
+    files: IDesignOverviewFile[]
 }
 
-export interface IConceptCoverage
+export interface IDesignCoverage
 {
     files: number
     placedFiles: number
     ratio: number
     unplaced: string[]
-    uncoveredSystems: Array<{ name: string, files: number, summary: string }>
+    uncoveredSubsystems: Array<{ name: string, files: number, summary: string }>
 }
 
-export interface IConceptOverlap
+export interface IDesignOverlap
 {
     operations: [string, string]
     sharedFiles: string[]
     similarity: number
 }
 
-export interface IConceptDivergence
+export interface IDesignDivergence
 {
     operation: string
     unplacedImports: Array<{ path: string, layer: string, tags: string[], summary: string }>
 }
 
-export interface IConceptsReview
+export interface IDesignReview
 {
-    coverage: IConceptCoverage
+    coverage: IDesignCoverage
     orphanData: string[]
     externalInputs: string[]
     finalOutputs: string[]
-    overlaps: IConceptOverlap[]
-    divergences: IConceptDivergence[]
+    overlaps: IDesignOverlap[]
+    divergences: IDesignDivergence[]
     issues: string[]
     blocking: string[]
 }
 
-export interface IConceptChanged
+export interface IDesignChanged
 {
     kind: 'operation' | 'data'
     name: string
@@ -128,13 +124,13 @@ export interface IConceptChanged
     current: Record<string, unknown>
 }
 
-export interface IConceptsBatch
+export interface IDesignBatch
 {
     mode: 'overview' | 'operations' | 'data' | 'place' | 'changed' | 'review' | 'done'
     remaining: number
     guide: string
     layers: string[]
-    overview?: IConceptOverview
+    overview?: IDesignOverview
     data: Array<{ name: string, summary?: string, layer?: string, files: string[], missing: string[], readBy: string[], writtenBy: string[], suggestedLayers: string[] }>
     operations: Array<{
         name: string
@@ -145,12 +141,12 @@ export interface IConceptsBatch
         writes: string[]
         steps: Array<{ text: string, files: string[] }>
         rules: string[]
-        files: IConceptFile[]
-        nearby: IConceptNearby[]
+        files: IDesignFile[]
+        nearby: IDesignNearby[]
     }>
-    unplaced: IConceptUnplaced[]
-    changed: IConceptChanged[]
-    review?: IConceptsReview
+    unplaced: IDesignUnplaced[]
+    changed: IDesignChanged[]
+    review?: IDesignReview
 }
 
 export function ReadPage(value: string | null | undefined): number | undefined
@@ -175,8 +171,8 @@ function FilesToPlace(architecture: IArchitecture): string[]
 function PlacedFiles(architecture: IArchitecture): Set<string>
 {
     const placed = new Set<string>()
-    for (const datum of Object.values(architecture.concepts.data)) for (const path of datum.files ?? []) placed.add(path)
-    for (const op of Object.values(architecture.concepts.operations))
+    for (const datum of Object.values(architecture.data)) for (const path of datum.files ?? []) placed.add(path)
+    for (const op of Object.values(architecture.operations))
     {
         for (const path of op.files) placed.add(path)
         for (const step of op.steps) for (const path of step.files) placed.add(path)
@@ -201,7 +197,7 @@ export function OperationMissing(operation: { steps: Array<{ files: unknown[] }>
     return missing
 }
 
-export interface IConceptsLeft
+export interface IDesignLeft
 {
     started: boolean
     operations: number
@@ -211,13 +207,13 @@ export interface IConceptsLeft
     changedData: number
 }
 
-export interface IConceptsDrift
+export interface IDesignDrift
 {
     operations: Array<{ name: string, changedFiles: string[] }>
     data: Array<{ name: string, changedFiles: string[] }>
 }
 
-const NoDrift: IConceptsDrift = { operations: [], data: [] }
+const NoDrift: IDesignDrift = { operations: [], data: [] }
 
 function OperationFiles(operation: { files: readonly string[], steps: ReadonlyArray<{ files: readonly string[] }> }): string[]
 {
@@ -225,25 +221,25 @@ function OperationFiles(operation: { files: readonly string[], steps: ReadonlyAr
 }
 
 // An entry is only compared with the stamps it was written with; one written before stamps existed has none and counts as current.
-export async function ConceptsDriftAsync(repo: Repo, architecture: IArchitecture): Promise<IConceptsDrift>
+export async function DesignDriftAsync(repo: Repo, architecture: IArchitecture): Promise<IDesignDrift>
 {
-    const stamps = await Ledger.ReadConceptsAsync(repo.Root)
+    const stamps = await Ledger.ReadDesignAsync(repo.Root)
     const wanted = new Set<string>()
     for (const kind of ['operations', 'data'] as const)
-        for (const [name, entries] of Object.entries(kind === 'operations' ? architecture.concepts.operations : architecture.concepts.data))
+        for (const [name, entries] of Object.entries(kind === 'operations' ? architecture.operations : architecture.data))
             if (entries !== undefined) for (const path of Object.keys(stamps[kind][name] ?? {})) wanted.add(path)
     if (wanted.size === 0) return NoDrift
     const hashes = await Ledger.HashesAsync(repo, wanted)
     const drifted = (recorded: Record<string, string> | undefined, named: readonly string[]): string[] =>
         recorded === undefined ? [] : named.filter((path) => recorded[path] !== undefined && hashes.has(path) && hashes.get(path) !== recorded[path]).sort()
-    const operations: IConceptsDrift['operations'] = []
-    for (const [name, operation] of Object.entries(architecture.concepts.operations))
+    const operations: IDesignDrift['operations'] = []
+    for (const [name, operation] of Object.entries(architecture.operations))
     {
         const changedFiles = drifted(stamps.operations[name], OperationFiles(operation))
         if (changedFiles.length > 0) operations.push({ name, changedFiles })
     }
-    const data: IConceptsDrift['data'] = []
-    for (const [name, datum] of Object.entries(architecture.concepts.data))
+    const data: IDesignDrift['data'] = []
+    for (const [name, datum] of Object.entries(architecture.data))
     {
         const changedFiles = drifted(stamps.data[name], datum.files ?? [])
         if (changedFiles.length > 0) data.push({ name, changedFiles })
@@ -255,32 +251,31 @@ export async function ConceptsDriftAsync(repo: Repo, architecture: IArchitecture
 export async function RecordAppliedAsync(repo: Repo, patch: IArchitecturePatch, architecture: IArchitecture): Promise<void>
 {
     await Ledger.RecordAsync(repo, Object.keys(patch.files ?? {}))
-    const change = (patch.concepts ?? {}) as { data?: unknown, things?: unknown, operations?: unknown }
     const names = (section: unknown): string[] => typeof section === 'object' && section !== null ? Object.keys(section) : []
     const entries: Array<{ kind: 'operations' | 'data', name: string, files: string[] }> = []
     const removed: Record<'operations' | 'data', string[]> = { operations: [], data: [] }
-    for (const name of [...names(change.data ?? change.things)])
+    for (const name of names(patch.data))
     {
-        const datum = architecture.concepts.data[name]
+        const datum = architecture.data[name]
         if (datum === undefined) removed.data.push(name)
         else entries.push({ kind: 'data', name, files: datum.files ?? [] })
     }
-    for (const name of names(change.operations))
+    for (const name of names(patch.operations))
     {
-        const operation = architecture.concepts.operations[name]
+        const operation = architecture.operations[name]
         if (operation === undefined) removed.operations.push(name)
         else entries.push({ kind: 'operations', name, files: OperationFiles(operation) })
     }
-    if (entries.length > 0) await Ledger.RecordConceptsAsync(repo, entries)
-    if (removed.data.length > 0) await Ledger.ForgetConceptsAsync(repo.Root, 'data', removed.data)
-    if (removed.operations.length > 0) await Ledger.ForgetConceptsAsync(repo.Root, 'operations', removed.operations)
+    if (entries.length > 0) await Ledger.RecordDesignAsync(repo, entries)
+    if (removed.data.length > 0) await Ledger.ForgetDesignAsync(repo.Root, 'data', removed.data)
+    if (removed.operations.length > 0) await Ledger.ForgetDesignAsync(repo.Root, 'operations', removed.operations)
 }
 
-export function ConceptsLeft(architecture: IArchitecture, drift: IConceptsDrift = NoDrift): IConceptsLeft
+export function DesignLeft(architecture: IArchitecture, drift: IDesignDrift = NoDrift): IDesignLeft
 {
-    const operations = Object.values(architecture.concepts.operations).filter((operation) => OperationMissing(operation).length > 0).length
-    const data = Object.values(architecture.concepts.data).filter((datum) => DataMissing(datum).length > 0).length
-    const started = Object.keys(architecture.concepts.operations).length > 0
+    const operations = Object.values(architecture.operations).filter((operation) => OperationMissing(operation).length > 0).length
+    const data = Object.values(architecture.data).filter((datum) => DataMissing(datum).length > 0).length
+    const started = Object.keys(architecture.operations).length > 0
     const placed = PlacedFiles(architecture)
     const unplaced = started ? FilesToPlace(architecture).filter((path) => !placed.has(path)).length : 0
     return { started, operations, data, unplaced, changedOperations: drift.operations.length, changedData: drift.data.length }
@@ -299,12 +294,12 @@ function BuildGraphIndex(graph: Graph, inDesign: ReadonlySet<string>): { imports
     return { imports, usedBy }
 }
 
-function OverviewFile(path: string, architecture: IArchitecture, imports: ReadonlyMap<string, string[]>, usedBy: ReadonlyMap<string, string[]>): IConceptOverviewFile
+function OverviewFile(path: string, architecture: IArchitecture, imports: ReadonlyMap<string, string[]>, usedBy: ReadonlyMap<string, string[]>): IDesignOverviewFile
 {
     const entry = architecture.files[path]
     return {
         path,
-        system: entry?.system ?? '',
+        subsystem: SubsystemOf(architecture, path) ?? '',
         layer: entry?.layer ?? '',
         tags: entry?.tags ?? [],
         summary: entry?.summary ?? '',
@@ -314,32 +309,32 @@ function OverviewFile(path: string, architecture: IArchitecture, imports: Readon
 }
 
 // The whole described codebase in path order, cut into pages by size so nothing is ever left out.
-function BuildOverview(architecture: IArchitecture, files: readonly string[], imports: ReadonlyMap<string, string[]>, usedBy: ReadonlyMap<string, string[]>, page: number): IConceptOverview
+function BuildOverview(architecture: IArchitecture, files: readonly string[], imports: ReadonlyMap<string, string[]>, usedBy: ReadonlyMap<string, string[]>, page: number): IDesignOverview
 {
-    const systems: IConceptOverview['systems'] = {}
-    const systemLayers = new Map<string, Set<string>>()
-    for (const [name, entry] of Object.entries(architecture.systems))
+    const subsystems: IDesignOverview['subsystems'] = {}
+    const subsystemLayers = new Map<string, Set<string>>()
+    for (const [name, entry] of Object.entries(architecture.subsystems))
     {
-        systems[name] = { summary: entry.summary ?? '', files: 0, layers: [] }
-        systemLayers.set(name, new Set())
+        subsystems[name] = { summary: entry.summary ?? '', folders: entry.folders, files: 0, layers: [] }
+        subsystemLayers.set(name, new Set())
     }
     const folderCounts = new Map<string, number>()
-    const rows: IConceptOverviewFile[] = []
+    const rows: IDesignOverviewFile[] = []
     for (const path of files)
     {
         const row = OverviewFile(path, architecture, imports, usedBy)
         rows.push(row)
-        if (row.system !== '' && systems[row.system])
+        if (row.subsystem !== '' && subsystems[row.subsystem])
         {
-            systems[row.system]!.files++
-            if (row.layer !== '') systemLayers.get(row.system)!.add(row.layer)
+            subsystems[row.subsystem]!.files++
+            if (row.layer !== '') subsystemLayers.get(row.subsystem)!.add(row.layer)
         }
         const folder = dirname(path) === '.' ? '' : dirname(path)
         if (folder !== '') folderCounts.set(folder, (folderCounts.get(folder) ?? 0) + 1)
     }
-    for (const [name, layers] of systemLayers) systems[name]!.layers = architecture.layers.filter((layer) => layers.has(layer))
+    for (const [name, layers] of subsystemLayers) subsystems[name]!.layers = architecture.layers.filter((layer) => layers.has(layer))
 
-    const pages: IConceptOverviewFile[][] = [[]]
+    const pages: IDesignOverviewFile[][] = [[]]
     let size = 0
     for (const row of rows)
     {
@@ -354,19 +349,19 @@ function BuildOverview(architecture: IArchitecture, files: readonly string[], im
         fileCount: rows.length,
         page: index,
         pages: pages.length,
-        systems: first ? systems : {},
+        subsystems: first ? subsystems : {},
         folders: first ? [...folderCounts.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([path, count]) => ({ path, summary: architecture.folders[path] ?? '', files: count })) : [],
         files: pages[index - 1]!,
     }
 }
 
-export function ReviewConcepts(architecture: IArchitecture, graph: Graph, known: readonly string[], size = DefaultConceptsSize): IConceptsReview
+export function ReviewDesign(architecture: IArchitecture, graph: Graph, known: readonly string[], size = DefaultDesignSize): IDesignReview
 {
     const files = DesignFiles(known)
     const inDesign = new Set(files)
     const { imports } = BuildGraphIndex(graph, inDesign)
 
-    const { data, operations } = architecture.concepts
+    const { data, operations } = architecture
     const opEntries = Object.entries(operations)
     const placed = new Set<string>()
     const opFiles = new Map<string, Set<string>>()
@@ -390,27 +385,27 @@ export function ReviewConcepts(architecture: IArchitecture, graph: Graph, known:
     const ratio = files.length === 0 ? 1 : Number((placedFiles / files.length).toFixed(2))
     const unplaced = files.filter((path) => !placed.has(path))
 
-    const systemCounts = new Map<string, { total: number, placed: number }>()
+    const subsystemCounts = new Map<string, { total: number, placed: number }>()
     for (const path of files)
     {
-        const system = architecture.files[path]?.system
-        if (system === undefined || !(system in architecture.systems)) continue
-        const counts = systemCounts.get(system) ?? { total: 0, placed: 0 }
+        const subsystem = SubsystemOf(architecture, path)
+        if (subsystem === undefined) continue
+        const counts = subsystemCounts.get(subsystem) ?? { total: 0, placed: 0 }
         counts.total++
         if (placed.has(path)) counts.placed++
-        systemCounts.set(system, counts)
+        subsystemCounts.set(subsystem, counts)
     }
-    const uncoveredSystems = [...systemCounts.entries()]
-        .filter(([, counts]) => counts.total >= MinSystemFilesForCoverageCheck && counts.placed === 0)
+    const uncoveredSubsystems = [...subsystemCounts.entries()]
+        .filter(([, counts]) => counts.placed === 0)
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([name, counts]) => ({ name, files: counts.total, summary: architecture.systems[name]?.summary ?? '' }))
+        .map(([name, counts]) => ({ name, files: counts.total, summary: architecture.subsystems[name]?.summary ?? '' }))
 
     const orphanData: string[] = []
     const externalInputs: string[] = []
     const finalOutputs: string[] = []
     const issues: string[] = []
     const blocking: string[] = []
-    const systemNames = new Set(Object.keys(architecture.systems).map((name) => name.toLowerCase()))
+    const subsystemNames = new Set(Object.keys(architecture.subsystems).map((name) => name.toLowerCase()))
 
     for (const [name, datum] of Object.entries(data))
     {
@@ -426,42 +421,23 @@ export function ReviewConcepts(architecture: IArchitecture, graph: Graph, known:
         if (datum.summary === undefined) issues.push(`The data "${name}" has no summary.`)
         if ((datum.files ?? []).length > MaxDataFiles)
             issues.push(`The data "${name}" holds ${(datum.files ?? []).length} files; keep the few that define or store it, move code that uses it into operation steps, or split it into several entries.`)
-        if (systemNames.has(name.toLowerCase()) || name.includes('/') || CodeFileMention.test(name))
-            issues.push(`The data "${name}" looks like a system, folder, or file path; check that it names data kept or passed, not a module.`)
+        if (subsystemNames.has(name.toLowerCase()) || name.includes('/') || CodeFileMention.test(name))
+            issues.push(`The data "${name}" looks like a subsystem, folder, or file path; check that it names data kept or passed, not a module.`)
     }
 
-    for (const system of uncoveredSystems)
-        blocking.push(`The system "${system.name}" (${system.files} files) has no file in any operation or data; decide where its files belong.`)
+    for (const subsystem of uncoveredSubsystems)
+        blocking.push(`The subsystem "${subsystem.name}" (${subsystem.files} files) has no file in any operation or data; decide where its files belong.`)
 
-    // A large system whose files all fall in one operation is one mega-concept; its parts should show as operations.
-    for (const [name, counts] of systemCounts)
-    {
-        if (counts.total < LargeSystemFiles) continue
-        const owners = new Set<string>()
-        for (const path of files)
-        {
-            if (architecture.files[path]?.system !== name) continue
-            for (const [opName, set] of opFiles) if (set.has(path)) owners.add(opName)
-        }
-        if (owners.size === 1)
-            issues.push(`The system "${name}" (${counts.total} files) is all in one operation, "${[...owners][0]}"; split it into one operation per feature so the subsystem shows its parts.`)
-    }
     if (opEntries.length > 0 && unplaced.length > 0)
         issues.push(`${unplaced.length} of ${files.length} files are in no operation and no data (listed in "coverage.unplaced"); for each, decide whether it does work in an operation or holds data.`)
 
-    const divergences: IConceptDivergence[] = []
+    const divergences: IDesignDivergence[] = []
     for (const [name, op] of opEntries)
     {
         if (op.summary === undefined) issues.push(`The operation "${name}" has no summary.`)
-        const count = opFiles.get(name)?.size ?? 0
-        if (op.files.length >= 4 && op.steps.length === 1)
-            issues.push(`The operation "${name}" covers ${op.files.length} files in one step; split it into 3 to 8 ordered steps showing what happens to the data.`)
-        const tooWide = Math.min(MaxOperationFiles, Math.max(15, Math.floor(files.length * 0.3)))
-        if (count > tooWide)
-            issues.push(`The operation "${name}" covers ${count} of ${files.length} files — a subsystem, not one feature; split it into one operation per feature, and give them a shared "group".`)
-        const emptySteps = op.steps.filter((step) => step.files.length === 0).length
-        if (emptySteps > 0 && emptySteps < op.steps.length)
-            issues.push(`The operation "${name}" has ${emptySteps} step(s) with no files cited as evidence.`)
+        const spread = spreadOfFiles(architecture.subsystems, [...(opFiles.get(name) ?? [])])
+        if (spread.others.length > 0)
+            issues.push(`The operation "${name}" spans ${spread.others.length + 1} subsystems: it stands on "${spread.principal}" and also touches ${spread.others.map((other) => `"${other}"`).join(', ')}; check it is one operation, not several.`)
         const stepFileSet = new Set(op.steps.flatMap((step) => step.files))
         const untied = op.files.filter((path) => !stepFileSet.has(path))
         if (op.steps.length > 0 && untied.length > 0)
@@ -485,7 +461,7 @@ export function ReviewConcepts(architecture: IArchitecture, graph: Graph, known:
     }
     divergences.sort((a, b) => b.unplacedImports.length - a.unplacedImports.length || a.operation.localeCompare(b.operation))
 
-    const overlaps: IConceptOverlap[] = []
+    const overlaps: IDesignOverlap[] = []
     for (let i = 0; i < opEntries.length; i++)
     {
         const [nameA] = opEntries[i]!
@@ -509,7 +485,7 @@ export function ReviewConcepts(architecture: IArchitecture, graph: Graph, known:
 
     const reviewLimit = Math.min(size, 6)
     return {
-        coverage: { files: files.length, placedFiles, ratio, unplaced: unplaced.slice(0, MaxUnplacedListed), uncoveredSystems },
+        coverage: { files: files.length, placedFiles, ratio, unplaced: unplaced.slice(0, MaxUnplacedListed), uncoveredSubsystems },
         orphanData,
         externalInputs,
         finalOutputs,
@@ -521,14 +497,14 @@ export function ReviewConcepts(architecture: IArchitecture, graph: Graph, known:
 }
 
 // page: which page of the overview to return; given, it is returned whatever stage the pass is at.
-export async function ConceptsNextAsync(repo: Repo, architecture: IArchitecture, graph: Graph, size: number, cli: string, page?: number): Promise<IConceptsBatch>
+export async function DesignNextAsync(repo: Repo, architecture: IArchitecture, graph: Graph, size: number, cli: string, page?: number): Promise<IDesignBatch>
 {
     const known = await repo.ListFilesAsync()
     const files = DesignFiles(known)
     const inDesign = new Set(files)
     const { imports, usedBy } = BuildGraphIndex(graph, inDesign)
 
-    const describe = async (path: string, cap: number): Promise<IConceptFile> =>
+    const describe = async (path: string, cap: number): Promise<IDesignFile> =>
     {
         const full = await repo.ReadFileAsync(path).catch(() => '')
         const entry = architecture.files[path]
@@ -536,7 +512,7 @@ export async function ConceptsNextAsync(repo: Repo, architecture: IArchitecture,
             path,
             summary: entry?.summary ?? '',
             layer: entry?.layer ?? '',
-            system: entry?.system ?? '',
+            subsystem: SubsystemOf(architecture, path) ?? '',
             tags: entry?.tags ?? [],
             source: full.slice(0, cap),
             truncated: full.length > cap,
@@ -545,7 +521,7 @@ export async function ConceptsNextAsync(repo: Repo, architecture: IArchitecture,
         }
     }
 
-    const { data, operations } = architecture.concepts
+    const { data, operations } = architecture
     const readBy = new Map<string, string[]>()
     const writtenBy = new Map<string, string[]>()
     const touchedLayers = new Map<string, Set<string>>()
@@ -584,17 +560,17 @@ export async function ConceptsNextAsync(repo: Repo, architecture: IArchitecture,
     const operationsLeft = operationRows.filter((row) => row.missing.length > 0)
     const dataLeft = dataRows.filter((row) => row.missing.length > 0)
     const hasOperations = Object.keys(operations).length > 0
-    const review = hasOperations ? ReviewConcepts(architecture, graph, known, size) : undefined
+    const review = hasOperations ? ReviewDesign(architecture, graph, known, size) : undefined
     const placedNow = PlacedFiles(architecture)
     const unplaced = hasOperations ? FilesToPlace(architecture).filter((path) => !placedNow.has(path)) : []
-    const drift = hasOperations ? await ConceptsDriftAsync(repo, architecture) : NoDrift
+    const drift = hasOperations ? await DesignDriftAsync(repo, architecture) : NoDrift
     const remaining = !hasOperations ? 1 : operationsLeft.length + dataLeft.length + unplaced.length + drift.operations.length + drift.data.length + review!.blocking.length
 
     // Keep overview near the top of the serialized JSON so it is never clipped if a host truncates long tool replies.
-    const batch: IConceptsBatch = {
+    const batch: IDesignBatch = {
         mode: 'done',
         remaining,
-        guide: ConceptsGuide(cli, repo.Root),
+        guide: DesignGuide(cli, repo.Root),
         layers: architecture.layers,
         overview: page !== undefined ? BuildOverview(architecture, files, imports, usedBy, page) : undefined,
         data: dataRows,
@@ -621,7 +597,7 @@ export async function ConceptsNextAsync(repo: Repo, architecture: IArchitecture,
             : Math.max(MinFileSourceChars, Math.min(MaxFileSourceChars, Math.floor(MaxBatchSourceChars / totalFiles)))
         for (const row of selected)
         {
-            const described: IConceptFile[] = []
+            const described: IDesignFile[] = []
             for (const path of row.operation.files.slice(0, MaxFilesPerOperation)) described.push(await describe(path, perFile))
 
             const inOp = new Set(row.operation.files)
@@ -630,12 +606,12 @@ export async function ConceptsNextAsync(repo: Repo, architecture: IArchitecture,
                 for (const target of imports.get(path) ?? []) if (!inOp.has(target) && !nearbyMap.has(target)) nearbyMap.set(target, 'imports')
             for (const path of row.operation.files)
                 for (const caller of usedBy.get(path) ?? []) if (!inOp.has(caller) && !nearbyMap.has(caller)) nearbyMap.set(caller, 'usedBy')
-            const nearby: IConceptNearby[] = [...nearbyMap.entries()]
+            const nearby: IDesignNearby[] = [...nearbyMap.entries()]
                 .slice(0, MaxNearby)
                 .map(([path, relation]) =>
                 {
                     const entry = architecture.files[path]
-                    return { path, relation, layer: entry?.layer ?? '', system: entry?.system ?? '', tags: entry?.tags ?? [], summary: entry?.summary ?? '' }
+                    return { path, relation, layer: entry?.layer ?? '', subsystem: SubsystemOf(architecture, path) ?? '', tags: entry?.tags ?? [], summary: entry?.summary ?? '' }
                 })
 
             const optional: string[] = []
@@ -678,7 +654,7 @@ export async function ConceptsNextAsync(repo: Repo, architecture: IArchitecture,
             const near = new Set<string>()
             for (const other of [...(imports.get(path) ?? []), ...(usedBy.get(path) ?? [])]) for (const home of homes.get(other) ?? []) near.add(home)
             return {
-                path, system: entry?.system ?? '', layer: entry?.layer ?? '', tags: entry?.tags ?? [], summary: entry?.summary ?? '',
+                path, subsystem: SubsystemOf(architecture, path) ?? '', layer: entry?.layer ?? '', tags: entry?.tags ?? [], summary: entry?.summary ?? '',
                 imports: (imports.get(path) ?? []).slice(0, MaxFileLinks), usedBy: (usedBy.get(path) ?? []).slice(0, MaxFileLinks),
                 near: [...near].sort().slice(0, MaxNearby),
             }
@@ -689,7 +665,7 @@ export async function ConceptsNextAsync(repo: Repo, architecture: IArchitecture,
     if (drift.operations.length + drift.data.length > 0)
     {
         batch.mode = 'changed'
-        const row = (kind: 'operation' | 'data', item: { name: string, changedFiles: string[] }): IConceptChanged => ({
+        const row = (kind: 'operation' | 'data', item: { name: string, changedFiles: string[] }): IDesignChanged => ({
             kind, name: item.name, reason: 'changed', changedFiles: item.changedFiles,
             current: { ...(kind === 'operation' ? operations[item.name]! : data[item.name]!) },
         })

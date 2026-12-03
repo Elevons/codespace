@@ -40,18 +40,18 @@ interface IChatOptions
 const DescribePrompt = 'Describe this repository for the map, or bring its description up to date if it was ' +
     'described before: the same loop does both, handing back only what is new or changed. Start by running install, as ' +
     'your instructions say. Then run the status, next, and apply loop from your ' +
-    'instructions, applying each batch as you go, until next reports "remaining": 0, folders last. Declare the systems ' +
-    'and layers first if there are none. Then do the second pass from your instructions: run refine, and improve the ' +
-    'layers and systems from what it finds, unless nothing changed. Then write the design, the way your instructions ' +
-    'say: run the concepts pass, read every page of its overview and decide from the files themselves what the data ' +
-    'and operations are, covering every working system, apply operations and data until it reports "remaining": 0, and address any real gaps or issues reported ' +
+    'instructions, applying each batch as you go, until next reports "remaining": 0, folders last. Declare the layers ' +
+    'first if there are none, and the subsystems with the folder summaries. Then do the second pass from your instructions: run refine, and improve the ' +
+    'layers and subsystems from what it finds, unless nothing changed. Then write the design, the way your instructions ' +
+    'say: run the design pass, read every page of its overview and decide from the files themselves what the data ' +
+    'and operations are, covering every working subsystem, apply operations and data until it reports "remaining": 0, and address any real gaps or issues reported ' +
     'in "review" (at most two review passes). Do not stop to ask me anything; when it is done, tell me in a few lines ' +
-    'how you split it into systems and layers, the final breakCount, what the second pass changed, and the operations ' +
+    'how you split it into subsystems and layers, the final breakCount, what the second pass changed, and the operations ' +
     'and data you wrote.'
 
 /** What the chat is asked when the Repo panel's Refine button is pressed, on a repository already described. */
 const RefinePrompt = 'This repository is already described. Do the second pass from your instructions: run refine, ' +
-    'and improve the layers and systems from what it finds, until breakCount is 0 or every break left has been read ' +
+    'and improve the layers and subsystems from what it finds, until breakCount is 0 or every break left has been read ' +
     'and judged. Do not stop to ask me anything; when it is done, tell me in a few lines what you changed, the final ' +
     'breakCount, and which breaks you left and why.'
 
@@ -165,7 +165,7 @@ export class Chat
         await this.SendAsync(DescribePrompt)
     }
 
-    /** Starts a new chat that refines the layers and systems of an already described repository. */
+    /** Starts a new chat that refines the layers and subsystems of an already described repository. */
     public async RefineAsync(): Promise<void>
     {
         if (this.busy) throw new Error('The chat is busy; stop its reply or wait, then try again.')

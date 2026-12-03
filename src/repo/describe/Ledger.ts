@@ -10,7 +10,7 @@ interface IStamp
 }
 
 /** Which file texts a design entry was written from: a file path to its hash, for each operation and each data entry. */
-export interface IConceptStamps
+export interface IDesignStamps
 {
     operations: Record<string, Record<string, string>>
     data: Record<string, Record<string, string>>
@@ -19,7 +19,7 @@ export interface IConceptStamps
 interface ILedger
 {
     files: Record<string, IStamp>
-    concepts: IConceptStamps
+    design: IDesignStamps
 }
 
 /**
@@ -43,9 +43,9 @@ export class Ledger
      * before the record existed, and counts as current.
      * @param root the repository's real path
      */
-    public static async ReadConceptsAsync(root: string): Promise<IConceptStamps>
+    public static async ReadDesignAsync(root: string): Promise<IDesignStamps>
     {
-        return (await Ledger.ReadAllAsync(root)).concepts
+        return (await Ledger.ReadAllAsync(root)).design
     }
 
     /**
@@ -53,7 +53,7 @@ export class Ledger
      * @param repo the repository
      * @param entries the operations and data entries written, with the files each names
      */
-    public static RecordConceptsAsync(repo: Repo, entries: ReadonlyArray<{ kind: 'operations' | 'data', name: string, files: readonly string[] }>): Promise<void>
+    public static RecordDesignAsync(repo: Repo, entries: ReadonlyArray<{ kind: 'operations' | 'data', name: string, files: readonly string[] }>): Promise<void>
     {
         return Ledger.ChangeAsync(repo.Root, async (ledger) =>
         {
@@ -65,7 +65,7 @@ export class Ledger
                     const stamp = await Ledger.StampAsync(repo, path)
                     if (stamp !== null) stamps[path] = stamp.hash
                 }
-                ledger.concepts[kind][name] = stamps
+                ledger.design[kind][name] = stamps
             }
         })
     }
@@ -76,9 +76,9 @@ export class Ledger
      * @param kind which kind of entry
      * @param names the removed entries
      */
-    public static ForgetConceptsAsync(root: string, kind: 'operations' | 'data', names: readonly string[]): Promise<void>
+    public static ForgetDesignAsync(root: string, kind: 'operations' | 'data', names: readonly string[]): Promise<void>
     {
-        return Ledger.ChangeAsync(root, async (ledger) => { for (const name of names) delete ledger.concepts[kind][name] })
+        return Ledger.ChangeAsync(root, async (ledger) => { for (const name of names) delete ledger.design[kind][name] })
     }
 
     /**
@@ -99,12 +99,12 @@ export class Ledger
 
     private static async ReadAllAsync(root: string): Promise<ILedger>
     {
-        const result: ILedger = { files: {}, concepts: { operations: {}, data: {} } }
+        const result: ILedger = { files: {}, design: { operations: {}, data: {} } }
         try
         {
             const text = await JsonStore.ReadAsync(root, LedgerPath)
             if (text === null) return result
-            const parsed = JSON.parse(text) as { files?: unknown, concepts?: unknown } | null
+            const parsed = JSON.parse(text) as { files?: unknown, design?: unknown } | null
             const files = parsed?.files
             if (typeof files === 'object' && files !== null && !Array.isArray(files))
                 for (const [path, raw] of Object.entries(files))
@@ -112,17 +112,17 @@ export class Ledger
                     const stamp = raw as Partial<IStamp> | null
                     if (typeof stamp?.hash === 'string') result.files[path] = { hash: stamp.hash }
                 }
-            const concepts = parsed?.concepts as Record<string, unknown> | null | undefined
+            const design = parsed?.design as Record<string, unknown> | null | undefined
             for (const kind of ['operations', 'data'] as const)
             {
-                const section = concepts?.[kind]
+                const section = design?.[kind]
                 if (typeof section !== 'object' || section === null || Array.isArray(section)) continue
                 for (const [name, raw] of Object.entries(section))
                 {
                     if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) continue
                     const stamps: Record<string, string> = {}
                     for (const [path, hash] of Object.entries(raw)) if (typeof hash === 'string') stamps[path] = hash
-                    result.concepts[kind][name] = stamps
+                    result.design[kind][name] = stamps
                 }
             }
             return result
@@ -155,11 +155,11 @@ export class Ledger
      */
     public static ForgetAsync(root: string, moves: ReadonlyArray<{ from: string, to: string }>, forget: readonly string[]): Promise<void>
     {
-        return Ledger.ChangeAsync(root, async ({ files, concepts }) =>
+        return Ledger.ChangeAsync(root, async ({ files, design }) =>
         {
             for (const { from, to } of moves) if (files[from] !== undefined) { files[to] = files[from]!; delete files[from] }
             for (const path of forget) delete files[path]
-            for (const section of [concepts.operations, concepts.data])
+            for (const section of [design.operations, design.data])
                 for (const stamps of Object.values(section))
                 {
                     for (const { from, to } of moves) if (stamps[from] !== undefined) { stamps[to] = stamps[from]!; delete stamps[from] }
@@ -211,10 +211,10 @@ export class Ledger
             const ledger = await Ledger.ReadAllAsync(root)
             await change(ledger)
             const sort = <T>(record: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(record).sort(([a], [b]) => (a < b ? -1 : 1)))
-            const hasConcepts = Object.keys(ledger.concepts.operations).length + Object.keys(ledger.concepts.data).length > 0
+            const hasDesign = Object.keys(ledger.design.operations).length + Object.keys(ledger.design.data).length > 0
             const body: Record<string, unknown> = { files: sort(ledger.files) }
-            if (hasConcepts)
-                body.concepts = { operations: sort(ledger.concepts.operations), data: sort(ledger.concepts.data) }
+            if (hasDesign)
+                body.design = { operations: sort(ledger.design.operations), data: sort(ledger.design.data) }
             await JsonStore.WriteAsync(root, LedgerPath, JSON.stringify(body, null, 1) + '\n')
         })
     }

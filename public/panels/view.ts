@@ -43,7 +43,7 @@ function renderShowing(): void
   {
     const note = shown.notes[step];
     const summary = S.FILE_SUMMARIES.get(path);
-    const where = [S.FILE_LAYERS.get(path), S.FILE_SYSTEMS.get(path), ...(S.FILE_TAGS.get(path) ?? [])].filter(Boolean) as string[];
+    const where = [S.FILE_LAYERS.get(path), S.FILE_SUBSYSTEMS.get(path), ...(S.FILE_TAGS.get(path) ?? [])].filter(Boolean) as string[];
     const out = links(uses.get(path)), into = links(usedBy.get(path));
     return "<li>" + (shown.trace ? '<span class="step">' + (step + 1) + "</span>" : '<span class="dot"></span>') +
       "<div>" + (known.has(path) ? '<a href="#" class="path" data-path="' + escapeHtml(path) + '">' + escapeHtml(path) + "</a>" : "<code>" + escapeHtml(path) + "</code>") +

@@ -35,7 +35,7 @@ function build(): void
 // Re-stacks the boxes when the spread slider moves the layer gap. Only a file's height depends on
 // the gap, never the treemap or a folder, so this skips the layout, the tiles, and every folder:
 // the boxes follow the slider at once, and their rings, threads, and labels follow them. `snap`
-// false moves only the resting heights, so leaving the concept view can glide back instead.
+// false moves only the resting heights, so leaving the design view can glide back instead.
 function restack(snap = true): void
 {
   const layered = S.LAYERS.length > 0;
@@ -94,7 +94,7 @@ function weighNode(n: GraphNode): void
   n.files.forEach((_name, fileIndex) =>
   {
     const path = filePath(n.index!, fileIndex);
-    // An eye in the outliner hides a file, its system, its layer, or its folder from the scene,
+    // An eye in the outliner hides a file, its subsystem, its layer, or its folder from the scene,
     // and a filter chip keeps only the files that match it.
     if (!inScene(path)) return;
     const layer = S.FILE_LAYERS.get(path);

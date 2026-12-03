@@ -109,8 +109,8 @@ test('apply writes a valid batch, and refuses a malformed one', async () =>
         const valid = join(batchDir, 'valid.json')
         await writeFile(valid, JSON.stringify({
             layers: ['base'],
-            systems: { app: {} },
-            files: { 'src/a.ts': { summary: 'A.', system: 'app', layer: 'base', tags: ['core'] } },
+            subsystems: { app: { folders: ['src'] } },
+            files: { 'src/a.ts': { summary: 'A.', layer: 'base', tags: ['core'] } },
         }))
         const applied = await run(['apply', '--file', valid, '--repo', root])
         assert.equal(applied.code, 0)
@@ -152,10 +152,10 @@ test('next carries entries along with moved files and drops those for deleted on
         const batch = join(batchDir, 'batch.json')
         await writeFile(batch, JSON.stringify({
             layers: ['base'],
-            systems: { app: {} },
+            subsystems: { app: { folders: ['src'] } },
             files: {
-                'src/a.ts': { summary: 'A.', system: 'app', layer: 'base', tags: ['core'] },
-                'src/b.ts': { summary: 'B.', system: 'app', layer: 'base', tags: ['core'] },
+                'src/a.ts': { summary: 'A.', layer: 'base', tags: ['core'] },
+                'src/b.ts': { summary: 'B.', layer: 'base', tags: ['core'] },
             },
         }))
         assert.equal((await run(['apply', '--file', batch, '--repo', root])).code, 0)

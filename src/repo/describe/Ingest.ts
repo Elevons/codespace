@@ -51,8 +51,8 @@ interface IIngestFile
     /** Why it is here: new to the map, changed since its entry was written, or an entry still missing a field. */
     reason: 'new' | 'changed' | 'incomplete'
     /** What its entry says now, so a changed file is judged against it. Empty for a new file. */
-    current: { summary?: string, system?: string, layer?: string, tags?: string[] }
-    /** What its entry still lacks: "summary", "system", "layer", or "tags". */
+    current: { summary?: string, layer?: string, tags?: string[] }
+    /** What its entry still lacks: "summary", "layer", or "tags". */
     missing: string[]
     /** Its text, cut to a readable length. */
     source: string
@@ -85,10 +85,10 @@ export interface IIngestBatch
     folders: IIngestFolder[]
     /** Generated files that were summarized here, so the agent need not read them. */
     skipped: Array<{ path: string, summary: string }>
-    /** The layer names declared in the architecture file; empty means none are declared yet. Layers are shared by every system. */
+    /** The layer names declared in the architecture file; empty means none are declared yet. */
     layers: string[]
-    /** The system names declared in the architecture file; empty means none are declared yet. */
-    systems: string[]
+    /** The subsystems declared in the architecture file, each with the folders it owns; empty means none are declared yet. */
+    subsystems: Record<string, string[]>
     /** Files and folders still to describe, including those this batch hands out. */
     remaining: number
 }
@@ -149,7 +149,7 @@ async function PlanAsync(repo: Repo, architecture: IArchitecture): Promise<IPlan
     const changed = await Ledger.ChangedAsync(repo, await Ledger.ReadAsync(repo.Root), described)
     const changedSet = new Set(changed)
 
-    // A file that is summarized but has no system, layer, or tags comes back for a second pass.
+    // A file that is summarized but has no layer or tags comes back for a second pass.
     for (const path of described) if (!changedSet.has(path) && Architecture.Lacks(architecture, path).some((field) => field !== 'summary')) incomplete.push(path)
 
     const folders = [...Architecture.Folders(known)].filter((path) => architecture.folders[path] === undefined)
@@ -185,13 +185,13 @@ export async function NextBatchAsync(repo: Repo, architecture: IArchitecture, gr
     for (const [path, entry] of Object.entries(architecture.files)) if (entry.summary !== undefined) summaries.set(path, entry.summary)
     const remaining = pending.length + incomplete.length + changed.length + stale + folders.length
     const layers = architecture.layers
-    const systems = Object.keys(architecture.systems)
+    const subsystems = Object.fromEntries(Object.entries(architecture.subsystems).map(([name, entry]) => [name, entry.folders]))
 
     /** What one file's entry still lacks. */
     const missing = (path: string): string[] => Architecture.Lacks(architecture, path)
 
-    // Files come first: undescribed ones, then those that changed, then those whose entry is missing a system,
-    // layer, or tags. A folder is only ready once every file under it has been described.
+    // Files come first: undescribed ones, then those that changed, then those whose entry is missing a layer
+    // or tags. A folder is only ready once every file under it has been described.
     const pool = [...pending, ...changed, ...incomplete]
     const changedSet = new Set(changed), pendingSet = new Set(pending)
     if (pool.length > 0)
@@ -208,9 +208,9 @@ export async function NextBatchAsync(repo: Repo, architecture: IArchitecture, gr
         {
             const full = await repo.ReadFileAsync(path).catch(() => '')
             const entry = architecture.files[path]
-            files.push({ path, reason: pendingSet.has(path) ? 'new' : changedSet.has(path) ? 'changed' : 'incomplete', current: entry === undefined ? {} : { summary: entry.summary, system: entry.system, layer: entry.layer, tags: entry.tags }, missing: missing(path), source: full.slice(0, MaxBatchFileChars), truncated: full.length > MaxBatchFileChars, imports: graph.ImportsOf(path), usedBy: usedBy.get(path) ?? [] })
+            files.push({ path, reason: pendingSet.has(path) ? 'new' : changedSet.has(path) ? 'changed' : 'incomplete', current: entry === undefined ? {} : { summary: entry.summary, layer: entry.layer, tags: entry.tags }, missing: missing(path), source: full.slice(0, MaxBatchFileChars), truncated: full.length > MaxBatchFileChars, imports: graph.ImportsOf(path), usedBy: usedBy.get(path) ?? [] })
         }
-        return { files, folders: [], skipped, layers, systems, remaining }
+        return { files, folders: [], skipped, layers, subsystems, remaining }
     }
 
     // Then folders, deepest first, with what is inside them already summarized.
@@ -230,5 +230,5 @@ export async function NextBatchAsync(repo: Repo, architecture: IArchitecture, gr
             .map((folder) => ({ path: folder, summary: architecture.folders[folder] ?? '' }))
         return { path, children: [...childFolders, ...children].sort((a, b) => (a.path < b.path ? -1 : 1)) }
     })
-    return { files: [], folders: batch, skipped, layers, systems, remaining }
+    return { files: [], folders: batch, skipped, layers, subsystems, remaining }
 }

@@ -64,7 +64,7 @@
       "system": "meta",
       "layer": "docs",
       "tags": ["config"],
-      "summary": "The phase-3 plan for the concepts campus: one scene with no mode switch, group trays, operation buildings, the data bus along the front, read/write arcs, the lens bar, and the work split."
+      "summary": "The phase-3 plan for the concepts codespace: one scene with no mode switch, group trays, operation buildings, the data bus along the front, read/write arcs, the lens bar, and the work split."
     },
     "mockups/PLAN.md": {
       "system": "meta",
@@ -87,42 +87,23 @@
       "tags": ["data"],
       "summary": "The slice of the Babylon.js global the page uses, so the browser code type-checks without importing the library.",
       "notes": {
-        "Mesh.freezeWorldMatrix": "Declared for the static meshes the campus and projection draw.",
+        "Mesh.freezeWorldMatrix": "Declared for the static meshes the codespace and projection draw.",
         "Material.freeze": "Declared so shared materials can be frozen."
       }
     },
-    "public/campus/campus.ts": {
+    "public/chat/chat.ts": {
+      "system": "browser",
+      "layer": "panels",
+      "tags": ["ui"],
+      "summary": "The built-in chat panel: the prompt box, the streaming conversation, and links from a reply to a file."
+    },
+    "public/chat/chatwire.ts": {
       "system": "browser",
       "layer": "model",
-      "tags": ["core"],
-      "summary": "Pure layout of the concepts campus: operations as buildings packed onto group trays, and the data hexagons as a honeycomb in front of them.",
-      "notes": {
-        "ICampusInput": "What the layout needs: operations in declaration order with group and file count, the open operation's projection footprint, and the cell sizes.",
-        "ICampusLayout": "The result: tray rectangles, each building's footprint and height, and bounds covering all of it.",
-        "buildingHeight": "Height grows with the operation's file count, clamped between 1.6 and 3.2.",
-        "ITrayPlan": "One tray measured on its own, with cell offsets from its corner.",
-        "planTray": "Packs a tray's operations in a near-square grid; the open operation's cell takes its given footprint and its row and column grow to fit.",
-        "campusLayout": "Groups operations into trays by first appearance and packs the trays in a near-square grid centred on the origin.",
-        "campusLayout:1": "Collect operations into trays by group, with ungrouped ones sharing one null tray.",
-        "campusLayout:2": "Plan each tray, then pack the trays in a grid centred on the origin.",
-        "campusLayout:3": "Place the buildings inside their trays.",
-        "IDataEntry": "A data entry's name and the positions of the operations that read or write it.",
-        "DATA_SPACING": "Distance between neighbouring hexagon centres in the honeycomb (a hexagon is 1.3 across).",
-        "DATA_GAP": "Clear space between the front tray edge and the first honeycomb row.",
-        "dataCells": "Lays about sqrt(n) columns of offset rows on the fixed minimum-Z side of the campus, centred on its X, then seats entries column by column in order of their users' mean X, entries with no users last; returns the cells and bounds grown to hold them."
-      }
+      "tags": ["data"],
+      "summary": "The shapes of the chat event stream and state, shared by the page and the server."
     },
-    "public/campus/campusstyle.ts": {
-      "system": "browser",
-      "layer": "render",
-      "tags": ["ui"],
-      "summary": "The campus labels' styles: roof names, tray tags, data names (culled when they would overlap), read/write ports, changed badges, and file pills.",
-      "notes": {
-        "css": "Scoped to body.concept-zoom and #concept-labels; a phone block shrinks the roof and tray type and hides the ports; the last rule keeps a roof or data name (`.quiet`) invisible and unclickable until its item is hovered or chosen, while a tray tag stays visible.",
-        "cp-file.culled": "Hides a file tag that declutter dropped, without taking it out of the page."
-      }
-    },
-    "public/campus/circuit.ts": {
+    "public/codespace/circuit.ts": {
       "system": "browser",
       "layer": "model",
       "tags": ["core"],
@@ -133,14 +114,45 @@
         "ICircuit": "Polylines to draw and the pad points at ends and junctions."
       }
     },
-    "public/campus/concepts.ts": {
+    "public/codespace/codespace.ts": {
+      "system": "browser",
+      "layer": "model",
+      "tags": ["core"],
+      "summary": "Pure layout of the concepts codespace: operations as buildings packed onto group trays, and the data hexagons as a honeycomb in front of them.",
+      "notes": {
+        "ICodespaceInput": "What the layout needs: operations in declaration order with group and file count, the open operation's projection footprint, and the cell sizes.",
+        "ICodespaceLayout": "The result: tray rectangles, each building's footprint and height, and bounds covering all of it.",
+        "buildingHeight": "Height grows with the operation's file count, clamped between 1.6 and 3.2.",
+        "ITrayPlan": "One tray measured on its own, with cell offsets from its corner.",
+        "planTray": "Packs a tray's operations in a near-square grid; the open operation's cell takes its given footprint and its row and column grow to fit.",
+        "codespaceLayout": "Groups operations into trays by first appearance and packs the trays in a near-square grid centred on the origin.",
+        "codespaceLayout:1": "Collect operations into trays by group, with ungrouped ones sharing one null tray.",
+        "codespaceLayout:2": "Plan each tray, then pack the trays in a grid centred on the origin.",
+        "codespaceLayout:3": "Place the buildings inside their trays.",
+        "IDataEntry": "A data entry's name and the positions of the operations that read or write it.",
+        "DATA_SPACING": "Distance between neighbouring hexagon centres in the honeycomb (a hexagon is 1.3 across).",
+        "DATA_GAP": "Clear space between the front tray edge and the first honeycomb row.",
+        "dataCells": "Lays about sqrt(n) columns of offset rows on the fixed minimum-Z side of the codespace, centred on its X, then seats entries column by column in order of their users' mean X, entries with no users last; returns the cells and bounds grown to hold them."
+      }
+    },
+    "public/codespace/codespacestyle.ts": {
+      "system": "browser",
+      "layer": "render",
+      "tags": ["ui"],
+      "summary": "The codespace labels' styles: roof names, tray tags, data names (culled when they would overlap), read/write ports, changed badges, and file pills.",
+      "notes": {
+        "css": "Scoped to body.concept-zoom and #concept-labels; a phone block shrinks the roof and tray type and hides the ports; the last rule keeps a roof or data name (`.quiet`) invisible and unclickable until its item is hovered or chosen, while a tray tag stays visible.",
+        "cp-file.culled": "Hides a file tag that declutter dropped, without taking it out of the page."
+      }
+    },
+    "public/codespace/concepts.ts": {
       "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
       "summary": "Opens on operations as columns grouped into trays, the data they touch as hexagons, and a hub of shared files; operations open in place as projections along a drill path, and a Folders lens lays the same files out by folder.",
       "notes": {
         "buildLayout": "Also gathers the members of each declared operation group, per bank, into a tray with the group's name.",
-        "conceptTargets": "Each frame it glides the campus, then re-aims the files, re-lifts the drawn set and re-syncs the projection and slabs only when the drill layout, the file records, a glide, or a shown route changed; the changed-file badges follow the S.FILE_CHANGES reference, which a graph refresh replaces.",
+        "conceptTargets": "Each frame it glides the codespace, then re-aims the files, re-lifts the drawn set and re-syncs the projection and slabs only when the drill layout, the file records, a glide, or a shown route changed; the changed-file badges follow the S.FILE_CHANGES reference, which a graph refresh replaces.",
         "setZoom": "Turns the zoom on or off: collapses the layer gap to its narrowest on the way in and restores the previous gap on the way out, puts away the city's ground, layer planes, labels, rings, and wires, frames the camera from above, and on the way back restores every file to its terrace.",
         "conceptTap": "A tap on the map opens nothing until its group does: tapping an operation whose tray is not open opens that tray instead of the operation, and a data hexagon (which has no tray) waits for any group to be open before it is chosen. A tap on a lifted block slab is left to the page's own handler, so choosing a file's block never closes the opened operation.",
         "openOperation": "Opens the operation in place, or closes it if already open; the next frame lays out its projection and frames the camera.",
@@ -158,7 +170,7 @@
         "fitData": "Places every data hexagon below the lowest file dot and puts the spine deck just under it, so data reads as the ground the operations stand on rather than as more files among them.",
         "syncProjection": "Skips at once while the drill view is the same object as last frame; only a new view compares the content key and rebuilds the projection and its file tags.",
         "closeOperation": "Closes the opened operation, any open file, and returns the camera to the concept view.",
-        "stepBack": "Walks file, operation, group, campus; an operation chosen inside a group leaves with its sheet.",
+        "stepBack": "Walks file, operation, group, codespace; an operation chosen inside a group leaves with its sheet.",
         "trail": "The drill path: the open group and operation (the file level is the selected file).",
         "special": "A projection that is not one operation: the shared hub or one folder zone.",
         "buildZones": "Folders lens layout: a grid of zones, files placed on their layer's plane inside each.",
@@ -166,7 +178,7 @@
         "fitHub": "Keeps the hub block under the data deck and a wire from the foot of each column that uses it.",
         "currentDrill": "The open operation's drill and its box, kept while the drill layout object is the same, so callers can tell a new layout by identity.",
         "spotlightNow": "The operations kept lit by the open hub, zone or group; everything else fades.",
-        "frameGroup": "Points the camera at an open group's columns, or at the whole campus.",
+        "frameGroup": "Points the camera at an open group's columns, or at the whole codespace.",
         "openGroup": "Opens a tray, framing its columns and dimming the rest.",
         "popTo": "Pops the drill path to the level a crumb names.",
         "syncCrumbs": "Rebuilds #concept-crumbs only when the path changes.",
@@ -192,7 +204,7 @@
         "glide": "Eases spots, trays and data toward their goals and reports whether anything moved; meshes are only written when it did or placeGoals asked."
       }
     },
-    "public/campus/drill.ts": {
+    "public/codespace/drill.ts": {
       "system": "browser",
       "layer": "model",
       "tags": ["core"],
@@ -202,7 +214,7 @@
         "IDrillLayout": "The result: numbered slots, folder rows in tree order, each visible file's home, the hidden files with their folded band's anchor, later steps that revisit a file, and bounds covering all of it.",
         "drillLayout": "Places each file once at its first step's slot, then lays the visible folders out as band and strip rows centred on the cell. A folder is open if the user opened it or the chosen step has a file in it or below it; an open band's files wrap into rows in each slot column, and the files of folded bands go to hidden with their band's anchor.",
         "groupOperations": "Gathers operations that share a group name into one entry at the group's first appearance; each ungrouped operation stays its own entry, in declaration order.",
-        "drillCrumbs": "Labels for the path campus, group, operation, file, each with the level it pops to; an ungrouped operation has no group crumb, and a declared group shows even when the path did not choose it.",
+        "drillCrumbs": "Labels for the path codespace, group, operation, file, each with the level it pops to; an ungrouped operation has no group crumb, and a declared group shows even when the path did not choose it.",
         "hubFiles": "Files named in the steps of at least half of the operations (and at least three); returns each with the operations that use it.",
         "zoneOf": "A folder cut to its top two levels, the zone a file counts toward in the Folders lens.",
         "folderLensLayout": "One zone per top-two-level folder, ordered by how many operations touch it, and the operations spread over more than the scatter limit.",
@@ -216,7 +228,7 @@
         "folderTree:2": "Merge chains and label each node relative to its parent."
       }
     },
-    "public/campus/projection.ts": {
+    "public/codespace/projection.ts": {
       "system": "browser",
       "layer": "render",
       "tags": ["ui"],
@@ -228,18 +240,6 @@
         "IProjectionDetail": "Folder rows with colours, the toggle callback, slots, layer frames and return strands.",
         "IProjection": "The handle: dispose, place labels for a frame, and highlight one step's disc and number."
       }
-    },
-    "public/chat/chat.ts": {
-      "system": "browser",
-      "layer": "panels",
-      "tags": ["ui"],
-      "summary": "The built-in chat panel: the prompt box, the streaming conversation, and links from a reply to a file."
-    },
-    "public/chat/chatwire.ts": {
-      "system": "browser",
-      "layer": "model",
-      "tags": ["data"],
-      "summary": "The shapes of the chat event stream and state, shared by the page and the server."
     },
     "public/core/blocks.ts": {
       "system": "browser",
@@ -627,7 +627,7 @@
       "tags": ["orchestrate", "core"],
       "summary": "Hands out the concepts pass: every described file as a paged overview, then operations and data still missing fields, then the files nothing names, then entries whose files changed, then a review of what the design leaves.",
       "notes": {
-        "ReviewConcepts": "Checks the design against the files and imports: systems with nothing placed, data no operation reads or writes, data holding more than 15 files, an operation that covers too many files for one feature, a large system whose files all fall in one operation, near-duplicate operations, unplaced imports, and writing issues.",
+        "ReviewConcepts": "Checks the design against the files and imports: systems with nothing placed, data no operation reads or writes, data holding more than 15 files, near-duplicate operations, unplaced imports, and writing issues.",
         "ConceptsNextAsync": "Stages: overview, operations, data, place, changed, review, done. The changed stage hands back flagged entries with reason changed, the changed paths, and the current entry, and counts them in remaining.",
         "DesignFiles": "Every file the design can name: all but the generated and vendored ones, so the agent judges tests, docs, and data tables itself.",
         "BuildOverview": "Lists every design file with its system, layer, tags, summary, and import counts, cut into pages by size so nothing is trimmed.",
@@ -797,22 +797,22 @@
       "tags": ["orchestrate"],
       "summary": "The repositories a server reads, each with its own view and a watch on its architecture file that tells the open pages to redraw."
     },
-    "tests/browser/Campus.test.ts": {
-      "system": "browser",
-      "layer": "tests",
-      "tags": ["test"],
-      "summary": "Checks the campus layout for overlaps, containment, heights, and determinism, and the data honeycomb's spacing, side, and ordering.",
-      "notes": {
-        "check": "Lays out the sample with or without an open operation and asserts no overlaps and buildings inside their trays.",
-        "overlap": "True when two footprints intrude on each other.",
-        "entries": "Sample data entries with users on the left, middle, right, and none."
-      }
-    },
     "tests/browser/Circuit.test.ts": {
       "system": "meta",
       "layer": "tests",
       "tags": ["test"],
       "summary": "Checks that circuit routing reaches every target with axis-aligned branches and that using files are found through imports."
+    },
+    "tests/browser/Codespace.test.ts": {
+      "system": "browser",
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Checks the codespace layout for overlaps, containment, heights, and determinism, and the data honeycomb's spacing, side, and ordering.",
+      "notes": {
+        "check": "Lays out the sample with or without an open operation and asserts no overlaps and buildings inside their trays.",
+        "overlap": "True when two footprints intrude on each other.",
+        "entries": "Sample data entries with users on the left, middle, right, and none."
+      }
     },
     "tests/browser/Declutter.test.ts": {
       "system": "meta",
@@ -1029,11 +1029,11 @@
     "public": {
       "summary": "The browser side: the Babylon city, the panels and chat around it, and the state they share."
     },
-    "public/campus": {
-      "summary": "The concepts campus: its layout and styles, the concepts view and its projections, the circuit traces, and the drill-down path."
-    },
     "public/chat": {
       "summary": "The chat built into the map: the panel that drives it and the shape its messages share with the server."
+    },
+    "public/codespace": {
+      "summary": "The concepts codespace: its layout and styles, the concepts view and its projections, the circuit traces, and the drill-down path."
     },
     "public/core": {
       "summary": "The page's shared rules and state: the scene state, the shared types, the symbol and tag vocabularies, the block kinds, and the pure filter, layout, visibility, and declutter rules the server imports too."
@@ -1078,7 +1078,7 @@
       "summary": "Tests for the server side, plus the dependency-free browser helpers."
     },
     "tests/browser": {
-      "summary": "Tests of the dependency-free browser helpers: the campus layout, the circuit, the label declutter, the drill layout, the filter, the rules, and the symbols."
+      "summary": "Tests of the dependency-free browser helpers: the codespace layout, the circuit, the label declutter, the drill layout, the filter, the rules, and the symbols."
     },
     "tests/repo": {
       "summary": "Tests of reading a repository and of describing it: the architecture file, the graph, ingest, refine, sync, the ledger, and the guides."
@@ -1325,11 +1325,11 @@
         "reads": ["Architecture file", "Snapshot"],
         "writes": ["Drawn map"],
         "steps": [
-          { "text": "Stand each operation as a column, grouped operations side by side on one tray on one side of the data spine, and shared files once as a hub.", "files": ["public/campus/concepts.ts", "public/core/rules.ts", "public/campus/drill.ts"] },
-          { "text": "Open a tray, then an operation, recording the path the breadcrumb walks back along.", "files": ["public/campus/concepts.ts", "public/campus/drill.ts"] },
-          { "text": "Lift the operation's files by step and folder into a projection whose walls fade out a quarter of the way up.", "files": ["public/campus/drill.ts", "public/campus/projection.ts", "public/campus/concepts.ts"] },
+          { "text": "Stand each operation as a column, grouped operations side by side on one tray on one side of the data spine, and shared files once as a hub.", "files": ["public/codespace/concepts.ts", "public/core/rules.ts", "public/codespace/drill.ts"] },
+          { "text": "Open a tray, then an operation, recording the path the breadcrumb walks back along.", "files": ["public/codespace/concepts.ts", "public/codespace/drill.ts"] },
+          { "text": "Lift the operation's files by step and folder into a projection whose walls fade out a quarter of the way up.", "files": ["public/codespace/drill.ts", "public/codespace/projection.ts", "public/codespace/concepts.ts"] },
           { "text": "Fetch the lifted files' block outlines and split each into slab previews in place of its box.", "files": ["public/core/blocks.ts", "public/render/slabs.ts", "public/render/boxes.ts", "src/server/Server.ts"] },
-          { "text": "In the Folders lens, lay the files out by folder zone and draw each operation across the zones it touches.", "files": ["public/campus/concepts.ts", "public/campus/drill.ts"] },
+          { "text": "In the Folders lens, lay the files out by folder zone and draw each operation across the zones it touches.", "files": ["public/codespace/concepts.ts", "public/codespace/drill.ts"] },
           { "text": "Fit the sheet and lens bar to a desktop panel or a phone sheet.", "files": ["public/panels/mobile.ts", "public/style.css", "public/index.html"] }
         ],
         "rules": [

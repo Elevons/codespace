@@ -4,7 +4,7 @@ import { historyHeat, type ITimeline } from "../data/history.js";
 import { passesSliceValues } from "./filter.js";
 import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, nodeMatchesFilters as nodeMatches } from "./rules.js";
 import { TAG_COLORS, type Tag } from "./tags.js";
-import type { Box, CamGoal, ColorBy, Concepts, FileRecord, FileSpot, GraphNode, GroupAxis, OutlinerState, Trace } from "./types.js";
+import type { Box, CamGoal, ColorBy, Design, FileRecord, FileSpot, GraphNode, GroupAxis, OutlinerState, SubsystemDef, Trace } from "./types.js";
 
 // ---- constants ----
 export const V3 = BABYLON.Vector3;
@@ -14,10 +14,10 @@ export const AREA_PER_WEIGHT = 2.0;
 // Spacing: between sibling folder tiles, and from a tile's edge to what it holds.
 export const TILE_GAP = 0.7, MARGIN = 0.55, PLATE_H = 0.06, FLOOR_STEP = 0.035;
 export const DEFAULT_ALPHA = -Math.PI / 2 - 0.62, DEFAULT_BETA = 0.95;
-// The campus is read from the front-right with a long lens, so it looks nearly orthographic.
-export const CAMPUS_ALPHA = -Math.PI / 4 - Math.PI / 2, CAMPUS_FOV = 0.42, CITY_FOV = 0.8;
+// The map is read from the front-right with a long lens, so it looks nearly orthographic.
+export const CODESPACE_ALPHA = -Math.PI / 4 - Math.PI / 2, CODESPACE_FOV = 0.42, CITY_FOV = 0.8;
 const LAYER_GAP = 3;
-// The narrowest the spread slider allows, the gap the concept view collapses to.
+// The narrowest the spread slider allows, the gap the design view collapses to.
 export const MIN_LAYER_GAP = 0.3;
 
 // ---- the mutable world ----
@@ -45,15 +45,16 @@ export const S = {
   } | null, // where the opened file's wires join its floors, and the chosen floor's box
   FILE_CHANGES: new Map<string, number>(),     // path -> changed lines since HEAD, for the changes colouring
   ARCH_NOTES: [] as string[],                  // problems found in the architecture file, to show
-  CONCEPTS: { data: {}, operations: {} } as Concepts, // the operations and data the architecture file declares
-  conceptZoom: false,                          // whether the campus (operations and data) is drawn in place of the city
+  DESIGN: { data: {}, operations: {} } as Design, // the operations and data the architecture file declares
+  designZoom: false,                          // whether the map (operations and data) is drawn in place of the city
   FILE_LAYERS: new Map<string, string>(),      // path -> the layer the architecture file puts it in
-  FILE_SYSTEMS: new Map<string, string>(),     // path -> the system the architecture file puts it in
+  FILE_SUBSYSTEMS: new Map<string, string>(),     // path -> the subsystem the architecture file puts it in
   LAYERS: [] as string[],                      // the layer names, bottom plane first
-  SYSTEMS: [] as string[],                     // the declared system names, in deck order
+  SUBSYSTEMS: [] as string[],                     // the declared subsystem names, in deck order
+  SUBSYSTEM_DEFS: {} as Record<string, SubsystemDef>, // the declared subsystems and the folders each owns
   outliner: {
     query: "",
-    systems: new Set<string>(),
+    subsystems: new Set<string>(),
     layers: new Set<string>(),
     group: "folder",
     hiddenFiles: new Set<string>(),
@@ -90,7 +91,7 @@ export const S = {
   insightShown: false,                         // whether the Insights panel is on screen, so its light never outlives the tab that casts it
   tagFilter: null as string | null,            // the tag the tag filter is set to, or null for none
   spotLayer: null as string | null,           // the layer picked from the gauge: it stays bright and every other layer fades in place
-  gaugeOnly: null as string[] | null,         // the layers the gauge may list: null for all of them, a list (maybe empty) when the campus narrows it
+  gaugeOnly: null as string[] | null,         // the layers the gauge may list: null for all of them, a list (maybe empty) when the map narrows it
   gaugeLayer: null as string | null,          // the layer pointed at or tapped on the gauge: its plane's outline is drawn bright
   isolatedFiles: null as Set<string> | null,   // an ad-hoc filter: only these files are drawn, or null for none
   fingerprint: "",                             // the repository's change stamp from the last full read
@@ -128,26 +129,26 @@ export function colorFor(layer: string): string
   return layerColors.get(layer)!;
 }
 
-// Systems are slices of the repository; each keeps a steady colour, apart from the layer palette.
-const SYSTEM_PALETTE = ["#58a6ff", "#3fb950", "#c297ff", "#ffa657", "#56d4dd", "#e3b341", "#f778ba", "#ff7b72"];
-const systemColors = new Map<string, string>();
+// Subsystems are slices of the repository; each keeps a steady colour, apart from the layer palette.
+const SUBSYSTEM_PALETTE = ["#58a6ff", "#3fb950", "#c297ff", "#ffa657", "#56d4dd", "#e3b341", "#f778ba", "#ff7b72"];
+const subsystemColors = new Map<string, string>();
 
-/** The colour for one system, or a neutral grey for a file with none. */
-export function colorForSystem(system: string): string
+/** The colour for one subsystem, or a neutral grey for a file with none. */
+export function colorForSubsystem(subsystem: string): string
 {
-  if (system === "") return "#6e7681";
-  if (!systemColors.has(system))
+  if (subsystem === "") return "#6e7681";
+  if (!subsystemColors.has(subsystem))
   {
-    const index = S.SYSTEMS.indexOf(system);
-    systemColors.set(system, index >= 0 ? SYSTEM_PALETTE[index % SYSTEM_PALETTE.length] : "#8b949e");
+    const index = S.SUBSYSTEMS.indexOf(subsystem);
+    subsystemColors.set(subsystem, index >= 0 ? SUBSYSTEM_PALETTE[index % SUBSYSTEM_PALETTE.length] : "#8b949e");
   }
-  return systemColors.get(system)!;
+  return subsystemColors.get(subsystem)!;
 }
 
-/** The label for a system in the outliner; an unassigned file gets a readable placeholder. */
-export function systemLabel(system: string): string
+/** The label for a subsystem in the outliner; an unassigned file gets a readable placeholder. */
+export function subsystemLabel(subsystem: string): string
 {
-  return system === "" ? "unassigned" : system;
+  return subsystem === "" ? "unassigned" : subsystem;
 }
 
 /** The colour of one tag, or a neutral grey for anything unfamiliar. */
@@ -199,7 +200,7 @@ export function historyMark(path: string): number
 export function fileColor(path: string): string
 {
   const layer = S.FILE_LAYERS.get(path) ?? "";
-  if (S.colorBy === "system") return colorForSystem(S.FILE_SYSTEMS.get(path) ?? "");
+  if (S.colorBy === "subsystem") return colorForSubsystem(S.FILE_SUBSYSTEMS.get(path) ?? "");
   if (S.colorBy === "folder") return folderColor(path);
   if (S.colorBy === "size") return sizeColor(linesOf(path));
   if (S.colorBy === "changes") return changeColor(path);
@@ -218,16 +219,16 @@ export function matchesTagFilter(path: string): boolean
 // One file's value on an axis, with "" for a file that has none.
 export function sliceValue(path: string, axis: GroupAxis): string
 {
-  if (axis === "system") return S.FILE_SYSTEMS.get(path) ?? "";
+  if (axis === "subsystem") return S.FILE_SUBSYSTEMS.get(path) ?? "";
   if (axis === "layer") return S.FILE_LAYERS.get(path) ?? "";
   return folderOf(path);
 }
 
-// Whether a file passes the filter strip: it must sit in a selected system and a selected layer,
+// Whether a file passes the filter strip: it must sit in a selected subsystem and a selected layer,
 // when either strip has a selection. `skip` ignores one axis, so that axis can count its own values.
 export function passesSlice(path: string, skip: GroupAxis | null = null): boolean
 {
-  return passesSliceValues(sliceValue(path, "system"), sliceValue(path, "layer"), S.outliner.systems, S.outliner.layers, skip);
+  return passesSliceValues(sliceValue(path, "subsystem"), sliceValue(path, "layer"), S.outliner.subsystems, S.outliner.layers, skip);
 }
 
 // Whether a file passes the ad-hoc isolation, the tag filter, and the filter strip, so the scene
@@ -267,9 +268,9 @@ export function frameFile(rec: FileRecord): void
 {
   S.autoSpin = false;
   window.dispatchEvent(new Event("codespace:spin"));
-  if (S.conceptZoom)
+  if (S.designZoom)
   {
-    // The concept view moves files to dots of its own, so go to where the dot is, not to the file's place in the layers.
+    // The design view moves files to dots of its own, so go to where the dot is, not to the file's place in the layers.
     const radius = Math.min(camera.radius, 9);
     // On a phone the sheet covers the lower half, so aim a quarter of the screen below the dot to bring it into the upper half.
     const lift = document.body.classList.contains("phone") ? radius * Math.tan(camera.fov / 2) * 0.5 : 0;
@@ -293,7 +294,7 @@ export function frameFile(rec: FileRecord): void
 export function frameBlock(rec: FileRecord): boolean
 {
   const anchors = S.floorAnchors;
-  if (S.conceptZoom || anchors === null || anchors.path !== rec.path || anchors.chosenBox === null) return false;
+  if (S.designZoom || anchors === null || anchors.path !== rec.path || anchors.chosenBox === null) return false;
   S.autoSpin = false;
   window.dispatchEvent(new Event("codespace:spin"));
   // Fit the floor's own box: a thin block still leaves its neighbours in view, and a thick one
@@ -306,8 +307,8 @@ export function frameBlock(rec: FileRecord): boolean
 // Glides the camera to one folder, close enough that its files read.
 export function frameFolder(n: GraphNode, currentRadius: number): void
 {
-  // A folder has no place in the concept view, where files stand by operation.
-  if (n.cx === undefined || S.conceptZoom) return;
+  // A folder has no place in the design view, where files stand by operation.
+  if (n.cx === undefined || S.designZoom) return;
   const reach = Math.max(n.tileW ?? 8, n.tileD ?? 8);
   S.autoSpin = false;
   window.dispatchEvent(new Event("codespace:spin"));
@@ -317,7 +318,7 @@ export function frameFolder(n: GraphNode, currentRadius: number): void
 /** Whether any filter is active, from the tag filter or the filter strip. */
 export function hasFilters(): boolean
 {
-  return S.isolatedFiles !== null || S.tagFilter !== null || S.outliner.systems.size > 0 || S.outliner.layers.size > 0;
+  return S.isolatedFiles !== null || S.tagFilter !== null || S.outliner.subsystems.size > 0 || S.outliner.layers.size > 0;
 }
 
 // Whether isolation hides this file, whichever eyes and filters it passes.
@@ -345,7 +346,7 @@ export function isFileVisible(path: string): boolean
   });
 }
 
-// Brings files back from an eye that hid them, so a chosen concept or slice always draws its files.
+// Brings files back from an eye that hid them, so a chosen design or slice always draws its files.
 // A file's own eye wins over a folder's, so this opens the folders above it without showing the rest.
 export function revealFiles(paths: Iterable<string>): boolean
 {

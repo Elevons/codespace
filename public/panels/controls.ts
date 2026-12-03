@@ -1,4 +1,4 @@
-import { S, camera, canvas, CAMPUS_ALPHA, DEFAULT_ALPHA, filePath, frameBlock, frameFile, frameFolder, glow, hasFilters, isFileVisible, matchesTagFilter, MIN_LAYER_GAP, render, renderEdges, fileIndex, pathIndex, revealFiles, sliceValue } from "../core/state.js";
+import { S, camera, canvas, CODESPACE_ALPHA, DEFAULT_ALPHA, filePath, frameBlock, frameFile, frameFolder, glow, hasFilters, isFileVisible, matchesTagFilter, MIN_LAYER_GAP, render, renderEdges, fileIndex, pathIndex, revealFiles, sliceValue } from "../core/state.js";
 import { api } from "../net/endpoint.js";
 import { build, restack } from "../render/city.js";
 import { centerView, recenterTarget, pulseFile } from "../render/meshes.js";
@@ -37,9 +37,9 @@ async function refreshGraph(force = false): Promise<void>
     const signature = JSON.stringify(graph.nodes.map((node) => node.id + ":" + node.files.length)) +
       JSON.stringify(graph.edges) + JSON.stringify(graph.fileEdges) + JSON.stringify([...graph.lines]) +
       JSON.stringify([...graph.tags]) + JSON.stringify([...graph.summaries]) + JSON.stringify([...graph.layers]) +
-      JSON.stringify([...graph.systems]) + JSON.stringify(graph.systemOrder) +
+      JSON.stringify([...graph.subsystems]) + JSON.stringify(graph.subsystemOrder) + JSON.stringify(graph.subsystemDefs) +
       JSON.stringify([...graph.symbols]) + JSON.stringify([...graph.changes]) +
-      JSON.stringify(graph.layerOrder) + JSON.stringify(graph.notes) + JSON.stringify(graph.concepts) +
+      JSON.stringify(graph.layerOrder) + JSON.stringify(graph.notes) + JSON.stringify(graph.design) +
       ":" + S.undescribed;
     if (signature === S.graphSignature) return;
     S.graphSignature = signature;
@@ -56,13 +56,14 @@ async function refreshGraph(force = false): Promise<void>
     S.FILE_LINES = graph.lines;
     S.FILE_TAGS = graph.tags;
     S.FILE_LAYERS = graph.layers;
-    S.FILE_SYSTEMS = graph.systems;
+    S.FILE_SUBSYSTEMS = graph.subsystems;
     S.FILE_SUMMARIES = graph.summaries;
-    S.SYSTEMS = graph.systemOrder.length > 0 ? graph.systemOrder : [...new Set(graph.systems.values())].sort();
+    S.SUBSYSTEM_DEFS = graph.subsystemDefs;
+    S.SUBSYSTEMS = graph.subsystemOrder.length > 0 ? graph.subsystemOrder : [...new Set(graph.subsystems.values())].sort();
     S.FILE_SYMBOLS = graph.symbols;
     S.FILE_CHANGES = graph.changes;
     S.ARCH_NOTES = graph.notes;
-    S.CONCEPTS = graph.concepts;
+    S.DESIGN = graph.design;
     S.LAYERS = graph.layerOrder !== null ? graph.layerOrder : [...new Set(graph.layers.values())].sort();
     spreadSlider.value = String(S.layerGap);
     spreadCaption.hidden = spreadSlider.hidden = S.LAYERS.length === 0;
@@ -208,7 +209,7 @@ function clearOutliner(folds = true): void
   const filtered = hasFilters();
   dropIsolation();
   S.outliner.query = "";
-  S.outliner.systems.clear();
+  S.outliner.subsystems.clear();
   S.outliner.layers.clear();
   if (folds) S.outliner.collapsed.clear();
   S.tagFilter = null;
@@ -239,7 +240,7 @@ function isTyping(target: EventTarget | null): boolean
 
 function resetView(): void
 {
-  camera.alpha = S.conceptZoom ? CAMPUS_ALPHA : DEFAULT_ALPHA;
+  camera.alpha = S.designZoom ? CODESPACE_ALPHA : DEFAULT_ALPHA;
   centerView(false);
   select(-1);
 }
@@ -375,8 +376,8 @@ let spreadFrame = 0;
 spreadSlider.addEventListener("input", () =>
 {
   S.layerGap = Number(spreadSlider.value);
-  // The campus does not draw the layers' heights, so there is nothing to re-stack.
-  if (S.conceptZoom) return;
+  // The map does not draw the layers' heights, so there is nothing to re-stack.
+  if (S.designZoom) return;
   if (spreadFrame !== 0) return;
   spreadFrame = requestAnimationFrame(() =>
   {
@@ -646,7 +647,7 @@ document.getElementById("outliner-hide-all")!.addEventListener("click", () =>
 document.getElementById("outliner-show-all-files")!.addEventListener("click", () =>
 {
   dropIsolation();
-  S.outliner.systems.clear();
+  S.outliner.subsystems.clear();
   S.outliner.layers.clear();
   S.outliner.hiddenFiles.clear();
   S.outliner.shownFiles.clear();
@@ -667,7 +668,7 @@ function revealValue(axis: GroupAxis, value: string): void
   revealFiles(allFilePaths().filter((path) => sliceValue(path, axis) === value && matchesTagFilter(path) && !isFileVisible(path)));
 }
 
-// Shows or hides one system or layer in the filter strip. With nothing selected every value is on,
+// Shows or hides one subsystem or layer in the filter strip. With nothing selected every value is on,
 // so hiding one keeps every other value that has files; showing one adds it to those already on,
 // and a selection that comes to name every value reads as "all" again. Hiding the last value on
 // brings them all back rather than emptying the scene.
@@ -701,7 +702,7 @@ function toggleSlice(axis: GroupAxis, value: string): void
   redrawScene();
 }
 
-// Shows only one system or layer; isolating the value already shown alone brings them all back.
+// Shows only one subsystem or layer; isolating the value already shown alone brings them all back.
 function isolateSlice(axis: GroupAxis, value: string): void
 {
   const set = sliceSet(axis);
@@ -718,7 +719,7 @@ function isolateSlice(axis: GroupAxis, value: string): void
 // double click (or double tap), which puts back what the first press changed and isolates instead:
 // the strip redraws its chips on every render, so the pair is timed here rather than left to dblclick.
 const DOUBLE_CLICK_MS = 320;
-let lastSliceClick: { key: string; at: number; systems: Set<string>; layers: Set<string> } | null = null;
+let lastSliceClick: { key: string; at: number; subsystems: Set<string>; layers: Set<string> } | null = null;
 function clickSlice(axis: GroupAxis, value: string): void
 {
   const key = axis + ":" + value;
@@ -727,12 +728,12 @@ function clickSlice(axis: GroupAxis, value: string): void
   if (last !== null && last.key === key && now - last.at < DOUBLE_CLICK_MS)
   {
     lastSliceClick = null;
-    S.outliner.systems.clear(); for (const value of last.systems) S.outliner.systems.add(value);
+    S.outliner.subsystems.clear(); for (const value of last.subsystems) S.outliner.subsystems.add(value);
     S.outliner.layers.clear(); for (const value of last.layers) S.outliner.layers.add(value);
     isolateSlice(axis, value);
     return;
   }
-  lastSliceClick = { key, at: now, systems: new Set(S.outliner.systems), layers: new Set(S.outliner.layers) };
+  lastSliceClick = { key, at: now, subsystems: new Set(S.outliner.subsystems), layers: new Set(S.outliner.layers) };
   toggleSlice(axis, value);
 }
 
@@ -742,14 +743,14 @@ function coversEvery(axis: GroupAxis, set: ReadonlySet<string>): boolean
   return allFilePaths().every((path) => set.has(sliceValue(path, axis)));
 }
 
-// A system switched on must be able to show its files: when the layers selected leave it with none,
-// its layers are switched on too, and the same goes the other way for a layer and its systems. So a
-// layer selection never locks the other systems out, and choosing one always draws something.
+// A subsystem switched on must be able to show its files: when the layers selected leave it with none,
+// its layers are switched on too, and the same goes the other way for a layer and its subsystems. So a
+// layer selection never locks the other subsystems out, and choosing one always draws something.
 function reachSlices(axis: GroupAxis): void
 {
-  const other: GroupAxis = axis === "system" ? "layer" : "system";
-  const mine = axis === "system" ? S.outliner.systems : S.outliner.layers;
-  const theirs = other === "system" ? S.outliner.systems : S.outliner.layers;
+  const other: GroupAxis = axis === "subsystem" ? "layer" : "subsystem";
+  const mine = axis === "subsystem" ? S.outliner.subsystems : S.outliner.layers;
+  const theirs = other === "subsystem" ? S.outliner.subsystems : S.outliner.layers;
   if (mine.size === 0 || theirs.size === 0) return;
   const drawable = allFilePaths().filter((path) => isFileVisible(path) && matchesTagFilter(path));
   for (const value of mine)
@@ -763,7 +764,7 @@ function reachSlices(axis: GroupAxis): void
   if ([...everyOther].every((value) => theirs.has(value))) theirs.clear();
 }
 
-// Hides or shows a folder or file in the 3D scene. The filter strip covers systems and layers.
+// Hides or shows a folder or file in the 3D scene. The filter strip covers subsystems and layers.
 function toggleEye(key: string): void
 {
   const cut = key.indexOf(":");
@@ -811,7 +812,7 @@ outlinerTree.addEventListener("click", (event) =>
   const clicked = target.closest(".orow") as HTMLElement | null;
   if (clicked) setOutlinerFocus(clicked.dataset.key ?? null);
 
-  // A file's system or layer dot shows only that value, or, clicked again, every value.
+  // A file's subsystem or layer dot shows only that value, or, clicked again, every value.
   const slice = target.closest("[data-slice]") as HTMLElement | null;
   if (slice && !slice.classList.contains("empty")) { isolateSlice(slice.dataset.slice as GroupAxis, slice.dataset.value!); return; }
 
@@ -836,7 +837,7 @@ outlinerTree.addEventListener("click", (event) =>
   }
 
   // A group row's caret folds it (Alt folds everything inside too). Elsewhere on a folder row, the first
-  // click chooses that folder in the scene and a second folds it; system and layer rows simply fold.
+  // click chooses that folder in the scene and a second folds it; subsystem and layer rows simply fold.
   const fold = target.closest("[data-fold]") as HTMLElement | null;
   if (fold)
   {
@@ -1084,7 +1085,7 @@ outlinerTree.addEventListener("mouseleave", () =>
   if (S.hoveredPath !== null) { S.hoveredPath = null; render(); }
 });
 
-// The grouping radios choose how the one tree lists files: by folder, or flat under systems or layers.
+// The grouping radios choose how the one tree lists files: by folder, or flat under subsystems or layers.
 document.querySelectorAll<HTMLInputElement>("[data-group]").forEach((box) =>
 {
   box.addEventListener("change", () =>

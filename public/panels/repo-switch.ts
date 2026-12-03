@@ -101,7 +101,7 @@ async function refreshStatus(): Promise<void>
     // Once everything is described, the second pass says how many imports still point up the layers,
     // and the design pass says what is left of the operations and data, all of which the ingest runs.
     const breaks = refine.breaks;
-    const design = status.concepts;
+    const design = status.design;
     const designLeft: string[] = [];
     if (design.operations > 0) designLeft.push(design.operations + (design.operations === 1 ? " operation" : " operations"));
     if (design.data > 0) designLeft.push(design.data + (design.data === 1 ? " data entry" : " data entries"));
@@ -231,7 +231,7 @@ async function open(path: string): Promise<void>
 }
 
 /**
- * Deletes the repository's .codespace folder, so its layers, systems, and summaries are gone and an
+ * Deletes the repository's .codespace folder, so its layers, subsystems, and summaries are gone and an
  * agent can describe the codebase again from nothing. The map reloads onto the now-bare repository.
  */
 async function deleteArchitecture(): Promise<void>
@@ -315,7 +315,7 @@ function askDelete(asking: boolean): void
   deleteConfirm.hidden = !asking;
   if (!asking) return;
   const where = info === null ? ".codespace" : info.root.replace(/\/+$/, "") + "/.codespace";
-  deleteQuestion.textContent = `Delete ${where}? Its layers, systems, and summaries are lost, so the repository can be described again from nothing.`;
+  deleteQuestion.textContent = `Delete ${where}? Its layers, subsystems, and summaries are lost, so the repository can be described again from nothing.`;
   deleteCancel.focus();
 }
 

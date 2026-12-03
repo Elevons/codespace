@@ -3,7 +3,7 @@ export interface IIngestStatus
 {
   /** Files that still need a summary. */
   files: number;
-  /** Files whose entry is missing a system, a layer, or tags. */
+  /** Files whose entry is missing a layer or tags. */
   incomplete: number;
   /** Folders that still need a summary. */
   folders: number;
@@ -19,7 +19,7 @@ export interface IIngestStatus
   refine: { remaining: number; breaks: number };
   /** The design pass: whether operations are written at all, and what still lacks
    * steps, inputs and outputs, or the layer a data entry is held on. */
-  concepts: { started: boolean; operations: number; data: number; unplaced: number; changedOperations?: number; changedData?: number };
+  design: { started: boolean; operations: number; data: number; unplaced: number; changedOperations?: number; changedData?: number };
   /** The prompt handed to an agent, as the server words it. */
   prompt: string;
 }

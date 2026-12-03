@@ -10,13 +10,13 @@ function architecture(): IArchitecture
 {
     return {
         layers: ['model', 'api', 'entry'],
-        systems: {},
+        subsystems: {},
         files: {
             'src/main.ts': { layer: 'entry', tags: ['entry'], summary: 'Starts the application.' },
             'src/server.ts': { layer: 'api', tags: ['io'], summary: 'Answers requests.' },
             'src/store.ts': { layer: 'model', tags: ['data'], summary: 'Keeps the records.' },
         },
-        folders: {}, concepts: { data: {}, operations: {} },
+        folders: {}, operations: {}, data: {},
         warnings: [],
         error: '',
     }

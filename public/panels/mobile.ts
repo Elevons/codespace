@@ -1,5 +1,5 @@
 // The phone layout. A narrow screen gives the map the whole screen and puts the panels behind a tab
-// bar along the bottom: Files (the outliner's search and tree), Filters (the system and layer tiles,
+// bar along the bottom: Files (the outliner's search and tree), Filters (the subsystem and layer tiles,
 // the tag filter, and the view options), Details (what is chosen), Insights (start here, recent changes,
 // flows, and health), Chat (the built-in agent), and View (the map's controls).
 // One sheet holds whichever tab is open. The panels are moved into it, not copied, so every handler
@@ -182,7 +182,7 @@ document.getElementById("mpeek-clear")!.addEventListener("click", () => select(-
 // The Filters tab counts the filters in force, and Details carries a dot while something is chosen.
 function syncBadges(): void
 {
-  const count = S.outliner.systems.size + S.outliner.layers.size + (S.tagFilter !== null ? 1 : 0) + (S.isolatedFiles !== null ? 1 : 0);
+  const count = S.outliner.subsystems.size + S.outliner.layers.size + (S.tagFilter !== null ? 1 : 0) + (S.isolatedFiles !== null ? 1 : 0);
   const filters = tabs.querySelector<HTMLElement>('[data-tab="filters"] .mbadge')!;
   filters.hidden = !hasFilters();
   filters.textContent = String(count);

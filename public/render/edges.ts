@@ -365,7 +365,7 @@ function breakTraceColors(points: BABYLON.Vector3[], start: number, end: number)
 function collectTethers(): Tether[]
 {
   const tethers: Tether[] = [];
-  if (S.conceptZoom) return tethers;
+  if (S.designZoom) return tethers;
   const hues = routeFolderHues();
   const active = S.trace !== null || S.focusSet !== null || S.spotLayer !== null || hasFilters();
   for (const rec of S.fileRecords.values())
@@ -394,7 +394,7 @@ function collectTethers(): Tether[]
   return tethers;
 }
 
-// The tethers: a file that floats above the ground is tied straight down to its plate. The campus
+// The tethers: a file that floats above the ground is tied straight down to its plate. The map
 // draws none; an open projection has its own drop lines.
 // They are batched into one line system, because a tube and a disc per file was the single
 // heaviest part of a redraw on a large map. Only a routed file keeps its own tube.
@@ -460,7 +460,7 @@ function rebuildEdges(): void
   edgeShapes = [];
   flowEdges = [];
   drawTethers();
-  if (S.conceptZoom) return;
+  if (S.designZoom) return;
 
   // Every wire is for something chosen (a folder, a file, or a route), so each is a solid strand
   // with a travelling dot: green along a route, red for a layer break, blue going out, amber coming in.

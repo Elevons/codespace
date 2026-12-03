@@ -60,7 +60,7 @@ export interface IHealthReport
     breakGroups: IBreakGroup[]
     /** The largest files, most lines first. */
     oversized: IOversized[]
-    /** Problems with the layers and systems as a whole, each a sentence. */
+    /** Problems with the layers and subsystems as a whole, each a sentence. */
     issues: string[]
     /** What the numbers do and do not prove, in a sentence each. */
     notes: string[]

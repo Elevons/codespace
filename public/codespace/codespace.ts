@@ -1,6 +1,6 @@
-export interface ICampusInput
+export interface ICodespaceInput
 {
-  operations: readonly { name: string; group: string | null; files: number }[];
+  operations: readonly { name: string; subsystem: string | null; files: number }[];
   open?: { name: string; width: number; depth: number } | null;
   box?: number;
   gap?: number;
@@ -8,9 +8,9 @@ export interface ICampusInput
   trayGap?: number;
 }
 
-export interface ICampusLayout
+export interface ICodespaceLayout
 {
-  trays: { group: string | null; x: number; z: number; width: number; depth: number }[];
+  trays: { subsystem: string | null; x: number; z: number; width: number; depth: number }[];
   buildings: Map<string, { x: number; z: number; width: number; depth: number; height: number }>;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
@@ -22,13 +22,13 @@ function buildingHeight(files: number): number
 
 interface ITrayPlan
 {
-  group: string | null;
+  subsystem: string | null;
   width: number;
   depth: number;
   cells: { name: string; dx: number; dz: number; width: number; depth: number; height: number }[];
 }
 
-function planTray(group: string | null, members: { name: string; files: number }[], input: ICampusInput, box: number, gap: number, pad: number): ITrayPlan
+function planTray(subsystem: string | null, members: { name: string; files: number }[], input: ICodespaceInput, box: number, gap: number, pad: number): ITrayPlan
 {
   const cols = Math.ceil(Math.sqrt(members.length));
   const rows = Math.ceil(members.length / cols);
@@ -71,30 +71,32 @@ function planTray(group: string | null, members: { name: string; files: number }
       height: buildingHeight(one.files)
     };
   });
-  return { group, width, depth, cells };
+  return { subsystem, width, depth, cells };
 }
 
-export function campusLayout(input: ICampusInput): ICampusLayout
+export function codespaceLayout(input: ICodespaceInput): ICodespaceLayout
 {
   const box = input.box ?? 2.6;
   const gap = input.gap ?? 0.9;
   const pad = input.trayPad ?? 0.8;
   const trayGap = input.trayGap ?? 2.4;
 
-  const order: (string | null)[] = [];
-  const byGroup = new Map<string | null, { name: string; files: number }[]>();
+  // An operation with no subsystem stands alone on its own tray; the others share the tray of their subsystem.
+  const order: string[] = [];
+  const bySubsystem = new Map<string, { subsystem: string | null; members: { name: string; files: number }[] }>();
   for (const op of input.operations)
   {
-    let list = byGroup.get(op.group);
-    if (!list)
+    const key = op.subsystem === null ? "\u0000" + op.name : op.subsystem;
+    let entry = bySubsystem.get(key);
+    if (!entry)
     {
-      list = [];
-      byGroup.set(op.group, list);
-      order.push(op.group);
+      entry = { subsystem: op.subsystem, members: [] };
+      bySubsystem.set(key, entry);
+      order.push(key);
     }
-    list.push({ name: op.name, files: op.files });
+    entry.members.push({ name: op.name, files: op.files });
   }
-  const plans = order.map((group) => planTray(group, byGroup.get(group)!, input, box, gap, pad));
+  const plans = order.map((key) => { const entry = bySubsystem.get(key)!; return planTray(entry.subsystem, entry.members, input, box, gap, pad); });
 
   const cols = Math.max(1, Math.ceil(Math.sqrt(plans.length)));
   const rows = Math.ceil(plans.length / cols);
@@ -122,13 +124,13 @@ export function campusLayout(input: ICampusInput): ICampusLayout
   const totalWidth = plans.length ? x - trayGap : 0;
   const totalDepth = plans.length ? z - trayGap : 0;
 
-  const trays: ICampusLayout['trays'] = [];
-  const buildings: ICampusLayout['buildings'] = new Map();
+  const trays: ICodespaceLayout['trays'] = [];
+  const buildings: ICodespaceLayout['buildings'] = new Map();
   plans.forEach((plan, i) =>
   {
     const left = colStart[i % cols] + (colWidth[i % cols] - plan.width) / 2 - totalWidth / 2;
     const front = rowStart[Math.floor(i / cols)] + (rowDepth[Math.floor(i / cols)] - plan.depth) / 2 - totalDepth / 2;
-    trays.push({ group: plan.group, x: left + plan.width / 2, z: front + plan.depth / 2, width: plan.width, depth: plan.depth });
+    trays.push({ subsystem: plan.subsystem, x: left + plan.width / 2, z: front + plan.depth / 2, width: plan.width, depth: plan.depth });
     for (const cell of plan.cells)
     {
       buildings.set(cell.name, { x: left + cell.dx, z: front + cell.dz, width: cell.width, depth: cell.depth, height: cell.height });
@@ -147,7 +149,7 @@ export interface IDataEntry { name: string; users: { x: number; z: number }[] }
 export const DATA_SPACING = 1.6;
 const DATA_GAP = 2.4;
 
-export function dataCells(bounds: ICampusLayout['bounds'], entries: readonly IDataEntry[]): { cells: { name: string; x: number; z: number }[]; bounds: ICampusLayout['bounds'] }
+export function dataCells(bounds: ICodespaceLayout['bounds'], entries: readonly IDataEntry[]): { cells: { name: string; x: number; z: number }[]; bounds: ICodespaceLayout['bounds'] }
 {
   const count = entries.length;
   if (count === 0) return { cells: [], bounds };

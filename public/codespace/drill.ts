@@ -239,29 +239,34 @@ export function drillLayout(input: IDrillInput): IDrillLayout
   return { slots, rows, home, hidden, returns, bounds: { minX, maxX, minZ, maxZ, maxY } };
 }
 
-export function groupOperations(ops: Record<string, { group?: string }>): { group: string | null; names: string[] }[]
+/**
+ * Sets the operations on trays: each stands on the tray of its principal subsystem, and an operation
+ * with no subsystem stands alone.
+ * @param subsystemOf the subsystem an operation stands on, or null when its files sit in none
+ */
+export function trayOperations(names: readonly string[], subsystemOf: (name: string) => string | null): { subsystem: string | null; names: string[] }[]
 {
-  const result: { group: string | null; names: string[] }[] = [];
-  const byGroup = new Map<string, { group: string | null; names: string[] }>();
-  for (const [name, op] of Object.entries(ops))
+  const result: { subsystem: string | null; names: string[] }[] = [];
+  const bySubsystem = new Map<string, { subsystem: string | null; names: string[] }>();
+  for (const name of names)
   {
-    const group = op.group?.trim() ? op.group.trim() : null;
-    if (group === null) { result.push({ group: null, names: [name] }); continue; }
-    let entry = byGroup.get(group);
-    if (!entry) { entry = { group, names: [] }; byGroup.set(group, entry); result.push(entry); }
+    const subsystem = subsystemOf(name);
+    if (subsystem === null) { result.push({ subsystem: null, names: [name] }); continue; }
+    let entry = bySubsystem.get(subsystem);
+    if (!entry) { entry = { subsystem, names: [] }; bySubsystem.set(subsystem, entry); result.push(entry); }
     entry.names.push(name);
   }
   return result;
 }
 
-export type DrillLevel = "campus" | "group" | "operation";
+export type DrillLevel = "codespace" | "subsystem" | "operation";
 
-export function drillCrumbs(path: { group: string | null; operation: string | null; file: string | null }, ops: Record<string, { group?: string }>, root = "Codespace"): { label: string; pop: DrillLevel }[]
+export function drillCrumbs(path: { subsystem: string | null; operation: string | null; file: string | null }, subsystemOf: (name: string) => string | null, root = "Codespace"): { label: string; pop: DrillLevel }[]
 {
-  const crumbs: { label: string; pop: DrillLevel }[] = [{ label: root, pop: "campus" }];
-  const declared = path.operation === null ? undefined : ops[path.operation]?.group?.trim();
-  const group = path.group ?? (declared ? declared : null);
-  if (group !== null) crumbs.push({ label: group, pop: "group" });
+  const crumbs: { label: string; pop: DrillLevel }[] = [{ label: root, pop: "codespace" }];
+  const declared = path.operation === null ? null : subsystemOf(path.operation);
+  const subsystem = path.subsystem ?? declared;
+  if (subsystem !== null) crumbs.push({ label: subsystem, pop: "subsystem" });
   if (path.operation !== null) crumbs.push({ label: path.operation, pop: "operation" });
   if (path.operation !== null && path.file !== null) crumbs.push({ label: path.file.split("/").pop() ?? path.file, pop: "operation" });
   return crumbs;

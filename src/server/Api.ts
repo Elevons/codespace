@@ -1,8 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Chat } from '../agent/Chat.ts'
 import { Architecture, type IArchitecturePatch } from '../repo/describe/Architecture.ts'
-import { ConceptsGuide } from '../repo/describe/ConceptsGuide.ts'
-import { ConceptsDriftAsync, ConceptsLeft, ConceptsNextAsync, DefaultConceptsSize, ReadPage, RecordAppliedAsync } from '../repo/describe/Concepts.ts'
+import { DesignGuide } from '../repo/describe/DesignGuide.ts'
+import { DesignDriftAsync, DesignLeft, DesignNextAsync, DefaultDesignSize, ReadPage, RecordAppliedAsync } from '../repo/describe/Design.ts'
 import { DescribeGuide } from '../repo/describe/DescribeGuide.ts'
 import { DraftTour, NormaliseFlow, ReadFlowsAsync, WriteFlowsAsync } from '../repo/report/Flows.ts'
 import { Graph } from '../repo/read/Graph.ts'
@@ -95,8 +95,8 @@ export class Api
                 ...status,
                 described: Object.values(architecture.files).filter((entry) => entry.summary !== undefined).length,
                 refine: refine === null ? { remaining: 0, breaks: 0 } : { remaining: refine.remaining, breaks: refine.breakCount },
-                concepts: ConceptsLeft(architecture, await ConceptsDriftAsync(repo, architecture)),
-                prompt: `${DescribeGuide(this.cli, repo.Root)}\n\n${RefineGuide(this.cli, repo.Root)}\n\n${ConceptsGuide(this.cli, repo.Root)}`,
+                design: DesignLeft(architecture, await DesignDriftAsync(repo, architecture)),
+                prompt: `${DescribeGuide(this.cli, repo.Root)}\n\n${RefineGuide(this.cli, repo.Root)}\n\n${DesignGuide(this.cli, repo.Root)}`,
             }
             SendJson(response, 200, body)
         }
@@ -107,13 +107,13 @@ export class Api
             const size = ClampSize(url.searchParams.get('size'), DefaultRefineSize)
             SendJson(response, 200, { name: repo.Name, root: repo.Root, ...Refine(architecture, (await Snapshot.ReadAsync(repo)).edges, size) })
         }
-        else if (path === '/api/concepts' && reading)
+        else if (path === '/api/design' && reading)
         {
             const repo = workspace.repo
             const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
-            const size = ClampSize(url.searchParams.get('size'), DefaultConceptsSize)
+            const size = ClampSize(url.searchParams.get('size'), DefaultDesignSize)
             const page = ReadPage(url.searchParams.get('page'))
-            SendJson(response, 200, { name: repo.Name, root: repo.Root, ...await ConceptsNextAsync(repo, architecture, await Graph.BuildAsync(repo), size, this.cli, page) })
+            SendJson(response, 200, { name: repo.Name, root: repo.Root, ...await DesignNextAsync(repo, architecture, await Graph.BuildAsync(repo), size, this.cli, page) })
         }
         else if (path === '/api/health' && reading)
         {

@@ -1,4 +1,4 @@
-import { ConceptsGuide } from '../repo/describe/ConceptsGuide.ts'
+import { DesignGuide } from '../repo/describe/DesignGuide.ts'
 import { DescribeGuide } from '../repo/describe/DescribeGuide.ts'
 import { RefineGuide } from '../repo/describe/RefineGuide.ts'
 import { MapTools } from '../server/Tools.ts'
@@ -31,9 +31,9 @@ When they ask how something works, or to show, trace, or walk through code, find
 functions first, then put it on the map, then reply with a few lines. The blocks tool shows how one
 file is put together, with a summary of each part.
 
-A good map is legible: a short ladder of layers by job, and systems each small enough to name one part
-of the app. A system holds several operations, so break a subsystem that swallows most of the code into
-its parts. When you describe or refine a repository, favor that over fine-grained cleverness.
+A good map is legible: a short ladder of layers by job, and subsystems (bundles of folders) each small enough
+to name one part of the app. A subsystem performs several operations, so split one that swallows most of the
+code into its parts. When you describe or refine a repository, favor that over fine-grained cleverness.
 
 ## Drawing on the map
 
@@ -61,9 +61,9 @@ ${DescribeGuide(cli, root)}
 
 ${RefineGuide(cli, root)}
 
-## Writing down the design: data and operations
+## Writing down the design: operations and data
 
-${ConceptsGuide(cli, root)}`
+${DesignGuide(cli, root)}`
 }
 
 

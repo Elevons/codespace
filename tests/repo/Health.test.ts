@@ -8,13 +8,13 @@ function architecture(): IArchitecture
 {
     return {
         layers: ['base', 'ui'],
-        systems: { app: { summary: 'The application.' } },
+        subsystems: { app: { summary: 'The application.', folders: ['src'] } },
         files: {
-            'src/base.ts': { system: 'app', layer: 'base', tags: ['core'], summary: 'The base.' },
-            'src/ui.ts': { system: 'app', layer: 'ui', tags: ['ui'], summary: 'The screen.' },
-            'src/orphan.ts': { system: 'app', layer: 'ui', tags: ['ui'] },
+            'src/base.ts': { layer: 'base', tags: ['core'], summary: 'The base.' },
+            'src/ui.ts': { layer: 'ui', tags: ['ui'], summary: 'The screen.' },
+            'src/orphan.ts': { layer: 'ui', tags: ['ui'] },
         },
-        folders: {}, concepts: { data: {}, operations: {} },
+        folders: {}, operations: {}, data: {},
         warnings: [],
         error: '',
     }

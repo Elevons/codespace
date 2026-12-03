@@ -44,11 +44,11 @@ test('The first batch is files, with their source and imports, and the generated
         assert.ok(batch.skipped.some((item) => item.path === 'package-lock.json'))
         assert.equal(batch.remaining, 5)
         assert.deepEqual(batch.layers, [])
-        assert.deepEqual(batch.systems, [])
+        assert.deepEqual(batch.subsystems, {})
         assert.deepEqual(await StatusAsync(repo, architecture), { files: 3, incomplete: 0, changed: 0, stale: 0, folders: 2, remaining: 5 })
 
         const a = batch.files.find((file) => file.path === 'src/a.ts')!
-        assert.deepEqual(a.missing, ['summary', 'system', 'layer', 'tags'])
+        assert.deepEqual(a.missing, ['summary', 'layer', 'tags'])
         assert.equal(a.reason, 'new')
         assert.deepEqual(a.current, {})
         assert.match(a.source, /export const a/)
@@ -79,11 +79,11 @@ test('Once files are summarized, folders come deepest first with their contents 
         assert.deepEqual((await take()).batch.files.map((file) => file.path), ['src/a.ts', 'src/b.ts', 'src/deep/c.ts'])
         await Architecture.UpdateAsync(repo.Root, known, {
             layers: ['base'],
-            systems: { server: { summary: 'The server.' } },
+            subsystems: { server: { summary: 'The server.', folders: ['src'] } },
             files: {
-                'src/a.ts': { summary: 'A.', system: 'server' },
-                'src/b.ts': { summary: 'B.', system: 'server' },
-                'src/deep/c.ts': { summary: 'C.', system: 'server' },
+                'src/a.ts': { summary: 'A.' },
+                'src/b.ts': { summary: 'B.' },
+                'src/deep/c.ts': { summary: 'C.' },
             },
         })
 
@@ -122,7 +122,7 @@ test('Once files are summarized, folders come deepest first with their contents 
     finally { await removeTemp(root) }
 })
 
-test('A summarized file with no system comes back as incomplete', async () =>
+test('A summarized file with no layer comes back as incomplete, and next reports the declared subsystems', async () =>
 {
     const root = await makeRepo()
     try
@@ -131,8 +131,8 @@ test('A summarized file with no system comes back as incomplete', async () =>
         const known = await repo.ListFilesAsync()
         await Architecture.UpdateAsync(root, known, {
             layers: ['base'],
-            systems: { server: {} },
-            files: { 'src/a.ts': { summary: 'A.', layer: 'base', tags: ['core'] } },
+            subsystems: { server: { folders: ['src'] } },
+            files: { 'src/a.ts': { summary: 'A.', tags: ['core'] } },
         })
 
         const architecture = await Architecture.ReadAsync(repo.Root, known)
@@ -140,28 +140,8 @@ test('A summarized file with no system comes back as incomplete', async () =>
 
         const batch = await NextBatchAsync(repo, architecture, await Graph.BuildAsync(repo), 12)
         const a = batch.files.find((file) => file.path === 'src/a.ts')!
-        assert.deepEqual(a.missing, ['system'])
-        assert.deepEqual(batch.systems, ['server'])
-    }
-    finally { await removeTemp(root) }
-})
-
-test('A file naming a system the architecture does not declare counts as incomplete', async () =>
-{
-    const root = await makeRepo()
-    try
-    {
-        const repo = await Repo.OpenAsync(root)
-        const known = await repo.ListFilesAsync()
-        await mkdir(join(root, '.codespace'))
-        await writeFile(join(root, '.codespace', 'architecture.json'), JSON.stringify({
-            layers: ['base'],
-            files: { 'src/a.ts': { summary: 'A.', system: 'ghost', layer: 'base', tags: ['core'] } },
-        }))
-
-        const architecture = await Architecture.ReadAsync(repo.Root, known)
-        assert.match(architecture.warnings.join(' '), /is in system "ghost", which "systems" does not list/)
-        assert.equal((await StatusAsync(repo, architecture)).incomplete, 1)
+        assert.deepEqual(a.missing, ['layer'])
+        assert.deepEqual(batch.subsystems, { server: ['src'] })
     }
     finally { await removeTemp(root) }
 })
@@ -176,8 +156,7 @@ test('A file naming a layer the architecture does not declare counts as incomple
         await mkdir(join(root, '.codespace'))
         await writeFile(join(root, '.codespace', 'architecture.json'), JSON.stringify({
             layers: ['base'],
-            systems: { server: {} },
-            files: { 'src/a.ts': { summary: 'A.', system: 'server', layer: 'ghost', tags: ['core'] } },
+            files: { 'src/a.ts': { summary: 'A.', layer: 'ghost', tags: ['core'] } },
         }))
 
         const architecture = await Architecture.ReadAsync(repo.Root, known)

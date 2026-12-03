@@ -14,8 +14,8 @@ const InstructionFiles = ['AGENTS.md', 'CLAUDE.md']
 const Block = `${BlockStart}
 ## Codespace map
 
-\`.codespace/architecture.json\` says what each file in this repository is for, and which system and layer
-it belongs to; the Codespace map is drawn from it. Keep it true as you work: when you add, move, rename,
+\`.codespace/architecture.json\` says what each file in this repository is for, and which layer
+it sits on, and which subsystems bundle its folders; the Codespace map is drawn from it. Keep it true as you work: when you add, move, rename,
 delete, or change what a file is for, update its entry in the same change. Explanations of what the code's
 classes, functions, and steps are for go in that entry's \`notes\`, not in comments in the code. The format and
 the rules are in \`.codespace/README.md\`.
@@ -35,18 +35,17 @@ change to the code carries its entry along. **Whoever changes a file updates its
 - **A file is moved or renamed:** move its entry to the new path, key and all. An entry for a path that no
   longer exists is reported as stale.
 - **A file is deleted:** delete its entry.
-- **A file's job changes:** rewrite its summary, and change its system, layer, or tags if they no longer fit.
-- **A folder is added or its purpose changes:** add or update its entry under \`folders\`.
+- **A file's job changes:** rewrite its summary, and change its layer or tags if they no longer fit.
+- **A folder is added or its purpose changes:** add or update its entry under \`folders\`, and list it under the \`subsystems\` entry that owns it.
 
 ## The file
 
 \`\`\`json
 {
   "layers": ["config", "data", "api", "ui", "entry", "tests"],
-  "systems": { "server": { "summary": "What this part of the app is for." } },
+  "subsystems": { "server": { "summary": "What this part of the app is for.", "folders": ["src/api"] } },
   "files": {
     "src/api/orders.ts": {
-      "system": "server",
       "layer": "api",
       "tags": ["orchestrate", "io"],
       "summary": "Serves the order endpoints and checks each request before it reaches the store.",
@@ -63,16 +62,17 @@ change to the code carries its entry along. **Whoever changes a file updates its
 \`\`\`
 
 - **summary:** one plain sentence on what the file is *for*, not how it works.
-- **system:** the functional part of the app the file belongs to. It must be listed under \`systems\`.
+- **subsystems:** a named bundle of folders, each with a summary. A file has no subsystem field: it belongs to
+  the subsystem whose folder is the longest prefix of its path, and a folder is listed under one subsystem only.
 - **layer:** the file's level in the stack, from \`layers\` (listed bottom first). It is the file's job, not its
-  system and not its folder.
+  subsystem and not its folder.
 - **tags:** its roles, primary first, from ${TAG_VOCABULARY.map((tag) => `\`${tag}\``).join(', ')}. Other tags are stored and shown grey.
 - **notes** (optional): what the file's declarations are for, by name: a class or function as \`Name\`, a member
   as \`Class.member\`, and a function's steps in order as \`Name:1\`, \`Name:2\`. The map shows them with the file's
   blocks. Each note is at most 2000 characters.
-- Use a layer and a system that already exist. Add a new one only when nothing fits, and declare it first.
+- Use a layer that already exists. Add a new one only when nothing fits, and declare it first.
 
-Every ordinary file entry needs a summary, a system, a layer, and tags. A generated or vendored file is the
+Every ordinary file entry needs a summary, a layer, and tags. A generated or vendored file is the
 exception: its entry may be a summary alone.
 
 ## Explanations live here, not in the code

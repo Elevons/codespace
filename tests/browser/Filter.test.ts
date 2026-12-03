@@ -9,7 +9,7 @@ test('passesSliceValues treats an empty set as every value and can skip one axis
 
     assert.equal(passesSliceValues('browser', 'ui', none, none), true)
     assert.equal(passesSliceValues('browser', 'ui', base, none), false)
-    assert.equal(passesSliceValues('browser', 'ui', base, none, 'system'), true)
+    assert.equal(passesSliceValues('browser', 'ui', base, none, 'subsystem'), true)
     assert.equal(passesSliceValues('server', 'ui', base, new Set(['base'])), false)
     assert.equal(passesSliceValues('server', 'ui', base, new Set(['base']), 'layer'), true)
     assert.equal(passesSliceValues(undefined, undefined, base, none), false)

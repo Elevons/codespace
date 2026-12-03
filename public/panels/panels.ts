@@ -1,4 +1,4 @@
-import { S, camera, colorFor, colorForSystem, copyText, frameFile, frameFolder, hasFilters, inScene as isInScene, isFileVisible, matchesFilters, matchesTagFilter, passesSlice, sliceValue, systemLabel, filePath, pathIndex, render, renderEdges } from "../core/state.js";
+import { S, camera, colorFor, colorForSubsystem, copyText, frameFile, frameFolder, hasFilters, inScene as isInScene, isFileVisible, matchesFilters, matchesTagFilter, passesSlice, sliceValue, subsystemLabel, filePath, pathIndex, render, renderEdges } from "../core/state.js";
 import { folderColor, folderOf, labelFor } from "../core/rules.js";
 import { ancestorFolders, foldersToKeepOpen, matchesQueryTerms, queryTerms } from "../core/filter.js";
 import { displayName, readBlockSummaries, readBlocks, readSource } from "../data/repo.js";
@@ -470,7 +470,7 @@ function statsHtml(): string
     '<div class="stats">' + stat(String(folders), "folders") + stat(String(files), "files") +
     stat(String(S.FILE_LINES.size), "code files") + stat(lines.toLocaleString(), "lines") +
     stat(String(S.FILE_EDGES.length), "imports") + "</div>" +
-    '<div class="keys key-only"><span><kbd>Space</kbd> concepts</span><span><kbd>/</kbd> search</span>' +
+    '<div class="keys key-only"><span><kbd>Space</kbd> design</span><span><kbd>/</kbd> search</span>' +
     "<span><kbd>F</kbd> frame</span><span><kbd>R</kbd> reset</span><span><kbd>?</kbd> keys</span></div>";
 }
 
@@ -536,7 +536,7 @@ function outlineFiles(): FileSpot[]
 /** The name a group row or filter chip shows for one value on an axis. */
 function groupLabel(axis: GroupAxis, value: string): string
 {
-  if (axis === "system") return systemLabel(value);
+  if (axis === "subsystem") return subsystemLabel(value);
   if (axis === "layer") return value === "" ? "no layer" : labelFor(value);
   return value === "" ? "(root)" : value + "/";
 }
@@ -544,16 +544,16 @@ function groupLabel(axis: GroupAxis, value: string): string
 /** The colour swatch a group row or filter chip shows. */
 function groupColor(axis: GroupAxis, value: string): string
 {
-  if (axis === "system") return colorForSystem(value);
+  if (axis === "subsystem") return colorForSubsystem(value);
   if (axis === "layer") return value === "" ? "#6e7681" : colorFor(value);
   return folderColor(value === "" ? "" : value + "/x");
 }
 
-// Whether the repository has any systems yet. Until it does, the System grouping and its chips
+// Whether the repository has any subsystems yet. Until it does, the Subsystem grouping and its chips
 // would only name "unassigned", so both stay out of the panel.
-function hasSystems(): boolean
+function hasSubsystems(): boolean
 {
-  return S.SYSTEMS.length > 0 || [...S.FILE_SYSTEMS.values()].some((value) => value !== "");
+  return S.SUBSYSTEMS.length > 0 || [...S.FILE_SUBSYSTEMS.values()].some((value) => value !== "");
 }
 
 // Whether the repository declares any layers. Until it does, the Layer grouping and its chips
@@ -566,16 +566,16 @@ function hasLayers(): boolean
 /** The values on one axis, in the repository's declared order with unassigned last. */
 function groupKeys(axis: GroupAxis, present: string[]): string[]
 {
-  const known = axis === "system" ? S.SYSTEMS : axis === "layer" ? S.LAYERS : [...present].sort();
+  const known = axis === "subsystem" ? S.SUBSYSTEMS : axis === "layer" ? S.LAYERS : [...present].sort();
   const ordered = known.filter((value) => present.includes(value));
   for (const value of present) if (!ordered.includes(value)) ordered.push(value);
   return ordered.filter((value, index) => ordered.indexOf(value) === index);
 }
 
-/** The set a filter chip switches: the systems or layers the strip has selected. */
+/** The set a filter chip switches: the subsystems or layers the strip has selected. */
 export function sliceSet(axis: GroupAxis): Set<string>
 {
-  return axis === "system" ? S.outliner.systems : S.outliner.layers;
+  return axis === "subsystem" ? S.outliner.subsystems : S.outliner.layers;
 }
 
 // Whether a file is drawn for the strip's purposes, ignoring one slice so that slice can count its
@@ -689,7 +689,7 @@ function toggleFold(key: string, deep = false): void
 }
 
 // A group row. Folder rows choose their folder in the scene when clicked and carry an eye, since the
-// filter strip does not cover folders; system and layer rows fold, and their chips sit above the tree.
+// filter strip does not cover folders; subsystem and layer rows fold, and their chips sit above the tree.
 function groupRow(axis: GroupAxis, value: string, count: number, depth: number, folded: boolean, name = groupLabel(axis, value)): string
 {
   const key = axis + ":" + value;
@@ -707,7 +707,7 @@ function groupRow(axis: GroupAxis, value: string, count: number, depth: number, 
     "</div>";
 }
 
-// One coloured dot on a file row: its system or layer, clickable to show only that value.
+// One coloured dot on a file row: its layer (or a value on another axis), clickable to show only that value.
 function sliceDot(axis: GroupAxis, value: string): string
 {
   return '<button type="button" tabindex="-1" class="odot oswitch" data-slice="' + axis + '" data-value="' + escapeHtml(value) + '" title="' +
@@ -715,18 +715,15 @@ function sliceDot(axis: GroupAxis, value: string): string
     groupColor(axis, value) + '"></button>';
 }
 
-// The dots that name where a file sits, tied to the strip's colours.
+// The dot that names the layer a file sits on, tied to the strip's colours. A file has no subsystem of its own to chip:
+// it follows its folder, which the tree and the subsystem rows already show.
 function fileDots(path: string): string
 {
-  const system = S.FILE_SYSTEMS.get(path) ?? "";
   const layer = S.FILE_LAYERS.get(path) ?? "";
-  return '<span class="odots">' +
-    (hasSystems() ? sliceDot("system", system) : "") +
-    (layer !== "" ? sliceDot("layer", layer) : "") +
-    "</span>";
+  return '<span class="odots">' + (layer !== "" ? sliceDot("layer", layer) : "") + "</span>";
 }
 
-// One file row: its name, the tag it roles as, the dots for its system and layer, and its eye.
+// One file row: its name, the tag it roles as, the dot for its layer, and its eye.
 function fileRow(item: FileSpot, depth: number, terms: string[]): string
 {
   const hidden = !isFileVisible(item.path);
@@ -735,7 +732,7 @@ function fileRow(item: FileSpot, depth: number, terms: string[]): string
   const tagBadge = tag
     ? '<span class="otag" data-tag="' + escapeHtml(tag) + '" title="' + (S.tagFilter === tag ? "Stop filtering to this tag" : "Filter to this tag") + '">' + escapeHtml(tag) + "</span>"
     : "";
-  // In the folder tree the name is enough; a flat system or layer group shows the whole path.
+  // In the folder tree the name is enough; a flat subsystem or layer group shows the whole path.
   const name = S.outliner.group === "folder" ? item.path.split("/").pop()! : item.path;
   const summary = S.FILE_SUMMARIES.get(item.path);
   let html = '<div class="orow file' + (hidden ? " off" : "") + (chosen ? " sel" : "") + '" data-path="' + escapeHtml(item.path) +
@@ -808,7 +805,7 @@ function folderLevel(node: FolderNode, depth: number, terms: string[]): string
   return html + [...node.files].sort((a, b) => a.path.split("/").pop()!.localeCompare(b.path.split("/").pop()!)).map((item) => fileRow(item, depth, terms)).join("");
 }
 
-// Draws files flat under one row per system or layer value, folding each group as a whole.
+// Draws files flat under one row per subsystem or layer value, folding each group as a whole.
 function groupedLevel(files: FileSpot[], axis: GroupAxis, depth: number, terms: string[]): string
 {
   const buckets = new Map<string, FileSpot[]>();
@@ -830,18 +827,18 @@ function groupedLevel(files: FileSpot[], axis: GroupAxis, depth: number, terms: 
   return html;
 }
 
-// The filter strip: one switch per system and per layer, each with a live count. A value is on
+// The filter strip: one switch per subsystem and per layer, each with a live count. A value is on
 // when the strip holds no selection (everything) or when it is one of the selected values.
 function renderFilterStrip(): void
 {
   const files = outlineFiles();
   const anyShown: boolean[] = [];
-  for (const axis of ["system", "layer"] as GroupAxis[])
+  for (const axis of ["subsystem", "layer"] as GroupAxis[])
   {
     const group = document.getElementById("filter-group-" + axis);
     const row = document.getElementById("filter-" + axis);
     if (!group || !row) continue;
-    const absent = (axis === "system" && !hasSystems()) || (axis === "layer" && !hasLayers());
+    const absent = (axis === "subsystem" && !hasSubsystems()) || (axis === "layer" && !hasLayers());
     const present = absent ? [] : [...new Set(files.map((item) => sliceValue(item.path, axis)))];
     const keys = groupKeys(axis, present);
     const selected = sliceSet(axis);
@@ -859,7 +856,7 @@ function renderFilterStrip(): void
       if (passesSlices(item.path, axis)) bump(counts, value);
       if (passesSlices(item.path, axis, true, false)) bump(reach, value);
     }
-    const other = axis === "system" ? "layer" : "system";
+    const other = axis === "subsystem" ? "layer" : "subsystem";
     row.innerHTML = keys.map((value) =>
     {
       const count = counts.get(value) ?? 0;
@@ -920,7 +917,7 @@ function renderCounts(shown: number): void
   const filterBadge = document.getElementById("rtab-filter-badge");
   if (filterBadge)
   {
-    const activeFilters = S.outliner.systems.size + S.outliner.layers.size + (S.tagFilter !== null ? 1 : 0) + (S.isolatedFiles !== null ? 1 : 0);
+    const activeFilters = S.outliner.subsystems.size + S.outliner.layers.size + (S.tagFilter !== null ? 1 : 0) + (S.isolatedFiles !== null ? 1 : 0);
     filterBadge.hidden = activeFilters === 0;
     filterBadge.textContent = String(activeFilters);
   }
@@ -952,7 +949,7 @@ function groupsStayingOpen(): Set<string>
   for (const item of outlineFiles())
   {
     if (!isEyeHidden(item.path)) continue;
-    for (const axis of ["system", "layer"] as GroupAxis[]) stay.add(axis + ":" + sliceValue(item.path, axis));
+    for (const axis of ["subsystem", "layer"] as GroupAxis[]) stay.add(axis + ":" + sliceValue(item.path, axis));
   }
   return stay;
 }
@@ -1038,7 +1035,7 @@ function setOutlinerFocus(key: string | null): void
   focusKey = key;
 }
 
-// Fills the filter strip and the one tree, which lists files by folder or flat under a system or layer.
+// Fills the filter strip and the one tree, which lists files by folder or flat under a subsystem or layer.
 function renderOutliner(): void
 {
   const terms = queryTerms(S.outliner.query);
@@ -1047,7 +1044,7 @@ function renderOutliner(): void
   const chosenFile = S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : null;
   const chosenFolder = S.selected >= 0 && S.selectedFile < 0 && S.NODES[S.selected] ? S.NODES[S.selected].id : null;
   const chosen = chosenFile ?? (chosenFolder !== null && chosenFolder !== "" ? chosenFolder + "/" : null);
-  if (S.outliner.group === "system" && !hasSystems()) S.outliner.group = "folder";
+  if (S.outliner.group === "subsystem" && !hasSubsystems()) S.outliner.group = "folder";
   if (S.outliner.group === "layer" && !hasLayers()) S.outliner.group = "folder";
   if (chosen !== null && chosen !== revealedPath) revealInOutliner(chosenFile ?? chosenFolder!, chosenFile === null);
   const files = shownFiles(terms);
@@ -1056,7 +1053,7 @@ function renderOutliner(): void
   document.querySelectorAll<HTMLInputElement>("[data-group]").forEach((box) =>
   {
     box.checked = box.dataset.group === S.outliner.group;
-    box.disabled = (box.dataset.group === "system" && !hasSystems()) || (box.dataset.group === "layer" && !hasLayers());
+    box.disabled = (box.dataset.group === "subsystem" && !hasSubsystems()) || (box.dataset.group === "layer" && !hasLayers());
   });
 
   const tree = document.getElementById("outliner-tree");

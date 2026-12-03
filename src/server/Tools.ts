@@ -1,4 +1,4 @@
-import { DefaultConceptsSize } from '../repo/describe/Concepts.ts'
+import { DefaultDesignSize } from '../repo/describe/Design.ts'
 import { DefaultBatch, MaxBatchSize } from '../repo/describe/Ingest.ts'
 import { DefaultRefineSize } from '../repo/describe/Refine.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
@@ -62,17 +62,26 @@ const SizeArgument = (fallback: number): Record<string, unknown> => ({
     type: 'integer', minimum: 1, maximum: MaxBatchSize, description: `The number of items to return. The default is ${fallback}. The maximum is ${MaxBatchSize}.`,
 })
 
-const ConceptEntry = { type: ['object', 'null'] }
+const DesignEntry = { type: ['object', 'null'] }
 
-/** A summary entry, for a system or a folder. Null removes it. */
+/** A summary entry, for a folder. Null removes it. */
 const SummaryEntry = { type: ['object', 'null'], properties: { summary: { type: ['string', 'null'] } }, additionalProperties: false }
+
+/** A subsystem entry: a summary and the folders it owns. Null removes it. */
+const SubsystemEntry = {
+    type: ['object', 'null'],
+    properties: {
+        summary: { type: ['string', 'null'] },
+        folders: { type: ['array', 'null'], items: { type: 'string' }, description: 'The folders the subsystem owns. A file belongs to the subsystem whose folder is the longest prefix of its path. A folder is listed once.' },
+    },
+    additionalProperties: false,
+}
 
 /** One file's entry, as `apply` takes it. A field set to null is removed. */
 const FileEntry = {
     type: 'object',
     properties: {
         summary: { type: ['string', 'null'], description: 'One plain sentence that tells the purpose of the file. Do not tell how it works.' },
-        system: { type: ['string', 'null'], description: 'A system that the systems list declares.' },
         layer: { type: ['string', 'null'], description: 'A layer that the layers list declares. A layer is the level or role of the file in the stack.' },
         tags: { type: ['array', 'null'], items: { type: 'string' }, description: `Tags from this list: ${TAG_VOCABULARY.join(', ')}.` },
         notes: {
@@ -104,7 +113,7 @@ export const MapTools: readonly IMapTool[] = [
     },
     {
         name: 'architecture', method: 'GET', path: '/api/architecture', writes: false, parameters: NoArguments,
-        description: 'Returns the architecture file. It has the layers and the systems. It has the summary, system, layer, and tags of each file. It has the summary of each folder.',
+        description: 'Returns the architecture file. It has the layers and the subsystems with their folders. It has the summary, layer, and tags of each file. It has the summary of each folder. It has the operations and the data.',
     },
     {
         name: 'graph', method: 'GET', path: '/api/graph', writes: false,
@@ -307,25 +316,19 @@ Write each entry with apply. Do this again until remaining is 0.`,
     {
         name: 'apply', method: 'POST', path: '/api/architecture', writes: true,
         description: `Writes entries to the architecture file. It writes all entries or no entries. If there is a problem, the answer lists each reason.
-Each usual file entry needs a summary, a system, a layer, and tags. Declare a system or a layer before an entry uses it.
-List the layers from the bottom layer to the top layer. All systems use the same layers. Write the folder summaries last.
+Each usual file entry needs a summary, a layer, and tags. Declare a layer before an entry uses it.
+List the layers from the bottom layer to the top layer. A subsystem is a bundle of folders and a folder belongs to one subsystem. Write the folder summaries and the subsystems last.
 Put explanations of classes, functions, and steps in the notes of a file entry. Do not write them as comments in the code.
 The answer has the full architecture file and a list of notes.`,
         parameters: {
             type: 'object',
             properties: {
                 layers: { type: 'array', items: { type: 'string' }, description: 'All layers, from the bottom layer to the top layer. This list replaces the old list.' },
-                systems: { type: 'object', additionalProperties: SummaryEntry, description: 'The systems to declare or change, by name. Null removes a system that no file uses.' },
+                subsystems: { type: 'object', additionalProperties: SubsystemEntry, description: 'The subsystems to declare or change, by name: a summary and the folders each owns. Null removes one.' },
                 files: { type: 'object', additionalProperties: FileEntry, description: 'The entry changes, by file path.' },
                 folders: { type: 'object', additionalProperties: SummaryEntry, description: 'The folder summaries, by folder path. Null removes a summary.' },
-                concepts: {
-                    type: 'object', additionalProperties: false,
-                    description: 'The data and operations to add, change, or remove, merged by name. Null removes one. A field set to null is removed. A list replaces the old list.',
-                    properties: {
-                        data: { type: 'object', additionalProperties: ConceptEntry, description: 'The data that is kept or passed, by name: summary, layer, files (the few that define or hold it), and rules.' },
-                        operations: { type: 'object', additionalProperties: ConceptEntry, description: 'What changes data, by name: summary, reads and writes (data names), steps (each with text and files), files, and rules.' },
-                    },
-                },
+                operations: { type: 'object', additionalProperties: DesignEntry, description: 'What the software does, by name, merged by name. Each has summary, reads and writes (data names), steps (each with text and files), files, and rules. Null removes one. A field set to null is removed. A list replaces the old list.' },
+                data: { type: 'object', additionalProperties: DesignEntry, description: 'The data that is kept or passed, by name, merged by name: summary, layer, files (the few that define or hold it), and rules. Null removes one.' },
                 renames: {
                     type: 'array', description: 'The entries to move to a new path, for a moved file. The tool applies these first.',
                     items: { type: 'object', properties: { from: { type: 'string' }, to: { type: 'string' } }, required: ['from', 'to'], additionalProperties: false },
@@ -338,15 +341,15 @@ The answer has the full architecture file and a list of notes.`,
     {
         name: 'refine', method: 'GET', path: '/api/ingest/refine', writes: false,
         description: `The second pass. Use it after next returns 0 remaining. It returns the imports that go up the layers, grouped by pair of layers.
-It also returns files that can go on a better layer, files that can go in a better system, and layer problems.
+It also returns files that can go on a better layer, and problems with the layers and subsystems.
 It does not change the architecture file. Read the files that it names. Write the changes with apply, and then use it again.`,
         parameters: { type: 'object', properties: { size: SizeArgument(DefaultRefineSize) }, additionalProperties: false },
     },
     {
-        name: 'concepts', method: 'GET', path: '/api/concepts', writes: false,
-        description: `The concepts pass. When no operations exist, it returns an overview of every described file (system, layer, tags, summary, import counts), paged; read every page before you write the design.
+        name: 'design', method: 'GET', path: '/api/design', writes: false,
+        description: `The design pass. When no operations exist, it returns an overview of every described file (subsystem, layer, tags, summary, import counts), paged; read every page before you write the design.
 When operations exist, it returns operations missing steps, step files, reads, or writes (with source and nearby imports), then data missing a layer or files, then the files no operation or data entry names yet ("place"), then operations and data whose files changed since they were written ("changed", with the changed paths and the current entry; apply it again to confirm or rewrite it), then a review of orphan data, overlaps, import divergences, and issues.
-It does not change the architecture file. Write the concepts with apply, and then use it again.`,
-        parameters: { type: 'object', properties: { size: SizeArgument(DefaultConceptsSize), page: { type: 'integer', minimum: 1, description: 'Which page of the file overview to return; given, the overview is returned at any stage.' } }, additionalProperties: false },
+It does not change the architecture file. Write the operations and data with apply, and then use it again.`,
+        parameters: { type: 'object', properties: { size: SizeArgument(DefaultDesignSize), page: { type: 'integer', minimum: 1, description: 'Which page of the file overview to return; given, the overview is returned at any stage.' } }, additionalProperties: false },
     },
 ]

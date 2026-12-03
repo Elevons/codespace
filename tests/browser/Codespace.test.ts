@@ -1,14 +1,14 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { campusLayout, dataCells, DATA_SPACING } from '../../public/campus/campus.ts'
+import { codespaceLayout, dataCells, DATA_SPACING } from '../../public/codespace/codespace.ts'
 
 const operations = [
-    { name: 'a', group: 'one', files: 2 },
-    { name: 'b', group: 'one', files: 40 },
-    { name: 'c', group: 'one', files: 5 },
-    { name: 'd', group: 'two', files: 1 },
-    { name: 'e', group: null, files: 3 },
-    { name: 'f', group: null, files: 3 }
+    { name: 'a', subsystem: 'one', files: 2 },
+    { name: 'b', subsystem: 'one', files: 40 },
+    { name: 'c', subsystem: 'one', files: 5 },
+    { name: 'd', subsystem: 'two', files: 1 },
+    { name: 'e', subsystem: null, files: 3 },
+    { name: 'f', subsystem: null, files: 3 }
 ]
 
 type Box = { x: number; z: number; width: number; depth: number }
@@ -16,15 +16,17 @@ const overlap = (a: Box, b: Box) => Math.abs(a.x - b.x) < (a.width + b.width) / 
 
 function check(open: { name: string; width: number; depth: number } | null)
 {
-    const layout = campusLayout({ operations, open })
+    const layout = codespaceLayout({ operations, open })
     const list = [...layout.buildings.values()]
     assert.equal(list.length, operations.length)
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) assert.ok(!overlap(list[i], list[j]))
     for (let i = 0; i < layout.trays.length; i++) for (let j = i + 1; j < layout.trays.length; j++) assert.ok(!overlap(layout.trays[i], layout.trays[j]))
-    const owner = new Map(operations.map((op) => [op.name, op.group]))
+    const owner = new Map(operations.map((op) => [op.name, op.subsystem]))
     for (const [name, b] of layout.buildings)
     {
-        const tray = layout.trays.find((t) => t.group === owner.get(name))!
+        const inside = (t: Box) => b.x - b.width / 2 >= t.x - t.width / 2 - 1e-9 && b.x + b.width / 2 <= t.x + t.width / 2 + 1e-9 && b.z - b.depth / 2 >= t.z - t.depth / 2 - 1e-9 && b.z + b.depth / 2 <= t.z + t.depth / 2 + 1e-9
+        const tray = layout.trays.find((t) => t.subsystem === owner.get(name) && inside(t))
+        assert.ok(tray !== undefined)
         assert.ok(b.x - b.width / 2 >= tray.x - tray.width / 2 - 1e-9 && b.x + b.width / 2 <= tray.x + tray.width / 2 + 1e-9)
         assert.ok(b.z - b.depth / 2 >= tray.z - tray.depth / 2 - 1e-9 && b.z + b.depth / 2 <= tray.z + tray.depth / 2 + 1e-9)
     }
@@ -37,10 +39,10 @@ test('Buildings and trays never overlap, and every building is inside its tray',
     check({ name: 'b', width: 7, depth: 5 })
 })
 
-test('Ungrouped operations share one null tray, in first-appearance order', () =>
+test('An operation in no subsystem stands alone on its own tray, in first-appearance order', () =>
 {
     const layout = check(null)
-    assert.deepEqual(layout.trays.map((t) => t.group), ['one', 'two', null])
+    assert.deepEqual(layout.trays.map((t) => t.subsystem), ['one', 'two', null, null])
 })
 
 test('Heights are clamped and the open operation takes its footprint', () =>
@@ -52,10 +54,10 @@ test('Heights are clamped and the open operation takes its footprint', () =>
     assert.equal(layout.buildings.get('a')?.width, 2.6)
 })
 
-test('The layout is deterministic and empty input gives an empty campus', () =>
+test('The layout is deterministic and empty input gives an empty codespace', () =>
 {
-    assert.deepEqual(campusLayout({ operations }), campusLayout({ operations }))
-    const empty = campusLayout({ operations: [] })
+    assert.deepEqual(codespaceLayout({ operations }), codespaceLayout({ operations }))
+    const empty = codespaceLayout({ operations: [] })
     assert.equal(empty.trays.length, 0)
     assert.equal(empty.buildings.size, 0)
 })
@@ -69,7 +71,7 @@ const entries = [
 ]
 const bounds = { minX: -10, maxX: 10, minZ: -5, maxZ: 5 }
 
-test('Data cells form an offset grid in front of the campus, no closer than the spacing', () =>
+test('Data cells form an offset grid in front of the codespace, no closer than the spacing', () =>
 {
     const { cells, bounds: grown } = dataCells(bounds, entries)
     assert.equal(cells.length, entries.length)

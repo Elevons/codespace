@@ -4,21 +4,21 @@
  * the chip counts cannot disagree.
  */
 
-/** One axis a filter or group row can name: a system, a layer, or a folder. */
-export type GroupAxis = "system" | "layer" | "folder";
+/** One axis a filter or group row can name: a subsystem, a layer, or a folder. */
+export type GroupAxis = "subsystem" | "layer" | "folder";
 
 /**
- * Whether a file passes the selected systems and layers. An empty set means every value, and
+ * Whether a file passes the selected subsystems and layers. An empty set means every value, and
  * `skip` ignores one axis so that axis can count its own values.
- * @param fileSystem the file's system, or undefined
+ * @param fileSubsystem the file's subsystem, or undefined
  * @param fileLayer the file's layer, or undefined
- * @param systems the selected systems
+ * @param subsystems the selected subsystems
  * @param layers the selected layers
  * @param skip the axis to ignore, or null for both
  */
-export function passesSliceValues(fileSystem: string | undefined, fileLayer: string | undefined, systems: ReadonlySet<string>, layers: ReadonlySet<string>, skip: GroupAxis | null = null): boolean
+export function passesSliceValues(fileSubsystem: string | undefined, fileLayer: string | undefined, subsystems: ReadonlySet<string>, layers: ReadonlySet<string>, skip: GroupAxis | null = null): boolean
 {
-    if (skip !== 'system' && systems.size > 0 && !systems.has(fileSystem ?? '')) return false;
+    if (skip !== 'subsystem' && subsystems.size > 0 && !subsystems.has(fileSubsystem ?? '')) return false;
     if (skip !== 'layer' && layers.size > 0 && !layers.has(fileLayer ?? '')) return false;
     return true;
 }

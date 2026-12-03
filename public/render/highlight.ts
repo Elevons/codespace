@@ -31,7 +31,7 @@ function applyHighlight(): void
     // of one keeps its colour and its brightness wherever the spotlight is.
     const stepped = spotlight && light === 0 && !chosen && !hovered && !shown && !emphasise;
     // A file off the layer picked from the legend goes grey as well as faint.
-    const hex = stepped || !inSpotLayer(rec.path) ? FADED_GREY : S.conceptZoom && (S.FILE_CHANGES.get(rec.path) ?? 0) > 0 ? CHANGED_AMBER : fileColor(rec.path);
+    const hex = stepped || !inSpotLayer(rec.path) ? FADED_GREY : S.designZoom && (S.FILE_CHANGES.get(rec.path) ?? 0) > 0 ? CHANGED_AMBER : fileColor(rec.path);
     rec.lit = lit && !stepped;
     if (chosen || emphasise || shown || hovered || light > 0)
     {

@@ -112,16 +112,16 @@ export interface FileRecord
     delay?: number;
 }
 
-/** What the map colours files by: their role, layer, system, folder, size, or recent changes. */
-export type ColorBy = "tag" | "layer" | "system" | "folder" | "size" | "changes";
+/** What the map colours files by: their role, layer, subsystem, folder, size, or recent changes. */
+export type ColorBy = "tag" | "layer" | "subsystem" | "folder" | "size" | "changes";
 
 /** The outliner's view state: what it filters to, how it lists files, and what the scene hides. */
 export interface OutlinerState
 {
   /** The text the outliner's search box holds. */
   query: string;
-  /** The systems switched on in the filter strip; empty means every system. */
-  systems: Set<string>;
+  /** The subsystems switched on in the filter strip; empty means every subsystem. */
+  subsystems: Set<string>;
   /** The layers switched on in the filter strip; empty means every layer. */
   layers: Set<string>;
   /** How the tree lists files. */
@@ -168,18 +168,29 @@ export interface Graph
     lines: Map<string, number>;
     tags: Map<string, string[]>;
     layers: Map<string, string>;
-    systems: Map<string, string>;
-    systemOrder: string[];
+    /** Each file's subsystem, worked out from the folders the subsystems own. */
+    subsystems: Map<string, string>;
+    subsystemOrder: string[];
+    /** The declared subsystems, by name. */
+    subsystemDefs: Record<string, SubsystemDef>;
     summaries: Map<string, string>;
     symbols: Map<string, string[]>;
     changes: Map<string, number>;
     layerOrder: string[] | null;
     notes: string[];
-    concepts: Concepts;
+    design: Design;
 }
 
-export interface Concepts
+/** A declared subsystem: what it is for and the folders it owns. */
+export interface SubsystemDef
+{
+    summary?: string;
+    folders: string[];
+}
+
+/** What the software does and what it moves: the operations and the data they read and write. */
+export interface Design
 {
     data: Record<string, { summary?: string; layer?: string; files?: string[]; rules?: string[] }>;
-    operations: Record<string, { summary?: string; group?: string; files: string[]; reads: string[]; writes: string[]; steps: { text: string; files: string[] }[]; rules: string[] }>;
+    operations: Record<string, { summary?: string; files: string[]; reads: string[]; writes: string[]; steps: { text: string; files: string[] }[]; rules: string[] }>;
 }

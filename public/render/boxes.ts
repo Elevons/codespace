@@ -44,7 +44,7 @@ export function coverBoxes(paths: ReadonlySet<string>): void
   S.dirty = true;
 }
 
-// While the campus is drawn only the files lifted into an open projection have a box; null draws every file.
+// While the map is drawn only the files lifted into an open projection have a box; null draws every file.
 export function showOnly(paths: ReadonlySet<string> | null): void
 {
   only = paths;

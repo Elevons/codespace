@@ -1,7 +1,8 @@
 import { api } from "../net/endpoint.js";
 import { S, flashFiles } from "../core/state.js";
 import { folderOf } from "../core/rules.js";
-import type { Graph, GraphNode } from "../core/types.js";
+import type { Graph, GraphNode, SubsystemDef } from "../core/types.js";
+import { subsystemOfPath } from "../core/subsystems.js";
 import type { IBlocksReport } from "../core/blocks.js";
 
 // The layer and shelf rank for a folder: its top segment names the band, and its
@@ -119,8 +120,8 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
   // The architecture file decides what the map draws, and a big repository draws far faster
   // when the files nobody has described yet are left out.
   const architecture = data.architecture;
-  const described = new Set(Object.entries(architecture.files as Record<string, { system?: string, layer?: string, tags?: string[], summary?: string }>)
-    .filter(([, entry]) => entry.system !== undefined || entry.layer !== undefined || (entry.tags?.length ?? 0) > 0 || entry.summary !== undefined)
+  const described = new Set(Object.entries(architecture.files as Record<string, { layer?: string, tags?: string[], summary?: string }>)
+    .filter(([, entry]) => entry.layer !== undefined || (entry.tags?.length ?? 0) > 0 || entry.summary !== undefined)
     .map(([path]) => path));
 
   const known: string[] = data.files;
@@ -225,11 +226,10 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
 
   const tags = new Map<string, string[]>();
   const layers = new Map<string, string>();
-  const systems = new Map<string, string>();
+  const subsystems = new Map<string, string>();
   const summaries = new Map<string, string>();
-  for (const [path, entry] of Object.entries(architecture.files) as [string, { system?: string; tags?: string[]; layer?: string; summary?: string }][])
+  for (const [path, entry] of Object.entries(architecture.files) as [string, { tags?: string[]; layer?: string; summary?: string }][])
   {
-    if (entry.system) systems.set(path, entry.system);
     if (entry.tags && entry.tags.length > 0) tags.set(path, entry.tags);
     if (entry.layer) layers.set(path, entry.layer);
     if (entry.summary) summaries.set(path, entry.summary);
@@ -239,9 +239,15 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
     if (summary) summaries.set(path, summary);
   }
   const layerOrder = architecture.layers.length > 0 ? architecture.layers : null;
-  const systemOrder = Object.keys(architecture.systems);
+  const subsystemOrder = Object.keys(architecture.subsystems);
+  const subsystemDefs = architecture.subsystems as Record<string, SubsystemDef>;
+  for (const path of paths)
+  {
+    const owner = subsystemOfPath(subsystemDefs, path);
+    if (owner !== undefined) subsystems.set(path, owner);
+  }
   const notes = architecture.error ? [architecture.error] : architecture.warnings;
-  const concepts = architecture.concepts ?? { data: {}, operations: {} };
+  const design = { data: architecture.data ?? {}, operations: architecture.operations ?? {} };
 
   // How many lines each file has changed since HEAD, for the changes colouring. A repository that
   // is not under git, or has no git on the machine, simply has no changes.
@@ -256,7 +262,7 @@ async function loadGraph(since: string | null = null): Promise<Graph | null>
     return [parts[0], parts[1], count];
   });
 
-  return { fingerprint: data.fingerprint, nodes, edges, fileEdges, lines, tags, layers, systems, systemOrder, summaries, symbols, changes, layerOrder, notes, concepts };
+  return { fingerprint: data.fingerprint, nodes, edges, fileEdges, lines, tags, layers, subsystems, subsystemOrder, subsystemDefs, summaries, symbols, changes, layerOrder, notes, design };
 }
 // Reads one file's text from the server, refusing a stale cached copy.
 async function readSource(path: string): Promise<string>

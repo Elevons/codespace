@@ -3,8 +3,8 @@
  * repository's files, write `.codespace/architecture.json`, and the map picks the change up.
  *
  *   node src/cli/Cli.ts next [--size N]      the next files or folders without a complete entry
- *   node src/cli/Cli.ts apply --file <json>  write systems, layers, tags, and summaries back; - reads stdin
- *   node src/cli/Cli.ts concepts [--size N] [--page N]  what concept work remains: the whole codebase overview (paged), missing steps/reads/writes/layers, and a review check
+ *   node src/cli/Cli.ts apply --file <json>  write layers, subsystems, tags, summaries, operations, and data back; - reads stdin
+ *   node src/cli/Cli.ts design [--size N] [--page N]    what design work remains: the whole codebase overview (paged), missing steps/reads/writes/layers, and a review check
  *   node src/cli/Cli.ts refine [--size N]    the second pass: layer breaks, files that fit elsewhere, and layering problems
  *   node src/cli/Cli.ts sync                 carry entries along with moved files and drop those for files that are gone
  *   node src/cli/Cli.ts install              leave the upkeep rules in the repository, so its architecture file is kept true
@@ -18,7 +18,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Architecture, type IArchitecturePatch } from '../repo/describe/Architecture.ts'
-import { ConceptsNextAsync, DefaultConceptsSize, ReadPage, RecordAppliedAsync } from '../repo/describe/Concepts.ts'
+import { DesignNextAsync, DefaultDesignSize, ReadPage, RecordAppliedAsync } from '../repo/describe/Design.ts'
 import { Graph } from '../repo/read/Graph.ts'
 import { ClampSize, DefaultBatch, MaxBatchSize, StatusAsync } from '../repo/describe/Ingest.ts'
 import { InstallAsync } from '../repo/describe/Install.ts'
@@ -37,18 +37,18 @@ const Usage = `Usage: node src/cli/Cli.ts <command> [--repo <folder>]
   sync                       carry entries along with moved files and drop those for files that are gone (next does this too)
   next [--size N]            the next files or folders to describe or review, with their source
   refine [--size N]          the second pass, once everything is described: the imports that point up the layers,
-                             files that would sit better on another layer or in another system, and layering problems
-  concepts [--size N] [--page N]  the concepts pass: every described file (paged), operations and data
+                             files that would sit better on another layer, and layering problems
+  design [--size N] [--page N]    the design pass: every described file (paged), operations and data
                              still missing steps, reads and writes, or a layer, and a review check against the imports
   install                    write the upkeep rules into the repository (a note in AGENTS.md, the rules in .codespace/README.md),
                              so whoever changes the code later keeps its architecture file true
   lift-notes [--dry-run]     move every script's JSDoc (/** */) and step (//>) comments into the architecture file's
                              notes, and take them out of the code; --dry-run only counts them
-  apply --file <json>        write {"systems": {...}, "layers": [...], "files": {...}, "folders": {...}, "concepts": {...}} back; - reads stdin
+  apply --file <json>        write {"layers": [...], "subsystems": {...}, "files": {...}, "folders": {...}, "operations": {...}, "data": {...}} back; - reads stdin
 
 Options:
   --repo <folder>            the repository (default CODESPACE_REPO, else the current folder)
-  --size <n>                 how many files, folders, or report items next, refine, and concepts hand back, at most ${MaxBatchSize}
+  --size <n>                 how many files, folders, or report items next, refine, and design hand back, at most ${MaxBatchSize}
   --file <path>              the JSON change for apply`
 
 /**
@@ -110,12 +110,12 @@ export async function RunAsync(args: readonly string[]): Promise<number>
             return 0
         }
 
-        if (command === 'concepts')
+        if (command === 'design')
         {
             const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
-            const size = ClampSize(ReadOption(rest, '--size'), DefaultConceptsSize)
+            const size = ClampSize(ReadOption(rest, '--size'), DefaultDesignSize)
             const page = ReadPage(ReadOption(rest, '--page'))
-            console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...await ConceptsNextAsync(repo, architecture, await Graph.BuildAsync(repo), size, fileURLToPath(import.meta.url), page) }))
+            console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...await DesignNextAsync(repo, architecture, await Graph.BuildAsync(repo), size, fileURLToPath(import.meta.url), page) }))
             return 0
         }
 

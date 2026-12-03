@@ -23,7 +23,7 @@ export function labelFor(layer: string): string
 
 const FOLDER_HUES = ["#58a6ff", "#d2a8ff", "#ffa657", "#56d4dd", "#e3b341", "#f778ba", "#7ee787", "#ff7b72"];
 
-// A steady colour for the folder a path lives in, so neighbours read as one group.
+// A steady colour for the folder a path lives in, so neighbours read as one set.
 export function folderColor(path: string): string
 {
   const folder = folderOf(path);
@@ -81,19 +81,19 @@ export function rayBox(o: IVectorLike, d: IVectorLike, minX: number, maxX: numbe
   return far < 0 ? null : near;
 }
 
-/* ------------------------------------------------ concept spine layout ---- */
+/* ------------------------------------------------ design spine layout ---- */
 
-export interface IConceptLayoutInput
+export interface IDesignLayoutInput
 {
   center: { x: number; z: number }
   files: readonly { path: string; y: number }[]
   data: Record<string, { layer?: string; files?: readonly string[] }>
-  operations: Record<string, { files: readonly string[]; reads: readonly string[]; writes: readonly string[]; group?: string; steps?: readonly { files: readonly string[] }[] }>
+  operations: Record<string, { files: readonly string[]; reads: readonly string[]; writes: readonly string[]; subsystem?: string; steps?: readonly { files: readonly string[] }[] }>
   unmappedName: string
   hubs?: readonly string[]
 }
 
-export interface IConceptOpSpot
+export interface IDesignOpSpot
 {
   name: string
   x: number
@@ -105,7 +105,7 @@ export interface IConceptOpSpot
   index: number
 }
 
-export interface IConceptDataSpot
+export interface IDesignDataSpot
 {
   name: string
   x: number
@@ -116,7 +116,7 @@ export interface IConceptDataSpot
   radius: number
 }
 
-export interface IConceptRoute
+export interface IDesignRoute
 {
   op: string
   datum: string
@@ -126,14 +126,14 @@ export interface IConceptRoute
   points: { x: number; z: number }[]
 }
 
-export interface IConceptSpineLayout
+export interface IDesignSpineLayout
 {
-  operations: IConceptOpSpot[]
-  data: IConceptDataSpot[]
+  operations: IDesignOpSpot[]
+  data: IDesignDataSpot[]
   home: Map<string, { x: number; y: number; z: number }>
   spine: { minX: number; maxX: number; z: number; halfDepth: number } | null
   tray: { x: number; z: number; width: number; depth: number } | null
-  routes: IConceptRoute[]
+  routes: IDesignRoute[]
   hub: { x: number; z: number; radius: number; files: string[] } | null
 }
 
@@ -289,7 +289,7 @@ function roundOrthogonalCorners(raw: readonly { x: number; z: number }[]): { x: 
 // beside their parent column, quarantines unmapped files in a corner tray, and routes orthogonal bus tracks.
 // A data entry's files stand under its hexagon, except one an operation names that would leave that operation
 // with no file of its own: that one stays in the operation's column so no column draws empty.
-export function conceptDataClaims(
+export function designDataClaims(
   data: Record<string, { files?: readonly string[] }>,
   ops: readonly { name: string; files: readonly string[]; steps: readonly { files: readonly string[] }[] }[],
   known: ReadonlySet<string>): Map<string, string>
@@ -318,7 +318,7 @@ export function conceptDataClaims(
 // A file stands in one column, so a file several operations name goes to the one whose steps cite it most
 // (the smaller operation on a tie); then an operation left with no file of its own takes one back from the
 // biggest column that shares it, so no operation draws as an empty column.
-export function conceptFileOwners(ops: readonly { name: string; files: readonly string[]; steps: readonly { files: readonly string[] }[] }[]): Map<string, string>
+export function designFileOwners(ops: readonly { name: string; files: readonly string[]; steps: readonly { files: readonly string[] }[] }[]): Map<string, string>
 {
   const cites = new Map<string, Map<string, number>>();
   for (const op of ops)
@@ -360,15 +360,15 @@ export function conceptFileOwners(ops: readonly { name: string; files: readonly 
   return owner;
 }
 
-export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLayout
+export function designSpineLayout(input: IDesignLayoutInput): IDesignSpineLayout
 {
   const known = new Map<string, number>();
   for (const file of input.files) known.set(file.path, file.y);
 
   const opEntries = Object.entries(input.operations);
   const hubSet = new Set((input.hubs ?? []).filter((path) => known.has(path)));
-  const claims = conceptDataClaims(input.data, opEntries.map(([name, op]) => ({ name, files: op.files, steps: op.steps ?? [] })), new Set(known.keys()));
-  const owner = conceptFileOwners(opEntries.map(([name, op]) => ({
+  const claims = designDataClaims(input.data, opEntries.map(([name, op]) => ({ name, files: op.files, steps: op.steps ?? [] })), new Set(known.keys()));
+  const owner = designFileOwners(opEntries.map(([name, op]) => ({
     name,
     files: op.files.filter((path) => known.has(path) && !claims.has(path) && !hubSet.has(path)),
     steps: (op.steps ?? []).map((step) => ({ files: step.files.filter((path) => !claims.has(path) && !hubSet.has(path)) })),
@@ -444,12 +444,12 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
   if (drafts.length <= 1) topBank = [...drafts];
   else
   {
-    // A group moves as one unit, so its tray never straddles the spine; the split takes whole units only.
+    // A subsystem moves as one unit, so its tray never straddles the spine; the split takes whole units only.
     const units = new Map<string, OpDraft[]>();
     for (const draft of drafts)
     {
-      const group = input.operations[draft.name]?.group;
-      const key = group ? "g:" + group : "o:" + draft.name;
+      const subsystem = input.operations[draft.name]?.subsystem;
+      const key = subsystem ? "s:" + subsystem : "o:" + draft.name;
       units.set(key, [...(units.get(key) ?? []), draft]);
     }
     const score = (unit: OpDraft[]): number => unit.reduce((sum, d) => sum + d.bankScore, 0) / unit.length;
@@ -462,7 +462,7 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
     }
     else
     {
-      // With groups, the largest unit goes first to whichever row is shorter, so the rows stay even.
+      // With subsystems, the largest unit goes first to whichever row is shorter, so the rows stay even.
       const bySize = byBank.map((unit, rank) => ({ unit, rank })).sort((a, b) => (b.unit.length - a.unit.length) || (a.rank - b.rank));
       for (const { unit } of bySize)
       {
@@ -473,17 +473,17 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
   }
   bottomBank.sort((a, b) => (a.baryX - b.baryX) || (a.index - b.index));
   topBank.sort((a, b) => (a.baryX - b.baryX) || (a.index - b.index));
-  // A group's members stand side by side, where its first member would have stood in the row.
-  const keepGroups = (row: OpDraft[]): OpDraft[] =>
+  // A subsystem's members stand side by side, where its first member would have stood in the row.
+  const keepSubsystems = (row: OpDraft[]): OpDraft[] =>
   {
     const first = new Map<string, number>();
-    row.forEach((draft, i) => { const group = input.operations[draft.name]?.group; if (group && !first.has(group)) first.set(group, i); });
+    row.forEach((draft, i) => { const subsystem = input.operations[draft.name]?.subsystem; if (subsystem && !first.has(subsystem)) first.set(subsystem, i); });
     if (first.size === 0) return row;
-    const keyed = row.map((draft, i) => ({ draft, i, key: first.get(input.operations[draft.name]?.group ?? "") ?? i }));
+    const keyed = row.map((draft, i) => ({ draft, i, key: first.get(input.operations[draft.name]?.subsystem ?? "") ?? i }));
     return keyed.sort((a, b) => (a.key - b.key) || (a.i - b.i)).map((entry) => entry.draft);
   };
-  bottomBank = keepGroups(bottomBank);
-  topBank = keepGroups(topBank);
+  bottomBank = keepSubsystems(bottomBank);
+  topBank = keepSubsystems(topBank);
   for (const d of bottomBank) d.bank = "bottom";
   for (const d of topBank) d.bank = "top";
 
@@ -531,7 +531,7 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
   const activeSpan = Math.max(topSpan, bottomSpan, minSpineSpan);
   const spineSpan = spineCount <= 1 ? 0 : Math.max(minSpineSpan, activeSpan * 0.68);
 
-  const spineSpots = new Map<string, IConceptDataSpot>();
+  const spineSpots = new Map<string, IDesignDataSpot>();
   orderedSpine.forEach((name, i) =>
   {
     const x = spineCount === 1
@@ -545,7 +545,7 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
   {
     id: number;
     op: OpDraft;
-    datum: IConceptDataSpot;
+    datum: IDesignDataSpot;
     kind: "reads" | "writes";
     portDx: number;
     portX: number;
@@ -560,7 +560,7 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
     {
       const op = input.operations[opDraft.name];
       if (!op) continue;
-      const mine: { datum: IConceptDataSpot; kind: "reads" | "writes" }[] = [];
+      const mine: { datum: IDesignDataSpot; kind: "reads" | "writes" }[] = [];
       for (const kind of ["writes", "reads"] as const)
         for (const tName of new Set(op[kind]))
         {
@@ -620,7 +620,7 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
     });
 
   // Place single-owner docked data on the outer side of their parent column, away from the spine.
-  const dockedSpots = new Map<string, IConceptDataSpot>();
+  const dockedSpots = new Map<string, IDesignDataSpot>();
   for (const d of drafts)
   {
     const list = dockedByOp.get(d.name) ?? [];
@@ -638,7 +638,7 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
     }
   }
 
-  const routes: IConceptRoute[] = [];
+  const routes: IDesignRoute[] = [];
   let trackCounter = 0;
 
   const emitBankRoutes = (plan: PendingSpineLink[], bankSign: 1 | -1): void =>
@@ -710,17 +710,17 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
     ? { x: trayDraft.x, z: trayDraft.z, width: trayDraft.radius * 2 + 1.1, depth: trayDraft.radius * 2 + 1.1 }
     : null;
 
-  const operations: IConceptOpSpot[] = allOpDrafts.map((d) => ({
+  const operations: IDesignOpSpot[] = allOpDrafts.map((d) => ({
     name: d.name, x: d.x, z: d.z, radius: d.radius, files: d.files, bank: d.bank, unmapped: d.unmapped, index: d.index,
   }));
-  const data: IConceptDataSpot[] = dataNames.map((name) => spineSpots.get(name) ?? dockedSpots.get(name)!);
+  const data: IDesignDataSpot[] = dataNames.map((name) => spineSpots.get(name) ?? dockedSpots.get(name)!);
   for (const spot of data)
   {
     const pack = dataPacks.get(spot.name)!;
     pack.files.forEach((path, k) => home.set(path, { x: spot.x + pack.offsets[k].dx, y: known.get(path)!, z: spot.z + pack.offsets[k].dz }));
   }
 
-  let hub: IConceptSpineLayout["hub"] = null;
+  let hub: IDesignSpineLayout["hub"] = null;
   const hubList = sortFiles([...hubSet].filter((path) => !claims.has(path)));
   if (hubList.length > 0)
   {
@@ -734,28 +734,28 @@ export function conceptSpineLayout(input: IConceptLayoutInput): IConceptSpineLay
   return { operations, data, home, spine, tray, routes, hub };
 }
 
-export interface IConceptTraceHop
+export interface IDesignTraceHop
 {
   op: string
   // The steps of this operation whose files include one the data entry holds; empty when none can be matched.
   steps: string[]
 }
 
-export interface IConceptTrace
+export interface IDesignTrace
 {
-  comesFrom: IConceptTraceHop[]
-  goesTo: IConceptTraceHop[]
+  comesFrom: IDesignTraceHop[]
+  goesTo: IDesignTraceHop[]
 }
 
 // Where a data entry comes from and where it goes: the operations that write it and those that read it,
 // each with the step text that touches the entry's own files, so the sheet can say what happens to it there.
-export function conceptTrace(
+export function designTrace(
   data: Record<string, { files?: readonly string[] }>,
   operations: Record<string, { reads: readonly string[]; writes: readonly string[]; steps: readonly { text: string; files: readonly string[] }[] }>,
-  name: string): IConceptTrace
+  name: string): IDesignTrace
 {
   const held = new Set(data[name]?.files ?? []);
-  const hop = (op: string): IConceptTraceHop =>
+  const hop = (op: string): IDesignTraceHop =>
     ({ op, steps: operations[op]!.steps.filter((step) => step.files.some((path) => held.has(path))).map((step) => step.text) });
   const names = Object.keys(operations);
   return {
@@ -764,7 +764,7 @@ export function conceptTrace(
   };
 }
 
-export interface IConceptFilterView
+export interface IDesignFilterView
 {
   filtering: boolean
   operations: Set<string>
@@ -775,15 +775,15 @@ export interface IConceptFilterView
 
 // What stays of the design under the outliner's filters: an operation stays when one of its files is still
 // drawn, and data stays when a remaining operation reads or writes it. With no filter on, everything stays.
-export function conceptFilterView(
+export function designFilterView(
   data: Record<string, unknown>,
   operations: Record<string, { files: readonly string[]; reads: readonly string[]; writes: readonly string[]; steps?: readonly { files: readonly string[] }[] }>,
   filtering: boolean,
-  drawn: (path: string) => boolean): IConceptFilterView
+  drawn: (path: string) => boolean): IDesignFilterView
 {
   const names = Object.keys(operations);
   const dataNames = Object.keys(data);
-  const view: IConceptFilterView = { filtering, operations: new Set(), data: new Set(), totalOperations: names.length, totalData: dataNames.length };
+  const view: IDesignFilterView = { filtering, operations: new Set(), data: new Set(), totalOperations: names.length, totalData: dataNames.length };
   if (!filtering)
   {
     for (const name of names) view.operations.add(name);
@@ -804,7 +804,7 @@ export function conceptFilterView(
 
 // Where the camera should aim to hold several points at once: the middle of their box, and a distance far
 // enough that the widest side fits the narrower of the screen's two directions.
-export function conceptFraming(points: readonly { x: number; y: number; z: number }[], fov: number, aspect: number, minRadius: number): { center: { x: number; y: number; z: number }; radius: number } | null
+export function designFraming(points: readonly { x: number; y: number; z: number }[], fov: number, aspect: number, minRadius: number): { center: { x: number; y: number; z: number }; radius: number } | null
 {
   if (points.length === 0) return null;
   const lo = { x: Infinity, y: Infinity, z: Infinity }, hi = { x: -Infinity, y: -Infinity, z: -Infinity };
@@ -829,7 +829,7 @@ const STEM_STOPWORDS = new Set([
 
 // Gives each operation a short stem for its resting badge, adding a second word only when several
 // operations open with the same verb so siblings like "Test ..." or "Describe ..." stay distinct.
-export function conceptStems(names: readonly string[]): Map<string, string>
+export function designStems(names: readonly string[]): Map<string, string>
 {
   const parsed = names.map((name) =>
   {

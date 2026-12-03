@@ -6,14 +6,14 @@ import { Instructions } from '../../src/agent/Instructions.ts'
 import { MapTools, type IMapTool } from '../../src/server/Tools.ts'
 import { makeRepo, makeTemp, removeTemp, request, send, startServer } from '../support.ts'
 
-/** A small repository with an import, a generated file, and a declared layer and system. */
+/** A small repository with an import, a generated file, and a declared layer and subsystem. */
 function repo(): Promise<string>
 {
     return makeRepo({
         'src/a.ts': "import { b } from './b.ts'\nexport const a = b\n",
         'src/b.ts': 'export const b = 1\n',
         'package-lock.json': '{}\n',
-        '.codespace/architecture.json': JSON.stringify({ layers: ['base', 'top'], systems: { core: {} }, files: {} }),
+        '.codespace/architecture.json': JSON.stringify({ layers: ['base', 'top'], subsystems: { core: { folders: ['src'] } }, files: {} }),
     }, 'codespace-tools-repo-')
 }
 
@@ -36,7 +36,7 @@ function argumentsFor(tool: IMapTool, other: string): Record<string, unknown>
         case 'select': return { files: ['src/a.ts', 'src/b.ts'] }
         case 'focus': return { path: 'src' }
         case 'next': case 'refine': return { size: 2 }
-        case 'apply': return { files: { 'src/b.ts': { summary: 'The value.', system: 'core', layer: 'base', tags: ['core'] } } }
+        case 'apply': return { files: { 'src/b.ts': { summary: 'The value.', layer: 'base', tags: ['core'] } } }
         default: return {}
     }
 }
@@ -106,7 +106,7 @@ test('Next over HTTP settles generated files and hands out the rest, and apply t
         const written = JSON.parse(await readFile(join(root, '.codespace', 'architecture.json'), 'utf8'))
         assert.ok(written.files['package-lock.json'].summary, 'the lockfile is settled with a summary')
 
-        const entry = { system: 'core', layer: 'base', tags: ['core'] }
+        const entry = { layer: 'base', tags: ['core'] }
         const applied = await request(port, 'POST', '/api/architecture', { files: { 'src/a.ts': { ...entry, summary: 'Uses b.' }, 'src/b.ts': { ...entry, summary: 'The value.' } } })
         assert.equal(applied.status, 200)
         const after = await request(port, 'POST', '/api/ingest/next', {})

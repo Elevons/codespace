@@ -1,13 +1,11 @@
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
+import { subsystemOfPath } from '../../../public/core/subsystems.ts'
 import { TAG_VOCABULARY } from '../../../public/core/tags.ts'
 import { ArchitecturePath, CodespaceFolder, JsonStore } from '../JsonStore.ts'
 
 /** The longest summary or note kept, in characters. */
 export const MaxSummary = 2000
-
-/** The longest operation group name kept, in characters. */
-const MaxGroup = 120
 
 /** The longest name a note may be kept under, in characters. */
 export const MaxNoteKey = 200
@@ -21,8 +19,6 @@ function IsObject(value: unknown): value is Record<string, unknown>
 /** What the architecture file says about one file. */
 interface IFileEntry
 {
-    /** The system the file belongs to. */
-    system?: string
     /** The layer the file belongs to. */
     layer?: string
     /** The role tags it carries, primary first. */
@@ -37,11 +33,13 @@ interface IFileEntry
     notes?: Record<string, string>
 }
 
-/** What the architecture file says about one system: a slice of the repository that shares layers. */
-interface ISystemEntry
+/** What the architecture file says about one subsystem: a named bundle of folders. */
+export interface ISubsystemEntry
 {
-    /** What the system is for, in a sentence. */
+    /** What the subsystem is for, in a sentence. */
     summary?: string
+    /** The folders it owns. A file belongs to the subsystem whose folder is the longest prefix of its path. */
+    folders: string[]
 }
 
 export interface IDataEntry
@@ -61,18 +59,11 @@ export interface IStep
 export interface IOperation
 {
     summary?: string
-    group?: string
     files: string[]
     reads: string[]
     writes: string[]
     steps: IStep[]
     rules: string[]
-}
-
-export interface IConcepts
-{
-    data: Record<string, IDataEntry>
-    operations: Record<string, IOperation>
 }
 
 export interface IDataPatch
@@ -86,7 +77,6 @@ export interface IDataPatch
 export interface IOperationPatch
 {
     summary?: string | null
-    group?: string | null
     files?: string[] | null
     reads?: string[] | null
     writes?: string[] | null
@@ -94,24 +84,21 @@ export interface IOperationPatch
     rules?: string[] | null
 }
 
-export interface IConceptsPatch
-{
-    data?: Record<string, IDataPatch | null>
-    operations?: Record<string, IOperationPatch | null>
-}
-
 /** A repository's architecture, as the map reads it. */
 export interface IArchitecture
 {
-    concepts: IConcepts
-    /** The layer names, bottom plane first. Layers are shared by every system. */
+    /** The layer names, bottom plane first. */
     layers: string[]
-    /** The systems, by name. A system groups files without owning its own layers. */
-    systems: Record<string, ISystemEntry>
+    /** The subsystems, by name. Each is a bundle of folders; a file's subsystem is derived from its path. */
+    subsystems: Record<string, ISubsystemEntry>
     /** What is known about each file, by repository-relative path. */
     files: Record<string, IFileEntry>
     /** What each folder is for, in a sentence, by repository-relative path. */
     folders: Record<string, string>
+    /** What the software does, by name: ordered steps over files that read and write data. */
+    operations: Record<string, IOperation>
+    /** What operations keep or pass between steps, by name. */
+    data: Record<string, IDataEntry>
     /** Problems worth fixing in the file that did not stop it being read. */
     warnings: string[]
     /** Why the file could not be read at all, or empty. */
@@ -121,17 +108,19 @@ export interface IArchitecture
 /** A change to the architecture file. Nothing in it is required. */
 export interface IArchitecturePatch
 {
-    /** The new layer order, replacing the old one. Layers are shared by every system. */
+    /** The new layer order, replacing the old one. */
     layers?: string[]
-    /** Systems to add, change, or remove. Null removes one that no file uses. */
-    systems?: Record<string, { summary?: string | null } | null>
+    /** Subsystems to add, change, or remove, merged by name. Null removes one. */
+    subsystems?: Record<string, { summary?: string | null, folders?: string[] | null } | null>
     /** Changes to individual files by path. A field set to null is removed. */
-    files?: Record<string, { system?: string | null, layer?: string | null, tags?: string[] | null, summary?: string | null,
+    files?: Record<string, { layer?: string | null, tags?: string[] | null, summary?: string | null,
         notes?: Record<string, string | null> | null, replaceNotes?: boolean }>
     /** Changes to folder summaries by path. Null removes one. */
     folders?: Record<string, { summary?: string | null }>
-    /** Data and operations to add, change, or remove, merged by name. Null removes one; a field set to null is removed. */
-    concepts?: IConceptsPatch
+    /** Operations to add, change, or remove, merged by name. Null removes one; a field set to null is removed. */
+    operations?: Record<string, IOperationPatch | null>
+    /** Data to add, change, or remove, merged by name. Null removes one; a field set to null is removed. */
+    data?: Record<string, IDataPatch | null>
     /** Entries to move to a new path, for a file that was moved or renamed. Applied first. */
     renames?: Array<{ from: string, to: string }>
     /** Entries to delete for files and folders that are gone. A path that still exists is refused. */
@@ -147,15 +136,36 @@ interface IUpdated
     notes: string[]
 }
 
-/** Reads the one file that says how a repository is laid out: its layers, tags, and summaries. */
-// Data was first called "things": a file or a patch that still says so is read as data.
-function LegacyConcepts(value: unknown): unknown
+/** Keys an older architecture file used: ignored on read, dropped on the next write, and refused in a change. */
+const RetiredKeys = ['systems', 'concepts']
+const RetiredFileFields = ['system']
+const RetiredOperationFields = ['group']
+
+/** The top-level keys a change may carry. */
+const FileFields = ['layer', 'tags', 'summary', 'notes', 'replaceNotes']
+const OperationFields = ['summary', 'files', 'reads', 'writes', 'steps', 'rules']
+const DataFields = ['summary', 'layer', 'files', 'rules']
+const PatchKeys = ['layers', 'subsystems', 'files', 'folders', 'operations', 'data', 'renames', 'forget']
+
+/** A folder path as it is kept: no trailing slash and no leading "./". */
+function CleanFolder(path: string): string
 {
-    if (!IsObject(value) || value.things === undefined) return value
-    const { things, ...rest } = value
-    return rest.data === undefined ? { ...rest, data: things } : rest
+    return path.trim().replace(/^\.\//, '').replace(/\/+$/, '')
 }
 
+/**
+ * The subsystem a file belongs to: the declared subsystem whose folder is the longest prefix of its path,
+ * by whole path segments.
+ * @param architecture what the architecture file says
+ * @param path the file's repository-relative path
+ * @returns the subsystem's name, or undefined when no subsystem owns the file
+ */
+export function SubsystemOf(architecture: Pick<IArchitecture, 'subsystems'>, path: string): string | undefined
+{
+    return subsystemOfPath(architecture.subsystems, path)
+}
+
+/** Reads the one file that says how a repository is laid out: its layers, tags, and summaries. */
 export class Architecture
 {
     /**
@@ -165,7 +175,7 @@ export class Architecture
      */
     public static async ReadAsync(root: string, known: readonly string[]): Promise<IArchitecture>
     {
-        const result: IArchitecture = { layers: [], systems: {}, files: {}, folders: {}, concepts: { data: {}, operations: {} }, warnings: [], error: '' }
+        const result: IArchitecture = { layers: [], subsystems: {}, files: {}, folders: {}, operations: {}, data: {}, warnings: [], error: '' }
 
         // First we read the file, making sure a link cannot point it outside the repository.
         let text: string | null
@@ -198,26 +208,38 @@ export class Architecture
         }
         else if (sections.layers !== undefined) result.warnings.push('"layers" should be a list of layer names.')
 
-        // Systems are declared by name, each with an optional summary; they do not own layers.
-        if (typeof sections.systems === 'object' && sections.systems !== null && !Array.isArray(sections.systems))
+        // Subsystems are declared by name: an optional summary and the folders each owns.
+        if (IsObject(sections.subsystems))
         {
-            for (const [rawName, rawEntry] of Object.entries(sections.systems as Record<string, unknown>))
+            const claimed = new Map<string, string>()
+            for (const [rawName, rawEntry] of Object.entries(sections.subsystems))
             {
                 const name = rawName.trim()
-                if (name === '') { result.warnings.push('"systems" holds an empty name; it is ignored.'); continue }
-                if (typeof rawEntry !== 'object' || rawEntry === null || Array.isArray(rawEntry))
+                if (name === '') { result.warnings.push('"subsystems" holds an empty name; it is ignored.'); continue }
+                if (!IsObject(rawEntry)) { result.warnings.push(`The subsystem "${name}" should be an object with folders.`); continue }
+                const entry: ISubsystemEntry = { folders: [] }
+                if (typeof rawEntry.summary === 'string' && rawEntry.summary.trim() !== '') entry.summary = rawEntry.summary.trim().slice(0, MaxSummary)
+                else if (rawEntry.summary !== undefined) result.warnings.push(`The subsystem "${name}" should have a text summary.`)
+                if (Array.isArray(rawEntry.folders))
                 {
-                    result.warnings.push(`The system "${name}" should be an object with a summary.`)
-                    continue
+                    for (const item of rawEntry.folders)
+                    {
+                        const folder = typeof item === 'string' ? CleanFolder(item) : ''
+                        if (folder === '') { result.warnings.push(`The subsystem "${name}" lists a folder that is not a path.`); continue }
+                        const other = claimed.get(folder)
+                        if (other !== undefined) { result.warnings.push(`The folder "${folder}" is listed by the subsystem "${other}" and by "${name}"; only the first is kept.`); continue }
+                        claimed.set(folder, name)
+                        entry.folders.push(folder)
+                    }
                 }
-                const entry: ISystemEntry = {}
-                const summary = (rawEntry as { summary?: unknown }).summary
-                if (typeof summary === 'string' && summary.trim() !== '') entry.summary = summary.trim().slice(0, MaxSummary)
-                else if (summary !== undefined) result.warnings.push(`The system "${name}" should have a text summary.`)
-                result.systems[name] = entry
+                else result.warnings.push(`The subsystem "${name}" should list its folders.`)
+                result.subsystems[name] = entry
             }
         }
-        else if (sections.systems !== undefined) result.warnings.push('"systems" should be an object keyed by system name.')
+        else if (sections.subsystems !== undefined) result.warnings.push('"subsystems" should be an object keyed by subsystem name.')
+        const retiredKeys = RetiredKeys.filter((key) => sections[key] !== undefined)
+        if (retiredKeys.length > 0)
+            result.warnings.push(`The file still has ${retiredKeys.map((key) => `"${key}"`).join(' and ')}, which ${retiredKeys.length === 1 ? 'is' : 'are'} no longer read; describe the repository again to write "subsystems", "operations", and "data".`)
 
         const files = typeof sections.files === 'object' && sections.files !== null && !Array.isArray(sections.files)
             ? sections.files as Record<string, unknown>
@@ -247,14 +269,41 @@ export class Architecture
         }
         else if (sections.folders !== undefined) result.warnings.push('"folders" should be an object keyed by folder path.')
 
-        if (sections.concepts !== undefined) Architecture.ReadConcepts(sections.concepts, exists, result)
+        // Subsystems name folders that exist, and every folder should belong to one.
+        const declared = Object.keys(result.subsystems).length > 0
+        for (const [name, entry] of Object.entries(result.subsystems))
+            for (const folder of entry.folders) if (!folders.has(folder)) result.warnings.push(`The subsystem "${name}" lists "${folder}", which is not a folder in the repository.`)
+        if (declared)
+        {
+            const unowned = Architecture.UnownedFolders(result.subsystems, known)
+            if (unowned.length > 0) result.warnings.push(`No subsystem owns ${unowned.length === 1 ? 'the folder' : 'these folders'}: ${unowned.slice(0, 5).join(', ')}${unowned.length > 5 ? ', …' : ''}.`)
+        }
+
+        Architecture.ReadDesign(sections, exists, result)
         return result
     }
 
-    private static ReadConcepts(given: unknown, exists: ReadonlySet<string>, result: IArchitecture): void
+    /**
+     * The topmost folders no subsystem owns. A folder is owned when a declared folder is it or one of its
+     * parents; a folder that only holds owned folders, and no files of its own, needs no owner.
+     * @param subsystems the declared subsystems
+     * @param known every file in the repository
+     */
+    public static UnownedFolders(subsystems: Readonly<Record<string, ISubsystemEntry>>, known: readonly string[]): string[]
     {
-        const raw = LegacyConcepts(given)
-        if (!IsObject(raw)) { result.warnings.push('"concepts" should be an object with "data" and "operations".'); return }
+        const declared = Object.values(subsystems).flatMap((entry) => entry.folders)
+        const direct = new Set(known.map((path) => path.slice(0, Math.max(0, path.lastIndexOf('/')))))
+        const needsOwner = (folder: string): boolean =>
+            subsystemOfPath(subsystems, folder) === undefined
+            && (direct.has(folder) || !declared.some((one) => one.startsWith(`${folder}/`)))
+        return [...Architecture.Folders(known)]
+            .filter((folder) => needsOwner(folder))
+            .filter((folder) => { for (let cut = folder.lastIndexOf('/'); cut > 0; cut = folder.lastIndexOf('/', cut - 1)) if (needsOwner(folder.slice(0, cut))) return false; return true })
+            .sort()
+    }
+
+    private static ReadDesign(raw: Record<string, unknown>, exists: ReadonlySet<string>, result: IArchitecture): void
+    {
         const summaryOf = (entry: Record<string, unknown>, what: string): string | undefined =>
         {
             if (typeof entry.summary === 'string' && entry.summary.trim() !== '') return entry.summary.trim().slice(0, MaxSummary)
@@ -270,7 +319,7 @@ export class Architecture
         }
 
         const data = IsObject(raw.data) ? raw.data : {}
-        if (raw.data !== undefined && !IsObject(raw.data)) result.warnings.push('"concepts.data" should be an object keyed by name.')
+        if (raw.data !== undefined && !IsObject(raw.data)) result.warnings.push('"data" should be an object keyed by name.')
         for (const [rawName, entry] of Object.entries(data))
         {
             const name = rawName.trim()
@@ -298,11 +347,11 @@ export class Architecture
             else if (entry.files !== undefined) result.warnings.push(`The data "${name}" should list its files.`)
             const rules = textList(entry, 'rules', `The data "${name}"`)
             if (rules.length > 0) datum.rules = rules
-            result.concepts.data[name] = datum
+            result.data[name] = datum
         }
 
         const operations = IsObject(raw.operations) ? raw.operations : {}
-        if (raw.operations !== undefined && !IsObject(raw.operations)) result.warnings.push('"concepts.operations" should be an object keyed by name.')
+        if (raw.operations !== undefined && !IsObject(raw.operations)) result.warnings.push('"operations" should be an object keyed by name.')
         for (const [rawName, entry] of Object.entries(operations))
         {
             const name = rawName.trim()
@@ -317,7 +366,7 @@ export class Architecture
                 {
                     if (typeof item !== 'string') continue
                     if (key === 'files' && !exists.has(item)) { result.warnings.push(`The operation "${name}" names "${item}", which is not a file in the repository.`); continue }
-                    if (key !== 'files' && result.concepts.data[item] === undefined) { result.warnings.push(`The operation "${name}" ${key} "${item}", which is not declared data.`); continue }
+                    if (key !== 'files' && result.data[item] === undefined) { result.warnings.push(`The operation "${name}" ${key} "${item}", which is not declared data.`); continue }
                     if (!kept.includes(item)) kept.push(item)
                 }
                 return kept
@@ -343,9 +392,7 @@ export class Architecture
             else if (entry.steps !== undefined) result.warnings.push(`The operation "${name}" should list its steps.`)
             const summary = summaryOf(entry, `The operation "${name}"`)
             if (summary !== undefined) operation.summary = summary
-            if (typeof entry.group === 'string' && entry.group.trim() !== '') operation.group = entry.group.trim().slice(0, MaxGroup)
-            else if (entry.group !== undefined) result.warnings.push(`The operation "${name}" should have a text group.`)
-            result.concepts.operations[name] = operation
+            result.operations[name] = operation
         }
     }
 
@@ -384,7 +431,7 @@ export class Architecture
     }
 
     /**
-     * Deletes a repository's architecture folder, so the map draws it with no layers, systems, or
+     * Deletes a repository's architecture folder, so the map draws it with no layers, subsystems, or
      * summaries, as a repository that was never described. This removes the whole `.codespace` folder,
      * including the upkeep rules and ledger kept there, and nothing else in the repository.
      * @param root the repository's real path
@@ -427,21 +474,23 @@ export class Architecture
         {
             throw new Error(`${ArchitecturePath} cannot be changed until it is fixed: ${(error as Error).message}`)
         }
-        const { layers: oldLayers, systems: oldSystems, files: oldFiles, folders: oldFolders, concepts: oldConcepts, ...others } = raw
+        // Retired keys are dropped when the file is next written.
+        const { layers: oldLayers, subsystems: oldSubsystems, files: oldFiles, folders: oldFolders, operations: oldOperations, data: oldData, ...rest } = raw
+        const others = Object.fromEntries(Object.entries(rest).filter(([key]) => !RetiredKeys.includes(key)))
         let layers = Array.isArray(oldLayers) ? oldLayers.filter((layer): layer is string => typeof layer === 'string') : []
-        const systems: Record<string, Record<string, unknown>> = {}
-        if (typeof oldSystems === 'object' && oldSystems !== null && !Array.isArray(oldSystems))
+        const subsystems: Record<string, Record<string, unknown>> = {}
+        if (IsObject(oldSubsystems))
         {
-            for (const [name, entry] of Object.entries(oldSystems))
-            {
-                if (typeof entry === 'object' && entry !== null && !Array.isArray(entry)) systems[name] = { ...entry }
-                else if (name.trim() !== '') systems[name] = {}
-            }
+            for (const [name, entry] of Object.entries(oldSubsystems)) if (IsObject(entry)) subsystems[name] = { ...entry }
         }
         const files: Record<string, Record<string, unknown>> = {}
         if (typeof oldFiles === 'object' && oldFiles !== null && !Array.isArray(oldFiles))
         {
-            for (const [path, entry] of Object.entries(oldFiles)) if (typeof entry === 'object' && entry !== null && !Array.isArray(entry)) files[path] = { ...entry }
+            for (const [path, entry] of Object.entries(oldFiles))
+            {
+                if (!IsObject(entry)) continue
+                files[path] = Object.fromEntries(Object.entries(entry).filter(([key]) => !RetiredFileFields.includes(key)))
+            }
         }
 
         const folders: Record<string, Record<string, unknown>> = {}
@@ -450,16 +499,11 @@ export class Architecture
             for (const [path, entry] of Object.entries(oldFolders)) if (typeof entry === 'object' && entry !== null && !Array.isArray(entry)) folders[path] = { ...entry }
         }
 
-        const concepts = { data: {} as Record<string, Record<string, unknown>>, operations: {} as Record<string, Record<string, unknown>> }
-        if (IsObject(oldConcepts))
-        {
-            const old = LegacyConcepts(oldConcepts) as Record<string, unknown>
-            for (const kind of ['data', 'operations'] as const)
-            {
-                const section = old[kind]
-                if (IsObject(section)) for (const [name, entry] of Object.entries(section)) if (IsObject(entry)) concepts[kind][name] = { ...entry }
-            }
-        }
+        const operations: Record<string, Record<string, unknown>> = {}
+        if (IsObject(oldOperations))
+            for (const [name, entry] of Object.entries(oldOperations)) if (IsObject(entry)) operations[name] = Object.fromEntries(Object.entries(entry).filter(([key]) => !RetiredOperationFields.includes(key)))
+        const data: Record<string, Record<string, unknown>> = {}
+        if (IsObject(oldData)) for (const [name, entry] of Object.entries(oldData)) if (IsObject(entry)) data[name] = { ...entry }
 
         // Then we apply the change in memory, collecting every problem rather than stopping at the first.
         const exists = new Set(known)
@@ -474,8 +518,8 @@ export class Architecture
             else
             {
                 files[to] = files[from]!; delete files[from]
-                for (const operation of Object.values(concepts.operations)) Architecture.RenameInOperation(operation, from, to)
-                for (const datum of Object.values(concepts.data)) Architecture.RenameInOperation(datum, from, to)
+                for (const operation of Object.values(operations)) Architecture.RenameInOperation(operation, from, to)
+                for (const datum of Object.values(data)) Architecture.RenameInOperation(datum, from, to)
             }
         }
 
@@ -492,48 +536,47 @@ export class Architecture
             else layers = wanted
         }
 
-        // A system is a name and an optional summary. Layers stay global, so a layer can appear in several systems.
-        for (const [rawName, change] of Object.entries(patch.systems ?? {}))
+        // A subsystem is a name, an optional summary, and the folders it owns. A folder may be listed once.
+        const knownFolders = Architecture.Folders(known)
+        for (const [rawName, change] of Object.entries(patch.subsystems ?? {}))
         {
             const name = typeof rawName === 'string' ? rawName.trim() : ''
-            if (name === '') { problems.push('A system needs a non-empty name.'); continue }
-            if (change === null)
-            {
-                // The files this patch leaves in the system: a file in this same patch that names it
-                // stays, whether or not it was there before, and a file that moves away is free.
-                const projected = (path: string): string | undefined =>
-                {
-                    const fileChange = patch.files?.[path]
-                    if (fileChange !== undefined && fileChange.system !== undefined) return fileChange.system ?? undefined
-                    const system = files[path]?.system
-                    return typeof system === 'string' ? system : undefined
-                }
-                const users = [...exists].filter((path) => projected(path) === name)
-                if (users.length > 0) problems.push(`Cannot remove system "${name}": ${users.length} file${users.length === 1 ? ' is' : 's are'} still in it (${users.slice(0, 3).join(', ')}${users.length > 3 ? ', …' : ''}).`)
-                else delete systems[name]
-                continue
-            }
-            const entry = systems[name] ?? {}
+            if (name === '') { problems.push('A subsystem needs a non-empty name.'); continue }
+            if (change === null) { delete subsystems[name]; continue }
+            const entry = subsystems[name] ?? {}
             if (change.summary !== undefined)
             {
                 if (change.summary === null || change.summary.trim() === '') delete entry.summary
-                else if (change.summary.length > MaxSummary) problems.push(`The system "${name}": summary is over ${MaxSummary} characters.`)
+                else if (change.summary.length > MaxSummary) problems.push(`The subsystem "${name}": summary is over ${MaxSummary} characters.`)
                 else entry.summary = change.summary.trim()
             }
-            systems[name] = entry
+            if (change.folders !== undefined)
+            {
+                const wanted = (change.folders ?? []).map((folder) => CleanFolder(folder))
+                if (wanted.some((folder) => folder === '')) problems.push(`The subsystem "${name}": a folder must be a path.`)
+                for (const folder of wanted) if (folder !== '' && !knownFolders.has(folder)) problems.push(`The subsystem "${name}": "${folder}" is not a folder in the repository.`)
+                entry.folders = [...new Set(wanted.filter((folder) => folder !== ''))]
+            }
+            subsystems[name] = entry
+        }
+        // Every subsystem owns at least one folder, and no folder is owned by two.
+        const owners = new Map<string, string>()
+        for (const [name, entry] of Object.entries(subsystems))
+        {
+            const list = Array.isArray(entry.folders) ? entry.folders.filter((folder): folder is string => typeof folder === 'string') : []
+            if (list.length === 0) problems.push(`The subsystem "${name}" has no folders; list the folders it owns, or remove it.`)
+            for (const folder of list)
+            {
+                const other = owners.get(folder)
+                if (other !== undefined && other !== name) problems.push(`The folder "${folder}" is listed by both "${other}" and "${name}"; a folder belongs to one subsystem.`)
+                owners.set(folder, name)
+            }
         }
 
         for (const [path, change] of Object.entries(patch.files ?? {}))
         {
             if (!exists.has(path)) { problems.push(`"${path}" is not a file in the repository.`); continue }
             const entry = files[path] ?? {}
-            if (change.system !== undefined)
-            {
-                if (change.system === null) delete entry.system
-                else if (change.system.trim() === '') problems.push(`"${path}": system must be a non-empty name.`)
-                else if (!(change.system.trim() in systems)) problems.push(`"${path}": system "${change.system.trim()}" is not in systems (${Object.keys(systems).join(', ') || 'none'}). Add it to "systems" first.`)
-                else entry.system = change.system.trim()
-            }
             if (change.layer !== undefined)
             {
                 if (change.layer === null) delete entry.layer
@@ -577,7 +620,6 @@ export class Architecture
             if (Object.keys(entry).length === 0) delete files[path]
             else files[path] = entry
         }
-        const knownFolders = Architecture.Folders(known)
         for (const [path, change] of Object.entries(patch.folders ?? {}))
         {
             if (!knownFolders.has(path)) { problems.push(`"${path}" is not a folder in the repository.`); continue }
@@ -587,25 +629,27 @@ export class Architecture
             else if (summary.length > MaxSummary) problems.push(`"${path}": summary is over ${MaxSummary} characters.`)
             else folders[path] = { ...folders[path], summary: summary.trim() }
         }
-        Architecture.ApplyConcepts(LegacyConcepts(patch.concepts) as IConceptsPatch | undefined, concepts, layers, exists, problems)
+        Architecture.ApplyDesign(patch, operations, data, layers, exists, problems)
         if (problems.length > 0) throw new Error(problems.join('\n'))
 
         // Finally we write it whole, so a reader never sees half of it.
-        await JsonStore.WriteAsync(root, ArchitecturePath, Architecture.Serialize(layers, systems, files, folders, concepts, others))
+        await JsonStore.WriteAsync(root, ArchitecturePath, Architecture.Serialize(layers, subsystems, files, folders, operations, data, others))
         return { architecture: await Architecture.ReadAsync(root, known), notes }
     }
 
     /**
      * Writes the file the way it is kept by hand: one entry per file, tags on one line.
      * @param layers the layer order
-     * @param systems each system's entry, in the order they were declared
+     * @param subsystems each subsystem's entry, in the order they were declared
      * @param files each file's entry, by path
      * @param folders each folder's entry, by path
+     * @param operations each operation's entry, in the order they were written
+     * @param data each data entry, in the order they were written
      * @param others any other top-level fields the file had, which are kept
      */
-    private static Serialize(layers: readonly string[], systems: Record<string, Record<string, unknown>>, files: Record<string, Record<string, unknown>>, folders: Record<string, Record<string, unknown>>, concepts: { data: Record<string, Record<string, unknown>>, operations: Record<string, Record<string, unknown>> }, others: Record<string, unknown>): string
+    private static Serialize(layers: readonly string[], subsystems: Record<string, Record<string, unknown>>, files: Record<string, Record<string, unknown>>, folders: Record<string, Record<string, unknown>>, operations: Record<string, Record<string, unknown>>, data: Record<string, Record<string, unknown>>, others: Record<string, unknown>): string
     {
-        const order = ['system', 'layer', 'tags', 'summary']
+        const order = ['layer', 'tags', 'summary']
         const section = (entries: Record<string, Record<string, unknown>>, declared = false): string =>
         {
             const keysOf = declared ? Object.keys(entries) : Object.keys(entries).sort()
@@ -622,12 +666,13 @@ export class Architecture
             })
             return lines.length === 0 ? '{}' : `{\n${lines.join(',\n')}\n  }`
         }
-        // Systems keep the order they were declared in, so the map's deck of cards stays stable.
-        const systemSection = Object.keys(systems).length === 0 ? '' : `,\n  "systems": ${section(systems, true)}`
+        // Subsystems keep the order they were declared in, so the map's deck of cards stays stable.
+        const subsystemSection = Object.keys(subsystems).length === 0 ? '' : `,\n  "subsystems": ${section(subsystems, true)}`
         const folderSection = Object.keys(folders).length === 0 ? '' : `,\n  "folders": ${section(folders)}`
-        const conceptSection = Object.keys(concepts.data).length + Object.keys(concepts.operations).length === 0 ? '' : `,\n  "concepts": ${Architecture.ConceptsBlock(concepts)}`
+        const operationSection = Object.keys(operations).length === 0 ? '' : `,\n  "operations": ${Architecture.DesignBlock(operations)}`
+        const dataSection = Object.keys(data).length === 0 ? '' : `,\n  "data": ${Architecture.DesignBlock(data)}`
         const extra = Object.entries(others).map(([key, value]) => `,\n  ${JSON.stringify(key)}: ${JSON.stringify(value, null, 2).replace(/\n/g, '\n  ')}`).join('')
-        return `{\n  "layers": ${Architecture.Inline(layers)}${systemSection},\n  "files": ${section(files)}${folderSection}${conceptSection}${extra}\n}\n`
+        return `{\n  "layers": ${Architecture.Inline(layers)}${subsystemSection},\n  "files": ${section(files)}${folderSection}${operationSection}${dataSection}${extra}\n}\n`
     }
 
     /**
@@ -643,14 +688,18 @@ export class Architecture
         if (patch.layers !== undefined && (!Array.isArray(patch.layers) || patch.layers.some((layer) => typeof layer !== 'string')))
             problems.push('"layers" must be a list of layer names.')
 
-        if (patch.systems !== undefined)
+        for (const key of Object.keys(patch)) if (!PatchKeys.includes(key)) problems.push(`"${key}" is not a key of a change; use ${PatchKeys.map((name) => `"${name}"`).join(', ')}.`)
+
+        if (patch.subsystems !== undefined)
         {
-            if (!IsObject(patch.systems)) problems.push('"systems" must be an object keyed by system name.')
-            else for (const [name, change] of Object.entries(patch.systems))
+            if (!IsObject(patch.subsystems)) problems.push('"subsystems" must be an object keyed by subsystem name.')
+            else for (const [name, change] of Object.entries(patch.subsystems))
             {
                 if (change === null) continue
-                if (!IsObject(change)) { problems.push(`The system "${name}" must be an object with an optional summary.`); continue }
-                if (change.summary !== undefined && change.summary !== null && typeof change.summary !== 'string') problems.push(`The system "${name}": summary must be text.`)
+                if (!IsObject(change)) { problems.push(`The subsystem "${name}" must be an object with a summary and folders.`); continue }
+                if (change.summary !== undefined && change.summary !== null && typeof change.summary !== 'string') problems.push(`The subsystem "${name}": summary must be text.`)
+                const folders = change.folders
+                if (folders !== undefined && folders !== null && (!Array.isArray(folders) || folders.some((folder) => typeof folder !== 'string'))) problems.push(`The subsystem "${name}": folders must be a list of folder paths.`)
             }
         }
 
@@ -660,7 +709,8 @@ export class Architecture
             else for (const [path, change] of Object.entries(patch.files))
             {
                 if (!IsObject(change)) { problems.push(`The entry for "${path}" must be an object.`); continue }
-                for (const field of ['system', 'layer', 'summary'] as const)
+                for (const field of Object.keys(change)) if (!FileFields.includes(field)) problems.push(`"${path}": "${field}" is not a field of a file entry; use ${FileFields.map((name) => `"${name}"`).join(', ')}.`)
+                for (const field of ['layer', 'summary'] as const)
                     if (change[field] !== undefined && change[field] !== null && typeof change[field] !== 'string') problems.push(`"${path}": ${field} must be text.`)
                 const notes = change.notes
                 if (notes !== undefined && notes !== null && (!IsObject(notes) || Object.values(notes).some((note) => note !== null && typeof note !== 'string')))
@@ -681,7 +731,8 @@ export class Architecture
             }
         }
 
-        if (patch.concepts !== undefined) problems.push(...Architecture.ConceptShapeProblems(LegacyConcepts(patch.concepts) as IConceptsPatch))
+        const { operations, data } = patch as IArchitecturePatch
+        problems.push(...Architecture.DesignShapeProblems(operations, 'operations'), ...Architecture.DesignShapeProblems(data, 'data'))
 
         if (patch.renames !== undefined && (!Array.isArray(patch.renames) || patch.renames.some((rename) => !IsObject(rename) || typeof rename.from !== 'string' || typeof rename.to !== 'string')))
             problems.push('"renames" must be a list of {"from", "to"} paths.')
@@ -700,45 +751,41 @@ export class Architecture
             operation.steps = operation.steps.map((step) => (IsObject(step) && step.files !== undefined ? { ...step, files: swap(step.files) } : step))
     }
 
-    private static ConceptShapeProblems(change: IConceptsPatch): string[]
+    private static DesignShapeProblems(section: Record<string, IOperationPatch | IDataPatch | null> | undefined, kind: 'operations' | 'data'): string[]
     {
-        if (!IsObject(change)) return ['"concepts" must be an object with "data" and "operations".']
+        if (section === undefined) return []
+        if (!IsObject(section)) return [`"${kind}" must be an object keyed by name.`]
         const problems: string[] = []
         const isText = (value: unknown): boolean => value === undefined || value === null || typeof value === 'string'
         const isTextList = (value: unknown): boolean => value === undefined || value === null || (Array.isArray(value) && value.every((item) => typeof item === 'string'))
-        for (const kind of ['data', 'operations'] as const)
+        for (const [name, entry] of Object.entries(section))
         {
-            const section = change[kind]
-            if (section === undefined) continue
-            if (!IsObject(section)) { problems.push(`"concepts.${kind}" must be an object keyed by name.`); continue }
-            for (const [name, entry] of Object.entries(section))
+            if (entry === null) continue
+            if (!IsObject(entry)) { problems.push(`The ${kind === 'data' ? 'data' : 'operation'} "${name}" must be an object, or null to remove it.`); continue }
+            const fields = entry as Record<string, unknown>
+            if (!isText(fields.summary)) problems.push(`"${name}": summary must be text.`)
+            if (!isTextList(fields.rules)) problems.push(`"${name}": rules must be a list of text.`)
+            if (kind === 'data')
             {
-                if (entry === null) continue
-                if (!IsObject(entry)) { problems.push(`The ${kind === 'data' ? 'data' : 'operation'} "${name}" must be an object, or null to remove it.`); continue }
-                const fields = entry as Record<string, unknown>
-                if (!isText(fields.summary)) problems.push(`"${name}": summary must be text.`)
-                if (!isTextList(fields.rules)) problems.push(`"${name}": rules must be a list of text.`)
-                if (kind === 'data')
-                {
-                    if (!isText(fields.layer)) problems.push(`"${name}": layer must be a layer name.`)
-                    if (!isTextList(fields.files)) problems.push(`"${name}": files must be a list of text.`)
-                    continue
-                }
-                if (!isText(fields.group)) problems.push(`"${name}": group must be text.`)
-                for (const key of ['files', 'reads', 'writes']) if (!isTextList(fields[key])) problems.push(`"${name}": ${key} must be a list of text.`)
-                const steps = fields.steps
-                if (steps === undefined || steps === null) continue
-                if (!Array.isArray(steps)) { problems.push(`"${name}": steps must be a list of {"text", "files"}.`); continue }
-                for (const step of steps)
-                    if (!IsObject(step) || typeof step.text !== 'string' || !isTextList(step.files) || step.files === null) problems.push(`"${name}": each step needs "text" and an optional list of "files".`)
+                for (const field of Object.keys(fields)) if (!DataFields.includes(field)) problems.push(`"${name}": "${field}" is not a field of data; use ${DataFields.map((key) => `"${key}"`).join(', ')}.`)
+                if (!isText(fields.layer)) problems.push(`"${name}": layer must be a layer name.`)
+                if (!isTextList(fields.files)) problems.push(`"${name}": files must be a list of text.`)
+                continue
             }
+            for (const field of Object.keys(fields)) if (!OperationFields.includes(field)) problems.push(`"${name}": "${field}" is not a field of an operation; use ${OperationFields.map((key) => `"${key}"`).join(', ')}.`)
+            for (const key of ['files', 'reads', 'writes']) if (!isTextList(fields[key])) problems.push(`"${name}": ${key} must be a list of text.`)
+            const steps = fields.steps
+            if (steps === undefined || steps === null) continue
+            if (!Array.isArray(steps)) { problems.push(`"${name}": steps must be a list of {"text", "files"}.`); continue }
+            for (const step of steps)
+                if (!IsObject(step) || typeof step.text !== 'string' || !isTextList(step.files) || step.files === null) problems.push(`"${name}": each step needs "text" and an optional list of "files".`)
         }
         return problems
     }
 
-    private static ApplyConcepts(change: IConceptsPatch | undefined, concepts: { data: Record<string, Record<string, unknown>>, operations: Record<string, Record<string, unknown>> }, layers: readonly string[], exists: ReadonlySet<string>, problems: string[]): void
+    private static ApplyDesign(change: IArchitecturePatch, operations: Record<string, Record<string, unknown>>, data: Record<string, Record<string, unknown>>, layers: readonly string[], exists: ReadonlySet<string>, problems: string[]): void
     {
-        if (change === undefined) return
+        if (change.operations === undefined && change.data === undefined) return
         const removedData = new Set<string>()
         const touched = new Set<string>()
 
@@ -762,12 +809,12 @@ export class Architecture
             if (name === '') { problems.push('A data entry needs a non-empty name.'); continue }
             if (entry === null)
             {
-                if (name in concepts.data) removedData.add(name)
+                if (name in data) removedData.add(name)
                 else problems.push(`Cannot remove the data "${name}": it is not declared.`)
-                delete concepts.data[name]
+                delete data[name]
                 continue
             }
-            const datum = concepts.data[name] ?? {}
+            const datum = data[name] ?? {}
             if (entry.summary !== undefined) summaryOf(name, entry.summary, datum)
             if (entry.layer !== undefined)
             {
@@ -785,7 +832,7 @@ export class Architecture
                 }
             }
             if (entry.rules !== undefined) { if (entry.rules === null) delete datum.rules; else rulesOf(name, entry.rules, datum) }
-            concepts.data[name] = datum
+            data[name] = datum
         }
 
         for (const [rawName, entry] of Object.entries(change.operations ?? {}))
@@ -794,19 +841,13 @@ export class Architecture
             if (name === '') { problems.push('An operation needs a non-empty name.'); continue }
             if (entry === null)
             {
-                if (!(name in concepts.operations)) problems.push(`Cannot remove the operation "${name}": it is not declared.`)
-                delete concepts.operations[name]
+                if (!(name in operations)) problems.push(`Cannot remove the operation "${name}": it is not declared.`)
+                delete operations[name]
                 continue
             }
             touched.add(name)
-            const operation = concepts.operations[name] ?? {}
+            const operation = operations[name] ?? {}
             if (entry.summary !== undefined) summaryOf(name, entry.summary, operation)
-            if (entry.group !== undefined)
-            {
-                if (entry.group === null || entry.group.trim() === '') delete operation.group
-                else if (entry.group.trim().length > MaxGroup) problems.push(`"${name}": group is over ${MaxGroup} characters.`)
-                else operation.group = entry.group.trim()
-            }
             if (entry.files !== undefined)
             {
                 if (entry.files === null || entry.files.length === 0) delete operation.files
@@ -841,17 +882,17 @@ export class Architecture
                 }
             }
             if (entry.rules !== undefined) { if (entry.rules === null) delete operation.rules; else rulesOf(name, entry.rules, operation) }
-            concepts.operations[name] = operation
+            operations[name] = operation
         }
 
         // A data entry an operation still reads or writes cannot go; and an operation this change touched may only name declared data.
-        for (const [name, operation] of Object.entries(concepts.operations))
+        for (const [name, operation] of Object.entries(operations))
         {
             for (const key of ['reads', 'writes'] as const)
             {
                 for (const item of Array.isArray(operation[key]) ? operation[key] as unknown[] : [])
                 {
-                    if (typeof item !== 'string' || item in concepts.data) continue
+                    if (typeof item !== 'string' || item in data) continue
                     if (removedData.has(item)) problems.push(`Cannot remove the data "${item}": the operation "${name}" still ${key === 'reads' ? 'reads' : 'writes'} it.`)
                     else if (touched.has(name)) problems.push(`The operation "${name}" ${key === 'reads' ? 'reads' : 'writes'} "${item}", which is not declared data.`)
                 }
@@ -859,9 +900,9 @@ export class Architecture
         }
     }
 
-    private static ConceptsBlock(concepts: { data: Record<string, Record<string, unknown>>, operations: Record<string, Record<string, unknown>> }): string
+    private static DesignBlock(entries: Record<string, Record<string, unknown>>): string
     {
-        const order = ['summary', 'group', 'layer', 'reads', 'writes', 'files', 'steps', 'rules']
+        const order = ['summary', 'layer', 'reads', 'writes', 'files', 'steps', 'rules']
         const entryText = (entry: Record<string, unknown>): string =>
         {
             const keys = [...order.filter((key) => key in entry), ...Object.keys(entry).filter((key) => !order.includes(key))]
@@ -875,12 +916,8 @@ export class Architecture
             }
             return `{\n${keys.map((key) => `        ${JSON.stringify(key)}: ${value(key)}`).join(',\n')}\n      }`
         }
-        const section = (entries: Record<string, Record<string, unknown>>): string =>
-        {
-            const lines = Object.entries(entries).map(([name, entry]) => `      ${JSON.stringify(name)}: ${entryText(entry)}`)
-            return lines.length === 0 ? '{}' : `{\n${lines.join(',\n')}\n    }`
-        }
-        return `{\n    "data": ${section(concepts.data)},\n    "operations": ${section(concepts.operations)}\n  }`
+        const lines = Object.entries(entries).map(([name, entry]) => `    ${JSON.stringify(name)}: ${entryText(entry)}`)
+        return lines.length === 0 ? '{}' : `{\n${lines.join(',\n')}\n  }`
     }
 
     /**
@@ -914,8 +951,8 @@ export class Architecture
     }
 
     /**
-     * What one file's entry still lacks: "summary", "system", "layer", or "tags". A system or layer the
-     * architecture does not declare counts as missing, since the map cannot place it on a layer or colour it by system.
+     * What one file's entry still lacks: "summary", "layer", or "tags". A layer the architecture does not
+     * declare counts as missing, since the map cannot place the file on it.
      * @param architecture what the architecture file says
      * @param path the file's repository-relative path
      */
@@ -924,7 +961,6 @@ export class Architecture
         const entry = architecture.files[path]
         const lacks: string[] = []
         if (entry?.summary === undefined) lacks.push('summary')
-        if (entry?.system === undefined || !(entry.system in architecture.systems)) lacks.push('system')
         const layer = entry?.layer
         if (layer === undefined || (architecture.layers.length > 0 && !architecture.layers.includes(layer))) lacks.push('layer')
         if ((entry?.tags?.length ?? 0) === 0) lacks.push('tags')
@@ -940,13 +976,6 @@ export class Architecture
     private static ReadEntry(path: string, raw: Record<string, unknown>, result: IArchitecture): IFileEntry
     {
         const entry: IFileEntry = {}
-        if (typeof raw.system === 'string' && raw.system.trim() !== '')
-        {
-            entry.system = raw.system.trim()
-            if (!(entry.system in result.systems)) result.warnings.push(`"${path}" is in system "${entry.system}", which "systems" does not list.`)
-        }
-        else if (raw.system !== undefined) result.warnings.push(`"${path}": system should be a name.`)
-
         if (typeof raw.layer === 'string' && raw.layer.trim() !== '')
         {
             entry.layer = raw.layer.trim()

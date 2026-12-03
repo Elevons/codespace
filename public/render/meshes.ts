@@ -1,4 +1,4 @@
-import { S, V3, scene, camera, engine, CAMPUS_ALPHA, DEFAULT_BETA, colorFor, materialFor, fileColor } from "../core/state.js";
+import { S, V3, scene, camera, engine, CODESPACE_ALPHA, DEFAULT_BETA, colorFor, materialFor, fileColor } from "../core/state.js";
 import { resizeBoxes, paintBox, flushBoxes } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { resizePads } from "./pads.js";
@@ -8,8 +8,8 @@ let plateMesh: BABYLON.Mesh | null = null;
 let plateLines: BABYLON.Mesh | null = null;
 let extraBounds: { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null = null;
 
-// The campus's own extent, which frames the camera and sizes the layer planes while it is drawn.
-function setConceptBounds(bounds: { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null): void
+// The map's own extent, which frames the camera and sizes the layer planes while it is drawn.
+function setDesignBounds(bounds: { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null): void
 {
   extraBounds = bounds;
 }
@@ -120,8 +120,8 @@ function buildLayerPlanes(): void
     border.parent = plane;
     border.isPickable = false;
     plane.metadata = { layer: name, rank: index, border };
-    // The campus keeps the planes only so the gauge can list the layers; they are not drawn.
-    plane.setEnabled(!S.conceptZoom);
+    // The map keeps the planes only so the gauge can list the layers; they are not drawn.
+    plane.setEnabled(!S.designZoom);
     S.layerPlanes.push(plane);
   });
 }
@@ -155,14 +155,14 @@ function buildGrid(): void
 function sceneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
 {
   let min: BABYLON.Vector3 | null = null, max: BABYLON.Vector3 | null = null;
-  for (const rec of S.conceptZoom && extraBounds ? [] : S.fileRecords.values())
+  for (const rec of S.designZoom && extraBounds ? [] : S.fileRecords.values())
   {
     const half = rec.targetSize.scale(0.5);
     const low = rec.target.subtract(half), high = rec.target.add(half);
     min = min ? V3.Minimize(min, low) : low;
     max = max ? V3.Maximize(max, high) : high;
   }
-  if (plateMesh && !S.conceptZoom)
+  if (plateMesh && !S.designZoom)
   {
     const info = plateMesh.getBoundingInfo().boundingBox;
     min = min ? V3.Minimize(min, info.minimumWorld) : info.minimumWorld.clone();
@@ -185,12 +185,12 @@ function centerView(instant: boolean): void
   const reach = V3.Distance(bounds.min, bounds.max) / 2;
   const aspect = engine.getAspectRatio(camera);
   const fit = Math.min(camera.fov, 2 * Math.atan(Math.tan(camera.fov / 2) * aspect));
-  const radius = Math.max(6, (reach / Math.sin(fit / 2)) * (S.conceptZoom ? 0.6 : 0.95));
-  S.camGoal = { target: S.conceptZoom ? clearOfPanel(center, radius, CAMPUS_ALPHA) : center, radius, beta: DEFAULT_BETA };
+  const radius = Math.max(6, (reach / Math.sin(fit / 2)) * (S.designZoom ? 0.6 : 0.95));
+  S.camGoal = { target: S.designZoom ? clearOfPanel(center, radius, CODESPACE_ALPHA) : center, radius, beta: DEFAULT_BETA };
   if (instant) settleCamera(1);
 }
 
-// The right panel covers a strip of the canvas, so the campus is aimed a little to the right of the middle,
+// The right panel covers a strip of the canvas, so the map is aimed a little to the right of the middle,
 // which leaves it standing clear of the panel.
 function clearOfPanel(target: BABYLON.Vector3, radius: number, alpha: number): BABYLON.Vector3
 {
@@ -293,10 +293,10 @@ export function updatePulses(now: number): void
   if (painted) flushBoxes();
 }
 
-// The city's ground, which the concept zoom puts away while it is on.
+// The city's ground, which the design zoom puts away while it is on.
 function sceneryMeshes(): BABYLON.Mesh[]
 {
   return [gridMesh, plateMesh, plateLines].filter((mesh): mesh is BABYLON.Mesh => mesh !== null);
 }
 
-export { syncMeshes, buildLayerPlanes, setConceptBounds, centerView, clearOfPanel, recenterTarget, settleCamera, sceneryMeshes };
+export { syncMeshes, buildLayerPlanes, setDesignBounds, centerView, clearOfPanel, recenterTarget, settleCamera, sceneryMeshes };

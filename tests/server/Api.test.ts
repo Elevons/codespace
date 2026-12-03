@@ -204,18 +204,18 @@ test('The agent prompt names the CLI, the repository, the commands, and the four
         const prompt = status.prompt as string
         assert.ok(prompt.includes('src/cli/Cli.ts'), 'the prompt names the CLI')
         assert.ok(prompt.includes(root), 'the prompt names this repository')
-        for (const command of ['status', 'next', 'apply', 'install', 'refine', 'concepts'])
+        for (const command of ['status', 'next', 'apply', 'install', 'refine', 'design'])
             assert.ok(prompt.includes(command), `the prompt names the ${command} command`)
         // The design pass rides along with the ingest, so the copied prompt carries its guide too.
-        assert.match(prompt, /An operation is something that changes data/)
-        assert.deepEqual(status.concepts, { started: false, operations: 0, data: 0, unplaced: 0, changedOperations: 0, changedData: 0 })
-        for (const field of ['"summary"', '"system"', '"layer"', '"tags"'])
+        assert.match(prompt, /An operation is one thing the software does/)
+        assert.deepEqual(status.design, { started: false, operations: 0, data: 0, unplaced: 0, changedOperations: 0, changedData: 0 })
+        for (const field of ['"summary"', '"subsystems"', '"layer"', '"tags"'])
             assert.ok(prompt.includes(field), `the prompt names the ${field} field`)
 
         // The rules that keep a description honest, not just the command words.
-        assert.match(prompt, /A folder is never a system or a layer by itself/)
-        assert.match(prompt, /Layers are shared by every system/)
-        assert.match(prompt, /Every file entry needs all four: a one-sentence summary, a system, tags from .+, and a layer\./)
+        assert.match(prompt, /a folder belongs to one subsystem only/)
+        assert.match(prompt, /Layers are shared by every subsystem/)
+        assert.match(prompt, /Every file entry needs all three: a one-sentence summary, tags from .+, and a layer\./)
         assert.match(prompt, /a "tests" layer goes above everything it imports,\s+at the top of the ladder/)
         assert.match(prompt, /generated and vendored files are already settled for you/)
     }

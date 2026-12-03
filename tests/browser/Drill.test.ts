@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defaultOpen, drillCrumbs, drillLayout, folderTree, folderLensLayout, groupOperations, hubFiles } from '../../public/campus/drill.ts'
+import { defaultOpen, drillCrumbs, drillLayout, folderTree, folderLensLayout, hubFiles, trayOperations } from '../../public/codespace/drill.ts'
 import { folderOf } from '../../public/core/rules.ts'
 
 const base = { layerY: (path: string) => (path.startsWith('src/') ? 1 : 3), folderOf, center: { x: 10, z: 20 } }
@@ -116,26 +116,27 @@ test('Bounds cover every home', () =>
     }
 })
 
-test('groupOperations keeps declaration order and gives each ungrouped operation its own entry', () =>
+test('trayOperations keeps declaration order and gives each operation outside any subsystem its own entry', () =>
 {
-    const groups = groupOperations({ A: { group: 'Live' }, B: {}, C: { group: 'Live' }, D: { group: 'Tools' }, E: {} })
-    assert.deepEqual(groups, [
-        { group: 'Live', names: ['A', 'C'] },
-        { group: null, names: ['B'] },
-        { group: 'Tools', names: ['D'] },
-        { group: null, names: ['E'] },
+    const owner: Record<string, string | null> = { A: 'Live', B: null, C: 'Live', D: 'Tools', E: null }
+    const trays = trayOperations(Object.keys(owner), (name) => owner[name]!)
+    assert.deepEqual(trays, [
+        { subsystem: 'Live', names: ['A', 'C'] },
+        { subsystem: null, names: ['B'] },
+        { subsystem: 'Tools', names: ['D'] },
+        { subsystem: null, names: ['E'] },
     ])
 })
 
 test('drillCrumbs names each level and the level a click pops to', () =>
 {
-    const ops = { Show: { group: 'Live map' }, Solo: {} }
-    assert.deepEqual(drillCrumbs({ group: null, operation: null, file: null }, ops), [{ label: 'Codespace', pop: 'campus' }])
-    assert.deepEqual(drillCrumbs({ group: 'Live map', operation: null, file: null }, ops, 'Repo').map((c) => c.pop), ['campus', 'group'])
-    assert.deepEqual(drillCrumbs({ group: null, operation: 'Show', file: 'src/a.ts' }, ops), [
-        { label: 'Codespace', pop: 'campus' }, { label: 'Live map', pop: 'group' }, { label: 'Show', pop: 'operation' }, { label: 'a.ts', pop: 'operation' },
+    const owner = (name: string): string | null => (name === 'Show' ? 'Live map' : null)
+    assert.deepEqual(drillCrumbs({ subsystem: null, operation: null, file: null }, owner), [{ label: 'Codespace', pop: 'codespace' }])
+    assert.deepEqual(drillCrumbs({ subsystem: 'Live map', operation: null, file: null }, owner, 'Repo').map((c) => c.pop), ['codespace', 'subsystem'])
+    assert.deepEqual(drillCrumbs({ subsystem: null, operation: 'Show', file: 'src/a.ts' }, owner), [
+        { label: 'Codespace', pop: 'codespace' }, { label: 'Live map', pop: 'subsystem' }, { label: 'Show', pop: 'operation' }, { label: 'a.ts', pop: 'operation' },
     ])
-    assert.deepEqual(drillCrumbs({ group: null, operation: 'Solo', file: null }, ops).map((c) => c.label), ['Codespace', 'Solo'])
+    assert.deepEqual(drillCrumbs({ subsystem: null, operation: 'Solo', file: null }, owner).map((c) => c.label), ['Codespace', 'Solo'])
 })
 
 test('hubFiles keeps files used by half the operations and at least three', () =>

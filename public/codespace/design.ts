@@ -1,20 +1,21 @@
-import { S, V3, scene, camera, canvas, colorFor, layerRank, CAMPUS_ALPHA, CAMPUS_FOV, CITY_FOV, DEFAULT_ALPHA, DEFAULT_BETA, render, renderEdges, fileIndex, glow, hasFilters, inScene, revealFiles, filePath, glideTo } from "../core/state.js";
-import { centerView, clearOfPanel, buildLayerPlanes, setConceptBounds, sceneryMeshes } from "../render/meshes.js";
+import { S, V3, scene, camera, canvas, colorFor, layerRank, CODESPACE_ALPHA, CODESPACE_FOV, CITY_FOV, DEFAULT_ALPHA, DEFAULT_BETA, render, renderEdges, fileIndex, glow, hasFilters, inScene, revealFiles, filePath, glideTo } from "../core/state.js";
+import { centerView, clearOfPanel, buildLayerPlanes, setDesignBounds, sceneryMeshes } from "../render/meshes.js";
 import { build } from "../render/city.js";
 import { pickFile, coverBoxes, showOnly } from "../render/boxes.js";
 import { buildSlabs, type ISlabs } from "../render/slabs.js";
 import { revealOutliner, renderOutliner, select, selectFile } from "../panels/panels.js";
 import { pickFloor } from "../render/floors.js";
-import { drillLayout, drillCrumbs, defaultOpen, type DrillLevel, type IDrillLayout } from "./drill.js";
+import { drillLayout, drillCrumbs, trayOperations, defaultOpen, type DrillLevel, type IDrillLayout } from "./drill.js";
 import { buildProjection, dashPolyline, RimCyan, type IProjection } from "./projection.js";
 import { routeCircuit, usingFiles } from "./circuit.js";
 import { setSpin } from "../panels/controls.js";
 import { stableClaimer, type ICandidate, type IScreenBox } from "../core/declutter.js";
-import { campusLayout, dataCells, type ICampusLayout } from "./campus.js";
-import { conceptTrace, conceptFilterView, conceptFraming, folderColor, folderOf, type IConceptFilterView, type IConceptTraceHop } from "../core/rules.js";
+import { codespaceLayout, dataCells, type ICodespaceLayout } from "./codespace.js";
+import { designTrace, designFilterView, designFraming, folderColor, folderOf, type IDesignFilterView, type IDesignTraceHop } from "../core/rules.js";
+import { spreadOfFiles, type ISubsystemSpread } from "../core/subsystems.js";
 import { api } from "../net/endpoint.js";
 import type { IHistoryAnswer } from "../data/history.js";
-import "./campusstyle.js";
+import "./codespacestyle.js";
 
 const DrillGap = 1.5;
 const Box = 2.6;
@@ -32,7 +33,7 @@ const GreyTint = "#8b98a8";
 interface Spot
 {
   name: string;
-  group: string | null;
+  subsystem: string | null;
   files: string[];
   count: number;
   goalX: number;
@@ -51,7 +52,7 @@ interface Spot
 
 interface Tray
 {
-  group: string | null;
+  subsystem: string | null;
   tint: string;
   goal: { x: number; z: number; w: number; d: number };
   x: number;
@@ -87,7 +88,7 @@ interface Pin
   last?: string;
 }
 
-interface Campus
+interface Codespace
 {
   spots: Spot[];
   trays: Tray[];
@@ -95,19 +96,19 @@ interface Campus
   owner: Map<string, Spot>;
   meshes: BABYLON.Mesh[];
   materials: BABYLON.Material[];
-  bounds: ICampusLayout["bounds"];
+  bounds: ICodespaceLayout["bounds"];
   version: number;
 }
 
-type Lens = "concepts" | "folders" | "churn" | "stress" | "flow";
-const Lenses: [Lens, string][] = [["concepts", "Concepts"], ["folders", "Folders"], ["churn", "Churn"], ["stress", "Stress"], ["flow", "Flow"]];
-let lens: Lens = "concepts";
-const trail: { group: string | null; operation: string | null } = { group: null, operation: null };
+type Lens = "design" | "folders" | "churn" | "stress" | "flow";
+const Lenses: [Lens, string][] = [["design", "Design"], ["folders", "Folders"], ["churn", "Churn"], ["stress", "Stress"], ["flow", "Flow"]];
+let lens: Lens = "design";
+const trail: { subsystem: string | null; operation: string | null } = { subsystem: null, operation: null };
 
-let campus: Campus | null = null;
+let codespace: Codespace | null = null;
 let layoutKey = "";
 let hiddenScenery: BABYLON.Mesh[] = [];
-let filterView: IConceptFilterView | null = null;
+let filterView: IDesignFilterView | null = null;
 const opShown = (name: string): boolean => filterView === null || filterView.operations.has(name);
 const dataShown = (name: string): boolean => filterView === null || filterView.data.has(name);
 const sizes = new WeakMap<import("../core/types.js").FileRecord, { rest: BABYLON.Vector3; mine: BABYLON.Vector3 }>();
@@ -115,16 +116,29 @@ let pins: Pin[] = [];
 let heat = new Map<string, number>();
 let enterPending = false;
 let instantEnter = true;
-let pendingConcept: string | null = new URLSearchParams(location.search).get("concept");
+let pendingDesign: string | null = new URLSearchParams(location.search).get("operation");
 
 const overlay = document.createElement("div");
-overlay.id = "concept-labels";
+overlay.id = "design-labels";
 overlay.hidden = true;
 const cityLabels = document.getElementById("labels");
 if (cityLabels) cityLabels.after(overlay); else document.body.appendChild(overlay);
 
-const hasOperations = (): boolean => Object.keys(S.CONCEPTS.operations).length > 0;
-const declaredGroup = (name: string): string | null => S.CONCEPTS.operations[name]?.group?.trim() || null;
+const hasOperations = (): boolean => Object.keys(S.DESIGN.operations).length > 0;
+let spreads: { design: typeof S.DESIGN; defs: typeof S.SUBSYSTEM_DEFS; byName: Map<string, ISubsystemSpread> } | null = null;
+function spreadOf(name: string): ISubsystemSpread
+{
+  if (spreads === null || spreads.design !== S.DESIGN || spreads.defs !== S.SUBSYSTEM_DEFS) spreads = { design: S.DESIGN, defs: S.SUBSYSTEM_DEFS, byName: new Map() };
+  let spread = spreads.byName.get(name);
+  if (!spread)
+  {
+    spread = spreadOfFiles(S.SUBSYSTEM_DEFS, operationFiles(name));
+    spreads.byName.set(name, spread);
+  }
+  return spread;
+}
+// The tray an operation stands on: the subsystem owning most of its files, or null when none owns any.
+const subsystemOf = (name: string): string | null => spreadOf(name).principal ?? null;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K]
 {
@@ -141,7 +155,7 @@ function cssColor(color: BABYLON.Color3): string
 
 function operationFiles(name: string): string[]
 {
-  const op = S.CONCEPTS.operations[name];
+  const op = S.DESIGN.operations[name];
   return op ? [...new Set([...op.files, ...op.steps.flatMap((step) => step.files)])] : [];
 }
 
@@ -178,25 +192,27 @@ function paintBuilding(mesh: BABYLON.Mesh, side: BABYLON.Color3, roof: BABYLON.C
 
 const pinned = (value: number): number => Math.round(value * 100) / 100;
 
-let signedConcepts: typeof S.CONCEPTS | null = null;
+let signedDesign: typeof S.DESIGN | null = null;
+let signedDefs: typeof S.SUBSYSTEM_DEFS | null = null;
 let signedText = "";
-function conceptsSignature(): string
+function designSignature(): string
 {
-  if (signedConcepts === S.CONCEPTS) return signedText;
-  signedConcepts = S.CONCEPTS;
-  signedText = conceptsText();
+  if (signedDesign === S.DESIGN && signedDefs === S.SUBSYSTEM_DEFS) return signedText;
+  signedDesign = S.DESIGN;
+  signedDefs = S.SUBSYSTEM_DEFS;
+  signedText = designText();
   return signedText;
 }
 
-function conceptsText(): string
+function designText(): string
 {
-  const ops = Object.entries(S.CONCEPTS.operations).map(([name, op]) => name + ":" + (op.group ?? "") + ":" + op.files.length);
-  return ops.join("|") + "#" + Object.keys(S.CONCEPTS.data).join("|");
+  const ops = Object.entries(S.DESIGN.operations).map(([name, op]) => name + ":" + (subsystemOf(name) ?? "") + ":" + op.files.length);
+  return ops.join("|") + "#" + Object.keys(S.DESIGN.data).join("|");
 }
 
-function buildCampus(): Campus | null
+function buildCodespace(): Codespace | null
 {
-  const names = Object.keys(S.CONCEPTS.operations);
+  const names = Object.keys(S.DESIGN.operations);
   if (names.length === 0) return null;
   const meshes: BABYLON.Mesh[] = [];
   const materials: BABYLON.Material[] = [];
@@ -220,26 +236,21 @@ function buildCampus(): Campus | null
     return material;
   };
 
-  const groups: (string | null)[] = [];
-  for (const name of names)
-  {
-    const group = declaredGroup(name);
-    if (!groups.includes(group)) groups.push(group);
-  }
-  const named = groups.filter((group) => group !== null);
-  const tintOf = (group: string | null): string => group === null ? GreyTint : TrayTints[named.indexOf(group) % TrayTints.length];
+  const trayKeys = trayOperations(names, subsystemOf);
+  const named = trayKeys.map((entry) => entry.subsystem).filter((subsystem) => subsystem !== null);
+  const tintOf = (subsystem: string | null): string => subsystem === null ? GreyTint : TrayTints[named.indexOf(subsystem) % TrayTints.length];
 
-  const initial = campusLayout({
-    operations: names.map((name) => ({ name, group: declaredGroup(name), files: S.CONCEPTS.operations[name].files.length })),
+  const initial = codespaceLayout({
+    operations: names.map((name) => ({ name, subsystem: subsystemOf(name), files: S.DESIGN.operations[name].files.length })),
     box: Box,
     gap: BuildingGap,
   });
 
   const half = Math.max(initial.bounds.maxX - initial.bounds.minX, initial.bounds.maxZ - initial.bounds.minZ) / 2 + 22;
   const cx = (initial.bounds.minX + initial.bounds.maxX) / 2, cz = (initial.bounds.minZ + initial.bounds.maxZ) / 2;
-  const floor = BABYLON.MeshBuilder.CreateGround("campus-floor", { width: half * 2, height: half * 2 }, scene);
+  const floor = BABYLON.MeshBuilder.CreateGround("codespace-floor", { width: half * 2, height: half * 2 }, scene);
   floor.position.set(cx, -0.04, cz);
-  keep(floor, flat("campus-floor", BABYLON.Color3.FromHexString("#0a1220"), 1));
+  keep(floor, flat("codespace-floor", BABYLON.Color3.FromHexString("#0a1220"), 1));
   const gridLines: BABYLON.Vector3[][] = [], gridColors: BABYLON.Color4[][] = [];
   const gridColor = new BABYLON.Color4(0.5, 0.68, 1, 0.07);
   for (let offset = -half; offset <= half; offset += 2)
@@ -247,15 +258,15 @@ function buildCampus(): Campus | null
     gridLines.push([new V3(cx + offset, -0.03, cz - half), new V3(cx + offset, -0.03, cz + half)], [new V3(cx - half, -0.03, cz + offset), new V3(cx + half, -0.03, cz + offset)]);
     gridColors.push([gridColor, gridColor], [gridColor, gridColor]);
   }
-  const grid = BABYLON.MeshBuilder.CreateLineSystem("campus-grid", { lines: gridLines, colors: gridColors, useVertexAlpha: true }, scene);
+  const grid = BABYLON.MeshBuilder.CreateLineSystem("codespace-grid", { lines: gridLines, colors: gridColors, useVertexAlpha: true }, scene);
   grid.isPickable = false;
   meshes.push(grid);
 
   const owner = new Map<string, Spot>();
   const spots: Spot[] = names.map((name) =>
   {
-    const mesh = BABYLON.MeshBuilder.CreateBox("campus-building", { size: 1 }, scene);
-    const material = new BABYLON.StandardMaterial("campus-building", scene);
+    const mesh = BABYLON.MeshBuilder.CreateBox("codespace-building", { size: 1 }, scene);
+    const material = new BABYLON.StandardMaterial("codespace-building", scene);
     material.disableLighting = true;
     material.emissiveColor = BABYLON.Color3.White();
     material.diffuseColor = BABYLON.Color3.Black();
@@ -273,12 +284,12 @@ function buildCampus(): Campus | null
     const roof = el("button", name, "cp-roof");
     roof.classList.add("quiet");
     roof.type = "button";
-    roof.title = S.CONCEPTS.operations[name].summary ?? "";
+    roof.title = S.DESIGN.operations[name].summary ?? "";
     roof.addEventListener("pointerenter", () => { hoverFromMap = false; setHovered({ kind: "op", name }); });
     roof.addEventListener("pointerleave", () => clearHovered("op", name));
     roof.addEventListener("click", (event) => { event.stopPropagation(); choose("op", name); });
     const badge = el("div", "", "cp-badge");
-    const spot: Spot = { name, group: declaredGroup(name), files: operationFiles(name), count: S.CONCEPTS.operations[name].files.length, goalX: 0, goalZ: 0, x: 0, z: 0, height: 1.6, sink: 0, sinkGoal: 0, mesh, material, roof, badge, changed: 0 };
+    const spot: Spot = { name, subsystem: subsystemOf(name), files: operationFiles(name), count: S.DESIGN.operations[name].files.length, goalX: 0, goalZ: 0, x: 0, z: 0, height: 1.6, sink: 0, sinkGoal: 0, mesh, material, roof, badge, changed: 0 };
     for (const path of spot.files) if (!owner.has(path)) owner.set(path, spot);
     return spot;
   });
@@ -288,24 +299,24 @@ function buildCampus(): Campus | null
     pin(spot.badge, () => spot.changed === 0 || spot.sink > 0.3 ? null : new V3(spot.x, 0.05 + spot.height * 0.42, spot.z - Box / 2));
   }
 
-  const trays: Tray[] = groups.map((group) =>
+  const trays: Tray[] = trayKeys.map(({ subsystem }) =>
   {
-    const tint = BABYLON.Color3.FromHexString(tintOf(group));
-    const plate = BABYLON.MeshBuilder.CreateGround("campus-tray", { width: 1, height: 1 }, scene);
-    const material = flat("campus-tray", BABYLON.Color3.FromHexString("#0d1726"), 0.88);
+    const tint = BABYLON.Color3.FromHexString(tintOf(subsystem));
+    const plate = BABYLON.MeshBuilder.CreateGround("codespace-tray", { width: 1, height: 1 }, scene);
+    const material = flat("codespace-tray", BABYLON.Color3.FromHexString("#0d1726"), 0.88);
     keep(plate, material);
     const loop = [new V3(-0.5, 0, -0.5), new V3(0.5, 0, -0.5), new V3(0.5, 0, 0.5), new V3(-0.5, 0, 0.5), new V3(-0.5, 0, -0.5)];
-    const edge = BABYLON.MeshBuilder.CreateLineSystem("campus-tray-edge", { lines: [loop], colors: [loop.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.85))], useVertexAlpha: true }, scene);
+    const edge = BABYLON.MeshBuilder.CreateLineSystem("codespace-tray-edge", { lines: [loop], colors: [loop.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.85))], useVertexAlpha: true }, scene);
     edge.isPickable = false;
     meshes.push(edge);
-    const tray: Tray = { group, tint: tintOf(group), goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag: null };
-    if (group !== null)
+    const tray: Tray = { subsystem, tint: tintOf(subsystem), goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag: null };
+    if (subsystem !== null)
     {
-      const tag = el("button", group, "cp-tray");
+      const tag = el("button", subsystem, "cp-tray");
       tag.type = "button";
-      tag.title = "Open this group";
+      tag.title = "Open this subsystem";
       tag.style.setProperty("--c", tray.tint);
-      tag.addEventListener("click", (event) => { event.stopPropagation(); openGroup(group); });
+      tag.addEventListener("click", (event) => { event.stopPropagation(); openSubsystem(subsystem); });
       tray.tag = tag;
       const front = (): BABYLON.Vector3 => new V3(tray.x - tray.w / 2 - 0.55, 0.05, tray.z);
       pin(tag, front, "-50%,-50%", (project) =>
@@ -318,10 +329,10 @@ function buildCampus(): Campus | null
     return tray;
   });
 
-  const data: Datum[] = Object.keys(S.CONCEPTS.data).map((name) =>
+  const data: Datum[] = Object.keys(S.DESIGN.data).map((name) =>
   {
-    const mesh = BABYLON.MeshBuilder.CreateCylinder("campus-data", { height: 0.3, diameter: 1.3, tessellation: 6 }, scene);
-    const material = new BABYLON.StandardMaterial("campus-data", scene);
+    const mesh = BABYLON.MeshBuilder.CreateCylinder("codespace-data", { height: 0.3, diameter: 1.3, tessellation: 6 }, scene);
+    const material = new BABYLON.StandardMaterial("codespace-data", scene);
     material.emissiveColor = Gold;
     material.diffuseColor = BABYLON.Color3.Black();
     material.specularColor = BABYLON.Color3.Black();
@@ -334,7 +345,7 @@ function buildCampus(): Campus | null
     const tag = el("button", name, "cp-data");
     tag.classList.add("quiet");
     tag.type = "button";
-    tag.title = S.CONCEPTS.data[name]?.summary ?? "";
+    tag.title = S.DESIGN.data[name]?.summary ?? "";
     tag.addEventListener("pointerenter", () => { hoverFromMap = false; setHovered({ kind: "datum", name }); });
     tag.addEventListener("pointerleave", () => clearHovered("datum", name));
     tag.addEventListener("click", (event) => { event.stopPropagation(); choose("datum", name); });
@@ -343,36 +354,36 @@ function buildCampus(): Campus | null
     return datum;
   });
 
-  const made: Campus = { spots, trays, data, owner, meshes, materials, bounds: initial.bounds, version: 0 };
+  const made: Codespace = { spots, trays, data, owner, meshes, materials, bounds: initial.bounds, version: 0 };
   return made;
 }
 
-function disposeCampus(): void
+function disposeCodespace(): void
 {
   disposeArcs();
   disposeFlow();
-  if (!campus) return;
-  for (const mesh of campus.meshes) mesh.dispose();
-  for (const material of campus.materials) material.dispose();
-  for (const spot of campus.spots) spot.mesh.dispose();
-  for (const datum of campus.data) datum.mesh.dispose();
+  if (!codespace) return;
+  for (const mesh of codespace.meshes) mesh.dispose();
+  for (const material of codespace.materials) material.dispose();
+  for (const spot of codespace.spots) spot.mesh.dispose();
+  for (const datum of codespace.data) datum.mesh.dispose();
   overlay.replaceChildren();
   pins = [];
   fileTags = [];
   projectionKey = "";
   projectedView = null;
-  campus = null;
+  codespace = null;
 }
 
 let openFoot: { name: string; width: number; depth: number; ox: number; oz: number } | null = null;
 let openKey = "";
 let openFolders: Set<string> | null = null;
 
-function placeGoals(at: Campus, snap: boolean): void
+function placeGoals(at: Codespace, snap: boolean): void
 {
   const open = trail.operation !== null && openFoot !== null && openFoot.name === trail.operation ? openFoot : null;
-  const out = campusLayout({
-    operations: at.spots.map((spot) => ({ name: spot.name, group: spot.group, files: spot.count })),
+  const out = codespaceLayout({
+    operations: at.spots.map((spot) => ({ name: spot.name, subsystem: spot.subsystem, files: spot.count })),
     open: open ? { name: open.name, width: open.width, depth: open.depth } : null,
     box: Box,
     gap: BuildingGap,
@@ -393,7 +404,7 @@ function placeGoals(at: Campus, snap: boolean): void
     if (snap) { tray.x = one.x; tray.z = one.z; tray.w = one.width; tray.d = one.depth; }
   });
   const users = (name: string): { x: number; z: number }[] => at.spots
-    .filter((spot) => { const op = S.CONCEPTS.operations[spot.name]; return op !== undefined && (op.reads.includes(name) || op.writes.includes(name)); })
+    .filter((spot) => { const op = S.DESIGN.operations[spot.name]; return op !== undefined && (op.reads.includes(name) || op.writes.includes(name)); })
     .map((spot) => ({ x: spot.goalX, z: spot.goalZ }));
   const block = dataCells(out.bounds, at.data.map((datum) => ({ name: datum.name, users: users(datum.name) })));
   for (const cell of block.cells)
@@ -407,12 +418,12 @@ function placeGoals(at: Campus, snap: boolean): void
   at.bounds = bounds;
   at.version++;
   glideForce = true;
-  setConceptBounds({ min: new V3(bounds.minX - 2, 0, bounds.minZ - 2), max: new V3(bounds.maxX + 2, 4, bounds.maxZ + 2) });
+  setDesignBounds({ min: new V3(bounds.minX - 2, 0, bounds.minZ - 2), max: new V3(bounds.maxX + 2, 4, bounds.maxZ + 2) });
 }
 
 let lastGlide = performance.now();
 let glideForce = true;
-function glide(at: Campus): boolean
+function glide(at: Codespace): boolean
 {
   const now = performance.now();
   const share = 1 - Math.pow(0.0004, Math.min(0.1, (now - lastGlide) / 1000));
@@ -488,22 +499,22 @@ function spotlightNow(): Set<string> | null
 {
   if (trail.operation !== null)
   {
-    const group = declaredGroup(trail.operation);
-    return new Set(group === null ? [trail.operation] : Object.keys(S.CONCEPTS.operations).filter((name) => declaredGroup(name) === group));
+    const subsystem = subsystemOf(trail.operation);
+    return new Set(subsystem === null ? [trail.operation] : Object.keys(S.DESIGN.operations).filter((name) => subsystemOf(name) === subsystem));
   }
-  if (trail.group !== null) return new Set(Object.keys(S.CONCEPTS.operations).filter((name) => declaredGroup(name) === trail.group));
+  if (trail.subsystem !== null) return new Set(Object.keys(S.DESIGN.operations).filter((name) => subsystemOf(name) === trail.subsystem));
   return null;
 }
 
 function applyActive(): void
 {
-  if (!campus) return;
+  if (!codespace) return;
   const focus = active ?? hovered;
-  const operation = focus?.kind === "op" ? S.CONCEPTS.operations[focus.name] : undefined;
-  const trace = focus?.kind === "datum" ? conceptTrace(S.CONCEPTS.data, S.CONCEPTS.operations, focus.name) : null;
+  const operation = focus?.kind === "op" ? S.DESIGN.operations[focus.name] : undefined;
+  const trace = focus?.kind === "datum" ? designTrace(S.DESIGN.data, S.DESIGN.operations, focus.name) : null;
   const related = new Set([...(trace?.comesFrom ?? []), ...(trace?.goesTo ?? [])].map((hop) => hop.op));
   const lit = spotlightNow();
-  for (const spot of campus.spots)
+  for (const spot of codespace.spots)
   {
     const ghost = !opShown(spot.name);
     const scoped = lit === null || lit.has(spot.name);
@@ -517,21 +528,21 @@ function applyActive(): void
     spot.roof.classList.toggle("hot", hot);
     spot.roof.classList.toggle("faded", !ghost && (!scoped || !touched));
     spot.roof.classList.toggle("ghost", ghost);
-    // A roof name waits for a hover or a click on its building, or for its group to be open.
-    const roofNamed = (focus?.kind === "op" && focus.name === spot.name) || trail.operation === spot.name || (trail.group !== null && spot.group === trail.group);
+    // A roof name waits for a hover or a click on its building, or for its subsystem to be open.
+    const roofNamed = (focus?.kind === "op" && focus.name === spot.name) || trail.operation === spot.name || (trail.subsystem !== null && spot.subsystem === trail.subsystem);
     spot.roof.classList.toggle("quiet", !roofNamed);
     spot.badge.classList.toggle("faded", !scoped);
   }
-  for (const tray of campus.trays)
+  for (const tray of codespace.trays)
   {
-    const dim = lit !== null && !campus.spots.some((spot) => spot.group === tray.group && lit.has(spot.name));
+    const dim = lit !== null && !codespace.spots.some((spot) => spot.subsystem === tray.subsystem && lit.has(spot.name));
     tray.material.alpha = dim ? 0.35 : 0.88;
     tray.tag?.classList.toggle("faded", dim);
   }
   const named = new Set(focus?.kind === "datum" ? [focus.name] : [...(operation?.reads ?? []), ...(operation?.writes ?? [])]);
-  const openOp = trail.operation !== null ? S.CONCEPTS.operations[trail.operation] : undefined;
+  const openOp = trail.operation !== null ? S.DESIGN.operations[trail.operation] : undefined;
   const openNames = new Set<string>([...(openOp?.reads ?? []), ...(openOp?.writes ?? [])]);
-  for (const datum of campus.data)
+  for (const datum of codespace.data)
   {
     const ghost = !dataShown(datum.name);
     const on = !ghost && focus !== null && named.has(datum.name);
@@ -544,7 +555,7 @@ function applyActive(): void
     datum.tag.classList.toggle("quiet", !datumNamed);
   }
   syncArcs();
-  document.querySelectorAll<HTMLElement>("#concept-list .index-op[data-op]").forEach((row) =>
+  document.querySelectorAll<HTMLElement>("#design-list .index-op[data-op]").forEach((row) =>
   {
     row.classList.toggle("hl", focus?.kind === "op" && row.dataset.op === focus.name);
   });
@@ -557,7 +568,7 @@ function goldMaterial(alpha: number): BABYLON.StandardMaterial
   let material = GoldMaterials.get(alpha);
   if (!material)
   {
-    material = new BABYLON.StandardMaterial("campus-gold", scene);
+    material = new BABYLON.StandardMaterial("codespace-gold", scene);
     material.emissiveColor = Gold;
     material.diffuseColor = BABYLON.Color3.Black();
     material.specularColor = BABYLON.Color3.Black();
@@ -585,7 +596,7 @@ function arcPoints(a: BABYLON.Vector3, b: BABYLON.Vector3, samples = 28): BABYLO
 
 function arrowHead(tip: BABYLON.Vector3, from: BABYLON.Vector3): BABYLON.Mesh
 {
-  const head = BABYLON.MeshBuilder.CreateCylinder("campus-arrow", { height: 0.4, diameterTop: 0, diameterBottom: 0.24, tessellation: 8 }, scene);
+  const head = BABYLON.MeshBuilder.CreateCylinder("codespace-arrow", { height: 0.4, diameterTop: 0, diameterBottom: 0.24, tessellation: 8 }, scene);
   const direction = tip.subtract(from).normalize();
   const rotation = new BABYLON.Quaternion();
   BABYLON.Quaternion.FromUnitVectorsToRef(V3.Up(), direction, rotation);
@@ -599,7 +610,7 @@ function arrowHead(tip: BABYLON.Vector3, from: BABYLON.Vector3): BABYLON.Mesh
 function arcMesh(points: BABYLON.Vector3[], dashed: boolean): BABYLON.Mesh[]
 {
   const pieces = dashed ? dashPolyline(points, 0.5, 0.34) : [points];
-  const tubes = pieces.filter((piece) => piece.length >= 2).map((piece) => BABYLON.MeshBuilder.CreateTube("campus-arc", { path: piece, radius: 0.05, tessellation: 5 }, scene));
+  const tubes = pieces.filter((piece) => piece.length >= 2).map((piece) => BABYLON.MeshBuilder.CreateTube("codespace-arc", { path: piece, radius: 0.05, tessellation: 5 }, scene));
   if (tubes.length === 0) return [];
   const merged = tubes.length > 1 ? BABYLON.Mesh.MergeMeshes(tubes, true) : tubes[0];
   if (!merged) return [];
@@ -620,7 +631,7 @@ const TraceY = 0.09;
 function traceMeshes(port: BABYLON.Vector3, datum: Datum, kind: "reads" | "writes", lane: number): BABYLON.Mesh[]
 {
   if (!openHome) return [];
-  const files = S.CONCEPTS.data[datum.name]?.files ?? [];
+  const files = S.DESIGN.data[datum.name]?.files ?? [];
   const users = usingFiles(files, [...openHome.keys(), ...openHidden.keys()], S.FILE_EDGES);
   const targets: { x: number; z: number }[] = [];
   const folded = new Map<string, { x: number; z: number; count: number }>();
@@ -646,11 +657,11 @@ function traceMeshes(port: BABYLON.Vector3, datum: Datum, kind: "reads" | "write
   {
     const points = line.map((p) => new V3(p.x, TraceY, p.z));
     const pieces = kind === "reads" ? dashPolyline(points, 0.3, 0.2) : [points];
-    for (const piece of pieces) if (piece.length >= 2) tubes.push(BABYLON.MeshBuilder.CreateTube("campus-trace", { path: piece, radius: 0.028, tessellation: 4 }, scene));
+    for (const piece of pieces) if (piece.length >= 2) tubes.push(BABYLON.MeshBuilder.CreateTube("codespace-trace", { path: piece, radius: 0.028, tessellation: 4 }, scene));
   }
   const pads = circuit.pads.map((p) =>
   {
-    const pad = BABYLON.MeshBuilder.CreateCylinder("campus-trace-pad", { height: 0.03, diameter: 0.17, tessellation: 10 }, scene);
+    const pad = BABYLON.MeshBuilder.CreateCylinder("codespace-trace-pad", { height: 0.03, diameter: 0.17, tessellation: 10 }, scene);
     pad.position.set(p.x, TraceY, p.z);
     return pad;
   });
@@ -663,8 +674,51 @@ function traceMeshes(port: BABYLON.Vector3, datum: Datum, kind: "reads" | "write
   return made;
 }
 
+// The link from a building to each other subsystem its files touch: a dashed cyan line to that subsystem's tray.
+let linkMeshes: BABYLON.Mesh[] = [];
+let linkMaterial: BABYLON.StandardMaterial | null = null;
+function subsystemLinks(spot: Spot): BABYLON.Mesh[]
+{
+  if (!codespace) return [];
+  linkMaterial ??= (() =>
+  {
+    const material = new BABYLON.StandardMaterial("codespace-link", scene);
+    material.emissiveColor = RimCyan;
+    material.diffuseColor = BABYLON.Color3.Black();
+    material.specularColor = BABYLON.Color3.Black();
+    material.disableLighting = true;
+    material.alpha = 0.85;
+    return material;
+  })();
+  const made: BABYLON.Mesh[] = [];
+  for (const other of spreadOf(spot.name).others)
+  {
+    const tray = codespace.trays.find((one) => one.subsystem === other);
+    if (!tray) continue;
+    const from = new V3(spot.goalX, 0.05 + spot.height, spot.goalZ), to = new V3(tray.goal.x, 0.14, tray.goal.z);
+    const mid = new V3((from.x + to.x) / 2, Math.max(from.y, to.y) + 0.8 + V3.Distance(from, to) * 0.12, (from.z + to.z) / 2);
+    const points: BABYLON.Vector3[] = [];
+    for (let i = 0; i <= 24; i++)
+    {
+      const t = i / 24, u = 1 - t;
+      points.push(new V3(u * u * from.x + 2 * u * t * mid.x + t * t * to.x, u * u * from.y + 2 * u * t * mid.y + t * t * to.y, u * u * from.z + 2 * u * t * mid.z + t * t * to.z));
+    }
+    const tubes = dashPolyline(points, 0.45, 0.3).filter((piece) => piece.length >= 2)
+      .map((piece) => BABYLON.MeshBuilder.CreateTube("codespace-link", { path: piece, radius: 0.04, tessellation: 4 }, scene));
+    const merged = tubes.length > 1 ? BABYLON.Mesh.MergeMeshes(tubes, true) : tubes[0];
+    if (!merged) continue;
+    merged.material = linkMaterial;
+    merged.isPickable = false;
+    glow.addExcludedMesh(merged);
+    made.push(merged);
+  }
+  return made;
+}
+
 function disposeArcs(): void
 {
+  for (const mesh of linkMeshes) mesh.dispose();
+  linkMeshes = [];
   for (const mesh of arcMeshes) mesh.dispose();
   arcMeshes = [];
   unpin(arcPins);
@@ -688,22 +742,23 @@ function dataTop(datum: Datum): BABYLON.Vector3
 
 function syncArcs(): void
 {
-  if (!campus) return;
+  if (!codespace) return;
   const focus = active ?? hovered;
-  const key = (focus ? focus.kind + ":" + focus.name : "") + "|" + campus.version + "|" + (openBox ? [openBox.minX, openBox.maxX, openBox.minZ].map(pinned).join(",") : "") + "|" + homeVersion + "|" + (filterView ? "f" : "");
+  const key = (focus ? focus.kind + ":" + focus.name : "") + "|" + codespace.version + "|" + (openBox ? [openBox.minX, openBox.maxX, openBox.minZ].map(pinned).join(",") : "") + "|" + homeVersion + "|" + (filterView ? "f" : "");
   if (key === arcKey) return;
   disposeArcs();
   arcKey = key;
   if (!focus) return;
-  const datumOf = new Map(campus.data.map((datum) => [datum.name, datum]));
-  const spotOf = new Map(campus.spots.map((spot) => [spot.name, spot]));
+  const datumOf = new Map(codespace.data.map((datum) => [datum.name, datum]));
+  const spotOf = new Map(codespace.spots.map((spot) => [spot.name, spot]));
   const links: { spot: Spot; datum: Datum; kind: "reads" | "writes" }[] = [];
   if (focus.kind === "op")
   {
-    const op = S.CONCEPTS.operations[focus.name];
+    const op = S.DESIGN.operations[focus.name];
     const spot = spotOf.get(focus.name);
     if (spot && op)
     {
+      linkMeshes = subsystemLinks(spot);
       for (const name of op.reads) { const datum = datumOf.get(name); if (datum && dataShown(name)) links.push({ spot, datum, kind: "reads" }); }
       for (const name of op.writes) { const datum = datumOf.get(name); if (datum && dataShown(name)) links.push({ spot, datum, kind: "writes" }); }
     }
@@ -711,7 +766,7 @@ function syncArcs(): void
   else
   {
     const datum = datumOf.get(focus.name);
-    const trace = conceptTrace(S.CONCEPTS.data, S.CONCEPTS.operations, focus.name);
+    const trace = designTrace(S.DESIGN.data, S.DESIGN.operations, focus.name);
     if (datum)
     {
       for (const hop of trace.comesFrom) { const spot = spotOf.get(hop.op); if (spot) links.push({ spot, datum, kind: "writes" }); }
@@ -735,7 +790,7 @@ function syncArcs(): void
     lanes.set(portKey, (lanes.get(portKey) ?? 0) + 1);
     if (ports.has(portKey)) continue;
     ports.add(portKey);
-    const block = BABYLON.MeshBuilder.CreateBox("campus-port", { width: 0.56, height: 0.3, depth: 0.14 }, scene);
+    const block = BABYLON.MeshBuilder.CreateBox("codespace-port", { width: 0.56, height: 0.3, depth: 0.14 }, scene);
     block.position.copyFrom(port);
     block.material = goldMaterial(1);
     block.isPickable = false;
@@ -772,17 +827,17 @@ function disposeFlow(): void
 // Every operation's arcs at once, dim, for the Flow lens.
 function syncFlow(): void
 {
-  if (!campus) return;
+  if (!codespace) return;
   if (lens !== "flow") { flowMesh?.setEnabled(false); return; }
-  if (flowMesh && flowVersion === campus.version) { flowMesh.setEnabled(true); return; }
+  if (flowMesh && flowVersion === codespace.version) { flowMesh.setEnabled(true); return; }
   disposeFlow();
-  flowVersion = campus.version;
+  flowVersion = codespace.version;
   const lines: BABYLON.Vector3[][] = [], colors: BABYLON.Color4[][] = [];
   const reads = new BABYLON.Color4(0.89, 0.7, 0.26, 0.3), writes = new BABYLON.Color4(0.89, 0.7, 0.26, 0.5);
-  const datumOf = new Map(campus.data.map((datum) => [datum.name, datum]));
-  for (const spot of campus.spots)
+  const datumOf = new Map(codespace.data.map((datum) => [datum.name, datum]));
+  for (const spot of codespace.spots)
   {
-    const op = S.CONCEPTS.operations[spot.name];
+    const op = S.DESIGN.operations[spot.name];
     if (!op || !opShown(spot.name)) continue;
     for (const kind of ["reads", "writes"] as const)
       for (const name of op[kind])
@@ -796,7 +851,7 @@ function syncFlow(): void
       }
   }
   if (lines.length === 0) return;
-  flowMesh = BABYLON.MeshBuilder.CreateLineSystem("campus-flow", { lines, colors, useVertexAlpha: true }, scene);
+  flowMesh = BABYLON.MeshBuilder.CreateLineSystem("codespace-flow", { lines, colors, useVertexAlpha: true }, scene);
   flowMesh.isPickable = false;
 }
 
@@ -804,13 +859,13 @@ function syncFlow(): void
 function lensHeat(): Map<string, number>
 {
   const result = new Map<string, number>();
-  if (!campus) return result;
+  if (!codespace) return result;
   if (lens === "churn") return heat;
   if (lens === "stress")
   {
     const rank = (path: string): number => { const layer = S.FILE_LAYERS.get(path); return layer === undefined ? -1 : S.LAYERS.indexOf(layer); };
     const broken = S.FILE_EDGES.filter(([from, to]) => rank(from) >= 0 && rank(to) >= 0 && rank(from) < rank(to));
-    for (const spot of campus.spots)
+    for (const spot of codespace.spots)
     {
       const mine = new Set(spot.files);
       result.set(spot.name, broken.filter(([from, to]) => mine.has(from) || mine.has(to)).length);
@@ -821,11 +876,11 @@ function lensHeat(): Map<string, number>
 
 function paintSpots(): void
 {
-  if (!campus) return;
+  if (!codespace) return;
   const values = lensHeat();
   const most = Math.max(1, ...values.values());
   const hot = BABYLON.Color3.FromHexString(lens === "stress" ? "#f85149" : "#e3b341");
-  for (const spot of campus.spots)
+  for (const spot of codespace.spots)
   {
     const t = Math.min(1, (values.get(spot.name) ?? 0) / most) * 0.8;
     const mix = (base: BABYLON.Color3): BABYLON.Color3 => new BABYLON.Color3(base.r + (hot.r - base.r) * t, base.g + (hot.g - base.g) * t, base.b + (hot.b - base.b) * t);
@@ -839,8 +894,8 @@ async function loadChurn(): Promise<void>
   if (!answer.ok) return;
   const body = await answer.json() as IHistoryAnswer;
   heat = new Map();
-  if (!campus) return;
-  for (const spot of campus.spots)
+  if (!codespace) return;
+  for (const spot of codespace.spots)
   {
     const mine = new Set(spot.files);
     heat.set(spot.name, body.commits.filter((commit) => commit.files.some((path) => mine.has(path))).length);
@@ -851,7 +906,7 @@ async function loadChurn(): Promise<void>
 // ---- the sheet ----
 
 const list = document.createElement("aside");
-list.id = "concept-list";
+list.id = "design-list";
 list.className = "panel";
 list.hidden = true;
 const listHead = document.createElement("div");
@@ -877,31 +932,31 @@ function mountSheet(): void
   else if (list.parentNode !== dockRight) dockRight.prepend(list);
 }
 mountSheet();
-phoneQuery.addEventListener("change", () => { mountSheet(); if (S.conceptZoom) renderSheet(); });
+phoneQuery.addEventListener("change", () => { mountSheet(); if (S.designZoom) renderSheet(); });
 
-function setRightTab(next: "concepts" | "outliner"): void
+function setRightTab(next: "design" | "outliner"): void
 {
-  document.body.classList.toggle("rtab-concepts", S.conceptZoom && next === "concepts");
-  document.body.classList.toggle("rtab-outliner", S.conceptZoom && next === "outliner");
+  document.body.classList.toggle("rtab-design", S.designZoom && next === "design");
+  document.body.classList.toggle("rtab-outliner", S.designZoom && next === "outliner");
   rightTabs?.querySelectorAll<HTMLButtonElement>("[data-rtab]").forEach((btn) =>
   {
     btn.setAttribute("aria-selected", String(btn.dataset.rtab === next));
   });
-  if (outlinerShow) outlinerShow.textContent = S.conceptZoom && next === "concepts" ? "Concepts" : "Outliner";
+  if (outlinerShow) outlinerShow.textContent = S.designZoom && next === "design" ? "Design" : "Outliner";
 }
 rightTabs?.addEventListener("click", (event) =>
 {
   const btn = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-rtab]");
-  if (btn?.dataset.rtab === "concepts" || btn?.dataset.rtab === "outliner") setRightTab(btn.dataset.rtab);
+  if (btn?.dataset.rtab === "design" || btn?.dataset.rtab === "outliner") setRightTab(btn.dataset.rtab);
 });
 window.addEventListener("codespace:right-tab", (event) =>
 {
   const want = (event as CustomEvent<string>).detail;
-  if (S.conceptZoom && (want === "concepts" || want === "outliner")) setRightTab(want);
+  if (S.designZoom && (want === "design" || want === "outliner")) setRightTab(want);
 });
 
 const leaders = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-leaders.id = "concept-leaders";
+leaders.id = "design-leaders";
 leaders.setAttribute("hidden", "");
 document.body.appendChild(leaders);
 const pointers: { path: string; row: HTMLElement; line: SVGLineElement }[] = [];
@@ -929,7 +984,7 @@ function chips(parent: HTMLElement, kind: "op" | "datum", names: string[]): void
   parent.appendChild(row);
 }
 
-function hops(parent: HTMLElement, items: IConceptTraceHop[]): void
+function hops(parent: HTMLElement, items: IDesignTraceHop[]): void
 {
   const rows = el("ul", "", "hops");
   for (const item of items)
@@ -963,8 +1018,8 @@ function head(name: string, color: string, leave: () => void): void
   const header = el("header");
   const back = el("button", "←", "cl-back");
   back.type = "button";
-  back.title = "All concepts";
-  back.setAttribute("aria-label", "Back to all concepts");
+  back.title = "All design";
+  back.setAttribute("aria-label", "Back to all design");
   back.addEventListener("click", leave);
   header.appendChild(back);
   const title = el("strong", name);
@@ -988,10 +1043,10 @@ function openFile(path: string): void
   if (node >= 0) selectFile(node, file);
 }
 
-function conceptFiles(choice: NonNullable<Choice>): string[]
+function designFiles(choice: NonNullable<Choice>): string[]
 {
   if (choice.kind === "op") return operationFiles(choice.name);
-  return S.CONCEPTS.data[choice.name]?.files ?? [];
+  return S.DESIGN.data[choice.name]?.files ?? [];
 }
 
 function setActive(next: Choice): void
@@ -1003,8 +1058,8 @@ function setActive(next: Choice): void
   hoverStep = null;
   if (next !== null)
   {
-    if (revealFiles(conceptFiles(next))) { build(); renderOutliner(); }
-    if (!phoneQuery.matches) { setRightTab("concepts"); revealOutliner(); }
+    if (revealFiles(designFiles(next))) { build(); renderOutliner(); }
+    if (!phoneQuery.matches) { setRightTab("design"); revealOutliner(); }
   }
   renderSheet();
   if (next !== null && document.body.classList.contains("phone")) frameChoice(next);
@@ -1013,16 +1068,16 @@ function setActive(next: Choice): void
 // On a phone the sheet covers the lower half, so the chosen building or hexagon is brought into the upper half.
 function frameChoice(choice: NonNullable<Choice>): void
 {
-  if (!campus) return;
+  if (!codespace) return;
   let point: BABYLON.Vector3 | null = null;
   if (choice.kind === "op")
   {
-    const spot = campus.spots.find((candidate) => candidate.name === choice.name);
+    const spot = codespace.spots.find((candidate) => candidate.name === choice.name);
     if (spot) point = new V3(spot.goalX, spot.height / 2, spot.goalZ);
   }
   else
   {
-    const datum = campus.data.find((candidate) => candidate.name === choice.name);
+    const datum = codespace.data.find((candidate) => candidate.name === choice.name);
     if (datum) point = new V3(datum.goalX, 0.2, datum.goalZ);
   }
   if (!point) return;
@@ -1045,9 +1100,9 @@ function renderSheet(): void
   listHead.replaceChildren();
   listBody.replaceChildren();
   leaders.replaceChildren();
-  const spot = active?.kind === "op" ? campus?.spots.find((candidate) => candidate.name === active!.name) : undefined;
-  const datum = active?.kind === "datum" ? campus?.data.find((candidate) => candidate.name === active!.name) : undefined;
-  const showIndex = !spot && !datum && S.conceptZoom && campus !== null;
+  const spot = active?.kind === "op" ? codespace?.spots.find((candidate) => candidate.name === active!.name) : undefined;
+  const datum = active?.kind === "datum" ? codespace?.data.find((candidate) => candidate.name === active!.name) : undefined;
+  const showIndex = !spot && !datum && S.designZoom && codespace !== null;
   list.hidden = !spot && !datum && !showIndex;
   if (!spot && !datum) leaders.setAttribute("hidden", ""); else leaders.removeAttribute("hidden");
   list.classList.toggle("index", showIndex);
@@ -1058,12 +1113,12 @@ function renderSheet(): void
   listHead.hidden = spot !== undefined;
   if (spot) renderOperation(spot);
   else if (datum) renderData(datum.name);
-  else { active = null; if (showIndex) renderIndex(campus!); }
+  else { active = null; if (showIndex) renderIndex(codespace!); }
   applyActive();
 }
 
 let indexOpen = false, opFolded = false;
-function renderIndex(at: Campus): void
+function renderIndex(at: Codespace): void
 {
   const ops = at.spots.filter((spot) => opShown(spot.name));
   const shownData = at.data.filter((datum) => dataShown(datum.name));
@@ -1084,7 +1139,7 @@ function renderIndex(at: Campus): void
     const counts = filtering
       ? ops.length + "/" + filterView!.totalOperations + " ops · " + shownData.length + "/" + filterView!.totalData + " data"
       : ops.length + " ops · " + at.data.length + " data";
-    listHead.appendChild(el("span", "Concepts", "panel-title"));
+    listHead.appendChild(el("span", "Design", "panel-title"));
     listHead.appendChild(el("span", counts, "cl-count"));
   }
   const opList = el("div", "", "index-list");
@@ -1093,7 +1148,7 @@ function renderIndex(at: Campus): void
     const row = el("button", "", "index-op");
     row.type = "button";
     row.dataset.op = spot.name;
-    row.style.setProperty("--op", at.trays.find((tray) => tray.group === spot.group)?.tint ?? GreyTint);
+    row.style.setProperty("--op", at.trays.find((tray) => tray.subsystem === spot.subsystem)?.tint ?? GreyTint);
     row.appendChild(el("span", spot.name));
     row.appendChild(el("small", String(spot.count)));
     row.addEventListener("click", () => setActive({ kind: "op", name: spot.name }));
@@ -1121,14 +1176,14 @@ function whereOf(paths: string[]): string
 // An operation reads as a sheet: what it takes in and puts out, the folders it spans, then one card per step.
 function renderOperation(spot: Spot): void
 {
-  const op = S.CONCEPTS.operations[spot.name];
+  const op = S.DESIGN.operations[spot.name];
   const known = (paths: readonly string[]): string[] => paths.filter((path) => S.fileRecords.has(path));
   const sheet = el("div", "", "op-sheet");
   const top = el("div", "", "op-head");
   const back = el("button", "←", "op-back");
   back.type = "button";
-  back.title = "Back to the campus";
-  back.setAttribute("aria-label", "Back to the campus");
+  back.title = "Back to the map";
+  back.setAttribute("aria-label", "Back to the map");
   back.addEventListener("click", () => stepBack());
   top.append(back, el("h2", spot.name, "op-title"));
   if (phoneQuery.matches) top.appendChild(foldControl());
@@ -1136,7 +1191,7 @@ function renderOperation(spot: Spot): void
 
   const files = known(operationFiles(spot.name));
   const folders = [...new Set(files.map(folderOf))];
-  const sub = [spot.group, files.length + (files.length === 1 ? " file" : " files"), folders.length + (folders.length === 1 ? " folder zone" : " folder zones")].filter((part) => part !== null);
+  const sub = [spot.subsystem, files.length + (files.length === 1 ? " file" : " files"), folders.length + (folders.length === 1 ? " folder zone" : " folder zones")].filter((part) => part !== null);
   sheet.appendChild(el("div", sub.join(" · "), "op-sub"));
 
   if (op && (op.reads.length > 0 || op.writes.length > 0))
@@ -1211,18 +1266,18 @@ function renderOperation(spot: Spot): void
     sheet.appendChild(rules);
   }
   const foot = el("div", "", "op-foot");
-  foot.append(el("span", "Scroll slabs to inspect blocks"), el("span", "Esc back to campus"));
+  foot.append(el("span", "Scroll slabs to inspect blocks"), el("span", "Esc back to codespace"));
   sheet.appendChild(foot);
   listBody.appendChild(sheet);
 }
 
 function renderData(name: string): void
 {
-  const datum = S.CONCEPTS.data[name];
+  const datum = S.DESIGN.data[name];
   head(name, cssColor(Gold), () => setActive(null));
   if (datum?.summary) listBody.appendChild(el("p", datum.summary));
   if (datum?.layer) listBody.appendChild(el("p", "Held in the " + datum.layer + " layer", "meta"));
-  const trace = conceptTrace(S.CONCEPTS.data, S.CONCEPTS.operations, name);
+  const trace = designTrace(S.DESIGN.data, S.DESIGN.operations, name);
   if (trace.comesFrom.length > 0) hops(section("Comes from"), trace.comesFrom);
   if (trace.goesTo.length > 0) hops(section("Goes to"), trace.goesTo);
   const held = datum?.files ?? [];
@@ -1277,9 +1332,9 @@ function placeLeaders(transform: BABYLON.Matrix, viewport: BABYLON.Viewport): vo
 
 type Meta = { op?: string; datum?: string } | null;
 
-export function conceptHover(x: number, y: number): void
+export function designHover(x: number, y: number): void
 {
-  if (!S.conceptZoom || !campus) return;
+  if (!S.designZoom || !codespace) return;
   const hit = scene.pick(x, y, (mesh) =>
   {
     const meta = mesh.metadata as Meta;
@@ -1293,9 +1348,9 @@ export function conceptHover(x: number, y: number): void
   if (next?.kind !== hovered?.kind || next?.name !== hovered?.name) setHovered(next);
 }
 
-export function conceptTap(): boolean
+export function designTap(): boolean
 {
-  if (!S.conceptZoom) return false;
+  if (!S.designZoom) return false;
   if (pickFloor(scene.pointerX, scene.pointerY) !== null) return false;
   const file = pickFile(scene.pointerX, scene.pointerY);
   if (file) { selectFile(file.node, file.file); return true; }
@@ -1305,31 +1360,31 @@ export function conceptTap(): boolean
     return meta?.op !== undefined ? opShown(meta.op) : meta?.datum !== undefined && dataShown(meta.datum);
   });
   const meta = hit.hit ? hit.pickedMesh.metadata as Meta : null;
-  // A concept opens only once its group does. An operation opens the group it
-  // stands on first; a data hexagon has no tray, so it waits for any group to be open.
-  if (meta?.datum !== undefined) { if (trail.group !== null) choose("datum", meta.datum); return true; }
+  // An operation opens only once its subsystem does. It opens the subsystem it
+  // stands on first; a data hexagon has no tray, so it waits for any subsystem to be open.
+  if (meta?.datum !== undefined) { if (trail.subsystem !== null) choose("datum", meta.datum); return true; }
   if (meta?.op !== undefined)
   {
-    const group = declaredGroup(meta.op);
-    if (group !== null && trail.group !== group) { openGroup(group); return true; }
+    const subsystem = subsystemOf(meta.op);
+    if (subsystem !== null && trail.subsystem !== subsystem) { openSubsystem(subsystem); return true; }
     setActive({ kind: "op", name: meta.op });
     return true;
   }
   const tray = trayAt();
-  if (tray !== null && tray.group !== null) { openGroup(tray.group); return true; }
+  if (tray !== null && tray.subsystem !== null) { openSubsystem(tray.subsystem); return true; }
   stepBack();
   return true;
 }
 
 function trayAt(): Tray | null
 {
-  if (!campus) return null;
+  if (!codespace) return null;
   const ray = scene.createPickingRay(scene.pointerX, scene.pointerY, BABYLON.Matrix.IdentityReadOnly, camera);
   if (Math.abs(ray.direction.y) < 1e-6) return null;
   const t = -ray.origin.y / ray.direction.y;
   if (t < 0) return null;
   const x = ray.origin.x + ray.direction.x * t, z = ray.origin.z + ray.direction.z * t;
-  return campus.trays.find((tray) => Math.abs(x - tray.goal.x) <= tray.goal.w / 2 && Math.abs(z - tray.goal.z) <= tray.goal.d / 2) ?? null;
+  return codespace.trays.find((tray) => Math.abs(x - tray.goal.x) <= tray.goal.w / 2 && Math.abs(z - tray.goal.z) <= tray.goal.d / 2) ?? null;
 }
 
 const tagSizes = new WeakMap<HTMLElement, { w: number; h: number }>();
@@ -1340,7 +1395,7 @@ let hoverStep: number | null = null;
 function stepFiles(): Set<string>
 {
   const index = hoverStep ?? chosenStep;
-  const op = trail.operation === null ? undefined : S.CONCEPTS.operations[trail.operation];
+  const op = trail.operation === null ? undefined : S.DESIGN.operations[trail.operation];
   return new Set(index === null || !op ? [] : op.steps[index]?.files ?? []);
 }
 
@@ -1355,7 +1410,7 @@ function sizeOf(element: HTMLElement): { w: number; h: number }
   return size;
 }
 
-export function placeConceptLabels(): void
+export function placeDesignLabels(): void
 {
   if (overlay.hidden) return;
   const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -1415,7 +1470,7 @@ export function placeConceptLabels(): void
   if (names.length > 0)
   {
     const focus = active ?? hovered;
-    const op = focus?.kind === "op" ? S.CONCEPTS.operations[focus.name] : trail.operation !== null ? S.CONCEPTS.operations[trail.operation] : undefined;
+    const op = focus?.kind === "op" ? S.DESIGN.operations[focus.name] : trail.operation !== null ? S.DESIGN.operations[trail.operation] : undefined;
     const wired = new Set([...(op?.reads ?? []), ...(op?.writes ?? [])]);
     const candidates: ICandidate[] = names.filter(({ one }) => !one.el.classList.contains("quiet")).map(({ one, x, y, depth }) =>
     {
@@ -1441,7 +1496,7 @@ export function placeConceptLabels(): void
 
 function filterSignature(): string
 {
-  return hasFilters() ? [...S.outliner.systems].sort().join(",") + "/" + [...S.outliner.layers].sort().join(",") + "/" + (S.tagFilter ?? "") + "/" + (S.isolatedFiles?.size ?? "") : "";
+  return hasFilters() ? [...S.outliner.subsystems].sort().join(",") + "/" + [...S.outliner.layers].sort().join(",") + "/" + (S.tagFilter ?? "") + "/" + (S.isolatedFiles?.size ?? "") : "";
 }
 
 let changesRef: typeof S.FILE_CHANGES | null = null;
@@ -1451,7 +1506,7 @@ let targetsFor: { drill: IDrillLayout | null; records: number; first: unknown; r
 let gaugeFor: { on: boolean; home: unknown; layers: unknown } | null = null;
 function syncGaugeLayers(): void
 {
-  const on = S.conceptZoom && lens === "concepts";
+  const on = S.designZoom && lens === "design";
   const home = on && trail.operation !== null ? openHome : null;
   if (gaugeFor !== null && gaugeFor.on === on && gaugeFor.home === home && gaugeFor.layers === S.FILE_LAYERS) return;
   gaugeFor = { on, home, layers: S.FILE_LAYERS };
@@ -1462,33 +1517,33 @@ function syncGaugeLayers(): void
   S.gaugeOnly = [...only];
 }
 
-export function conceptTargets(): void
+export function designTargets(): void
 {
   syncGaugeLayers();
-  if (!S.conceptZoom) return;
-  const key = S.graphSignature + "|" + S.fileRecords.size + "|" + filterSignature() + "|" + conceptsSignature();
-  const rebuilt = campus === null || key !== layoutKey;
+  if (!S.designZoom) return;
+  const key = S.graphSignature + "|" + S.fileRecords.size + "|" + filterSignature() + "|" + designSignature();
+  const rebuilt = codespace === null || key !== layoutKey;
   if (rebuilt)
   {
-    filterView = conceptFilterView(S.CONCEPTS.data, S.CONCEPTS.operations, hasFilters(), inScene);
+    filterView = designFilterView(S.DESIGN.data, S.DESIGN.operations, hasFilters(), inScene);
     const closing = trail.operation;
-    disposeCampus();
-    campus = buildCampus();
+    disposeCodespace();
+    codespace = buildCodespace();
     layoutKey = key;
     openKey = "";
     openFoot = null;
     changesRef = null;
     liftedFor = undefined;
     targetsFor = null;
-    if (campus) placeGoals(campus, true);
-    if (closing !== null && campus === null) trail.operation = null;
+    if (codespace) placeGoals(codespace, true);
+    if (closing !== null && codespace === null) trail.operation = null;
     renderSheet();
   }
-  if (!campus) return;
+  if (!codespace) return;
   setScenery(false);
-  syncOpen(campus);
-  const glided = glide(campus);
-  const view = currentDrill(campus);
+  syncOpen(codespace);
+  const glided = glide(codespace);
+  const view = currentDrill(codespace);
   const drill = view?.drill ?? null;
   const first = S.fileRecords.values().next().value?.target;
   const routed = S.trace !== null;
@@ -1503,7 +1558,7 @@ export function conceptTargets(): void
       if (!size) { size = { rest: rec.targetSize, mine: new V3(0.02, 0.02, 0.02) }; sizes.set(rec, size); }
       else if (rec.targetSize !== size.mine && rec.targetSize !== size.rest) { size = { rest: rec.targetSize, mine: size.mine }; sizes.set(rec, size); }
       if (home) { rec.target.set(home.x, home.y, home.z); rec.targetSize = size.rest; continue; }
-      const owner = campus.owner.get(rec.path);
+      const owner = codespace.owner.get(rec.path);
       rec.target.set(owner ? owner.x : 0, 0.5, owner ? owner.z : 0);
       rec.targetSize = size.mine;
     }
@@ -1520,7 +1575,7 @@ export function conceptTargets(): void
   if (rebuilt || S.FILE_CHANGES !== changesRef)
   {
     changesRef = S.FILE_CHANGES;
-    for (const spot of campus.spots)
+    for (const spot of codespace.spots)
     {
       spot.changed = spot.files.filter(isChanged).length;
       spot.badge.textContent = spot.changed + " chg";
@@ -1534,18 +1589,18 @@ export function conceptTargets(): void
     if (enterPending)
     {
       enterPending = false;
-      camera.alpha = CAMPUS_ALPHA;
+      camera.alpha = CODESPACE_ALPHA;
       camera.beta = DEFAULT_BETA;
-      if (instantEnter) frameCentroid(campus); else centerView(false);
+      if (instantEnter) frameCentroid(codespace); else centerView(false);
       instantEnter = false;
-      if (S.camGoal) S.camGoal.alpha = CAMPUS_ALPHA;
+      if (S.camGoal) S.camGoal.alpha = CODESPACE_ALPHA;
     }
   }
-  if (pendingConcept !== null)
+  if (pendingDesign !== null)
   {
-    const wanted = pendingConcept.toLowerCase();
-    const name = Object.keys(S.CONCEPTS.operations).find((one) => one.toLowerCase() === wanted);
-    pendingConcept = null;
+    const wanted = pendingDesign.toLowerCase();
+    const name = Object.keys(S.DESIGN.operations).find((one) => one.toLowerCase() === wanted);
+    pendingDesign = null;
     if (name) openOperation(name);
   }
 }
@@ -1577,25 +1632,25 @@ interface ICurrentDrill { id: string; drill: IDrillLayout; box: { minX: number; 
 interface IDrillMemo
 {
   name: string; op: unknown; x: number; z: number; open: unknown; step: number | null;
-  records: number; first: unknown; concepts: unknown; layers: unknown; order: unknown; result: IDrillLayout | null;
+  records: number; first: unknown; design: unknown; layers: unknown; order: unknown; result: IDrillLayout | null;
 }
 const drillMemo: IDrillMemo[] = [];
 
 function drillFor(name: string, center: { x: number; z: number }): IDrillLayout | null
 {
-  const op = S.CONCEPTS.operations[name];
+  const op = S.DESIGN.operations[name];
   if (!op) return null;
   const first = S.fileRecords.values().next().value;
   const hit = drillMemo.find((one) => one.name === name && one.op === op && one.x === center.x && one.z === center.z && one.open === openFolders && one.step === chosenStep
-    && one.records === S.fileRecords.size && one.first === first && one.concepts === S.CONCEPTS && one.layers === S.FILE_LAYERS && one.order === S.LAYERS);
+    && one.records === S.fileRecords.size && one.first === first && one.design === S.DESIGN && one.layers === S.FILE_LAYERS && one.order === S.LAYERS);
   if (hit) return hit.result;
   const result = computeDrill(name, op, center);
-  drillMemo.unshift({ name, op, x: center.x, z: center.z, open: openFolders, step: chosenStep, records: S.fileRecords.size, first, concepts: S.CONCEPTS, layers: S.FILE_LAYERS, order: S.LAYERS, result });
+  drillMemo.unshift({ name, op, x: center.x, z: center.z, open: openFolders, step: chosenStep, records: S.fileRecords.size, first, design: S.DESIGN, layers: S.FILE_LAYERS, order: S.LAYERS, result });
   drillMemo.length = Math.min(drillMemo.length, 4);
   return result;
 }
 
-function computeDrill(name: string, op: (typeof S.CONCEPTS.operations)[string], center: { x: number; z: number }): IDrillLayout | null
+function computeDrill(name: string, op: (typeof S.DESIGN.operations)[string], center: { x: number; z: number }): IDrillLayout | null
 {
   const known = (paths: readonly string[]): string[] => paths.filter((path) => S.fileRecords.has(path));
   const layerY = (path: string): number =>
@@ -1620,7 +1675,7 @@ function toggleFolder(folder: string): void
 const boxOf = (bounds: IDrillLayout["bounds"]): ICurrentDrill["box"] => ({ minX: bounds.minX - 0.4, maxX: bounds.maxX + 0.4, minZ: bounds.minZ - 1, maxZ: bounds.maxZ + 0.4, height: Math.max(3, bounds.maxY + 2.5) });
 
 // The projection's footprint takes the building's cell, so the layout is worked out again with it.
-function syncOpen(at: Campus): void
+function syncOpen(at: Codespace): void
 {
   const name = trail.operation;
   const sig = name === null ? "" : name + "|" + chosenStep + "|" + (openFolders ? [...openFolders].join(",") : "*");
@@ -1636,7 +1691,7 @@ function syncOpen(at: Campus): void
 
 let currentMemo: ICurrentDrill | null = null;
 
-function currentDrill(at: Campus): ICurrentDrill | null
+function currentDrill(at: Codespace): ICurrentDrill | null
 {
   const name = trail.operation;
   if (name === null || openFoot === null || openFoot.name !== name) { openBox = null; return null; }
@@ -1720,7 +1775,7 @@ function syncProjection(view: ICurrentDrill | null): void
     if (S.followCamera)
     {
       centerView(false);
-      if (S.camGoal) S.camGoal.alpha = CAMPUS_ALPHA;
+      if (S.camGoal) S.camGoal.alpha = CODESPACE_ALPHA;
     }
   }
 }
@@ -1773,7 +1828,7 @@ function dropSlabs(): void
 // ---- going in and out ----
 
 // The first look is centred on the middle of all the buildings, at a distance that frames every one.
-function frameCentroid(at: Campus): void
+function frameCentroid(at: Codespace): void
 {
   if (at.spots.length === 0) { centerView(true); return; }
   const cx = at.spots.reduce((sum, spot) => sum + spot.goalX, 0) / at.spots.length;
@@ -1781,43 +1836,43 @@ function frameCentroid(at: Campus): void
   const points = at.spots.flatMap((spot) => [0, spot.height].flatMap((y) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: spot.goalX + sx * Box / 2, y, z: spot.goalZ + sz * Box / 2 })))));
   for (const datum of at.data) for (const y of [0, 0.4]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) points.push({ x: datum.goalX + sx * 0.8, y, z: datum.goalZ + sz * 0.8 });
   const mirrored = points.map((p) => ({ x: 2 * cx - p.x, y: p.y, z: 2 * cz - p.z }));
-  const frame = conceptFraming([...points, ...mirrored], camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
+  const frame = designFraming([...points, ...mirrored], camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
   if (!frame) { centerView(true); return; }
   const radius = frame.radius * 0.95;
-  const target = clearOfPanel(new V3(cx, frame.center.y, cz), radius, CAMPUS_ALPHA);
+  const target = clearOfPanel(new V3(cx, frame.center.y, cz), radius, CODESPACE_ALPHA);
   camera.target.copyFrom(target);
   camera.radius = radius;
   S.camGoal = null;
 }
 
-function frameGroup(name: string | null): void
+function frameSubsystem(name: string | null): void
 {
-  if (!campus) return;
-  const members = name === null ? [] : campus.spots.filter((spot) => spot.group === name);
+  if (!codespace) return;
+  const members = name === null ? [] : codespace.spots.filter((spot) => spot.subsystem === name);
   const points = members.flatMap((spot) => [0, spot.height].flatMap((y) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: spot.goalX + sx * Box / 2, y, z: spot.goalZ + sz * Box / 2 })))));
-  const frame = conceptFraming(points, camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
-  if (frame) { glideTo({ target: clearOfPanel(new V3(frame.center.x, frame.center.y, frame.center.z), frame.radius, CAMPUS_ALPHA), radius: frame.radius, alpha: CAMPUS_ALPHA, beta: DEFAULT_BETA }); return; }
+  const frame = designFraming(points, camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
+  if (frame) { glideTo({ target: clearOfPanel(new V3(frame.center.x, frame.center.y, frame.center.z), frame.radius, CODESPACE_ALPHA), radius: frame.radius, alpha: CODESPACE_ALPHA, beta: DEFAULT_BETA }); return; }
   if (!S.followCamera) return;
   centerView(false);
-  if (S.camGoal) S.camGoal.alpha = CAMPUS_ALPHA;
+  if (S.camGoal) S.camGoal.alpha = CODESPACE_ALPHA;
 }
 
-function openGroup(name: string): void
+function openSubsystem(name: string): void
 {
-  if (trail.group === name && trail.operation === null) return;
+  if (trail.subsystem === name && trail.operation === null) return;
   if (trail.operation !== null) closeOperation();
   if (active !== null) setActive(null);
-  trail.group = name;
-  frameGroup(name);
+  trail.subsystem = name;
+  frameSubsystem(name);
   applyActive();
   render();
 }
 
-function closeGroup(): void
+function closeSubsystem(): void
 {
-  if (trail.group === null) return;
-  trail.group = null;
-  frameGroup(null);
+  if (trail.subsystem === null) return;
+  trail.subsystem = null;
+  frameSubsystem(null);
   applyActive();
   render();
 }
@@ -1839,19 +1894,19 @@ function closeOperation(): void
   fileTags = [];
   dropSlabs();
   if (S.selectedFile >= 0) select(-1);
-  frameGroup(trail.group);
+  frameSubsystem(trail.subsystem);
   renderSheet();
   render();
 }
 
 function openOperation(name: string): void
 {
-  if (!campus || !campus.spots.some((spot) => spot.name === name)) return;
+  if (!codespace || !codespace.spots.some((spot) => spot.name === name)) return;
   if (trail.operation === name) { closeOperation(); return; }
   if (trail.operation !== null) closeOperation();
   active = { kind: "op", name };
   trail.operation = name;
-  trail.group = declaredGroup(name);
+  trail.subsystem = subsystemOf(name);
   openFolders = null;
   chosenStep = null;
   hoverStep = null;
@@ -1859,12 +1914,12 @@ function openOperation(name: string): void
   projectionKey = "";
   projectedView = null;
   if (revealFiles(operationFiles(name))) { build(); renderOutliner(); }
-  if (!phoneQuery.matches) { setRightTab("concepts"); revealOutliner(); }
+  if (!phoneQuery.matches) { setRightTab("design"); revealOutliner(); }
   renderSheet();
   render();
 }
 
-// Back out one level: an open file, then the opened operation, then the chosen data, then the open group.
+// Back out one level: an open file, then the opened operation, then the chosen data, then the open subsystem.
 function stepBack(): boolean
 {
   if (S.selectedFile >= 0)
@@ -1875,7 +1930,7 @@ function stepBack(): boolean
   }
   if (trail.operation !== null) { closeOperation(); return true; }
   if (active !== null) { setActive(null); return true; }
-  if (trail.group !== null) { closeGroup(); return true; }
+  if (trail.subsystem !== null) { closeSubsystem(); return true; }
   return false;
 }
 
@@ -1885,12 +1940,12 @@ function popTo(level: DrillLevel): void
   if (level === "operation") return;
   if (trail.operation !== null) closeOperation();
   if (active !== null) setActive(null);
-  if (level === "campus") closeGroup();
+  if (level === "codespace") closeSubsystem();
   renderSheet();
 }
 
 const floatingCrumbs = document.createElement("div");
-floatingCrumbs.id = "concept-crumbs";
+floatingCrumbs.id = "design-crumbs";
 floatingCrumbs.hidden = true;
 document.body.appendChild(floatingCrumbs);
 let crumbsKey = "";
@@ -1900,7 +1955,7 @@ function syncCrumbs(): void
   if (!hasOperations()) return;
   const host = document.getElementById("crumbs") ?? floatingCrumbs;
   const file = S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : null;
-  const items = drillCrumbs({ group: trail.group, operation: trail.operation, file }, S.CONCEPTS.operations, S.repoName);
+  const items = drillCrumbs({ subsystem: trail.subsystem, operation: trail.operation, file }, subsystemOf, S.repoName);
   const signature = JSON.stringify(items) + (host === floatingCrumbs ? "f" : "");
   if (signature === crumbsKey) return;
   crumbsKey = signature;
@@ -1910,18 +1965,18 @@ function syncCrumbs(): void
   {
     if (i > 0) host.appendChild(el("span", "/", "crumb-sep"));
     const here = i === items.length - 1;
-    const crumb = el("a", item.label, "crumb" + (item.pop === "group" ? " group" : "") + (here ? " here" : ""));
+    const crumb = el("a", item.label, "crumb" + (item.pop === "subsystem" ? " subsystem" : "") + (here ? " here" : ""));
     if (!here) crumb.addEventListener("click", () => popTo(item.pop));
     host.appendChild(crumb);
   });
 }
 
-// ---- the campus and the city ----
+// ---- the map and the city ----
 
 const lensBar = document.getElementById("lens-bar") ?? (() =>
 {
   const bar = document.createElement("div");
-  bar.id = "concept-lens";
+  bar.id = "design-lens";
   document.body.appendChild(bar);
   return bar;
 })();
@@ -1947,10 +2002,10 @@ function setLens(next: Lens): void
   if (next === lens) return;
   const fromCity = lens === "folders";
   lens = next;
-  if (next === "folders") leaveCampus();
+  if (next === "folders") leaveCodespace();
   else
   {
-    if (fromCity) enterCampus();
+    if (fromCity) enterCodespace();
     paintSpots();
     syncFlow();
     if (next === "churn") { flashHint("Churn: each building is tinted by the commits that touched its files, over the last 400."); void loadChurn(); }
@@ -1959,33 +2014,33 @@ function setLens(next: Lens): void
   renderLensBar();
 }
 
-function enterCampus(): void
+function enterCodespace(): void
 {
-  if (S.conceptZoom || !hasOperations()) return;
-  S.conceptZoom = true;
-  document.body.classList.add("concept-zoom");
+  if (S.designZoom || !hasOperations()) return;
+  S.designZoom = true;
+  document.body.classList.add("design-zoom");
   overlay.hidden = false;
-  camera.fov = CAMPUS_FOV;
+  camera.fov = CODESPACE_FOV;
   scene.fogDensity = 0.0012;
   setSpin(false);
   if (rightTabs) rightTabs.hidden = false;
-  setRightTab("concepts");
+  setRightTab("design");
   hovered = null;
   active = null;
-  campus = null;
+  codespace = null;
   enterPending = true;
-  conceptTargets();
+  designTargets();
   renderEdges();
   render();
 }
 
-function leaveCampus(): void
+function leaveCodespace(): void
 {
-  if (!S.conceptZoom) return;
+  if (!S.designZoom) return;
   closeOperation();
-  trail.group = null;
-  S.conceptZoom = false;
-  document.body.classList.remove("concept-zoom", "rtab-concepts", "rtab-outliner");
+  trail.subsystem = null;
+  S.designZoom = false;
+  document.body.classList.remove("design-zoom", "rtab-design", "rtab-outliner");
   overlay.hidden = true;
   camera.fov = CITY_FOV;
   scene.fogDensity = 0.007;
@@ -2004,9 +2059,9 @@ function leaveCampus(): void
   hovered = null;
   syncCrumbs();
   renderSheet();
-  disposeCampus();
+  disposeCodespace();
   filterView = null;
-  setConceptBounds(null);
+  setDesignBounds(null);
   setScenery(true);
   buildLayerPlanes();
   centerView(false);
@@ -2018,8 +2073,8 @@ function leaveCampus(): void
 let hintTimer = 0;
 function flashHint(text: string): void
 {
-  let hint = document.getElementById("concept-hint");
-  if (!hint) { hint = document.createElement("div"); hint.id = "concept-hint"; document.body.appendChild(hint); }
+  let hint = document.getElementById("design-hint");
+  if (!hint) { hint = document.createElement("div"); hint.id = "design-hint"; document.body.appendChild(hint); }
   hint.textContent = text;
   hint.hidden = false;
   clearTimeout(hintTimer);
@@ -2028,26 +2083,26 @@ function flashHint(text: string): void
 
 document.addEventListener("keydown", (event) =>
 {
-  if (event.key !== "Escape" || !S.conceptZoom) return;
+  if (event.key !== "Escape" || !S.designZoom) return;
   if ((event.target as HTMLElement).closest?.("input, textarea, select")) return;
   if (stepBack()) event.stopPropagation();
 }, true);
 
-// The campus is the page whenever the design has operations; with none, the city stays, with a hint.
+// The map is the page whenever the design has operations; with none, the city stays, with a hint.
 let hinted = false;
 window.addEventListener("codespace:built", () =>
 {
   if (hasOperations())
   {
-    if (!S.conceptZoom && lens !== "folders") enterCampus();
+    if (!S.designZoom && lens !== "folders") enterCodespace();
     renderLensBar();
     return;
   }
-  if (S.conceptZoom) { lens = "concepts"; leaveCampus(); }
+  if (S.designZoom) { lens = "design"; leaveCodespace(); }
   lensBar.hidden = true;
   if (!hinted && S.fileRecords.size > 0)
   {
     hinted = true;
-    flashHint("Describe this repository's concepts and the city becomes a campus.");
+    flashHint("Describe this repository's design and the city becomes a codespace.");
   }
 });

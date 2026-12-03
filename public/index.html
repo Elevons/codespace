@@ -82,7 +82,7 @@
 <div class="dock" id="dock-right">
   <div class="panel" id="dock-right-tabs" hidden>
     <div class="rtab-group" role="tablist" aria-label="Right panel">
-      <button type="button" role="tab" data-rtab="concepts" aria-selected="true">Concepts</button>
+      <button type="button" role="tab" data-rtab="design" aria-selected="true">Design</button>
       <button type="button" role="tab" data-rtab="outliner" aria-selected="false">Outliner<span class="rtab-badge" id="rtab-filter-badge" hidden></span></button>
     </div>
     <button id="dock-right-hide" class="hicon" type="button" aria-expanded="true" title="Collapse the panel" aria-label="Collapse the panel"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5"/></svg></button>
@@ -99,7 +99,7 @@
       <div class="ooptrow">
         <span class="hint">List by</span>
         <label><input type="radio" name="group" data-group="folder" checked> Folder</label>
-        <label><input type="radio" name="group" data-group="system"> System</label>
+        <label><input type="radio" name="group" data-group="subsystem"> Subsystem</label>
         <label><input type="radio" name="group" data-group="layer"> Layer</label>
       </div>
       <div class="ooptrow">
@@ -119,9 +119,9 @@
       <kbd id="search-key">/</kbd>
     </label>
     <div id="outliner-filters">
-      <div class="fgroup" id="filter-group-system">
-        <span class="flabel">Systems</span>
-        <div class="fchips" id="filter-system" role="group" aria-label="Filter by system"></div>
+      <div class="fgroup" id="filter-group-subsystem">
+        <span class="flabel">Subsystems</span>
+        <div class="fchips" id="filter-subsystem" role="group" aria-label="Filter by subsystem"></div>
       </div>
       <div class="fgroup" id="filter-group-layer">
         <span class="flabel">Layers</span>
@@ -162,7 +162,7 @@
     <label for="colorby">Colour</label>
     <select id="colorby">
       <option value="tag">Tags</option>
-      <option value="system">Systems</option>
+      <option value="subsystem">Subsystems</option>
       <option value="layer">Layers</option>
       <option value="folder">Folders</option>
       <option value="size">Size</option>
@@ -229,7 +229,7 @@
     </div>
     <div id="repo-ingest-actions">
       <button id="repo-ingest-run" type="button" title="Have the built-in agent describe this repository, in the chat">Ingest Codebase</button>
-      <button id="repo-ingest-refine" type="button" title="Have the built-in agent check the layers and systems against the imports, in the chat" hidden>Refine layers</button>
+      <button id="repo-ingest-refine" type="button" title="Have the built-in agent check the layers and subsystems against the imports, in the chat" hidden>Refine layers</button>
       <button id="repo-ingest-copy" class="link" type="button" title="Copy the prompt for an agent outside Codespace">Copy prompt</button>
     </div>
   </div>
@@ -238,7 +238,7 @@
   <div id="repo-delete">
     <button id="repo-delete-architecture" type="button" title="Delete this repository's .codespace folder">Delete architecture</button>
     <div id="repo-delete-confirm" hidden>
-      <p id="repo-delete-question">Delete .codespace? Its layers, systems, and summaries are lost.</p>
+      <p id="repo-delete-question">Delete .codespace? Its layers, subsystems, and summaries are lost.</p>
       <button id="repo-delete-cancel" type="button">Cancel</button>
       <button id="repo-delete-yes" type="button">Delete</button>
     </div>

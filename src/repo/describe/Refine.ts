@@ -1,4 +1,4 @@
-import type { IArchitecture } from './Architecture.ts'
+import { Architecture, SubsystemOf, type IArchitecture } from './Architecture.ts'
 
 /** The most items of each kind a report lists unless asked for more. */
 export const DefaultRefineSize = 12
@@ -6,18 +6,12 @@ export const DefaultRefineSize = 12
 /** How many example imports each group of layer breaks lists. */
 const ExamplesPerGroup = 3
 
-/** The fewest neighbours in another system before a file is thought to belong there. */
-const MinNeighbours = 3
-
-/** The share of a file's neighbours in one other system before it is thought to belong there. */
-const MisplacedShare = 0.6
-
 /** One file, as the report names it: its place now and a sentence on what it is for. */
 interface IRefineFile
 {
     path: string
     layer: string
-    system: string
+    subsystem: string
     summary: string
 }
 
@@ -48,52 +42,42 @@ interface IMove
     breaksIfMoved: number
 }
 
-/** A file whose imports and importers are mostly in another system. */
-interface IMisplaced
-{
-    file: IRefineFile
-    /** The system most of its neighbours are in. */
-    suggestSystem: string
-    /** Its neighbours by system, so the share can be judged. */
-    neighbours: Record<string, number>
-}
-
-/** How one system sits in the layers and among the other systems. */
-interface ISystemProfile
+/** How one subsystem sits in the layers and among the other subsystems. */
+interface ISubsystemProfile
 {
     summary: string
+    /** The folders it owns. */
+    folders: string[]
     files: number
     /** How many of its files are in each layer. */
     layers: Record<string, number>
-    /** How many of its imports go into each other system. */
+    /** How many of its imports go into each other subsystem. */
     uses: Record<string, number>
 }
 
-/** What `refine` answers: how well the layers and systems fit the imports, and where to look first. */
+/** What `refine` answers: how well the layers and subsystems fit the imports, and where to look first. */
 interface IRefineReport
 {
     /** The layer order, bottom first, as it stands. */
     layers: string[]
-    /** Every system, with its place in the layers and its imports into the others. */
-    systems: Record<string, ISystemProfile>
+    /** Every subsystem, with its place in the layers and its imports into the others. */
+    subsystems: Record<string, ISubsystemProfile>
     /** Imports from a lower layer into a higher one, by pair of layers, most first. */
     breaks: IBreakGroup[]
     /** All the layer breaks, including those not listed. */
     breakCount: number
     /** Files that would sit in fewer breaks on another layer, best gain first. */
     moves: IMove[]
-    /** Files whose neighbours are mostly in another system, most first. */
-    misplaced: IMisplaced[]
-    /** Problems with the layers and systems as a whole, each a sentence. */
+    /** Problems with the layers and subsystems as a whole, each a sentence. */
     issues: string[]
-    /** Items still worth a look: the breaks, misplaced files, and issues. */
+    /** Items still worth a look: the breaks and the issues. */
     remaining: number
 }
 
 /**
- * Looks over the layers and systems a repository was given against the imports between its files:
- * which imports point up the layers, which files would sit better elsewhere, which files seem to be
- * in the wrong system, and which layers or systems look wrong as a whole. Nothing here decides; it
+ * Looks over the layers and subsystems a repository was given against the imports between its files:
+ * which imports point up the layers, which files would sit better on another layer, and which layers
+ * or subsystems look wrong as a whole. Nothing here decides; it
  * points at what an agent should read and judge.
  * @param architecture what the architecture file says
  * @param edges every import, as the importing file and the imported one
@@ -105,7 +89,7 @@ export function Refine(architecture: IArchitecture, edges: ReadonlyArray<readonl
     const rank = new Map(layers.map((layer, index) => [layer, index]))
     const layerOf = (path: string): string | undefined => files[path]?.layer
     const rankOf = (path: string): number | undefined => { const layer = layerOf(path); return layer === undefined ? undefined : rank.get(layer) }
-    const describe = (path: string): IRefineFile => ({ path, layer: layerOf(path) ?? '', system: files[path]?.system ?? '', summary: files[path]?.summary ?? '' })
+    const describe = (path: string): IRefineFile => ({ path, layer: layerOf(path) ?? '', subsystem: SubsystemOf(architecture, path) ?? '', summary: files[path]?.summary ?? '' })
 
     // Only imports between two files that both have a layer can be judged.
     const placed = edges.filter(([from, to]) => from !== to && rankOf(from) !== undefined && rankOf(to) !== undefined)
@@ -161,66 +145,53 @@ export function Refine(architecture: IArchitecture, edges: ReadonlyArray<readonl
     }
     moves.sort((a, b) => (b.breaksNow - b.breaksIfMoved) - (a.breaksNow - a.breaksIfMoved) || (a.file.path < b.file.path ? -1 : 1))
 
-    // Systems: where each sits in the layers, what it imports from the others, and which files look misplaced.
-    const profiles: Record<string, ISystemProfile> = {}
-    for (const [name, entry] of Object.entries(architecture.systems)) profiles[name] = { summary: entry.summary ?? '', files: 0, layers: {}, uses: {} }
-    for (const entry of Object.values(files))
+    // Subsystems: where each sits in the layers and what it imports from the others.
+    const profiles: Record<string, ISubsystemProfile> = {}
+    for (const [name, entry] of Object.entries(architecture.subsystems)) profiles[name] = { summary: entry.summary ?? '', folders: entry.folders, files: 0, layers: {}, uses: {} }
+    for (const [path, entry] of Object.entries(files))
     {
-        const profile = entry.system === undefined ? undefined : profiles[entry.system]
+        const owner = SubsystemOf(architecture, path)
+        const profile = owner === undefined ? undefined : profiles[owner]
         if (!profile) continue
         profile.files++
         if (entry.layer !== undefined) profile.layers[entry.layer] = (profile.layers[entry.layer] ?? 0) + 1
     }
-    const neighbours = new Map<string, Map<string, number>>()
-    const meet = (path: string, other: string): void =>
-    {
-        const system = files[other]?.system
-        if (system === undefined) return
-        const counts = neighbours.get(path) ?? new Map<string, number>()
-        counts.set(system, (counts.get(system) ?? 0) + 1)
-        neighbours.set(path, counts)
-    }
     for (const [from, to] of edges)
     {
         if (from === to) continue
-        const a = files[from]?.system, b = files[to]?.system
+        const a = SubsystemOf(architecture, from), b = SubsystemOf(architecture, to)
         if (a !== undefined && b !== undefined && a !== b && profiles[a]) profiles[a]!.uses[b] = (profiles[a]!.uses[b] ?? 0) + 1
-        meet(from, to)
-        meet(to, from)
     }
-    const misplaced: IMisplaced[] = []
-    for (const [path, counts] of neighbours)
-    {
-        const entry = files[path]
-        // Tests and settings are meant to touch everything, so their neighbours say nothing about where they belong.
-        if (entry?.system === undefined || entry.tags?.includes('test') || entry.tags?.includes('config')) continue
-        const total = [...counts.values()].reduce((sum, count) => sum + count, 0)
-        const [top, topCount] = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]!
-        if (top !== entry.system && topCount >= MinNeighbours && topCount / total >= MisplacedShare) misplaced.push({ file: describe(path), suggestSystem: top, neighbours: Object.fromEntries(counts) })
-    }
-    misplaced.sort((a, b) => Math.max(...Object.values(b.neighbours)) - Math.max(...Object.values(a.neighbours)) || (a.file.path < b.file.path ? -1 : 1))
 
-    // Problems with the layers and systems as a whole, in the terms of the architecture rules.
+    // Problems with the layers and subsystems as a whole, in the terms of the architecture rules.
     const issues: string[] = []
-    const systemNames = Object.keys(architecture.systems)
+    const subsystemNames = Object.keys(architecture.subsystems)
     for (const layer of layers)
     {
         const inLayer = Object.values(files).filter((entry) => entry.layer === layer).length
-        if (systemNames.includes(layer)) issues.push(`The layer "${layer}" has the same name as a system; a layer is a file's job in the stack, not its system, so rename it for the job.`)
+        if (subsystemNames.includes(layer)) issues.push(`The layer "${layer}" has the same name as a subsystem; a layer is a file's job in the stack, not its subsystem, so rename it for the job.`)
         if (inLayer === 0) issues.push(`The layer "${layer}" holds no files; remove it, or move the files that belong there.`)
         else if (inLayer === 1) issues.push(`The layer "${layer}" holds one file; it is probably part of a neighbouring layer.`)
+    }
+    const described = Object.keys(files)
+    if (subsystemNames.length === 0 && described.length > 0) issues.push('No subsystem is declared; bundle the folders into subsystems, each a part of the app that performs operations.')
+    if (subsystemNames.length > 0)
+    {
+        const unowned = Architecture.UnownedFolders(architecture.subsystems, described)
+        if (unowned.length > 0) issues.push(`No subsystem owns ${unowned.length === 1 ? 'the folder' : 'these folders'} ${unowned.slice(0, size).map((folder) => `"${folder}"`).join(', ')}${unowned.length > size ? ', …' : ''}; add each to a subsystem's folders.`)
     }
     for (const [name, profile] of Object.entries(profiles))
     {
         const used = Object.keys(profile.layers)
-        if (profile.files === 0) issues.push(`The system "${name}" has no files; remove it, or move files into it.`)
-        else if (profile.files >= 3 && used.length === 1) issues.push(`Every file of the system "${name}" is in the layer "${used[0]}"; one system's files normally span several layers, so the layering is probably wrong.`)
-        if (profile.summary === '') issues.push(`The system "${name}" has no summary.`)
+        if (profile.files === 0) issues.push(`The subsystem "${name}" owns no described files; remove it, or fix its folders.`)
+        else if (profile.files === 1) issues.push(`The subsystem "${name}" has one file; it is probably part of a neighbouring subsystem.`)
+        else if (used.length === 1) issues.push(`Every file of the subsystem "${name}" is in the layer "${used[0]}"; a subsystem's files normally span several layers, so the layering is probably wrong.`)
+        if (profile.summary === '') issues.push(`The subsystem "${name}" has no summary.`)
     }
 
     return {
-        layers, systems: profiles,
-        breaks: breaks.slice(0, size), breakCount, moves: moves.slice(0, size), misplaced: misplaced.slice(0, size), issues: issues.slice(0, size),
-        remaining: breakCount + misplaced.length + issues.length,
+        layers, subsystems: profiles,
+        breaks: breaks.slice(0, size), breakCount, moves: moves.slice(0, size), issues: issues.slice(0, size),
+        remaining: breakCount + issues.length,
     }
 }

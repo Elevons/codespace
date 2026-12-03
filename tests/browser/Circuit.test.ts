@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { routeCircuit, usingFiles } from '../../public/campus/circuit.ts'
+import { routeCircuit, usingFiles } from '../../public/codespace/circuit.ts'
 
 const straight = (line: { x: number; z: number }[]) => line.every((p, i) => i === 0 || Math.abs(p.x - line[i - 1].x) < 1e-6 || Math.abs(p.z - line[i - 1].z) < 1e-6)
 const onLine = (lines: { x: number; z: number }[][], point: { x: number; z: number }) =>

@@ -16,10 +16,10 @@ async function described(): Promise<{ root: string, repo: Repo }>
     const root = await makeRepo({ 'src/a.ts': 'export const a = 1\n', 'src/b.ts': 'export const b = 2\n' }, 'codespace-update-')
     const repo = await Repo.OpenAsync(root)
     const files = {
-        'src/a.ts': { summary: 'A.', system: 'app', layer: 'base', tags: ['core'] },
-        'src/b.ts': { summary: 'B.', system: 'app', layer: 'base', tags: ['core'] },
+        'src/a.ts': { summary: 'A.', layer: 'base', tags: ['core'] },
+        'src/b.ts': { summary: 'B.', layer: 'base', tags: ['core'] },
     }
-    await Architecture.UpdateAsync(repo.Root, await repo.ListFilesAsync(), { layers: ['base'], systems: { app: {} }, files, folders: { src: { summary: 'Source.' } } })
+    await Architecture.UpdateAsync(repo.Root, await repo.ListFilesAsync(), { layers: ['base'], subsystems: { app: { folders: ['src'] } }, files, folders: { src: { summary: 'Source.' } } })
     await Ledger.RecordAsync(repo, Object.keys(files))
     return { root, repo }
 }
