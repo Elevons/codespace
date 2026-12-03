@@ -51,6 +51,8 @@ export class Batch
     // The copies move every frame while they glide, so skip culling and bounds upkeep entirely.
     mesh.alwaysSelectAsActiveMesh = true;
     mesh.doNotSyncBoundingInfo = true;
+    // One hidden copy from the start, so the bare prototype is never drawn before the first resize.
+    this.resize(0);
   }
 
   // Makes room for exactly `count` slots, every one hidden until it is placed. A slot never given a
