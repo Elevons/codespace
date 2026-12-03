@@ -26,11 +26,17 @@ export function colorOf(hex: string): BABYLON.Color3
  * slot per copy, each slot with its own spot, size, and colour. A thousand file boxes cost one
  * draw this way instead of a thousand. A slot is hidden by giving it no size.
  */
+// The colour a slot wears until it is given one of its own: the quiet grey a file box takes when it is
+// stepped back, so a copy that slips past the highlight pass reads as part of the map, never as a print
+// of the batch's plain white box.
+const Quiet = { r: 0.43, g: 0.46, b: 0.51 };
+
 export class Batch
 {
   private readonly mesh: BABYLON.Mesh;
   private matrices = new Float32Array(0);
   private colors = new Float32Array(0);
+  private painted = new Uint8Array(0);
   private count = 0;
   private matricesDirty = false;
   private colorsDirty = false;
@@ -44,22 +50,37 @@ export class Batch
     mesh.doNotSyncBoundingInfo = true;
   }
 
-  // Makes room for exactly `count` slots, every one hidden until it is placed.
+  // Makes room for exactly `count` slots, every one hidden until it is placed. A slot never given a
+  // colour of its own wears the quiet grey instead of the batch's plain white, and colours already
+  // chosen survive the resizing, so no copy can ever draw as the raw prototype. With no slots at all
+  // one hidden copy is kept, so the mesh itself is not drawn either.
   resize(count: number): void
   {
     if (count === this.count && this.matrices.length > 0) return;
+    const wasColors = this.colors, wasPainted = this.painted;
     this.count = count;
-    this.matrices = new Float32Array(Math.max(1, count) * 16);
-    this.colors = new Float32Array(Math.max(1, count) * 4).fill(1);
+    const slots = Math.max(1, count);
+    this.matrices = new Float32Array(slots * 16);
+    this.colors = new Float32Array(slots * 4);
+    for (let i = 0; i < this.colors.length; i += 4)
+    {
+      this.colors[i] = Quiet.r; this.colors[i + 1] = Quiet.g; this.colors[i + 2] = Quiet.b; this.colors[i + 3] = 1;
+    }
+    this.painted = new Uint8Array(slots);
+    this.colors.set(wasColors.subarray(0, Math.min(wasColors.length, this.colors.length)));
+    this.painted.set(wasPainted.subarray(0, Math.min(wasPainted.length, this.painted.length)));
     this.mesh.thinInstanceSetBuffer("matrix", this.matrices, 16, false);
     this.mesh.thinInstanceSetBuffer("color", this.colors, 4, false);
-    this.mesh.thinInstanceCount = count;
+    this.mesh.thinInstanceCount = slots;
     this.matricesDirty = this.colorsDirty = false;
   }
 
   // Puts one slot at a spot and size; a slot with no size is not drawn.
   place(slot: number, x: number, y: number, z: number, sx: number, sy: number, sz: number): void
   {
+    // A copy that reaches the screen without a colour of its own wears the quiet grey, so it can
+    // never appear as the batch's plain white prototype.
+    if (slot < this.painted.length && this.painted[slot] === 0) this.paint(slot, Quiet.r, Quiet.g, Quiet.b);
     const m = this.matrices, o = slot * 16;
     m[o] = sx; m[o + 1] = 0; m[o + 2] = 0; m[o + 3] = 0;
     m[o + 4] = 0; m[o + 5] = sy; m[o + 6] = 0; m[o + 7] = 0;
@@ -76,6 +97,8 @@ export class Batch
 
   paint(slot: number, r: number, g: number, b: number): void
   {
+    if (slot >= this.painted.length) return;
+    this.painted[slot] = 1;
     const c = this.colors, o = slot * 4;
     c[o] = r; c[o + 1] = g; c[o + 2] = b; c[o + 3] = 1;
     this.colorsDirty = true;

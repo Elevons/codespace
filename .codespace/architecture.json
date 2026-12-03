@@ -299,7 +299,7 @@
     "public/render/batch.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "The shared look of a batch: white copies tinted per slot, with one glow and one alpha."
+      "summary": "How a batch draws many copies in one call: one slot per copy, each with its own spot, size, and colour, so a slot is never seen as the batch's plain white prototype and a resize never blanks a colour already chosen."
     },
     "public/render/boxes.ts": {
       "layer": "render",
@@ -942,7 +942,7 @@
         "steps": [
           { "text": "Lay the folder tree out as a treemap.", "files": ["public/render/city.ts", "public/core/rules.ts"] },
           { "text": "Build the shared meshes: the grid and the folder plates.", "files": ["public/render/meshes.ts"] },
-          { "text": "Draw each file as a box, in two batches.", "files": ["public/render/boxes.ts", "public/render/batch.ts"] },
+          { "text": "Draw each file as a box, in two batches, each copy coloured for its file rather than left as the batch's plain white prototype.", "files": ["public/render/boxes.ts", "public/render/batch.ts"] },
           { "text": "Draw the import wires between files as circuit traces.", "files": ["public/render/edges.ts"] },
           { "text": "Ring each file on its own layer plane.", "files": ["public/render/pads.ts"] },
           { "text": "Paint the files for the current choice.", "files": ["public/render/highlight.ts", "public/core/declutter.ts"] },
