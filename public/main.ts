@@ -10,7 +10,7 @@ import { openBlockAt, select, selectFile, toggleFileSelection } from "./panels/p
 import { setSpin, refreshGraph } from "./panels/controls.js";
 import { loadRepo } from "./data/repo.js";
 import { routeTargets } from "./render/route.js";
-import { designHover, designTargets, designTap, placeDesignLabels } from "./codespace/design.js";
+import { designHover, designResized, designTargets, designTap, placeDesignLabels } from "./codespace/design.js";
 import { syncPads } from "./render/pads.js";
 import "./panels/view.js";
 import "./panels/repo-switch.js";
@@ -81,7 +81,15 @@ scene.onPointerObservable.add((info) =>
 
 /* --------------------------------------------------------------- frame ---- */
 
-window.addEventListener("resize", () => engine.resize());
+// A window that changes size re-fits the map: the engine first, so the canvas is its new size, and the
+// camera once the drag has settled, so a window being dragged does not fight the glide.
+let resizeTimer = 0;
+window.addEventListener("resize", () =>
+{
+  engine.resize();
+  clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(designResized, 200);
+});
 
 // Each frame: spin, glide the camera and every file toward its spot, redraw the
 // highlight and imports when something changed, then draw and place the labels.

@@ -1868,6 +1868,17 @@ function frameSubsystem(name: string | null): void
   if (S.camGoal) S.camGoal.alpha = CODESPACE_ALPHA;
 }
 
+// The canvas changed size: the map re-fits, so a window that shrank does not leave the campus hanging
+// off its edge. Whatever is open is re-framed the way opening it framed it in the first place, and the
+// move is a glide, not a jump.
+export function designResized(): void
+{
+  if (!S.designZoom || codespace === null) return;
+  if (trail.operation !== null) { framePending = true; return; }
+  if (trail.subsystem !== null) { frameSubsystem(trail.subsystem); return; }
+  if (S.followCamera) centerView(false);
+}
+
 function openSubsystem(name: string): void
 {
   if (trail.subsystem === name && trail.operation === null) return;

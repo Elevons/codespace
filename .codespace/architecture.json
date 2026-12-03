@@ -244,7 +244,7 @@
     "public/main.ts": {
       "layer": "shell",
       "tags": ["entry", "ui"],
-      "summary": "Boots the page: loads the repository, drives the render loop, and wires pointer and keyboard input."
+      "summary": "Boots the page: loads the repository, drives the render loop, and wires pointer, keyboard, and resize input."
     },
     "public/net/endpoint.ts": {
       "layer": "data",
