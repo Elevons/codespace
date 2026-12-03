@@ -269,7 +269,7 @@
     "public/panels/mobile.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The phone layout: one sheet per tab, holding the panels moved into it."
+      "summary": "The phone layout: one sheet per tab, and the phone's own spacing and density."
     },
     "public/panels/panels.ts": {
       "layer": "panels",
@@ -987,7 +987,7 @@
           { "text": "Offer the view options, the colour mode, and the slicers.", "files": ["public/panels/controls.ts"] },
           { "text": "Open and close the left dock from the top bar.", "files": ["public/panels/topbar.ts"] },
           { "text": "Move the panels into one sheet on a phone.", "files": ["public/panels/mobile.ts"] },
-          { "text": "Show the legend: how this repository is drawn, its subsystems, and its layers.", "files": ["public/panels/controls.ts"] }
+          { "text": "Show the legend: how this repository is organised, its subsystems, and its layers.", "files": ["public/panels/controls.ts"] }
         ]
       },
     "Show the insights": {
