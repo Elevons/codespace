@@ -139,7 +139,7 @@
     "public/codespace/design.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into, the drill path between them, and the lenses that swap the view."
+      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into with the camera framing that opens onto it, the drill path between them, and the lenses that swap the view."
     },
     "public/codespace/drill.ts": {
       "layer": "panels",
@@ -1026,7 +1026,7 @@
         "steps": [
           { "text": "Stand each operation on the tray of the subsystem that owns most of its files.", "files": ["public/codespace/design.ts", "public/codespace/codespace.ts"] },
           { "text": "Raise an invisible wall over each subsystem, and open the subsystem when its wall is tapped.", "files": ["public/codespace/design.ts"] },
-          { "text": "Open an operation into its holographic projection.", "files": ["public/codespace/projection.ts"] },
+          { "text": "Open an operation into its holographic projection, and bring the camera onto that operation, fitting it into the part of the map the sheet leaves clear.", "files": ["public/codespace/projection.ts", "public/codespace/design.ts"] },
           { "text": "Place its numbered steps, its folder strips, and its lifted files.", "files": ["public/codespace/drill.ts"] },
           { "text": "Route the circuit traces to the files each data entry touches.", "files": ["public/codespace/circuit.ts"] },
           { "text": "Style the roofs, the trays, the walls, and the labels.", "files": ["public/codespace/codespacestyle.ts"] }

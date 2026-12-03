@@ -115,6 +115,45 @@ let filterView: IDesignFilterView | null = null;
 const opShown = (name: string): boolean => filterView === null || filterView.operations.has(name);
 const dataShown = (name: string): boolean => filterView === null || filterView.data.has(name);
 const sizes = new WeakMap<import("../core/types.js").FileRecord, { rest: BABYLON.Vector3; mine: BABYLON.Vector3 }>();
+
+// A file box in the projection keeps this much air under the next layer's plane.
+const LayerClearance = 0.12;
+
+// A file's box height, from the size the map gave it, or a small default before it is sized.
+function fileHeightOf(path: string): number
+{
+  const rec = S.fileRecords.get(path);
+  return rec ? sizes.get(rec)?.rest.y ?? 0.6 : 0.6;
+}
+
+// Maps every layer holding one of these files to its band, in rank order: consecutive band numbers,
+// so the layers the operation uses stack one above the next with nothing between them.
+function layerBands(files: Iterable<string>): Map<string, number>
+{
+  const ranks = new Map<string, number>();
+  for (const path of files)
+  {
+    const layer = S.FILE_LAYERS.get(path);
+    if (layer !== undefined && !ranks.has(layer)) ranks.set(layer, layerRank(layer));
+  }
+  const ordered = [...ranks.entries()].sort((a, b) => a[1] - b[1]).map(([layer]) => layer);
+  return new Map(ordered.map((layer, band) => [layer, band]));
+}
+
+// One gap for every pair of drawn layers, the usual one widened when a file stands taller than it, so
+// no box can reach the plane of the layer above. Consistent spacing and no crossing come from one number.
+function layerGapFor(files: Iterable<string>): number
+{
+  let tallest = 0;
+  for (const path of files) tallest = Math.max(tallest, fileHeightOf(path));
+  return Math.max(DrillGap, tallest + LayerClearance);
+}
+
+// The height of a layer's plane: its band times the gap, or zero for a file that declares no layer.
+function planeOf(bands: ReadonlyMap<string, number>, gap: number, layer: string | undefined): number
+{
+  return layer === undefined ? 0 : (bands.get(layer) ?? 0) * gap;
+}
 let pins: Pin[] = [];
 let heat = new Map<string, number>();
 let enterPending = false;
@@ -436,6 +475,97 @@ function placeGoals(at: Codespace, snap: boolean): void
   at.version++;
   glideForce = true;
   setDesignBounds({ min: new V3(bounds.minX - 2, 0, bounds.minZ - 2), max: new V3(bounds.maxX + 2, 4, bounds.maxZ + 2) });
+}
+
+// The world box of the open operation's projection: the operation alone, not the whole campus.
+// The drill layout is already placed at the operation's spot, so its box needs no offset.
+function openOperationBounds(at: Codespace, view: ICurrentDrill): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
+{
+  if (trail.operation === null || openFoot === null || openFoot.name !== trail.operation) return null;
+  if (!at.spots.some((one) => one.name === trail.operation)) return null;
+  const box = view.box;
+  return { min: new V3(box.minX, 0, box.minZ), max: new V3(box.maxX, box.height, box.maxZ) };
+}
+
+// The strip of the map a phone still shows when a sheet is open: below the top bar, above the sheet
+// and the tab bar. A framed operation fits into it rather than into the whole canvas.
+function phoneBand(): { top: number; bottom: number } | null
+{
+  if (!phoneQuery.matches) return null;
+  const height = canvas.clientHeight;
+  const top = (document.getElementById("topbar")?.offsetHeight ?? 38) + 8;
+  const sheet = document.getElementById("design-list");
+  const tabs = document.getElementById("mtabs");
+  const edges = [sheet, tabs].map((one) => one !== null && one.offsetHeight > 0 ? one.getBoundingClientRect().top - 8 : height);
+  const bottom = Math.min(height, ...edges);
+  if (bottom - top < 120) return null;
+  return { top, bottom };
+}
+
+// Fits a set of world points into a strip of the screen: it returns the aim and the distance that put
+// them there, with a margin. The camera's angles are the design view's, so the picture is solved
+// directly instead of measured from a scene that is still gliding to its place.
+function fitStrip(points: readonly { x: number; y: number; z: number }[], top: number, bottom: number): { centre: BABYLON.Vector3; radius: number } | null
+{
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (points.length === 0 || width <= 0 || height <= 0) return null;
+  const fov = camera.fov, wide = width / height, flat = Math.tan(fov / 2);
+  const f = new V3(-Math.cos(CODESPACE_ALPHA) * Math.sin(DEFAULT_BETA), -Math.cos(DEFAULT_BETA), -Math.sin(CODESPACE_ALPHA) * Math.sin(DEFAULT_BETA));
+  const cross = (a: BABYLON.Vector3, b: BABYLON.Vector3): BABYLON.Vector3 => new V3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+  const dot = (a: BABYLON.Vector3, b: BABYLON.Vector3): number => a.x * b.x + a.y * b.y + a.z * b.z;
+  const across = cross(V3.Up(), f); across.normalize();
+  const up = cross(f, across); up.normalize();
+  const topN = 1 - (2 * top) / height, bottomN = 1 - (2 * bottom) / height;
+  const seen = (centre: BABYLON.Vector3, radius: number): { minX: number; minY: number; maxX: number; maxY: number } | null =>
+  {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of points)
+    {
+      const v = new V3(p.x - centre.x, p.y - centre.y, p.z - centre.z).add(f.scale(radius));
+      const depth = dot(v, f);
+      if (depth <= 0.05) return null;
+      const x = dot(v, across) / (depth * flat * wide), y = dot(v, up) / (depth * flat);
+      minX = Math.min(minX, x); maxX = Math.max(maxX, x);
+      minY = Math.min(minY, y); maxY = Math.max(maxY, y);
+    }
+    return { minX, minY, maxX, maxY };
+  };
+  let centre = new V3(points.reduce((s, p) => s + p.x, 0) / points.length, points.reduce((s, p) => s + p.y, 0) / points.length, points.reduce((s, p) => s + p.z, 0) / points.length);
+  let radius = 20;
+  for (let step = 0; step < 10; step++)
+  {
+    const rect = seen(centre, radius);
+    if (!rect) { radius *= 1.5; continue; }
+    const spanX = Math.max(0.001, rect.maxX - rect.minX), spanY = Math.max(0.001, rect.maxY - rect.minY);
+    const grow = Math.min(1.8 / spanX, ((topN - bottomN) * 0.9) / spanY);
+    radius = Math.max(6, radius / grow);
+    const now = seen(centre, radius);
+    if (now === null) continue;
+    const shiftX = ((now.minX + now.maxX) / 2) * radius * flat * wide;
+    const shiftY = -(((topN + bottomN) / 2) - (now.minY + now.maxY) / 2) * radius * flat;
+    centre = centre.add(across.scale(shiftX)).add(up.scale(shiftY));
+  }
+  return { centre, radius };
+}
+
+// Opening an operation frames that operation's own projection, the way a chosen building is framed:
+// on a phone it fits the strip above the sheet, so the sheet never covers it.
+function frameOpenOperation(view: ICurrentDrill): void
+{
+  if (codespace === null) return;
+  const box = openOperationBounds(codespace, view);
+  if (!box) return;
+  const points: { x: number; y: number; z: number }[] = [];
+  for (const x of [box.min.x, box.max.x]) for (const y of [box.min.y, box.max.y]) for (const z of [box.min.z, box.max.z]) points.push({ x, y, z });
+  const band = phoneBand();
+  if (band !== null)
+  {
+    const fit = fitStrip(points, band.top, band.bottom);
+    if (fit !== null) { focusTo({ target: fit.centre, radius: fit.radius, alpha: CODESPACE_ALPHA, beta: DEFAULT_BETA }); return; }
+  }
+  const frame = designFraming(points, camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
+  if (!frame) return;
+  focusTo({ target: clearOfPanel(new V3(frame.center.x, frame.center.y, frame.center.z), frame.radius, CODESPACE_ALPHA), radius: frame.radius, alpha: CODESPACE_ALPHA, beta: DEFAULT_BETA });
 }
 
 // The invisible walls: one per subsystem tray, the size of the tray and the height of its tallest
@@ -1674,12 +1804,10 @@ function drillFor(name: string, center: { x: number; z: number }): IDrillLayout 
 function computeDrill(name: string, op: (typeof S.DESIGN.operations)[string], center: { x: number; z: number }): IDrillLayout | null
 {
   const known = (paths: readonly string[]): string[] => paths.filter((path) => S.fileRecords.has(path));
-  const layerY = (path: string): number =>
-  {
-    const layer = S.FILE_LAYERS.get(path);
-    const rank = layer === undefined ? -1 : layerRank(layer);
-    return (rank < 0 ? 0 : rank * DrillGap) + (sizes.get(S.fileRecords.get(path)!)?.rest.y ?? 0.6) / 2;
-  };
+  const drawn = known(operationFiles(name));
+  const bands = layerBands(drawn);
+  const gap = layerGapFor(drawn);
+  const layerY = (path: string): number => planeOf(bands, gap, S.FILE_LAYERS.get(path)) + fileHeightOf(path) / 2;
   return drillLayout({ steps: op.steps.map((step) => ({ text: step.text, files: known(step.files) })), files: known(operationFiles(name)), layerY, folderOf, center, open: openFolders ?? undefined, step: chosenStep });
 }
 
@@ -1753,18 +1881,15 @@ function syncProjection(view: ICurrentDrill | null): void
   unpin(fileTags);
   fileTags = [];
   const stepZ = box.minZ + 0.5;
-  const layers = new Map<string, number>();
-  for (const path of drill.home.keys())
-  {
-    const layer = S.FILE_LAYERS.get(path);
-    if (layer !== undefined && !layers.has(layer)) layers.set(layer, Math.max(0, layerRank(layer)) * DrillGap);
-  }
+  const drawn = [...drill.home.keys(), ...drill.hidden.keys()];
+  const bands = layerBands(drawn);
+  const gap = layerGapFor(drawn);
   projection = buildProjection(scene, box, RimCyan, {
     rows: drill.rows.map((row) => ({ ...row, color: folderColor(row.folder + "/x") })),
     toggle: toggleFolder,
     slots: drill.slots,
     stepZ,
-    layers: [...layers].map(([name, y]) => ({ name: name.toUpperCase(), y, color: colorFor(name) })),
+    layers: [...bands].map(([name, band]) => ({ name: name.toUpperCase(), y: band * gap, color: colorFor(name) })),
     returns: drill.returns.flatMap((back) =>
     {
       const to = drill.home.get(back.path), slot = drill.slots[back.slot];
@@ -1793,7 +1918,7 @@ function syncProjection(view: ICurrentDrill | null): void
   if (framePending)
   {
     framePending = false;
-    centerView(false);
+    frameOpenOperation(view);
     if (S.camGoal) S.camGoal.alpha = CODESPACE_ALPHA;
   }
 }
