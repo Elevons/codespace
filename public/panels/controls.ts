@@ -318,19 +318,37 @@ function legendLayers(): string
   return '<p class="hint">A file may import its own layer or a lower one, never a higher one.</p><ul class="lg-list lg-layers">' + rows.join("") + "</ul>";
 }
 
+// The model's rows: what nests in what, and what each thing is drawn as.
+function legendRow(level: number, name: string, what: string, mark: string): string
+{
+  return '<div class="lg-row lv' + level + '"><span class="name">' + escapeHtml(name) + "</span>" +
+    '<span class="what">' + escapeHtml(what) + "</span>" +
+    (mark !== "" ? '<span class="mark">' + escapeHtml(mark) + "</span>" : "") + "</div>";
+}
+
+// The conceptual map: the parts of the model, how they nest, and the mark each one has on the map.
+function legendModel(): string
+{
+  return '<div class="lg-model">' +
+    legendRow(0, "Repository", "the codebase this map draws", "") +
+    legendRow(1, "Subsystem", "a bundle of folders", "tray") +
+    legendRow(2, "Folder", "where that subsystem's files sit", "district") +
+    legendRow(3, "File", "one text file", "box") +
+    legendRow(1, "Layer", "a file's job in the stack", "plane") +
+    legendRow(2, "Rule", "a file imports its own layer or a lower one", "") +
+    legendRow(1, "Operation", "one thing the software does", "building") +
+    legendRow(2, "Step", "the files that do that step", "slabs") +
+    legendRow(1, "Data", "what is kept or passed", "hexagon") +
+    legendRow(2, "Use", "an operation reads it or writes it", "dashed · solid") +
+    "</div>" +
+    '<p class="hint">A file belongs to the subsystem whose folder is the longest prefix of its path, so a file is only ever reached through its subsystem. A layer is a file\'s job, not its folder: one subsystem\'s files sit on several layers.</p>';
+}
+
 function renderLegend(): void
 {
   legendBody.innerHTML =
     '<p class="hint">How this repository is drawn.</p>' +
-    "<h3>Marks</h3>" +
-    '<dl class="lg-marks">' +
-    "<dt>box</dt><dd>a file</dd>" +
-    "<dt>wire</dt><dd>an import</dd>" +
-    "<dt>red wire</dt><dd>an import that points up the layers</dd>" +
-    "<dt>tray</dt><dd>a subsystem: a bundle of folders</dd>" +
-    "<dt>building</dt><dd>an operation: one thing the software does</dd>" +
-    "<dt>hexagon</dt><dd>a data entry: what is kept or passed between steps</dd>" +
-    "</dl>" +
+    "<h3>The model</h3>" + legendModel() +
     "<h3>Subsystems</h3>" + legendSubsystems() +
     "<h3>Layers</h3>" + legendLayers();
 }

@@ -643,9 +643,14 @@
   body.phone #legend-close { min-height: 40px; padding: 6px 16px; font-size: 14px; border-radius: 10px; }
   #legend h3 { margin: 12px 0 5px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: #9aa4b2; }
   #legend h3:first-of-type { margin-top: 0; }
-  #legend .lg-marks { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12.5px; }
-  #legend .lg-marks dt { color: #c9d1d9; white-space: nowrap; }
-  #legend .lg-marks dd { margin: 0; color: #8b91ad; }
+  #legend .lg-model { margin: 0; }
+  #legend .lg-row { display: flex; align-items: baseline; gap: 8px; padding: 3px 0; font-size: 12.5px; color: #c9d1d9; }
+  #legend .lg-row .name { font-weight: 600; white-space: nowrap; }
+  #legend .lg-row .what { flex: 1 1 auto; min-width: 0; color: #8b91ad; }
+  #legend .lg-row .mark { flex: none; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #6e7681; }
+  #legend .lg-row.lv1 { margin-left: 12px; }
+  #legend .lg-row.lv2 { margin-left: 24px; }
+  #legend .lg-row.lv3 { margin-left: 36px; }
   #legend .lg-list { list-style: none; margin: 0; padding: 0; }
   #legend .lg-list li { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 12.5px; color: #c9d1d9;
     border-bottom: 1px solid rgba(48,54,61,.4); }
