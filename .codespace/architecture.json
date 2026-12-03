@@ -139,7 +139,7 @@
     "public/codespace/design.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into, and the drill path between them."
+      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into, the drill path between them, and the lenses that swap the view."
     },
     "public/codespace/drill.ts": {
       "layer": "panels",

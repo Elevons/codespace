@@ -102,8 +102,8 @@ interface Codespace
   version: number;
 }
 
-type Lens = "design" | "folders" | "churn" | "stress" | "flow";
-const Lenses: [Lens, string][] = [["design", "Design"], ["folders", "Folders"], ["churn", "Churn"], ["stress", "Stress"], ["flow", "Flow"]];
+type Lens = "design" | "folders" | "churn" | "stress";
+const Lenses: [Lens, string][] = [["design", "Design"], ["folders", "Folders"], ["churn", "Churn"], ["stress", "Stress"]];
 let lens: Lens = "design";
 const trail: { subsystem: string | null; operation: string | null } = { subsystem: null, operation: null };
 
@@ -378,7 +378,6 @@ function buildCodespace(): Codespace | null
 function disposeCodespace(): void
 {
   disposeArcs();
-  disposeFlow();
   if (!codespace) return;
   for (const mesh of codespace.meshes) mesh.dispose();
   for (const material of codespace.materials) material.dispose();
@@ -866,45 +865,11 @@ function syncArcs(): void
   for (const mesh of arcMeshes) { mesh.material = goldMaterial(1); mesh.isPickable = false; mesh.doNotSyncBoundingInfo = true; mesh.freezeWorldMatrix(); }
 }
 
-let flowMesh: BABYLON.Mesh | null = null;
-let flowVersion = -1;
-
-function disposeFlow(): void
+// The imports that point up the layers: a lower layer importing a higher one.
+function layerBreaks(): Array<readonly [string, string]>
 {
-  flowMesh?.dispose();
-  flowMesh = null;
-  flowVersion = -1;
-}
-
-// Every operation's arcs at once, dim, for the Flow lens.
-function syncFlow(): void
-{
-  if (!codespace) return;
-  if (lens !== "flow") { flowMesh?.setEnabled(false); return; }
-  if (flowMesh && flowVersion === codespace.version) { flowMesh.setEnabled(true); return; }
-  disposeFlow();
-  flowVersion = codespace.version;
-  const lines: BABYLON.Vector3[][] = [], colors: BABYLON.Color4[][] = [];
-  const reads = new BABYLON.Color4(0.89, 0.7, 0.26, 0.3), writes = new BABYLON.Color4(0.89, 0.7, 0.26, 0.5);
-  const datumOf = new Map(codespace.data.map((datum) => [datum.name, datum]));
-  for (const spot of codespace.spots)
-  {
-    const op = S.DESIGN.operations[spot.name];
-    if (!op || !opShown(spot.name)) continue;
-    for (const kind of ["reads", "writes"] as const)
-      for (const name of op[kind])
-      {
-        const datum = datumOf.get(name);
-        if (!datum || !dataShown(name)) continue;
-        const port = new V3(spot.goalX + (kind === "reads" ? -0.4 : 0.4), 0.02 + spot.height * 0.4, spot.goalZ - Box / 2);
-        const points = kind === "reads" ? arcPoints(dataTop(datum), port) : arcPoints(port, dataTop(datum));
-        const pieces = kind === "reads" ? dashPolyline(points, 0.4, 0.3) : [points];
-        for (const piece of pieces) { lines.push(piece); colors.push(piece.map(() => kind === "reads" ? reads : writes)); }
-      }
-  }
-  if (lines.length === 0) return;
-  flowMesh = BABYLON.MeshBuilder.CreateLineSystem("codespace-flow", { lines, colors, useVertexAlpha: true }, scene);
-  flowMesh.isPickable = false;
+  const rank = (path: string): number => { const layer = S.FILE_LAYERS.get(path); return layer === undefined ? -1 : S.LAYERS.indexOf(layer); };
+  return S.FILE_EDGES.filter(([from, to]) => rank(from) >= 0 && rank(to) >= 0 && rank(from) < rank(to));
 }
 
 // The Churn and Stress lenses tint each building by how much of the repository's trouble its files hold.
@@ -915,8 +880,7 @@ function lensHeat(): Map<string, number>
   if (lens === "churn") return heat;
   if (lens === "stress")
   {
-    const rank = (path: string): number => { const layer = S.FILE_LAYERS.get(path); return layer === undefined ? -1 : S.LAYERS.indexOf(layer); };
-    const broken = S.FILE_EDGES.filter(([from, to]) => rank(from) >= 0 && rank(to) >= 0 && rank(from) < rank(to));
+    const broken = layerBreaks();
     for (const spot of codespace.spots)
     {
       const mine = new Set(spot.files);
@@ -1628,7 +1592,6 @@ export function designTargets(): void
   syncProjection(view);
   syncSlabs(drill);
   syncCrumbs();
-  syncFlow();
   if (rebuilt || S.FILE_CHANGES !== changesRef)
   {
     changesRef = S.FILE_CHANGES;
@@ -2064,9 +2027,14 @@ function setLens(next: Lens): void
   {
     if (fromCity) enterCodespace();
     paintSpots();
-    syncFlow();
     if (next === "churn") { flashHint("Churn: each building is tinted by the commits that touched its files, over the last 400."); void loadChurn(); }
-    if (next === "stress") flashHint("Stress: each building is tinted by the layer breaks among its files.");
+    if (next === "stress")
+    {
+      const breaks = layerBreaks().length;
+      flashHint(breaks === 0
+        ? "Stress: no import points up the layers here, so every building keeps its own colour."
+        : "Stress: each building is tinted by the layer breaks among its files (" + breaks + " in all).");
+    }
   }
   renderLensBar();
 }
