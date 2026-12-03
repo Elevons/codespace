@@ -1,7 +1,7 @@
 const css = `
 body.design-zoom #labels { display: block; }
 body.design-zoom #labels > *:not(#layer-gauge) { display: none; }
-#design-labels > .cp-roof { z-index: 2; pointer-events: auto; cursor: pointer; width: 84px; white-space: normal; text-align: center; padding: 0; border: 0; background: none;
+#design-labels > .cp-roof { z-index: 2; pointer-events: none; width: 84px; white-space: normal; text-align: center; padding: 0; border: 0; background: none;
   font: 700 9.5px ui-sans-serif, system-ui, sans-serif; letter-spacing: .02em; line-height: 1.15; text-transform: uppercase; color: #d7e6f7; text-shadow: 0 1px 2px #0b1220; }
 #design-labels > .cp-roof:hover, #design-labels > .cp-roof.hot { color: #ffffff; text-shadow: 0 0 8px #3fe0ff; }
 #design-labels > .cp-roof.faded, #design-labels > .cp-badge.faded { opacity: .35; }
@@ -9,7 +9,7 @@ body.design-zoom #labels > *:not(#layer-gauge) { display: none; }
 #design-labels > .cp-tray { z-index: 1; pointer-events: none; padding: 2px 4px; border: 0; background: none;
   font: 700 12px ui-sans-serif, system-ui, sans-serif; letter-spacing: .32em; text-transform: uppercase; color: var(--c, #7aa7d6); text-shadow: 0 1px 3px #070b14; transform-origin: center; }
 #design-labels > .cp-tray.faded { opacity: .35; }
-#design-labels > .cp-data { z-index: 2; pointer-events: auto; cursor: pointer; padding: 1px 4px; border: 0; background: none;
+#design-labels > .cp-data { z-index: 2; pointer-events: none; padding: 1px 4px; border: 0; background: none;
   font: 700 9.5px ui-sans-serif, system-ui, sans-serif; letter-spacing: .02em; text-transform: uppercase; color: #e3b341; opacity: .55; }
 #design-labels > .cp-data.lit { opacity: 1; text-shadow: 0 0 8px rgba(227,179,65,.7); }
 #design-labels > .cp-data.culled { opacity: 0; pointer-events: none; }

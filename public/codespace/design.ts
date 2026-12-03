@@ -454,7 +454,9 @@ function syncBlockers(at: Codespace): void
   {
     const wall = tray.blocker;
     if (wall === null || tray.subsystem === null) continue;
-    const height = tall.get(tray.subsystem) ?? 0.6;
+    // Stand clear above the tallest building: a building's own top face is lifted a little, and a
+    // wall of exactly that height would let a tap on that face reach the building.
+    const height = (tall.get(tray.subsystem) ?? 0.6) + 0.6;
     wall.scaling.set(Math.max(0.001, tray.w), height, Math.max(0.001, tray.d));
     wall.position.set(tray.x, height / 2, tray.z);
     const up = trail.subsystem !== tray.subsystem && shown.has(tray.subsystem);
