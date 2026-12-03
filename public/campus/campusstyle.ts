@@ -15,7 +15,7 @@ body.concept-zoom #labels > *:not(#layer-gauge) { display: none; }
 #concept-labels > .cp-data.lit { opacity: 1; text-shadow: 0 0 8px rgba(227,179,65,.7); }
 #concept-labels > .cp-data.culled { opacity: 0; pointer-events: none; }
 #concept-labels > .cp-data.ghost { opacity: .15; }
-#concept-labels > .cp-roof.quiet, #concept-labels > .cp-tray.quiet, #concept-labels > .cp-data.quiet { opacity: 0; pointer-events: none; }
+#concept-labels > .cp-roof.quiet, #concept-labels > .cp-data.quiet { opacity: 0; pointer-events: none; }
 #concept-labels > .cp-port { z-index: 2; pointer-events: none; font: 700 9px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; color: #e3b341; text-shadow: 0 1px 2px #070b14; }
 #concept-labels > .cp-badge { z-index: 2; pointer-events: none; padding: 0 5px; border-radius: 6px; border: 1px solid #f0a020; background: rgba(60,38,6,.92); color: #ffc65a;
   font: 700 9px ui-sans-serif, system-ui, sans-serif; letter-spacing: .04em; }

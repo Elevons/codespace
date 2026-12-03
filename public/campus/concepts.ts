@@ -302,7 +302,6 @@ function buildCampus(): Campus | null
     if (group !== null)
     {
       const tag = el("button", group, "cp-tray");
-      tag.classList.add("quiet");
       tag.type = "button";
       tag.title = "Open this group";
       tag.style.setProperty("--c", tray.tint);
@@ -528,10 +527,6 @@ function applyActive(): void
     const dim = lit !== null && !campus.spots.some((spot) => spot.group === tray.group && lit.has(spot.name));
     tray.material.alpha = dim ? 0.35 : 0.88;
     tray.tag?.classList.toggle("faded", dim);
-    // A tray's name shows only while its group is open or one of its columns is hovered or chosen.
-    const openTray = trail.group !== null && tray.group === trail.group;
-    const focusInTray = focus?.kind === "op" && campus.spots.some((spot) => spot.name === focus.name && spot.group === tray.group);
-    tray.tag?.classList.toggle("quiet", !(openTray || focusInTray));
   }
   const named = new Set(focus?.kind === "datum" ? [focus.name] : [...(operation?.reads ?? []), ...(operation?.writes ?? [])]);
   const openOp = trail.operation !== null ? S.CONCEPTS.operations[trail.operation] : undefined;

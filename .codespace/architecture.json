@@ -118,7 +118,7 @@
       "tags": ["ui"],
       "summary": "The campus labels' styles: roof names, tray tags, data names (culled when they would overlap), read/write ports, changed badges, and file pills.",
       "notes": {
-        "css": "Scoped to body.concept-zoom and #concept-labels; a phone block shrinks the roof and tray type and hides the ports; the last rule keeps a roof, tray, or data name (`.quiet`) invisible and unclickable until its item is hovered, chosen, or its group opened.",
+        "css": "Scoped to body.concept-zoom and #concept-labels; a phone block shrinks the roof and tray type and hides the ports; the last rule keeps a roof or data name (`.quiet`) invisible and unclickable until its item is hovered or chosen, while a tray tag stays visible.",
         "cp-file.culled": "Hides a file tag that declutter dropped, without taking it out of the page."
       }
     },
@@ -148,7 +148,7 @@
         "renderIndex": "On desktop, lists every operation and data entry inside the right panel alongside the outliner; on a phone it stays folded above the tabs until opened. Hovering a row names it on the map, and filtered views show only what remains.",
         "frameChoice": "On a phone, a data entry is framed together with its writers and readers.",
         "dataLabel": "Names a hexagon with its layer and how many files it holds.",
-        "applyActive": "Lights a chosen entry's writers and readers and its links, fades the rest, and ghosts what the filters leave nothing of. A concept name — a roof, tray, or data tag — stays quiet (hidden and unclickable) until its building or hexagon is hovered or chosen, its group is open, or its open operation uses it.",
+        "applyActive": "Lights a chosen entry's writers and readers and its links, fades the rest, and ghosts what the filters leave nothing of. A group's tray name always shows; an operation's roof name and a data entry's name stay quiet (hidden and unclickable) until its building or hexagon is hovered or chosen, or its open operation uses it.",
         "renderData": "The data sheet lists Comes from and Goes to, each operation with the steps that touch the entry's files.",
         "namedNow": "At rest each shown operation wears a quiet stem badge and data stays unnamed; hovering or choosing an item expands its full name and names what it touches.",
         "conceptHover": "Hovering in the concept view names the first operation column or hexagon the pointer's ray meets (the columns are pickable for this alone), or the operation of a file outside any column.",
