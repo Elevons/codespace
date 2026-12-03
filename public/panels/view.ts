@@ -184,6 +184,11 @@ events.onmessage = (message) =>
   else if (event.type === "select") selectMany(event.files ?? null);
   else if (event.type === "clear") clear();
   else if (event.type === "focus") focus(event.path);
+  // A tool or the chat drives the design view too: the campus opens what it names, and the lens and the
+  // filter strip follow. The design view listens for these, so one page follows what another page sees.
+  else if (event.type === "open") window.dispatchEvent(new CustomEvent("codespace:design-open", { detail: { kind: event.kind, name: event.name ?? "" } }));
+  else if (event.type === "lens") window.dispatchEvent(new CustomEvent("codespace:design-lens", { detail: event.lens }));
+  else if (event.type === "filter") window.dispatchEvent(new CustomEvent("codespace:design-filter", { detail: { subsystems: event.subsystems ?? [], layers: event.layers ?? [] } }));
   else if (event.type === "architecture") { S.graphSignature = ""; refreshGraph().then(renderShowing); window.dispatchEvent(new Event("codespace:architecture")); }
   else if (event.type === "repo") location.reload();
   else if (event.type === "chat") window.dispatchEvent(new CustomEvent("codespace:chat", { detail: event.chat }));
@@ -197,6 +202,9 @@ window.addEventListener(LocalViewEvent, (event) =>
   else if (change.type === "isolate") isolate(change.files);
   else if (change.type === "select") selectMany(change.files);
   else if (change.type === "clear") clear();
+  else if (change.type === "open") window.dispatchEvent(new CustomEvent("codespace:design-open", { detail: { kind: change.kind, name: change.name } }));
+  else if (change.type === "lens") window.dispatchEvent(new CustomEvent("codespace:design-lens", { detail: change.lens }));
+  else if (change.type === "filter") window.dispatchEvent(new CustomEvent("codespace:design-filter", { detail: { subsystems: change.subsystems, layers: change.layers } }));
 });
 
 // The chat leads to a file the same way a tool does.

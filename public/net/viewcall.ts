@@ -10,7 +10,10 @@ export type ViewChange =
   | { type: "show"; shown: IShown }
   | { type: "isolate"; files: string[] | null }
   | { type: "select"; files: string[] | null }
-  | { type: "clear" };
+  | { type: "clear" }
+  | { type: "open"; kind: "operation" | "subsystem" | "datum" | "root"; name: string }
+  | { type: "lens"; lens: "design" | "folders" | "churn" }
+  | { type: "filter"; subsystems: string[]; layers: string[] };
 
 /** The event the view listens for to make a change in this page only. */
 export const LocalViewEvent = "codespace:view";
@@ -23,6 +26,9 @@ function body(change: ViewChange): Record<string, unknown>
 {
   if (change.type === "show") return { action: "show", ...change.shown };
   if (change.type === "clear") return { action: "clear" };
+  if (change.type === "open") return { action: "open", kind: change.kind, name: change.name };
+  if (change.type === "lens") return { action: "lens", lens: change.lens };
+  if (change.type === "filter") return { action: "filter", subsystems: change.subsystems, layers: change.layers };
   return { action: change.type, files: change.files ?? [] };
 }
 

@@ -56,7 +56,7 @@
     "AGENTS.md": {
       "layer": "docs",
       "tags": ["config"],
-      "summary": "The working rules for this repository: the commands, the architecture-file upkeep rule, the CLI, the HTTP API, and the chat setup."
+      "summary": "The working rules for this repository: the commands, the architecture-file upkeep rule, the map's endpoints and tools, and how the chat and the page fit together."
     },
     "README.md": {
       "layer": "docs",
@@ -139,7 +139,7 @@
     "public/codespace/design.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into with the camera framing that opens onto it, the drill path between them, and the lenses that swap the view."
+      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into with the camera framing that opens onto it, the drill path between them, the lenses that swap the view, and what a tool asks it to open."
     },
     "public/codespace/drill.ts": {
       "layer": "panels",
@@ -254,7 +254,7 @@
     "public/net/viewcall.ts": {
       "layer": "data",
       "tags": ["io"],
-      "summary": "Makes the page's own view changes, through the server or, when it is read only, in this page alone."
+      "summary": "Makes the page's own view changes, through the server or, when it is read only, in this page alone: what to show, isolate, select, or clear, and what the design view should open, which lens to draw, and which filter to keep."
     },
     "public/panels/code.ts": {
       "layer": "panels",
@@ -294,7 +294,7 @@
     "public/panels/view.ts": {
       "layer": "panels",
       "tags": ["ui", "orchestrate"],
-      "summary": "The Showing panel: what is shown, and the numbered list of a route's steps."
+      "summary": "The Showing panel: what is shown and the numbered list of a route's steps, and the page's view stream, which also hands the design view what a tool asks to open."
     },
     "public/render/batch.ts": {
       "layer": "render",
@@ -499,7 +499,7 @@
     "src/server/Api.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "The endpoints the page and the tools use to read the repository and the architecture, and to change what the map shows."
+      "summary": "The endpoints the page and the tools use to read the repository and the architecture, change what the map draws, open a thing on its design view, and save one operation, data entry, or subsystem."
     },
     "src/server/Guard.ts": {
       "layer": "api",
@@ -514,12 +514,12 @@
     "src/server/Tools.ts": {
       "layer": "api",
       "tags": ["config"],
-      "summary": "The one list of map actions an agent can call, each with its method, its path, and a schema for its arguments."
+      "summary": "The one list of map actions an agent can call, each with its method, its path, and a schema: reading a repository, showing and opening things on the map, and saving the design."
     },
     "src/server/View.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "Holds what the map is showing now and streams every view change to the open pages."
+      "summary": "Holds what the map is showing now, what the design view should open, its lens, and its filter, and streams every view change to the open pages."
     },
     "src/server/Workspace.ts": {
       "layer": "api",
@@ -684,7 +684,7 @@
     "tests/server/Tools.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Calls every listed tool through the real server."
+      "summary": "Calls every listed tool through the real server, and checks that what the design tools save is kept in the architecture file."
     },
     "tests/server/Workspace.test.ts": {
       "layer": "tests",
@@ -910,14 +910,15 @@
     "Serve the map over HTTP": {
         "summary": "Serves the page, its assets, and the API, and streams every change to the open pages.",
         "reads": ["Show request", "Architecture file"],
-        "writes": ["Show request"],
+        "writes": ["Show request", "Architecture file"],
         "files": ["src/server/Server.ts", "public/index.html", "public/style.css", "src/server/Guard.ts", "src/server/Api.ts", "src/server/View.ts", "src/server/Tools.ts"],
         "steps": [
           { "text": "Start the server, and serve the page, its assets, and Babylon.", "files": ["src/server/Server.ts", "public/index.html", "public/style.css"] },
           { "text": "Decide whether a request may read or write.", "files": ["src/server/Guard.ts"] },
           { "text": "Route it to the API, to the chat, or to the view stream.", "files": ["src/server/Api.ts", "src/server/View.ts"] },
-          { "text": "Hold what the map is showing, and stream each change to the open pages.", "files": ["src/server/View.ts"] },
-          { "text": "Offer the map's actions as tools an agent can call.", "files": ["src/server/Tools.ts"] }
+          { "text": "Hold what the map is showing, stream each change to the open pages, and take what a tool asks to open, the lens it wants, and the filter it keeps.", "files": ["src/server/View.ts", "src/server/Api.ts"] },
+          { "text": "Offer the map's actions as tools an agent can call, including opening a thing on the design view.", "files": ["src/server/Tools.ts"] },
+          { "text": "Save one operation, data entry, or subsystem that an agent invents, and read the architecture again for every page.", "files": ["src/server/Api.ts", "src/server/Tools.ts"] }
         ],
         "rules": [
           "A write is accepted from this machine and as JSON only, unless the server was started to allow writes from anywhere."
@@ -960,17 +961,18 @@
         ]
       },
     "Show a route through the code": {
-        "summary": "Draws a tool's answer as a numbered route through the files on the map.",
+        "summary": "Draws a tool's answer on the map: a numbered route through the files, or what it asks the design view to open.",
         "reads": ["Show request"],
         "writes": ["Live map state"],
         "steps": [
           { "text": "Take what a tool asked to show.", "files": ["public/panels/view.ts"] },
           { "text": "Spread the route's files along a clear lane in front of the map, in order.", "files": ["public/render/route.ts"] },
-          { "text": "List the numbered steps beside the map.", "files": ["public/panels/view.ts"] }
+          { "text": "List the numbered steps beside the map.", "files": ["public/panels/view.ts"] },
+          { "text": "Hand what a tool asks to open, the lens it wants, and the filter it keeps to the design view.", "files": ["public/panels/view.ts"] }
         ]
       },
     "Change what the map shows": {
-        "summary": "Makes the page's own view changes, through the server so every page follows.",
+        "summary": "Makes the page's own view changes — what to show, isolate, select, or clear, and what the design view opens, its lens, and its filter — through the server so every page follows.",
         "reads": ["Show request"],
         "writes": ["Show request"],
         "steps": [
@@ -993,7 +995,7 @@
         "writes": ["Live map state"],
         "files": ["public/panels/controls.ts", "public/panels/topbar.ts", "public/panels/mobile.ts"],
         "steps": [
-          { "text": "Offer the view options, the colour mode, and the slicers.", "files": ["public/panels/controls.ts"] },
+          { "text": "Offer the view options, the colour mode, and the slicers, and take a filter a tool or the chat asks for.", "files": ["public/panels/controls.ts"] },
           { "text": "Open and close the left dock from the top bar.", "files": ["public/panels/topbar.ts"] },
           { "text": "Move the panels into one sheet on a phone.", "files": ["public/panels/mobile.ts"] },
           { "text": "Show the legend: how this repository is organised, its subsystems, and its layers.", "files": ["public/panels/controls.ts"] }
@@ -1027,6 +1029,7 @@
           { "text": "Stand each operation on the tray of the subsystem that owns most of its files.", "files": ["public/codespace/design.ts", "public/codespace/codespace.ts"] },
           { "text": "Raise an invisible wall over each subsystem, and open the subsystem when its wall is tapped.", "files": ["public/codespace/design.ts"] },
           { "text": "Open an operation into its holographic projection, and bring the camera onto that operation, fitting it into the part of the map the sheet leaves clear.", "files": ["public/codespace/projection.ts", "public/codespace/design.ts"] },
+          { "text": "Open what a tool names — an operation, a subsystem, or a data entry — without the gate over its subsystem, and go back to the whole campus when it says root.", "files": ["public/codespace/design.ts"] },
           { "text": "Place its numbered steps, its folder strips, and its lifted files.", "files": ["public/codespace/drill.ts"] },
           { "text": "Route the circuit traces to the files each data entry touches.", "files": ["public/codespace/circuit.ts"] },
           { "text": "Style the roofs, the trays, the walls, and the labels.", "files": ["public/codespace/codespacestyle.ts"] }
@@ -1069,7 +1072,7 @@
         "files": ["README.md", "AGENTS.md", "docs/architecture.md", "docs/GLOSSARY.md", "docs/review-rubric.md", "docs/FUTURE.md", "mockups/PLAN.md", "mockups/PLAN-2.md", "mockups/PLAN-3.md"],
         "steps": [
           { "text": "Explain what the project is and how to run it.", "files": ["README.md"] },
-          { "text": "State the working rules, the CLI, and the HTTP API.", "files": ["AGENTS.md"] },
+          { "text": "State the working rules, the CLI, and the map's HTTP API and tools.", "files": ["AGENTS.md"] },
           { "text": "Explain the architecture file in full.", "files": ["docs/architecture.md"] },
           { "text": "Keep the one word for each thing.", "files": ["docs/GLOSSARY.md"] },
           { "text": "Keep the review rubric for a change set.", "files": ["docs/review-rubric.md"] },
@@ -1137,7 +1140,7 @@
         "files": ["src/repo/report/Neighbours.ts", "public/data/neighbours.ts"]
       },
     "Show request": {
-        "summary": "What a tool has asked the map to show, and the limits on it.",
+        "summary": "What a tool has asked the map to show or open, the lens and filter it asked for, and the limits on it.",
         "layer": "api",
         "files": ["src/repo/ShowLimits.ts", "public/data/shown.ts", "src/server/View.ts"]
       },

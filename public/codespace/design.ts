@@ -159,6 +159,8 @@ let heat = new Map<string, number>();
 let enterPending = false;
 let instantEnter = true;
 let pendingDesign: string | null = new URLSearchParams(location.search).get("operation");
+/** What a tool asked to open, held until the campus exists. */
+let pendingOpen: { kind: "operation" | "subsystem" | "datum"; name: string } | null = null;
 
 const overlay = document.createElement("div");
 overlay.id = "design-labels";
@@ -1754,6 +1756,12 @@ export function designTargets(): void
     pendingDesign = null;
     if (name) openOperation(name);
   }
+  if (pendingOpen !== null)
+  {
+    const wanted = pendingOpen;
+    pendingOpen = null;
+    applyOpen(wanted.kind, wanted.name);
+  }
 }
 
 function setScenery(visible: boolean): void
@@ -2072,6 +2080,50 @@ function openOperation(name: string): void
   render();
 }
 
+// Opens what a tool named, the way a press on the map would, but without the gate over a subsystem:
+// a tool asks for the thing itself. A repeat of what is already open is left alone, so a page that is
+// told twice does not close it by accident.
+function applyOpen(kind: "operation" | "subsystem" | "datum" | "root", name: string): void
+{
+  if (kind === "root")
+  {
+    if (active !== null) setActive(null);
+    closeOperation();
+    closeSubsystem();
+    return;
+  }
+  if (kind === "subsystem")
+  {
+    if (trail.subsystem !== name || trail.operation !== null) openSubsystem(name);
+    return;
+  }
+  if (kind === "operation")
+  {
+    if (trail.operation === name) return;
+    const subsystem = subsystemOf(name);
+    if (subsystem !== null && trail.subsystem !== subsystem) openSubsystem(subsystem);
+    setActive({ kind: "op", name });
+    return;
+  }
+  if (active?.kind !== "datum" || active.name !== name) setActive({ kind: "datum", name });
+}
+
+// A tool or the chat opens something on the campus. The campus may not be built yet, so the open waits
+// for the build that draws it, the same way the ?operation= address does.
+function designOpen(kind: "operation" | "subsystem" | "datum" | "root", name: string): void
+{
+  if (!hasOperations()) return;
+  if (kind !== "root" && (!S.designZoom || codespace === null)) { enterDesign(); pendingOpen = { kind, name }; return; }
+  applyOpen(kind, name);
+}
+
+// Switches from the city to the campus of operations, whichever way the page is looking at it.
+function enterDesign(): void
+{
+  if (lens === "folders") setLens("design");
+  else if (!S.designZoom) enterCodespace();
+}
+
 // Back out one level: an open file, then the opened operation, then the chosen data, then the open subsystem.
 function stepBack(): boolean
 {
@@ -2267,3 +2319,11 @@ window.addEventListener("codespace:built", () =>
     flashHint("Describe this repository's design and the city becomes a codespace.");
   }
 });
+
+// A tool or the chat can open a thing on the campus, or choose which map to draw, and every page follows.
+window.addEventListener("codespace:design-open", (event) =>
+{
+  const detail = (event as CustomEvent<{ kind: "operation" | "subsystem" | "datum" | "root"; name: string }>).detail;
+  designOpen(detail.kind, detail.name);
+});
+window.addEventListener("codespace:design-lens", (event) => setLens((event as CustomEvent<Lens>).detail));

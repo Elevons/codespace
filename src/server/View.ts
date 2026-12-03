@@ -5,6 +5,12 @@ import type { IShown } from '../../public/data/shown.ts'
 /** How often an idle event stream is nudged, so a proxy does not close it, in milliseconds. */
 const KeepAliveInterval = 25_000
 
+/** Which map the design view draws. */
+export type MapLens = 'design' | 'folders' | 'churn'
+
+/** What a design-view open names. */
+export type OpenKind = 'operation' | 'subsystem' | 'datum' | 'root'
+
 /** One event sent to every page that is watching. */
 type ViewEvent =
     | { type: 'show', shown: IShown }
@@ -12,6 +18,9 @@ type ViewEvent =
     | { type: 'select', files: string[] | null }
     | { type: 'clear' }
     | { type: 'focus', path: string }
+    | { type: 'open', kind: OpenKind, name: string }
+    | { type: 'lens', lens: MapLens }
+    | { type: 'filter', subsystems: string[], layers: string[] }
     | { type: 'architecture' }
     | { type: 'repo' }
     | { type: 'chat', chat: ChatEvent }
@@ -99,6 +108,35 @@ export class View
     public RepoChanged(): void
     {
         this.Broadcast({ type: 'repo' })
+    }
+
+    /**
+     * Asks the map to open an operation, a subsystem, or a data entry, or to go back to the whole campus.
+     * @param kind what to open; root goes back to the campus
+     * @param name the operation, subsystem, or data entry, empty for root
+     */
+    public Open(kind: OpenKind, name: string): void
+    {
+        this.Broadcast({ type: 'open', kind, name })
+    }
+
+    /**
+     * Asks the map to draw one of its views.
+     * @param lens the design campus, the city of folders, or the churn tinting
+     */
+    public Lens(lens: MapLens): void
+    {
+        this.Broadcast({ type: 'lens', lens })
+    }
+
+    /**
+     * Asks the map to narrow itself to some subsystems and layers, as the filter strip does.
+     * @param subsystems the subsystems to keep, or empty for all
+     * @param layers the layers to keep, or empty for all
+     */
+    public Filter(subsystems: string[], layers: string[]): void
+    {
+        this.Broadcast({ type: 'filter', subsystems: [...subsystems], layers: [...layers] })
     }
 
     /**

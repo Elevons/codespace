@@ -245,6 +245,45 @@ Limits: ${MaxShown} files.`,
         description: 'Removes all files that the map shows.',
     },
     {
+        name: 'open', method: 'POST', path: '/api/view', fixed: { action: 'open' }, writes: true,
+        description: `Opens one thing on the map's design view, so the person sees what you mean. All open pages follow.
+kind is operation, subsystem, or datum: name the operation, the subsystem, or the data entry to open. The name must be one the architecture file declares.
+kind is root to go back to the whole campus. Opening an operation draws its steps, its folders, and its lifted files, and moves the camera to it.`,
+        parameters: {
+            type: 'object',
+            properties: {
+                kind: { type: 'string', enum: ['operation', 'subsystem', 'datum', 'root'], description: 'What to open. Use root to close what is open.' },
+                name: { type: 'string', description: 'The operation, subsystem, or data entry to open. Leave it out for root.' },
+            },
+            required: ['kind'], additionalProperties: false,
+        },
+    },
+    {
+        name: 'lens', method: 'POST', path: '/api/view', fixed: { action: 'lens' }, writes: true,
+        description: `Chooses which map the design view draws. All open pages follow.
+design draws the campus of operations. folders draws the city of folders and files. churn draws the campus with each operation tinted by the commits that touched its files.
+The design view needs an architecture file with operations in it. Without them the map stays in the city.`,
+        parameters: {
+            type: 'object',
+            properties: { lens: { type: 'string', enum: ['design', 'folders', 'churn'], description: 'The map to draw.' } },
+            required: ['lens'], additionalProperties: false,
+        },
+    },
+    {
+        name: 'filter', method: 'POST', path: '/api/view', fixed: { action: 'filter' }, writes: true,
+        description: `Narrows the map to some subsystems and some layers, as the filter strip does. All open pages follow.
+A name that the architecture file does not declare is listed in unknown and is left out. Empty lists show everything.
+A new call replaces the last filter.`,
+        parameters: {
+            type: 'object',
+            properties: {
+                subsystems: { type: 'array', items: { type: 'string' }, description: 'The subsystems to keep, by name, or an empty list for all.' },
+                layers: { type: 'array', items: { type: 'string' }, description: 'The layers to keep, by name, or an empty list for all.' },
+            },
+            additionalProperties: false,
+        },
+    },
+    {
         name: 'flows', method: 'GET', path: '/api/flows', writes: false, parameters: NoArguments,
         description: 'Returns the flows that the repository keeps. A flow is a list of files in order, with a note on each, that the map can show again as a route.',
     },
@@ -351,5 +390,72 @@ It does not change the architecture file. Read the files that it names. Write th
 When operations exist, it returns operations missing steps, step files, reads, or writes (with source and nearby imports), then data missing a layer or files, then the files no operation or data entry names yet ("place"), then operations and data whose files changed since they were written ("changed", with the changed paths and the current entry; apply it again to confirm or rewrite it), then a review of orphan data, overlaps, import divergences, and issues.
 It does not change the architecture file. Write the operations and data with apply, and then use it again.`,
         parameters: { type: 'object', properties: { size: SizeArgument(DefaultDesignSize), page: { type: 'integer', minimum: 1, description: 'Which page of the file overview to return; given, the overview is returned at any stage.' } }, additionalProperties: false },
+    },
+    {
+        name: 'save_operation', method: 'POST', path: '/api/design', fixed: { kind: 'operation' }, writes: true,
+        description: `Creates or changes one operation in the architecture file, and saves it in the repository, so the map draws it and the person can ask for it again.
+An operation is one thing the software does: it starts at one entry point or command and ends in one outcome, and it is never a whole subsystem.
+Every file must be a file in the repository, and every data name must be an entry the architecture file already declares. A field left out keeps the value it has.
+Set remove true to delete the operation. The answer is the saved entry.`,
+        parameters: {
+            type: 'object',
+            properties: {
+                name: { type: 'string', description: 'The operation name, in plain words, for example "Read a repository".' },
+                summary: { type: 'string', description: 'One sentence on what the operation is for.' },
+                files: { type: 'array', items: PathArgument('A file the operation lives in, relative to the repository root.'), description: 'The files the operation lives in.' },
+                reads: { type: 'array', items: { type: 'string' }, description: 'The data the operation takes in, by entry name.' },
+                writes: { type: 'array', items: { type: 'string' }, description: 'The data the operation puts out or changes, by entry name.' },
+                steps: {
+                    type: 'array',
+                    description: 'Three to eight steps, in order, each saying what happens to which data.',
+                    items: {
+                        type: 'object',
+                        properties: {
+                            text: { type: 'string', description: 'What happens in this step, in plain words, naming no function, class, or file.' },
+                            files: { type: 'array', items: PathArgument('A file that does this step.'), description: 'The files that do this step.' },
+                        },
+                        required: ['text'], additionalProperties: false,
+                    },
+                },
+                rules: { type: 'array', items: { type: 'string' }, description: 'What the operation enforces or clearly intends. Leave it out when unsure.' },
+                remove: { type: 'boolean', description: 'Set true to delete the operation instead of saving it.' },
+            },
+            required: ['name'], additionalProperties: false,
+        },
+    },
+    {
+        name: 'save_data', method: 'POST', path: '/api/design', fixed: { kind: 'data' }, writes: true,
+        description: `Creates or changes one data entry in the architecture file, and saves it in the repository.
+Data is what is kept or passed between steps: a type that crosses a boundary, a store, a world or session state, a file written to disk, a message on a stream. It is not a module, a class, a subsystem, or a folder.
+Name it as a noun the person would use, and give the few files that define or hold it. The layer must be one the architecture file declares, since it is the layer the data is held on.
+A field left out keeps the value it has. Set remove true to delete the entry.`,
+        parameters: {
+            type: 'object',
+            properties: {
+                name: { type: 'string', description: 'The data name, as a noun the person would use, for example "Snapshot".' },
+                summary: { type: 'string', description: 'One sentence on what the data is.' },
+                layer: { type: 'string', description: 'The layer the data is held on. It must be a layer the architecture file declares.' },
+                files: { type: 'array', items: PathArgument('A file that defines or holds the data.'), description: 'The few files that define or hold the data.' },
+                rules: { type: 'array', items: { type: 'string' }, description: 'What is always true of the data, where the code says so.' },
+                remove: { type: 'boolean', description: 'Set true to delete the entry instead of saving it.' },
+            },
+            required: ['name'], additionalProperties: false,
+        },
+    },
+    {
+        name: 'save_subsystem', method: 'POST', path: '/api/design', fixed: { kind: 'subsystem' }, writes: true,
+        description: `Creates or changes one subsystem in the architecture file, and saves it in the repository. A subsystem is a named bundle of folders.
+Each folder must hold at least one file of the repository, and a folder belongs to one subsystem only, so a folder that another subsystem already owns is refused.
+A file belongs to the subsystem whose folder is the longest prefix of its path. A field left out keeps the value it has. Set remove true to delete the subsystem.`,
+        parameters: {
+            type: 'object',
+            properties: {
+                name: { type: 'string', description: 'The subsystem name, for example "server".' },
+                summary: { type: 'string', description: 'One sentence on what the subsystem is for.' },
+                folders: { type: 'array', items: { type: 'string' }, description: 'The folders the subsystem owns, relative to the repository root.' },
+                remove: { type: 'boolean', description: 'Set true to delete the subsystem instead of saving it.' },
+            },
+            required: ['name'], additionalProperties: false,
+        },
     },
 ]

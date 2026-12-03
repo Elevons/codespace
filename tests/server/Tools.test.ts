@@ -6,14 +6,28 @@ import { Instructions } from '../../src/agent/Instructions.ts'
 import { MapTools, type IMapTool } from '../../src/server/Tools.ts'
 import { makeRepo, makeTemp, removeTemp, request, send, startServer } from '../support.ts'
 
-/** A small repository with an import, a generated file, and a declared layer and subsystem. */
+/** A small repository with an import, a generated file, a declared layer and subsystem, and a design. */
 function repo(): Promise<string>
 {
     return makeRepo({
         'src/a.ts': "import { b } from './b.ts'\nexport const a = b\n",
         'src/b.ts': 'export const b = 1\n',
         'package-lock.json': '{}\n',
-        '.codespace/architecture.json': JSON.stringify({ layers: ['base', 'top'], subsystems: { core: { folders: ['src'] } }, files: {} }),
+        '.codespace/architecture.json': JSON.stringify({
+            layers: ['base', 'top'],
+            subsystems: { core: { folders: ['src'] } },
+            files: {},
+            data: { 'The value': { summary: 'The number a and b share.', layer: 'base', files: ['src/b.ts'] } },
+            operations: {
+                'Share the value': {
+                    summary: 'Reads b and hands it to a.',
+                    files: ['src/a.ts'],
+                    reads: ['The value'], writes: [],
+                    steps: [{ text: 'Read b.', files: ['src/b.ts'] }],
+                    rules: [],
+                },
+            },
+        }),
     }, 'codespace-tools-repo-')
 }
 
@@ -35,6 +49,12 @@ function argumentsFor(tool: IMapTool, other: string): Record<string, unknown>
         case 'isolate': return { files: ['src/a.ts'] }
         case 'select': return { files: ['src/a.ts', 'src/b.ts'] }
         case 'focus': return { path: 'src' }
+        case 'open': return { kind: 'operation', name: 'Share the value' }
+        case 'lens': return { lens: 'churn' }
+        case 'filter': return { subsystems: ['core'], layers: ['base'] }
+        case 'save_operation': return { name: 'Serves the file', summary: 'Answers with the value.', files: ['src/a.ts'], reads: ['The value'], steps: [{ text: 'Read the value.', files: ['src/b.ts'] }] }
+        case 'save_data': return { name: 'The answer', summary: 'What the server answers with.', layer: 'top', files: ['src/a.ts'] }
+        case 'save_subsystem': return { name: 'metadata', summary: 'The map\u2019s own records.', folders: ['.codespace'] }
         case 'next': case 'refine': return { size: 2 }
         case 'apply': return { files: { 'src/b.ts': { summary: 'The value.', layer: 'base', tags: ['core'] } } }
         default: return {}
@@ -89,6 +109,13 @@ test('The map serves its tool list, and every tool answers through the real serv
             const answer = await call(port, tool, argumentsFor(tool, other))
             assert.equal(answer.status, 200, `${tool.name} answers: ${answer.text.slice(0, 200)}`)
         }
+
+        // What the design tools wrote is saved in the repository, so the map draws it afterwards.
+        const saved = JSON.parse(await readFile(join(root, '.codespace', 'architecture.json'), 'utf8'))
+        assert.equal(saved.operations['Serves the file'].steps[0].text, 'Read the value.', 'a saved operation is kept')
+        assert.deepEqual(saved.operations['Serves the file'].reads, ['The value'])
+        assert.equal(saved.data['The answer'].layer, 'top', 'a saved data entry is kept')
+        assert.deepEqual(saved.subsystems.metadata.folders, ['.codespace'], 'a saved subsystem is kept')
     }
     finally { await stop(); await removeTemp(root, other, publicRoot) }
 })

@@ -848,6 +848,21 @@ function reachSlices(axis: GroupAxis): void
   if ([...everyOther].every((value) => theirs.has(value))) theirs.clear();
 }
 
+// A tool or the chat narrows the map to some subsystems and layers, as the chips do; every page follows.
+// A name the architecture file does not declare simply matches nothing, so it narrows the map to nothing
+// and the empty note below is what the person sees.
+window.addEventListener("codespace:design-filter", (event) =>
+{
+  const detail = (event as CustomEvent<{ subsystems?: string[]; layers?: string[] }>).detail;
+  S.outliner.subsystems.clear();
+  for (const value of detail.subsystems ?? []) S.outliner.subsystems.add(value);
+  S.outliner.layers.clear();
+  for (const value of detail.layers ?? []) S.outliner.layers.add(value);
+  reachSlices("subsystem");
+  reachSlices("layer");
+  redrawScene();
+});
+
 // Hides or shows a folder or file in the 3D scene. The filter strip covers subsystems and layers.
 function toggleEye(key: string): void
 {

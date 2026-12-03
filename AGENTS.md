@@ -140,7 +140,7 @@ repository the server is reading first (`GET /api/repo`); switch it if it is the
 curl -s -X POST localhost:5190/api/view -H 'Content-Type: application/json' -d @board.json
 ```
 
-`POST /api/view` takes one of five actions:
+`POST /api/view` takes one of eight actions:
 
 - **`show`** — light up files, with a note on each, and optionally draw them as a route:
   ```json
@@ -176,10 +176,51 @@ curl -s -X POST localhost:5190/api/view -H 'Content-Type: application/json' -d @
   so the traces are visible. A new `select` replaces the selection. The reply is
   `{"ok": true, "selected": n, "unknown": [...]}`; fix any path in `unknown` and send again.
 - **`clear`** — `{"action": "clear"}` takes down whatever is shown.
+- **`open`** — `{"action": "open", "kind": "operation", "name": "Read a repository"}` opens one thing
+  on the design view: an `operation`, a `subsystem`, or a `datum` (a data entry), each named as the
+  architecture file names it, and the camera moves to it. `{"action": "open", "kind": "root"}` goes
+  back to the whole campus. Opening an operation draws its steps, its folders, and its lifted files.
+  A name the architecture file does not declare is refused.
+- **`lens`** — `{"action": "lens", "lens": "churn"}` chooses which map the design view draws:
+  `design` (the campus of operations), `folders` (the city of folders and files), or `churn` (the
+  campus tinted by the commits that touched each operation's files).
+- **`filter`** — `{"action": "filter", "subsystems": ["server"], "layers": []}` narrows the map to
+  those subsystems and layers, as the filter strip does; empty lists show everything, and a name the
+  architecture file does not declare comes back in `unknown`. A new `filter` replaces the last one.
 
 A new `show` replaces the last one, a new `isolate` replaces the last isolation, and a new `select`
 replaces the selection; `clear` does not remove an isolation or a selection. `GET /api/view` returns
 `{"shown": <what is shown>, "isolated": <paths or null>, "selected": <paths or null>}`.
+
+**The design view follows too.** `open`, `lens`, and `filter` reach every open page the same way `show`
+does, so an agent can walk a person through the design: open an operation and its steps are drawn, switch
+the lens to Churn and the campus tints by recent work, narrow to one subsystem and the rest steps back.
+Opening an operation does not need the subsystem's gate — the map's own press flow does — since a tool
+asks for the thing itself.
+
+### Creating an operation, a data entry, or a subsystem
+
+An agent can invent the design, not only describe it. `POST /api/design` saves one entry in the
+architecture file, so it is a real thing the map draws and the person can ask for it again:
+
+```sh
+curl -s -X POST localhost:5190/api/design -H 'Content-Type: application/json' \
+  -d '{"kind": "operation", "name": "Serve a request", "summary": "Answers one HTTP call.",
+       "files": ["src/server/Server.ts"], "reads": ["Live map state"], "writes": ["Live map state"],
+       "steps": [{"text": "Find the route.", "files": ["src/server/Api.ts"]}]}'
+```
+
+- `kind` is `operation`, `data`, or `subsystem`, with `name`, and `remove: true` deletes that entry.
+- An **operation** takes `summary`, `files`, `reads`, `writes`, `steps` (`{text, files}` in order, three
+  to eight of them), and `rules`. Every file must be a file in the repository, and every name in `reads`
+  and `writes` must be a data entry the architecture file already declares.
+- A **data entry** takes `summary`, `layer` (a layer the architecture file declares), `files`, and `rules`.
+- A **subsystem** takes `summary` and `folders`: each folder must hold a file, and a folder belongs to one
+  subsystem only, so a folder another subsystem owns is refused.
+- A field left out keeps the value it has; a list replaces the old list. The reply is the saved entry and
+  any notes, and the pages read the architecture again. It is the same writer as `apply`, so the same
+  validation and the same ledger stamp apply.
+- The CLI equivalent is `apply` with an `operations`, `data`, or `subsystems` section.
 
 On the page, shift-click a file row in the Outliner, or a file box on the map, to add it to the
 selection or take it out. The file chosen first stays the one whose block stack is open; the rest
@@ -250,6 +291,9 @@ Reading, for finding the right files and steps before you show them:
 | `GET /api/ingest/status` | how much is left to describe and to refine |
 | `POST /api/ingest/next` | `{"size": n}`: the CLI's `next` over HTTP (it can settle generated files, so it is a write) |
 | `GET /api/ingest/refine?size=n` | the CLI's `refine` over HTTP |
+| `POST /api/view` | `{"action": …}` — `show`, `isolate`, `select`, `focus`, `clear`, `open`, `lens`, or `filter`: what every open page draws |
+| `GET /api/design` | what the design pass still needs: the CLI's `design` over HTTP |
+| `POST /api/design` | one entry to save: `{"kind": "operation"|"data"|"subsystem", "name": …, …}` |
 | `GET /api/tools` | every endpoint above as a tool: name, description, method, path, fixed body fields, and a JSON Schema for its arguments |
 
 Read one file as its blocks when you need to explain how the file itself is put together. Choosing a file
@@ -267,6 +311,8 @@ the plain description. The file's own comments are never replaced. Every functio
 block, however long it is. See `src/repo/read/Blocks.ts`, and `docs/GLOSSARY.md` for these words.
 
 `POST /api/architecture` is the CLI's `apply` over HTTP: same validation, same ledger stamp.
+`POST /api/design` saves one operation, data entry, or subsystem on its own, through the same writer and
+the same validation; see "Creating an operation, a data entry, or a subsystem" above.
 
 ### More than one repository: `?repo=`
 
