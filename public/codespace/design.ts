@@ -102,8 +102,8 @@ interface Codespace
   version: number;
 }
 
-type Lens = "design" | "folders" | "churn" | "stress";
-const Lenses: [Lens, string][] = [["design", "Design"], ["folders", "Folders"], ["churn", "Churn"], ["stress", "Stress"]];
+type Lens = "design" | "folders" | "churn";
+const Lenses: [Lens, string][] = [["design", "Design"], ["folders", "Folders"], ["churn", "Churn"]];
 let lens: Lens = "design";
 const trail: { subsystem: string | null; operation: string | null } = { subsystem: null, operation: null };
 
@@ -865,29 +865,10 @@ function syncArcs(): void
   for (const mesh of arcMeshes) { mesh.material = goldMaterial(1); mesh.isPickable = false; mesh.doNotSyncBoundingInfo = true; mesh.freezeWorldMatrix(); }
 }
 
-// The imports that point up the layers: a lower layer importing a higher one.
-function layerBreaks(): Array<readonly [string, string]>
-{
-  const rank = (path: string): number => { const layer = S.FILE_LAYERS.get(path); return layer === undefined ? -1 : S.LAYERS.indexOf(layer); };
-  return S.FILE_EDGES.filter(([from, to]) => rank(from) >= 0 && rank(to) >= 0 && rank(from) < rank(to));
-}
-
-// The Churn and Stress lenses tint each building by how much of the repository's trouble its files hold.
+// The Churn lens tints each building by how much change its files hold.
 function lensHeat(): Map<string, number>
 {
-  const result = new Map<string, number>();
-  if (!codespace) return result;
-  if (lens === "churn") return heat;
-  if (lens === "stress")
-  {
-    const broken = layerBreaks();
-    for (const spot of codespace.spots)
-    {
-      const mine = new Set(spot.files);
-      result.set(spot.name, broken.filter(([from, to]) => mine.has(from) || mine.has(to)).length);
-    }
-  }
-  return result;
+  return lens === "churn" ? heat : new Map<string, number>();
 }
 
 function paintSpots(): void
@@ -895,7 +876,7 @@ function paintSpots(): void
   if (!codespace) return;
   const values = lensHeat();
   const most = Math.max(1, ...values.values());
-  const hot = BABYLON.Color3.FromHexString(lens === "stress" ? "#f85149" : "#e3b341");
+  const hot = BABYLON.Color3.FromHexString("#e3b341");
   for (const spot of codespace.spots)
   {
     const t = Math.min(1, (values.get(spot.name) ?? 0) / most) * 0.8;
@@ -2028,13 +2009,6 @@ function setLens(next: Lens): void
     if (fromCity) enterCodespace();
     paintSpots();
     if (next === "churn") { flashHint("Churn: each building is tinted by the commits that touched its files, over the last 400."); void loadChurn(); }
-    if (next === "stress")
-    {
-      const breaks = layerBreaks().length;
-      flashHint(breaks === 0
-        ? "Stress: no import points up the layers here, so every building keeps its own colour."
-        : "Stress: each building is tinted by the layer breaks among its files (" + breaks + " in all).");
-    }
   }
   renderLensBar();
 }

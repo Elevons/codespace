@@ -310,7 +310,7 @@ body.phone #mpane-details #info .chosen-file { padding: 10px 12px; border-radius
 body.phone #mpane-details #info .chosen-name { font-size: 14px; }
 body.phone #mpane-details #showing { margin-bottom: 10px; border-radius: 12px; }
 
-/* The view switcher (Design / Folders / Churn / Stress / Flow) sat under the tab bar on a phone.
+/* The view switcher (Design / Folders / Churn) sat under the tab bar on a phone.
    It now sits just above it, full width, and the bars that share that edge stack above it. */
 body.phone #lens-bar { left: 6px; right: 6px; transform: none; width: auto; bottom: calc(var(--tabs-h, 55px) + 6px);
   display: flex; gap: 2px; padding: 2px; }
