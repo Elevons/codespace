@@ -79,7 +79,11 @@
       "system": "browser",
       "layer": "model",
       "tags": ["data"],
-      "summary": "The slice of the Babylon.js global the page uses, so the browser code type-checks without importing the library."
+      "summary": "The slice of the Babylon.js global the page uses, so the browser code type-checks without importing the library.",
+      "notes": {
+        "Mesh.freezeWorldMatrix": "Declared for the static meshes the campus and projection draw.",
+        "Material.freeze": "Declared so shared materials can be frozen."
+      }
     },
     "public/batch.ts": {
       "system": "browser",
@@ -172,7 +176,7 @@
       "summary": "Opens on operations as columns grouped into trays, the data they touch as hexagons, and a hub of shared files; operations open in place as projections along a drill path, and a Folders lens lays the same files out by folder.",
       "notes": {
         "buildLayout": "Also gathers the members of each declared operation group, per bank, into a tray with the group's name.",
-        "conceptTargets": "While an operation is open its files go to the drill layout at full size; everything else stays as dots.",
+        "conceptTargets": "Each frame it glides the campus, then re-aims the files, re-lifts the drawn set and re-syncs the projection and slabs only when the drill layout, the file records, a glide, or a shown route changed; the changed-file badges follow the S.FILE_CHANGES reference, which a graph refresh replaces.",
         "setZoom": "Turns the zoom on or off: collapses the layer gap to its narrowest on the way in and restores the previous gap on the way out, puts away the city's ground, layer planes, labels, rings, and wires, frames the camera from above, and on the way back restores every file to its terrace.",
         "conceptTap": "Leaves a tap on a block slab to the page's own handler, so choosing a lifted file's block never closes the opened operation.",
         "openOperation": "Opens the operation in place, or closes it if already open; the next frame lays out its projection and frames the camera.",
@@ -188,7 +192,7 @@
         "conceptFiles": "The files an operation names in its own list and its steps, or the files a data entry holds, so choosing either can bring them back into the scene.",
         "setActive": "Chooses an operation or data entry: brings back any of its files an eye hid, opens its sheet in the right panel, and on a phone frames the chosen column or hexagon in the upper half.",
         "fitData": "Places every data hexagon below the lowest file dot and puts the spine deck just under it, so data reads as the ground the operations stand on rather than as more files among them.",
-        "syncProjection": "Rebuilds the projection when its layout changes (rows, slots, homes, hidden files) and frames the camera on it once; file tags and drops are only for visible files.",
+        "syncProjection": "Skips at once while the drill view is the same object as last frame; only a new view compares the content key and rebuilds the projection and its file tags.",
         "closeOperation": "Closes the opened operation, any open file, and returns the camera to the concept view.",
         "stepBack": "Walks file, operation, group, campus; an operation chosen inside a group leaves with its sheet.",
         "trail": "The drill path: the open group and operation (the file level is the selected file).",
@@ -196,7 +200,7 @@
         "buildZones": "Folders lens layout: a grid of zones, files placed on their layer's plane inside each.",
         "buildLens": "Draws each zone floor, one bar per operation across its zones (amber when scattered), and drop lines to the floors.",
         "fitHub": "Keeps the hub block under the data deck and a wire from the foot of each column that uses it.",
-        "currentDrill": "The projection to draw now: an operation's steps, the hub's operations, or a zone's operations; hub files get a badge inside an operation.",
+        "currentDrill": "The open operation's drill and its box, kept while the drill layout object is the same, so callers can tell a new layout by identity.",
         "spotlightNow": "The operations kept lit by the open hub, zone or group; everything else fades.",
         "frameGroup": "Points the camera at an open group's columns, or at the whole campus.",
         "openGroup": "Opens a tray, framing its columns and dimming the rest.",
@@ -210,16 +214,18 @@
         "head": "The sheet's header: a back arrow (all concepts by default, or the given leave action), the name in its colour, and an Open here / Close button when the item can be opened as a projection, plus a fold control on a phone.",
         "foldControl": "The chevron that folds the phone's sheet to its title bar, so the walkthrough does not cover the map.",
         "renderSheet": "Fills the sheet for the chosen operation, data entry, or the index, and folds it on a phone when the walkthrough has been folded.",
-        "placeConceptLabels": "Projects every pinned label; file tags and data names each run through the overlap culling, data names ranked chosen entry, entries wired to the hovered or open operation, then nearest the camera.",
+        "placeConceptLabels": "Projects every pinned label, reads label sizes before any write (cached per element), writes a transform only when its text changed, and runs the overlap culling through stableClaimer so unmoved labels skip the sort.",
         "stepFiles": "The files of the hovered step, else the chosen step, which always win a label.",
         "tagSizes": "Caches each file tag's measured width and height so the frame loop never calls getBoundingClientRect.",
         "traceMeshes": "While an operation is open, draws the circuit traces from a data port across the projection floor to each using file, dashed for reads and solid for writes, as one merged mesh that is excluded from the glow and not pickable. A file in a folded folder ends at its band's anchor, with one pad per band and a ×N tag when several share it.",
         "frameCentroid": "Frames the buildings and the data honeycomb together, mirrored about the buildings' centre so the first look is centred.",
         "placeGoals": "Lays out buildings and trays, then seats the data hexagons in a honeycomb in front of them, each near the operations that read or write it, and grows the camera bounds to hold it.",
-        "syncGaugeLayers": "Each frame sets S.gaugeOnly: null outside the Concepts lens, empty with no operation open, else the layers of the open operation's files.",
+        "syncGaugeLayers": "Sets S.gaugeOnly when the lens, open home map or layer map changes: null outside the Concepts lens, else the layers of the open operation's files.",
         "toggleFolder": "Flips one folder in the open operation's open set (starting from the defaults) and redraws.",
-        "drillFor": "Lays the operation out with its open folders and chosen step.",
-        "syncOpen": "Recomputes the building's footprint when the operation, chosen step or open folders change, since they change the projection's depth."
+        "drillFor": "Lays the operation out with its open folders and chosen step; the last four answers are kept (drillMemo) keyed by operation, centre, open folders, step, file records, concepts and layers, so a settled frame costs a compare and not a layout.",
+        "syncOpen": "Recomputes the building's footprint when the operation, chosen step or open folders change, since they change the projection's depth.",
+        "syncSlabs": "Rebuilds the slabs only for a new drill layout, and re-places them only when the chosen file or a lifted box moved (a position checksum).",
+        "glide": "Eases spots, trays and data toward their goals and reports whether anything moved; meshes are only written when it did or placeGoals asked."
       }
     },
     "public/controls.ts": {
@@ -244,7 +250,8 @@
       "notes": {
         "claimBoxes": "Sorts candidates by tier, then those shown last frame (to stop flicker), then nearer depth; keeps each whose box is clear of boxes already claimed and of the fixed ones passed in.",
         "boxesOverlap": "True when two screen boxes share any area; boxes that only touch do not overlap.",
-        "ICandidate": "One label to place: its key, screen box, priority tier (lower wins), whether it was shown last frame, and projected depth."
+        "ICandidate": "One label to place: its key, screen box, priority tier (lower wins), whether it was shown last frame, and projected depth.",
+        "stableClaimer": "Wraps claimBoxes with a memory of the last inputs: when every label has the same key, tier, shown flag and sits within a pixel of before, it returns the last answer without sorting."
       }
     },
     "public/drill.ts": {
@@ -420,7 +427,7 @@
       "tags": ["ui"],
       "summary": "Draws a projection as a holographic box: cyan fading walls and rim edge, an indented folder tree of clickable headers and file strips, numbered slot discs, dashed layer frames, return strands, and their labels.",
       "notes": {
-        "buildProjection": "Builds the walls, the folder bands and strips, step discs, layer frames and return strands, and returns a handle that places labels, highlights a step and disposes everything. Each band header is a DOM tag that calls detail.toggle; rows skip depth writes and take a fixed alpha index so they look the same from every angle.",
+        "buildProjection": "Builds the walls, the folder bands and strips, step tiles, layer frames and return strands, and returns a handle that places labels, highlights a step and disposes everything. Strips of one colour are merged into one mesh and material, their edges into one line system, and the two tile materials are shared, so a projection is a handful of draws; its static meshes are frozen and not pickable. Each band header is a DOM tag that calls detail.toggle.",
         "wallsMesh": "Four open quads with vertex alpha 1 at the floor and 0 a quarter of the way up, so the box has no roof or top edge.",
         "dashPolyline": "Cuts a polyline into even dashes by arc length; the concept view uses it for rims and bus links too.",
         "IProjectionDetail": "Folder rows with colours, the toggle callback, slots, layer frames and return strands.",
@@ -847,7 +854,7 @@
       "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks that label declutter keeps the better tier, prefers last frame's labels, then the nearer, and skips taken boxes."
+      "summary": "Checks that label declutter keeps the better tier, prefers last frame's labels, then the nearer, skips taken boxes, and that stableClaimer reuses its answer until a box moves."
     },
     "tests/Drill.test.ts": {
       "system": "meta",

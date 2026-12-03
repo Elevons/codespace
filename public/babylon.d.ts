@@ -123,6 +123,7 @@ declare namespace BABYLON
         getBoundingInfo(): { boundingBox: { minimumWorld: Vector3; maximumWorld: Vector3 } };
         alwaysSelectAsActiveMesh: boolean;
         doNotSyncBoundingInfo: boolean;
+        freezeWorldMatrix(): Mesh;
         thinInstanceCount: number;
         thinInstanceSetBuffer(kind: string, buffer: Float32Array | null, stride?: number, staticBuffer?: boolean): void;
         thinInstanceBufferUpdated(kind: string): void;
@@ -133,6 +134,7 @@ declare namespace BABYLON
         alpha: number;
         disableDepthWrite: boolean;
         zOffset: number;
+        freeze(): void;
         dispose(): void;
     }
 

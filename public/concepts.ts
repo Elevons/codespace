@@ -9,7 +9,7 @@ import { drillLayout, drillCrumbs, defaultOpen, type DrillLevel, type IDrillLayo
 import { buildProjection, dashPolyline, RimCyan, type IProjection } from "./projection.js";
 import { routeCircuit, usingFiles } from "./circuit.js";
 import { setSpin } from "./controls.js";
-import { claimBoxes, type ICandidate, type IScreenBox } from "./declutter.js";
+import { stableClaimer, type ICandidate, type IScreenBox } from "./declutter.js";
 import { campusLayout, dataCells, type ICampusLayout } from "./campus.js";
 import { conceptTrace, conceptFilterView, conceptFraming, folderColor, folderOf, type IConceptFilterView, type IConceptTraceHop } from "./rules.js";
 import { api } from "./endpoint.js";
@@ -84,6 +84,7 @@ interface Pin
   angle?: (project: (point: BABYLON.Vector3) => { x: number; y: number }) => number;
   file?: string;
   datum?: string;
+  last?: string;
 }
 
 interface Campus
@@ -177,7 +178,17 @@ function paintBuilding(mesh: BABYLON.Mesh, side: BABYLON.Color3, roof: BABYLON.C
 
 const pinned = (value: number): number => Math.round(value * 100) / 100;
 
+let signedConcepts: typeof S.CONCEPTS | null = null;
+let signedText = "";
 function conceptsSignature(): string
+{
+  if (signedConcepts === S.CONCEPTS) return signedText;
+  signedConcepts = S.CONCEPTS;
+  signedText = conceptsText();
+  return signedText;
+}
+
+function conceptsText(): string
 {
   const ops = Object.entries(S.CONCEPTS.operations).map(([name, op]) => name + ":" + (op.group ?? "") + ":" + op.files.length);
   return ops.join("|") + "#" + Object.keys(S.CONCEPTS.data).join("|");
@@ -347,6 +358,7 @@ function disposeCampus(): void
   pins = [];
   fileTags = [];
   projectionKey = "";
+  projectedView = null;
   campus = null;
 }
 
@@ -392,19 +404,40 @@ function placeGoals(at: Campus, snap: boolean): void
   const bounds = block.bounds;
   at.bounds = bounds;
   at.version++;
+  glideForce = true;
   setConceptBounds({ min: new V3(bounds.minX - 2, 0, bounds.minZ - 2), max: new V3(bounds.maxX + 2, 4, bounds.maxZ + 2) });
 }
 
 let lastGlide = performance.now();
-function glide(at: Campus): void
+let glideForce = true;
+function glide(at: Campus): boolean
 {
   const now = performance.now();
   const share = 1 - Math.pow(0.0004, Math.min(0.1, (now - lastGlide) / 1000));
   lastGlide = now;
-  const step = (from: number, to: number): number => Math.abs(to - from) < 0.002 ? to : from + (to - from) * share;
+  let moved = glideForce;
+  glideForce = false;
+  const step = (from: number, to: number): number =>
+  {
+    const next = Math.abs(to - from) < 0.002 ? to : from + (to - from) * share;
+    if (next !== from) moved = true;
+    return next;
+  };
   for (const spot of at.spots)
   {
     spot.x = step(spot.x, spot.goalX); spot.z = step(spot.z, spot.goalZ); spot.sink = step(spot.sink, spot.sinkGoal);
+  }
+  for (const tray of at.trays)
+  {
+    tray.x = step(tray.x, tray.goal.x); tray.z = step(tray.z, tray.goal.z); tray.w = step(tray.w, tray.goal.w); tray.d = step(tray.d, tray.goal.d);
+  }
+  for (const datum of at.data)
+  {
+    datum.x = step(datum.x, datum.goalX); datum.z = step(datum.z, datum.goalZ);
+  }
+  if (!moved) return false;
+  for (const spot of at.spots)
+  {
     const tall = Math.max(0.001, spot.height * (1 - spot.sink));
     spot.mesh.scaling.set(Box, tall, Box);
     spot.mesh.position.set(spot.x, 0.02 + tall / 2, spot.z);
@@ -412,17 +445,13 @@ function glide(at: Campus): void
   }
   for (const tray of at.trays)
   {
-    tray.x = step(tray.x, tray.goal.x); tray.z = step(tray.z, tray.goal.z); tray.w = step(tray.w, tray.goal.w); tray.d = step(tray.d, tray.goal.d);
     tray.plate.scaling.set(tray.w, 1, tray.d);
     tray.plate.position.set(tray.x, 0, tray.z);
     tray.edge.scaling.set(tray.w, 1, tray.d);
     tray.edge.position.set(tray.x, 0.01, tray.z);
   }
-  for (const datum of at.data)
-  {
-    datum.x = step(datum.x, datum.goalX); datum.z = step(datum.z, datum.goalZ);
-    datum.mesh.position.set(datum.x, 0.18, datum.z);
-  }
+  for (const datum of at.data) datum.mesh.position.set(datum.x, 0.18, datum.z);
+  return true;
 }
 
 // What each chosen thing lights: a hovered or opened operation lights its data, a data entry its operations.
@@ -524,6 +553,7 @@ function goldMaterial(alpha: number): BABYLON.StandardMaterial
     material.specularColor = BABYLON.Color3.Black();
     material.disableLighting = true;
     material.alpha = alpha;
+    material.freeze();
     GoldMaterials.set(alpha, material);
   }
   return material;
@@ -678,6 +708,7 @@ function syncArcs(): void
       for (const hop of trace.goesTo) { const spot = spotOf.get(hop.op); if (spot) links.push({ spot, datum, kind: "reads" }); }
     }
   }
+  const quiet: BABYLON.Mesh[] = [];
   const ports = new Set<string>();
   const lanes = new Map<string, number>();
   for (const { spot, datum, kind } of links)
@@ -690,7 +721,7 @@ function syncArcs(): void
     const tip = kind === "reads" ? points[points.length - 1] : points[points.length - 1];
     arcMeshes.push(arrowHead(tip, points[points.length - 3]));
     const portKey = spot.name + kind;
-    if (trail.operation === spot.name && openBox !== null) arcMeshes.push(...traceMeshes(port, datum, kind, lanes.get(portKey) ?? 0));
+    if (trail.operation === spot.name && openBox !== null) quiet.push(...traceMeshes(port, datum, kind, lanes.get(portKey) ?? 0));
     lanes.set(portKey, (lanes.get(portKey) ?? 0) + 1);
     if (ports.has(portKey)) continue;
     ports.add(portKey);
@@ -705,6 +736,17 @@ function syncArcs(): void
       arcPins.push(pin(label, () => port, kind === "reads" ? "calc(-100% - 12px),-50%" : "12px,-50%"));
     }
   }
+  // The glowing arcs, arrows and ports are one draw, and the quiet traces another.
+  const joined = (list: BABYLON.Mesh[]): BABYLON.Mesh[] =>
+  {
+    if (list.length < 2) return list;
+    const merged = BABYLON.Mesh.MergeMeshes(list, true);
+    return merged ? [merged] : list;
+  };
+  const quietOne = joined(quiet);
+  for (const mesh of quietOne) glow.addExcludedMesh(mesh);
+  arcMeshes = [...joined(arcMeshes), ...quietOne];
+  for (const mesh of arcMeshes) { mesh.material = goldMaterial(1); mesh.isPickable = false; mesh.doNotSyncBoundingInfo = true; mesh.freezeWorldMatrix(); }
 }
 
 let flowMesh: BABYLON.Mesh | null = null;
@@ -1206,10 +1248,10 @@ function placeLeaders(transform: BABYLON.Matrix, viewport: BABYLON.Viewport): vo
   }
   const bodyBox = listBody.getBoundingClientRect();
   const midX = (box.left + box.right) / 2;
-  for (const { path, row, line } of pointers)
+  const rows = pointers.map(({ path, row, line }) => ({ path, line, rowBox: row.getBoundingClientRect() }));
+  for (const { path, line, rowBox } of rows)
   {
     const rec = S.fileRecords.get(path);
-    const rowBox = row.getBoundingClientRect();
     const hidden = !rec || rowBox.bottom < bodyBox.top || rowBox.top > bodyBox.bottom;
     line.style.display = hidden ? "none" : "";
     if (hidden) continue;
@@ -1284,6 +1326,17 @@ function stepFiles(): Set<string>
   return new Set(index === null || !op ? [] : op.steps[index]?.files ?? []);
 }
 
+const plainSizes = new WeakMap<HTMLElement, { w: number; h: number; key: string }>();
+const claimTags = stableClaimer();
+const claimNames = stableClaimer();
+
+function sizeOf(element: HTMLElement): { w: number; h: number }
+{
+  let size = tagSizes.get(element);
+  if (!size || size.w === 0) { size = { w: element.offsetWidth, h: element.offsetHeight }; tagSizes.set(element, size); }
+  return size;
+}
+
 export function placeConceptLabels(): void
 {
   if (overlay.hidden) return;
@@ -1294,20 +1347,32 @@ export function placeConceptLabels(): void
   const taken: IScreenBox[] = [];
   const files: { one: Pin; x: number; y: number; depth: number }[] = [];
   const names: { one: Pin; x: number; y: number; depth: number }[] = [];
+  // Reads (sizes) come first and writes after, so a frame forces at most one layout.
+  const placed: { one: Pin; p: BABYLON.Vector3 | null }[] = [];
+  const plain: { one: Pin; p: BABYLON.Vector3 }[] = [];
   for (const one of pins)
   {
     const point = one.at();
-    if (point === null) { one.el.style.visibility = "hidden"; continue; }
-    const p = project(point);
-    one.el.style.visibility = "";
-    one.el.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(" + one.offset + ")" + (one.angle ? " rotate(" + one.angle(project).toFixed(1) + "deg)" : "");
-    if (one.file !== undefined) { files.push({ one, x: p.x, y: p.y, depth: p.z }); continue; }
-    if (one.datum !== undefined) { names.push({ one, x: p.x, y: p.y, depth: p.z }); continue; }
-    if (one.offset === "-50%,-50%" && one.el.style.display !== "none")
-    {
-      const w = one.el.offsetWidth / 2, h = one.el.offsetHeight / 2;
-      taken.push({ left: p.x - w, right: p.x + w, top: p.y - h, bottom: p.y + h });
-    }
+    const p = point === null ? null : project(point);
+    placed.push({ one, p });
+    if (p !== null && one.file === undefined && one.datum === undefined && one.offset === "-50%,-50%" && one.el.style.display !== "none") plain.push({ one, p });
+    else if (p !== null && (one.file !== undefined || one.datum !== undefined)) sizeOf(one.el);
+  }
+  for (const { one, p } of plain)
+  {
+    const key = one.el.className + "|" + one.el.textContent;
+    let size = plainSizes.get(one.el);
+    if (!size || size.key !== key || size.w === 0) { size = { w: one.el.offsetWidth, h: one.el.offsetHeight, key }; plainSizes.set(one.el, size); }
+    taken.push({ left: p.x - size.w / 2, right: p.x + size.w / 2, top: p.y - size.h / 2, bottom: p.y + size.h / 2 });
+  }
+  for (const { one, p } of placed)
+  {
+    if (p === null) { if (one.el.style.visibility !== "hidden") one.el.style.visibility = "hidden"; continue; }
+    if (one.el.style.visibility !== "") one.el.style.visibility = "";
+    const transformText = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(" + one.offset + ")" + (one.angle ? " rotate(" + one.angle(project).toFixed(1) + "deg)" : "");
+    if (transformText !== one.last) { one.el.style.transform = transformText; one.last = transformText; }
+    if (one.file !== undefined) files.push({ one, x: p.x, y: p.y, depth: p.z });
+    else if (one.datum !== undefined) names.push({ one, x: p.x, y: p.y, depth: p.z });
   }
   if (files.length > 0)
   {
@@ -1316,8 +1381,7 @@ export function placeConceptLabels(): void
     const candidates: ICandidate[] = files.map(({ one, x, y, depth }) =>
     {
       const path = one.file as string;
-      let size = tagSizes.get(one.el);
-      if (!size || size.w === 0) { size = { w: one.el.offsetWidth, h: one.el.offsetHeight }; tagSizes.set(one.el, size); }
+      const size = sizeOf(one.el);
       return {
         key: path,
         box: { left: x - size.w / 2, right: x + size.w / 2, top: y - size.h, bottom: y },
@@ -1326,8 +1390,8 @@ export function placeConceptLabels(): void
         depth,
       };
     });
-    const kept = claimBoxes(candidates, taken);
-    for (const { one } of files) one.el.classList.toggle("culled", !kept.has(one.file as string));
+    const kept = claimTags(candidates, taken);
+    if (kept !== shownTags) for (const { one } of files) one.el.classList.toggle("culled", !kept.has(one.file as string));
     shownTags = kept;
   }
   if (names.length > 0)
@@ -1338,8 +1402,7 @@ export function placeConceptLabels(): void
     const candidates: ICandidate[] = names.map(({ one, x, y, depth }) =>
     {
       const name = one.datum as string;
-      let size = tagSizes.get(one.el);
-      if (!size || size.w === 0) { size = { w: one.el.offsetWidth, h: one.el.offsetHeight }; tagSizes.set(one.el, size); }
+      const size = sizeOf(one.el);
       return {
         key: name,
         box: { left: x - size.w / 2, right: x + size.w / 2, top: y + 16, bottom: y + 16 + size.h },
@@ -1348,8 +1411,8 @@ export function placeConceptLabels(): void
         depth,
       };
     });
-    const kept = claimBoxes(candidates, taken);
-    for (const { one } of names) one.el.classList.toggle("culled", !kept.has(one.datum as string));
+    const kept = claimNames(candidates, taken);
+    if (kept !== shownNames) for (const { one } of names) one.el.classList.toggle("culled", !kept.has(one.datum as string));
     shownNames = kept;
   }
   projection?.place(transform, viewport);
@@ -1363,14 +1426,21 @@ function filterSignature(): string
   return hasFilters() ? [...S.outliner.systems].sort().join(",") + "/" + [...S.outliner.layers].sort().join(",") + "/" + (S.tagFilter ?? "") + "/" + (S.isolatedFiles?.size ?? "") : "";
 }
 
-let changesKey = "";
+let changesRef: typeof S.FILE_CHANGES | null = null;
+let liftedFor: IDrillLayout | null | undefined;
+let targetsFor: { drill: IDrillLayout | null; records: number; first: unknown; routed: boolean } | null = null;
 
+let gaugeFor: { on: boolean; home: unknown; layers: unknown } | null = null;
 function syncGaugeLayers(): void
 {
-  if (!S.conceptZoom || lens !== "concepts") { S.gaugeOnly = null; return; }
+  const on = S.conceptZoom && lens === "concepts";
+  const home = on && trail.operation !== null ? openHome : null;
+  if (gaugeFor !== null && gaugeFor.on === on && gaugeFor.home === home && gaugeFor.layers === S.FILE_LAYERS) return;
+  gaugeFor = { on, home, layers: S.FILE_LAYERS };
+  if (!on) { S.gaugeOnly = null; return; }
   const only = new Set<string>();
-  if (trail.operation !== null && openHome !== null)
-    for (const path of openHome.keys()) { const layer = S.FILE_LAYERS.get(path); if (layer !== undefined) only.add(layer); }
+  if (home !== null)
+    for (const path of home.keys()) { const layer = S.FILE_LAYERS.get(path); if (layer !== undefined) only.add(layer); }
   S.gaugeOnly = [...only];
 }
 
@@ -1389,7 +1459,9 @@ export function conceptTargets(): void
     layoutKey = key;
     openKey = "";
     openFoot = null;
-    changesKey = "";
+    changesRef = null;
+    liftedFor = undefined;
+    targetsFor = null;
     if (campus) placeGoals(campus, true);
     if (closing !== null && campus === null) trail.operation = null;
     renderSheet();
@@ -1397,29 +1469,39 @@ export function conceptTargets(): void
   if (!campus) return;
   setScenery(false);
   syncOpen(campus);
-  glide(campus);
+  const glided = glide(campus);
   const view = currentDrill(campus);
-  const lifted = view ? new Set(view.drill.home.keys()) : new Set<string>();
-  for (const rec of S.fileRecords.values())
+  const drill = view?.drill ?? null;
+  const first = S.fileRecords.values().next().value?.target;
+  const routed = S.trace !== null;
+  const stale = targetsFor === null || targetsFor.drill !== drill || targetsFor.records !== S.fileRecords.size || targetsFor.first !== first || routed || targetsFor.routed;
+  if (rebuilt || glided || stale)
   {
-    const home = view?.drill.home.get(rec.path);
-    let size = sizes.get(rec);
-    if (!size) { size = { rest: rec.targetSize, mine: new V3(0.02, 0.02, 0.02) }; sizes.set(rec, size); }
-    else if (rec.targetSize !== size.mine && rec.targetSize !== size.rest) { size = { rest: rec.targetSize, mine: size.mine }; sizes.set(rec, size); }
-    if (home) { rec.target.set(home.x, home.y, home.z); rec.targetSize = size.rest; continue; }
-    const owner = campus.owner.get(rec.path);
-    rec.target.set(owner ? owner.x : 0, 0.5, owner ? owner.z : 0);
-    rec.targetSize = size.mine;
+    targetsFor = { drill, records: S.fileRecords.size, first, routed };
+    for (const rec of S.fileRecords.values())
+    {
+      const home = view?.drill.home.get(rec.path);
+      let size = sizes.get(rec);
+      if (!size) { size = { rest: rec.targetSize, mine: new V3(0.02, 0.02, 0.02) }; sizes.set(rec, size); }
+      else if (rec.targetSize !== size.mine && rec.targetSize !== size.rest) { size = { rest: rec.targetSize, mine: size.mine }; sizes.set(rec, size); }
+      if (home) { rec.target.set(home.x, home.y, home.z); rec.targetSize = size.rest; continue; }
+      const owner = campus.owner.get(rec.path);
+      rec.target.set(owner ? owner.x : 0, 0.5, owner ? owner.z : 0);
+      rec.targetSize = size.mine;
+    }
   }
-  showOnly(lifted);
+  if (rebuilt || liftedFor !== drill)
+  {
+    liftedFor = drill;
+    showOnly(new Set(view ? view.drill.home.keys() : []));
+  }
   syncProjection(view);
-  syncSlabs(view?.drill ?? null);
+  syncSlabs(drill);
   syncCrumbs();
   syncFlow();
-  const changes = S.FILE_CHANGES.size + ":" + [...S.FILE_CHANGES.values()].reduce((sum, lines) => sum + lines, 0);
-  if (rebuilt || changes !== changesKey)
+  if (rebuilt || S.FILE_CHANGES !== changesRef)
   {
-    changesKey = changes;
+    changesRef = S.FILE_CHANGES;
     for (const spot of campus.spots)
     {
       spot.changed = spot.files.filter(isChanged).length;
@@ -1474,10 +1556,29 @@ let fileTags: Pin[] = [];
 
 interface ICurrentDrill { id: string; drill: IDrillLayout; box: { minX: number; maxX: number; minZ: number; maxZ: number; height: number } }
 
+interface IDrillMemo
+{
+  name: string; op: unknown; x: number; z: number; open: unknown; step: number | null;
+  records: number; first: unknown; concepts: unknown; layers: unknown; order: unknown; result: IDrillLayout | null;
+}
+const drillMemo: IDrillMemo[] = [];
+
 function drillFor(name: string, center: { x: number; z: number }): IDrillLayout | null
 {
   const op = S.CONCEPTS.operations[name];
   if (!op) return null;
+  const first = S.fileRecords.values().next().value;
+  const hit = drillMemo.find((one) => one.name === name && one.op === op && one.x === center.x && one.z === center.z && one.open === openFolders && one.step === chosenStep
+    && one.records === S.fileRecords.size && one.first === first && one.concepts === S.CONCEPTS && one.layers === S.FILE_LAYERS && one.order === S.LAYERS);
+  if (hit) return hit.result;
+  const result = computeDrill(name, op, center);
+  drillMemo.unshift({ name, op, x: center.x, z: center.z, open: openFolders, step: chosenStep, records: S.fileRecords.size, first, concepts: S.CONCEPTS, layers: S.FILE_LAYERS, order: S.LAYERS, result });
+  drillMemo.length = Math.min(drillMemo.length, 4);
+  return result;
+}
+
+function computeDrill(name: string, op: (typeof S.CONCEPTS.operations)[string], center: { x: number; z: number }): IDrillLayout | null
+{
   const known = (paths: readonly string[]): string[] => paths.filter((path) => S.fileRecords.has(path));
   const layerY = (path: string): number =>
   {
@@ -1515,6 +1616,8 @@ function syncOpen(at: Campus): void
   placeGoals(at, false);
 }
 
+let currentMemo: ICurrentDrill | null = null;
+
 function currentDrill(at: Campus): ICurrentDrill | null
 {
   const name = trail.operation;
@@ -1523,13 +1626,19 @@ function currentDrill(at: Campus): ICurrentDrill | null
   if (!spot) { closeOperation(); return null; }
   const drill = drillFor(name, { x: spot.goalX - openFoot.ox, z: spot.goalZ - openFoot.oz });
   if (!drill) { closeOperation(); return null; }
-  const box = boxOf(drill.bounds);
-  openBox = { minX: box.minX, maxX: box.maxX, minZ: box.minZ };
-  return { id: "op:" + name, drill, box };
+  const fresh = currentMemo === null || currentMemo.drill !== drill;
+  if (fresh) currentMemo = { id: "op:" + name, drill, box: boxOf(drill.bounds) };
+  if (fresh || openBox === null) openBox = { minX: currentMemo!.box.minX, maxX: currentMemo!.box.maxX, minZ: currentMemo!.box.minZ };
+  return currentMemo;
 }
+
+let projectedView: ICurrentDrill | null = null;
 
 function syncProjection(view: ICurrentDrill | null): void
 {
+  if (view !== null && view === projectedView && projectionKey !== "") return;
+  if (view === null && projection === null && fileTags.length === 0 && openHome === null) { projectedView = null; return; }
+  projectedView = view;
   if (view === null)
   {
     if (projection) { projection.dispose(); projection = null; projectionKey = ""; }
@@ -1598,18 +1707,38 @@ function syncProjection(view: ICurrentDrill | null): void
   }
 }
 
+let slabsDrill: IDrillLayout | null = null;
 function syncSlabs(view: IDrillLayout | null): void
 {
   const id = trail.operation === null ? null : "op:" + trail.operation;
   if (view === null || id === null) { dropSlabs(); return; }
-  const shown = id + "|" + [...view.home.keys()].join("\n");
-  if (slabs === null || slabsFor !== shown)
+  if (slabs === null || slabsDrill !== view)
   {
+    slabsDrill = view;
+    const shown = id + "|" + [...view.home.keys()].join("\n");
+    if (slabs !== null && slabsFor === shown) { syncSlabsAt(view); return; }
     slabs?.dispose();
     slabsFor = shown;
-    slabs = buildSlabs([...view.home.keys()], () => { if (slabs) coverBoxes(slabs.covered()); }, new Set([...view.home.keys()].filter(isChanged)));
+    slabsSeen = "";
+    slabs = buildSlabs([...view.home.keys()], () => { slabsSeen = ""; if (slabs) coverBoxes(slabs.covered()); }, new Set([...view.home.keys()].filter(isChanged)));
   }
-  slabs.sync(S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : null);
+  syncSlabsAt(view);
+}
+
+let slabsSeen = "";
+function syncSlabsAt(view: IDrillLayout): void
+{
+  const chosen = S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : null;
+  let sum = 0;
+  for (const path of view.home.keys())
+  {
+    const rec = S.fileRecords.get(path);
+    if (rec) sum += rec.shape.position.x * 1.1 + rec.shape.position.y * 1.7 + rec.shape.position.z * 2.3 + rec.shape.scaling.y * 3.1 + rec.shape.scaling.x * 5.3;
+  }
+  const seen = (chosen ?? "") + "|" + sum;
+  if (seen === slabsSeen) return;
+  slabsSeen = seen;
+  slabs?.sync(chosen);
 }
 
 function dropSlabs(): void
@@ -1618,6 +1747,8 @@ function dropSlabs(): void
   slabs.dispose();
   slabs = null;
   slabsFor = "";
+  slabsDrill = null;
+  slabsSeen = "";
   coverBoxes(new Set());
 }
 
@@ -1685,6 +1816,7 @@ function closeOperation(): void
   projection?.dispose();
   projection = null;
   projectionKey = "";
+  projectedView = null;
   unpin(fileTags);
   fileTags = [];
   dropSlabs();
@@ -1707,6 +1839,7 @@ function openOperation(name: string): void
   hoverStep = null;
   framePending = true;
   projectionKey = "";
+  projectedView = null;
   if (revealFiles(operationFiles(name))) { build(); renderOutliner(); }
   if (!phoneQuery.matches) { setRightTab("concepts"); revealOutliner(); }
   renderSheet();
@@ -1719,7 +1852,7 @@ function stepBack(): boolean
   if (S.selectedFile >= 0)
   {
     select(-1);
-    if (trail.operation !== null) { framePending = true; projectionKey = ""; }
+    if (trail.operation !== null) { framePending = true; projectionKey = ""; projectedView = null; }
     return true;
   }
   if (trail.operation !== null) { closeOperation(); return true; }
@@ -1848,6 +1981,7 @@ function leaveCampus(): void
     sizes.delete(rec);
   }
   showOnly(null);
+  liftedFor = undefined;
   active = null;
   hovered = null;
   syncCrumbs();

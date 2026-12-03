@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { claimBoxes, type ICandidate } from '../public/declutter.ts'
+import { claimBoxes, stableClaimer, type ICandidate } from '../public/declutter.ts'
 
 const at = (key: string, x: number, extra: Partial<ICandidate> = {}): ICandidate =>
     ({ key, box: { left: x, right: x + 10, top: 0, bottom: 10 }, tier: 3, shown: false, depth: 0.5, ...extra })
@@ -21,4 +21,16 @@ test('claimBoxes leaves out a box that overlaps one already taken, and keeps cle
 {
     const kept = claimBoxes([at('a', 0), at('b', 50)], [{ left: 8, right: 20, top: 0, bottom: 10 }])
     assert.deepEqual([...kept], ['b'])
+})
+
+test('stableClaimer reuses its answer while boxes stay put and recomputes when they move', () =>
+{
+    const claim = stableClaimer()
+    const box = (left: number) => ({ left, right: left + 10, top: 0, bottom: 10 })
+    const first = claim([at('a', 0, { box: box(0) }), at('b', 1, { box: box(5) })], [])
+    assert.deepEqual([...first], ['a'])
+    assert.equal(claim([at('a', 0, { box: box(0.4) }), at('b', 1, { box: box(5) })], []), first)
+    const moved = claim([at('a', 0, { box: box(0) }), at('b', 1, { box: box(50) })], [])
+    assert.notEqual(moved, first)
+    assert.deepEqual([...moved].sort(), ['a', 'b'])
 })

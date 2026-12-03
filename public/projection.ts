@@ -112,17 +112,19 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
 {
   const meshes: BABYLON.Mesh[] = [];
   const materials: BABYLON.Material[] = [];
-  const tags: { element: HTMLElement; x: number; y: number; z: number; slot: number | null; anchor: "left" | "center" | "right" }[] = [];
-  const tiles = new Map<number, BABYLON.StandardMaterial>();
-  const tileRest = new BABYLON.Color3(0.05, 0.09, 0.14);
-  const tileOn = new BABYLON.Color3(0.1, 0.5, 0.62);
+  const tags: { element: HTMLElement; x: number; y: number; z: number; slot: number | null; anchor: "left" | "center" | "right"; last?: string }[] = [];
+  const tiles = new Map<number, BABYLON.Mesh>();
+  const tileRest = flatMaterial(scene, "projection-tile", new BABYLON.Color3(0.05, 0.09, 0.14), 0.96);
+  const tileOn = flatMaterial(scene, "projection-tile", new BABYLON.Color3(0.1, 0.5, 0.62), 0.96);
 
   const keep = (mesh: BABYLON.Mesh): BABYLON.Mesh =>
   {
     mesh.isPickable = false;
+    mesh.doNotSyncBoundingInfo = true;
+    mesh.freezeWorldMatrix();
     glow.addExcludedMesh(mesh);
     meshes.push(mesh);
-    if (mesh.material) materials.push(mesh.material);
+    if (mesh.material && !materials.includes(mesh.material)) { mesh.material.freeze(); materials.push(mesh.material); }
     return mesh;
   };
   const tag = (text: string, className: string, x: number, y: number, z: number, slot: number | null = null, anchor: "left" | "center" | "right" = slot === null ? "left" : "center"): HTMLElement =>
@@ -148,18 +150,19 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
 
   if (detail)
   {
+    const groups = new Map<string, { tint: BABYLON.Color3; alpha: number; parts: BABYLON.Mesh[] }>();
+    const stripEdges: BABYLON.Vector3[][] = [], stripEdgeColors: BABYLON.Color4[][] = [];
     detail.rows.forEach((row, i) =>
     {
       const tint = BABYLON.Color3.FromHexString(row.color);
       const left = box.minX + Math.min(row.level, 6) * Indent;
       const mesh = BABYLON.MeshBuilder.CreateGround("projection-strip", { width: box.maxX - left, height: Math.max(0.2, row.depth - 0.08) }, scene);
-      const material = flatMaterial(scene, "projection-strip", tint.scale(0.7), row.kind === "band" ? 0.34 : 0.22);
-      material.disableDepthWrite = true;
-      material.zOffset = -2;
-      mesh.material = material;
-      mesh.alphaIndex = 10 + i;
       mesh.position.set((left + box.maxX) / 2, 0.018 + i * 0.0005, row.z);
-      keep(mesh);
+      const alpha = row.kind === "band" ? 0.34 : 0.22;
+      const groupKey = row.color + "|" + alpha;
+      let group = groups.get(groupKey);
+      if (!group) { group = { tint, alpha, parts: [] }; groups.set(groupKey, group); }
+      group.parts.push(mesh);
       if (row.kind === "band")
       {
         const text = (row.open ? "\u25be " : "\u25b8 ") + row.label + (row.open ? "" : " \u00b7 " + row.count + (row.count === 1 ? " file" : " files"));
@@ -168,18 +171,31 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
         element.addEventListener("click", (event) => { event.stopPropagation(); detail.toggle(row.folder); });
       }
       const rim = [new V3(left, 0.022, row.z - row.depth / 2), new V3(box.maxX, 0.022, row.z - row.depth / 2)];
-      const line = BABYLON.MeshBuilder.CreateLineSystem("projection-strip-edge", { lines: [rim], colors: [rim.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.5))], useVertexAlpha: true }, scene);
-      keep(line);
+      stripEdges.push(rim);
+      stripEdgeColors.push(rim.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.5)));
     });
+    // One mesh and one material per distinct colour, however many folders there are.
+    let order = 0;
+    for (const group of groups.values())
+    {
+      const merged = group.parts.length > 1 ? BABYLON.Mesh.MergeMeshes(group.parts, true) : group.parts[0];
+      if (!merged) continue;
+      const material = flatMaterial(scene, "projection-strip", group.tint.scale(0.7), group.alpha);
+      material.disableDepthWrite = true;
+      material.zOffset = -2;
+      merged.material = material;
+      merged.alphaIndex = 10 + order++;
+      keep(merged);
+    }
+    if (stripEdges.length > 0) keep(BABYLON.MeshBuilder.CreateLineSystem("projection-strip-edges", { lines: stripEdges, colors: stripEdgeColors, useVertexAlpha: true }, scene));
 
     const outlines: BABYLON.Vector3[][] = [];
     for (const slot of detail.slots)
     {
       const tile = BABYLON.MeshBuilder.CreateBox("projection-tile", { width: 0.9, height: 0.06, depth: 0.9 }, scene);
       tile.position.set(slot.x, 0.05, detail.stepZ);
-      const material = flatMaterial(scene, "projection-tile", tileRest, 0.96);
-      tile.material = material;
-      tiles.set(slot.index, material);
+      tile.material = tileRest;
+      tiles.set(slot.index, tile);
       keep(tile);
       const hw = 0.45, y = 0.085;
       outlines.push([new V3(slot.x - hw, y, detail.stepZ - hw), new V3(slot.x + hw, y, detail.stepZ - hw), new V3(slot.x + hw, y, detail.stepZ + hw), new V3(slot.x - hw, y, detail.stepZ + hw), new V3(slot.x - hw, y, detail.stepZ - hw)]);
@@ -224,6 +240,7 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
     {
       for (const mesh of meshes) mesh.dispose();
       for (const material of materials) material.dispose();
+      tileOn.dispose();
       for (const one of tags) one.element.remove();
       if (labels.childElementCount === 0) labels.hidden = true;
     },
@@ -232,13 +249,14 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
       for (const one of tags)
       {
         const p = V3.Project(new V3(one.x, one.y, one.z), BABYLON.Matrix.IdentityReadOnly, transform, viewport);
-        one.element.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(" + (one.anchor === "left" ? "0" : one.anchor === "right" ? "-100%" : "-50%") + ", -50%)";
+        const text = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(" + (one.anchor === "left" ? "0" : one.anchor === "right" ? "-100%" : "-50%") + ", -50%)";
+        if (text !== one.last) { one.element.style.transform = text; one.last = text; }
       }
     },
     highlight(slot): void
     {
       for (const one of tags) if (one.slot !== null) one.element.classList.toggle("on", one.slot === slot);
-      for (const [index, material] of tiles) material.emissiveColor = index === slot ? tileOn : tileRest;
+      for (const [index, tile] of tiles) tile.material = index === slot ? tileOn : tileRest;
     },
   };
 }
