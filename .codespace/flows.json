@@ -1,0 +1,71 @@
+{
+  "flows": [
+    {
+      "name": "Reader campus",
+      "title": "The reader subsystem",
+      "note": "Reading a repository and answering about it, drawn as its own campus.",
+      "trace": false,
+      "files": [],
+      "view": {
+        "lens": "design",
+        "open": {
+          "kind": "subsystem",
+          "name": "reader"
+        }
+      }
+    },
+    {
+      "name": "File updates from the repo",
+      "title": "How the map learns a file changed",
+      "note": "One fingerprint over the files decides whether the map reads the repository again; a file the save touched flashes.",
+      "trace": true,
+      "files": [
+        {
+          "path": "src/repo/read/Repo.ts",
+          "note": "Repo.StampAsync walks every file and folds each one's size and modified time into a single fingerprint."
+        },
+        {
+          "path": "src/repo/read/Snapshot.ts",
+          "note": "Snapshot.ReadAsync hands back the read it already has while the fingerprint is unchanged, and reads the files again when it moves."
+        },
+        {
+          "path": "src/server/Server.ts",
+          "note": "SendBootstrapAsync answers GET /api/bootstrap?since=: the stamp alone when the page's stamp still matches, the whole repository when it does not."
+        },
+        {
+          "path": "public/panels/controls.ts",
+          "note": "refreshGraph asks again every five seconds while Live is on and the tab is awake, offering the stamp the page holds."
+        },
+        {
+          "path": "public/data/repo.ts",
+          "note": "loadGraph turns the answer into folder nodes and import edges, and spots every file whose own stamp moved."
+        },
+        {
+          "path": "public/core/state.ts",
+          "note": "flashFiles marks those files, so a save on disk shows as a flash on the map."
+        },
+        {
+          "path": "src/server/Workspace.ts",
+          "note": "Workspace watches .codespace/architecture.json, so an edit to the descriptions is pushed to the pages rather than waited for."
+        }
+      ],
+      "view": {
+        "lens": "folders"
+      }
+    },
+    {
+      "name": "Update the map (design)",
+      "title": "Update the map from the repository",
+      "note": "The same change path, as an operation on the campus: stamp, read again only when it moves, and light what changed.",
+      "trace": false,
+      "files": [],
+      "view": {
+        "lens": "design",
+        "open": {
+          "kind": "operation",
+          "name": "Update the map from the repository"
+        }
+      }
+    }
+  ]
+}

@@ -53,6 +53,9 @@
     ".codespace/architecture.json": {
       "summary": "Codespace metadata, written by the map and its tools rather than by hand."
     },
+    ".codespace/flows.json": {
+      "summary": "Codespace metadata, written by the map and its tools rather than by hand."
+    },
     "AGENTS.md": {
       "layer": "docs",
       "tags": ["config"],
@@ -1078,6 +1081,23 @@
           { "text": "Keep the review rubric for a change set.", "files": ["docs/review-rubric.md"] },
           { "text": "Note the work deliberately deferred.", "files": ["docs/FUTURE.md"] },
           { "text": "Keep the design mockups and the phase plans.", "files": ["mockups/PLAN.md", "mockups/PLAN-2.md", "mockups/PLAN-3.md"] }
+        ]
+      },
+    "Update the map from the repository": {
+        "summary": "Notices that a file changed and draws the change, without reading the repository again when nothing has moved.",
+        "reads": ["Repository files", "Architecture file"],
+        "writes": ["Repository snapshot", "Live map state"],
+        "files": ["src/repo/read/Repo.ts", "src/repo/read/Snapshot.ts", "src/server/Server.ts", "src/server/Workspace.ts", "public/panels/controls.ts", "public/data/repo.ts", "public/core/state.ts"],
+        "steps": [
+          { "text": "Stamp every file with its size and its time, as one change stamp.", "files": ["src/repo/read/Repo.ts"] },
+          { "text": "Answer from the last read while the stamp is unchanged, and read the files again when it moves.", "files": ["src/repo/read/Snapshot.ts"] },
+          { "text": "Answer a page that offers the stamp it holds with the stamp alone.", "files": ["src/server/Server.ts"] },
+          { "text": "Ask again on a slow beat while the map is live.", "files": ["public/panels/controls.ts"] },
+          { "text": "Rebuild the folders and the imports, and light each file whose own stamp moved.", "files": ["public/data/repo.ts", "public/core/state.ts"] },
+          { "text": "Watch the descriptions file, and push an edit to the pages.", "files": ["src/server/Workspace.ts"] }
+        ],
+        "rules": [
+          "A page reads the whole repository only when the change stamp has moved."
         ]
       }
   },
