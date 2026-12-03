@@ -105,6 +105,7 @@ declare namespace BABYLON
     {
         constructor(name: string, scene?: Scene);
         hasVertexAlpha: boolean;
+        alphaIndex: number;
         isPickable: boolean;
         renderOutline: boolean;
         outlineColor: Color3;
@@ -130,6 +131,8 @@ declare namespace BABYLON
     class Material
     {
         alpha: number;
+        disableDepthWrite: boolean;
+        zOffset: number;
         dispose(): void;
     }
 

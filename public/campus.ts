@@ -1,7 +1,6 @@
 export interface ICampusInput
 {
   operations: readonly { name: string; group: string | null; files: number }[];
-  data: readonly string[];
   open?: { name: string; width: number; depth: number } | null;
   box?: number;
   gap?: number;
@@ -13,12 +12,8 @@ export interface ICampusLayout
 {
   trays: { group: string | null; x: number; z: number; width: number; depth: number }[];
   buildings: Map<string, { x: number; z: number; width: number; depth: number; height: number }>;
-  bus: { name: string; x: number; z: number }[];
-  busLine: { x0: number; x1: number; z: number };
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
-
-const BUS_SPACING = 3.6;
 
 function buildingHeight(files: number): number
 {
@@ -140,26 +135,52 @@ export function campusLayout(input: ICampusInput): ICampusLayout
     }
   });
 
-  const minX = -totalWidth / 2;
-  const maxX = totalWidth / 2;
-  const frontZ = -totalDepth / 2;
-  const busZ = frontZ - trayGap;
-  const count = input.data.length;
-  const spacing = Math.max(BUS_SPACING, count ? totalWidth / count : 0);
-  const span = spacing * count;
-  const bus = input.data.map((name, i) => ({ name, x: -span / 2 + spacing * (i + 0.5), z: busZ }));
-  const busLine = count ? { x0: bus[0].x, x1: bus[count - 1].x, z: busZ } : { x0: minX, x1: maxX, z: busZ };
-
   return {
     trays,
     buildings,
-    bus,
-    busLine,
+    bounds: { minX: -totalWidth / 2, maxX: totalWidth / 2, minZ: plans.length ? -totalDepth / 2 : 0, maxZ: totalDepth / 2 }
+  };
+}
+
+export interface IDataEntry { name: string; users: { x: number; z: number }[] }
+
+export const DATA_SPACING = 1.6;
+const DATA_GAP = 2.4;
+
+export function dataCells(bounds: ICampusLayout['bounds'], entries: readonly IDataEntry[]): { cells: { name: string; x: number; z: number }[]; bounds: ICampusLayout['bounds'] }
+{
+  const count = entries.length;
+  if (count === 0) return { cells: [], bounds };
+  const cols = Math.ceil(Math.sqrt(count));
+  const rows = Math.ceil(count / cols);
+  const pitch = DATA_SPACING * Math.sqrt(3) / 2;
+  const centreX = (bounds.minX + bounds.maxX) / 2;
+  const raw: { x: number; z: number }[] = [];
+  for (let i = 0; i < count; i++)
+  {
+    const r = Math.floor(i / cols), c = i % cols;
+    raw.push({ x: (c - (cols - 1) / 2) * DATA_SPACING + (r % 2 ? DATA_SPACING / 2 : 0), z: bounds.minZ - DATA_GAP - r * pitch });
+  }
+  const shift = centreX - raw.reduce((sum, cell) => sum + cell.x, 0) / count;
+  const cells = raw.map((cell) => ({ x: cell.x + shift, z: cell.z }));
+  // Column by column, nearest the trays first, so neighbours in a column share operations that sit near one another.
+  const slots = cells.map((_cell, i) => i).sort((a, b) => cells[a].x - cells[b].x || cells[b].z - cells[a].z || a - b);
+  const meanOf = (entry: IDataEntry): number => entry.users.reduce((sum, user) => sum + user.x, 0) / entry.users.length;
+  const order = entries.map((_entry, i) => i).sort((a, b) =>
+  {
+    const ea = entries[a], eb = entries[b];
+    if ((ea.users.length === 0) !== (eb.users.length === 0)) return ea.users.length === 0 ? 1 : -1;
+    return (ea.users.length ? meanOf(ea) - meanOf(eb) : 0) || a - b;
+  });
+  const placed = order.map((entryIndex, k) => ({ name: entries[entryIndex].name, x: cells[slots[k]].x, z: cells[slots[k]].z }));
+  const half = DATA_SPACING / 2;
+  return {
+    cells: placed,
     bounds: {
-      minX: Math.min(minX, count ? -span / 2 : minX),
-      maxX: Math.max(maxX, count ? span / 2 : maxX),
-      minZ: plans.length || count ? busZ : 0,
-      maxZ: totalDepth / 2
+      minX: Math.min(bounds.minX, ...cells.map((cell) => cell.x - half)),
+      maxX: Math.max(bounds.maxX, ...cells.map((cell) => cell.x + half)),
+      minZ: bounds.minZ - DATA_GAP - (rows - 1) * pitch - half,
+      maxZ: bounds.maxZ
     }
   };
 }

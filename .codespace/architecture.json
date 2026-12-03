@@ -106,25 +106,28 @@
       "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "Pure layout of the concepts campus: operations as buildings packed onto group trays, and the data bus along the front.",
+      "summary": "Pure layout of the concepts campus: operations as buildings packed onto group trays, and the data hexagons as a honeycomb in front of them.",
       "notes": {
-        "ICampusInput": "What the layout needs: operations in declaration order with group and file count, data names, the open operation's projection footprint, and the cell sizes.",
-        "ICampusLayout": "The result: tray rectangles, each building's footprint and height, the bus points, the bus line, and bounds covering all of it.",
-        "BUS_SPACING": "The least distance between neighbouring bus points.",
+        "ICampusInput": "What the layout needs: operations in declaration order with group and file count, the open operation's projection footprint, and the cell sizes.",
+        "ICampusLayout": "The result: tray rectangles, each building's footprint and height, and bounds covering all of it.",
         "buildingHeight": "Height grows with the operation's file count, clamped between 1.6 and 3.2.",
         "ITrayPlan": "One tray measured on its own, with cell offsets from its corner.",
         "planTray": "Packs a tray's operations in a near-square grid; the open operation's cell takes its given footprint and its row and column grow to fit.",
-        "campusLayout": "Groups operations into trays by first appearance, packs the trays in a near-square grid centred on the origin, then spaces the data evenly in a row in front of the front-most tray.",
+        "campusLayout": "Groups operations into trays by first appearance and packs the trays in a near-square grid centred on the origin.",
         "campusLayout:1": "Collect operations into trays by group, with ungrouped ones sharing one null tray.",
         "campusLayout:2": "Plan each tray, then pack the trays in a grid centred on the origin.",
-        "campusLayout:3": "Place the buildings inside their trays and the bus row in front."
+        "campusLayout:3": "Place the buildings inside their trays.",
+        "IDataEntry": "A data entry's name and the positions of the operations that read or write it.",
+        "DATA_SPACING": "Distance between neighbouring hexagon centres in the honeycomb (a hexagon is 1.3 across).",
+        "DATA_GAP": "Clear space between the front tray edge and the first honeycomb row.",
+        "dataCells": "Lays about sqrt(n) columns of offset rows on the fixed minimum-Z side of the campus, centred on its X, then seats entries column by column in order of their users' mean X, entries with no users last; returns the cells and bounds grown to hold them."
       }
     },
     "public/campusstyle.ts": {
       "system": "browser",
       "layer": "render",
       "tags": ["ui"],
-      "summary": "The campus labels' styles: roof names, tray tags, data names, read/write ports, changed badges, and file pills.",
+      "summary": "The campus labels' styles: roof names, tray tags, data names (culled when they would overlap), read/write ports, changed badges, and file pills.",
       "notes": {
         "css": "Scoped to body.concept-zoom and #concept-labels; a phone block shrinks the roof and tray type and hides the ports.",
         "cp-file.culled": "Hides a file tag that declutter dropped, without taking it out of the page."
@@ -141,6 +144,17 @@
       "layer": "model",
       "tags": ["data"],
       "summary": "The shapes of the chat event stream and state, shared by the page and the server."
+    },
+    "public/circuit.ts": {
+      "system": "browser",
+      "layer": "model",
+      "tags": ["core"],
+      "summary": "Routes circuit-board traces from an operation's port to the files that use a data entry, as pure points in and polylines out.",
+      "notes": {
+        "routeCircuit": "Takes the port, the target floor spots and a lane; returns a trunk with right-angle branches at each target row, a 45 degree corner for one far target, and pads at the port, junctions and ends.",
+        "usingFiles": "A file uses a data entry when it is one of the entry's files or imports one of them.",
+        "ICircuit": "Polylines to draw and the pad points at ends and junctions."
+      }
     },
     "public/city.ts": {
       "system": "browser",
@@ -196,9 +210,12 @@
         "head": "The sheet's header: a back arrow (all concepts by default, or the given leave action), the name in its colour, and an Open here / Close button when the item can be opened as a projection, plus a fold control on a phone.",
         "foldControl": "The chevron that folds the phone's sheet to its title bar, so the walkthrough does not cover the map.",
         "renderSheet": "Fills the sheet for the chosen operation, data entry, or the index, and folds it on a phone when the walkthrough has been folded.",
-        "placeConceptLabels": "Pins every other label as before, then claims screen boxes for the file tags with claimBoxes (selected file, then the chosen or hovered step's files, then changed files, then nearer first) and hides the rest with the culled class.",
+        "placeConceptLabels": "Projects every pinned label; file tags and data names each run through the overlap culling, data names ranked chosen entry, entries wired to the hovered or open operation, then nearest the camera.",
         "stepFiles": "The files of the hovered step, else the chosen step, which always win a label.",
-        "tagSizes": "Caches each file tag's measured width and height so the frame loop never calls getBoundingClientRect."
+        "tagSizes": "Caches each file tag's measured width and height so the frame loop never calls getBoundingClientRect.",
+        "traceMeshes": "While an operation is open, draws the circuit traces from a data port across the projection floor to each using file, dashed for reads and solid for writes, as one merged mesh that is excluded from the glow and not pickable.",
+        "frameCentroid": "Frames the buildings and the data honeycomb together, mirrored about the buildings' centre so the first look is centred.",
+        "placeGoals": "Lays out buildings and trays, then seats the data hexagons in a honeycomb in front of them, each near the operations that read or write it, and grows the camera bounds to hold it."
       }
     },
     "public/controls.ts": {
@@ -390,9 +407,9 @@
       "system": "browser",
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Draws a projection as a holographic box: cyan fading walls and base edge, folder strips, numbered slot discs, dashed layer frames, return strands, hub badges, and their labels.",
+      "summary": "Draws a projection as a holographic box: cyan fading walls and rim edge, folder strips, numbered slot discs, dashed layer frames, return strands, hub badges, and their labels.",
       "notes": {
-        "buildProjection": "Builds the walls, floor, folder strips, step discs, layer frames and return strands, and returns a handle that places labels, highlights a step and disposes everything.",
+        "buildProjection": "Builds the walls, folder strips, step discs, layer frames and return strands, and returns a handle that places labels, highlights a step and disposes everything. There is no ground plane, so the folder strips are not covered; strips skip depth writes and take a fixed alpha index so they look the same from every angle.",
         "wallsMesh": "Four open quads with vertex alpha 1 at the floor and 0 a quarter of the way up, so the box has no roof or top edge.",
         "dashPolyline": "Cuts a polyline into even dashes by arc length; the concept view uses it for rims and bus links too.",
         "IProjectionDetail": "Strips, slots, layer frames and return strands, plus optional badges (the hub marker on a lifted file).",
@@ -782,10 +799,11 @@
       "system": "browser",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks the campus layout for overlaps, containment, bus placement, heights, and determinism.",
+      "summary": "Checks the campus layout for overlaps, containment, heights, and determinism, and the data honeycomb's spacing, side, and ordering.",
       "notes": {
-        "check": "Lays out the sample with or without an open operation and asserts no overlaps, buildings inside their trays, and the bus in front.",
-        "overlap": "True when two footprints intrude on each other."
+        "check": "Lays out the sample with or without an open operation and asserts no overlaps and buildings inside their trays.",
+        "overlap": "True when two footprints intrude on each other.",
+        "entries": "Sample data entries with users on the left, middle, right, and none."
       }
     },
     "tests/Chat.test.ts": {
@@ -793,6 +811,12 @@
       "layer": "tests",
       "tags": ["test"],
       "summary": "Tests the chat's transcript lines, model settings, instructions, and its busy, stop, and new-chat lifecycle."
+    },
+    "tests/Circuit.test.ts": {
+      "system": "meta",
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Checks that circuit routing reaches every target with axis-aligned branches and that using files are found through imports."
     },
     "tests/Cli.test.ts": {
       "system": "meta",

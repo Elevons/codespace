@@ -7,9 +7,10 @@ import { revealOutliner, renderOutliner, select, selectFile } from "./panels.js"
 import { pickFloor } from "./floors.js";
 import { drillLayout, drillCrumbs, type DrillLevel, type IDrillLayout } from "./drill.js";
 import { buildProjection, dashPolyline, RimCyan, type IProjection } from "./projection.js";
+import { routeCircuit, usingFiles } from "./circuit.js";
 import { setSpin } from "./controls.js";
 import { claimBoxes, type ICandidate, type IScreenBox } from "./declutter.js";
-import { campusLayout, type ICampusLayout } from "./campus.js";
+import { campusLayout, dataCells, type ICampusLayout } from "./campus.js";
 import { conceptTrace, conceptFilterView, conceptFraming, folderColor, folderOf, type IConceptFilterView, type IConceptTraceHop } from "./rules.js";
 import { api } from "./endpoint.js";
 import type { IHistoryAnswer } from "./history.js";
@@ -82,6 +83,7 @@ interface Pin
   offset: string;
   angle?: (project: (point: BABYLON.Vector3) => { x: number; y: number }) => number;
   file?: string;
+  datum?: string;
 }
 
 interface Campus
@@ -90,7 +92,6 @@ interface Campus
   trays: Tray[];
   data: Datum[];
   owner: Map<string, Spot>;
-  bus: BABYLON.Mesh;
   meshes: BABYLON.Mesh[];
   materials: BABYLON.Material[];
   bounds: ICampusLayout["bounds"];
@@ -219,7 +220,6 @@ function buildCampus(): Campus | null
 
   const initial = campusLayout({
     operations: names.map((name) => ({ name, group: declaredGroup(name), files: S.CONCEPTS.operations[name].files.length })),
-    data: Object.keys(S.CONCEPTS.data),
     box: Box,
     gap: BuildingGap,
   });
@@ -326,17 +326,11 @@ function buildCampus(): Campus | null
     tag.addEventListener("pointerleave", () => clearHovered("datum", name));
     tag.addEventListener("click", (event) => { event.stopPropagation(); choose("datum", name); });
     const datum: Datum = { name, goalX: 0, goalZ: 0, x: 0, z: 0, mesh, material, tag };
-    pin(tag, () => new V3(datum.x, 0.1, datum.z), "-50%,16px");
+    pin(tag, () => new V3(datum.x, 0.1, datum.z), "-50%,16px").datum = name;
     return datum;
   });
 
-  const bus = BABYLON.MeshBuilder.CreateLines("campus-bus", { points: [new V3(0, 0, 0), new V3(1, 0, 0)] }, scene);
-  bus.color = Gold;
-  bus.alpha = 0.4;
-  bus.isPickable = false;
-  meshes.push(bus);
-
-  const made: Campus = { spots, trays, data, owner, bus, meshes, materials, bounds: initial.bounds, version: 0 };
+  const made: Campus = { spots, trays, data, owner, meshes, materials, bounds: initial.bounds, version: 0 };
   return made;
 }
 
@@ -364,7 +358,6 @@ function placeGoals(at: Campus, snap: boolean): void
   const open = trail.operation !== null && openFoot !== null && openFoot.name === trail.operation ? openFoot : null;
   const out = campusLayout({
     operations: at.spots.map((spot) => ({ name: spot.name, group: spot.group, files: spot.count })),
-    data: at.data.map((datum) => datum.name),
     open: open ? { name: open.name, width: open.width, depth: open.depth } : null,
     box: Box,
     gap: BuildingGap,
@@ -384,42 +377,21 @@ function placeGoals(at: Campus, snap: boolean): void
     tray.goal = { x: one.x, z: one.z, w: one.width, d: one.depth };
     if (snap) { tray.x = one.x; tray.z = one.z; tray.w = one.width; tray.d = one.depth; }
   });
-  const bounds = { ...out.bounds };
-  busRow(out, at.data.length).forEach((spot, i) =>
+  const users = (name: string): { x: number; z: number }[] => at.spots
+    .filter((spot) => { const op = S.CONCEPTS.operations[spot.name]; return op !== undefined && (op.reads.includes(name) || op.writes.includes(name)); })
+    .map((spot) => ({ x: spot.goalX, z: spot.goalZ }));
+  const block = dataCells(out.bounds, at.data.map((datum) => ({ name: datum.name, users: users(datum.name) })));
+  for (const cell of block.cells)
   {
-    const datum = at.data[i];
-    datum.goalX = spot.x; datum.goalZ = spot.z;
-    if (snap) { datum.x = spot.x; datum.z = spot.z; }
-    bounds.minX = Math.min(bounds.minX, spot.x); bounds.maxX = Math.max(bounds.maxX, spot.x);
-    bounds.minZ = Math.min(bounds.minZ, spot.z); bounds.maxZ = Math.max(bounds.maxZ, spot.z);
-  });
+    const datum = at.data.find((one) => one.name === cell.name);
+    if (!datum) continue;
+    datum.goalX = cell.x; datum.goalZ = cell.z;
+    if (snap) { datum.x = cell.x; datum.z = cell.z; }
+  }
+  const bounds = block.bounds;
   at.bounds = bounds;
   at.version++;
   setConceptBounds({ min: new V3(bounds.minX - 2, 0, bounds.minZ - 2), max: new V3(bounds.maxX + 2, 4, bounds.maxZ + 2) });
-}
-
-// The campus is read on a diagonal, so the bus is laid along the screen's own horizontal, in front of the nearest corner.
-function busRow(out: ICampusLayout, count: number): { x: number; z: number }[]
-{
-  const right = { x: -Math.sin(CAMPUS_ALPHA), z: Math.cos(CAMPUS_ALPHA) };
-  const near = { x: Math.cos(CAMPUS_ALPHA), z: Math.sin(CAMPUS_ALPHA) };
-  const cx = (out.bounds.minX + out.bounds.maxX) / 2, cz = (out.bounds.minZ + out.bounds.maxZ) / 2;
-  let ahead = 0, across = 0;
-  for (const tray of out.trays)
-    for (const sx of [-1, 1])
-      for (const sz of [-1, 1])
-      {
-        const dx = tray.x + sx * tray.width / 2 - cx, dz = tray.z + sz * tray.depth / 2 - cz;
-        ahead = Math.max(ahead, dx * near.x + dz * near.z);
-        across = Math.max(across, Math.abs(dx * right.x + dz * right.z));
-      }
-  const spacing = Math.max(4.6, count > 1 ? (across * 2) / (count - 1) : 0);
-  const distance = ahead + 3.5;
-  return Array.from({ length: count }, (_, i) =>
-  {
-    const along = (i - (count - 1) / 2) * spacing;
-    return { x: cx + near.x * distance + right.x * along, z: cz + near.z * distance + right.z * along };
-  });
 }
 
 let lastGlide = performance.now();
@@ -449,16 +421,6 @@ function glide(at: Campus): void
   {
     datum.x = step(datum.x, datum.goalX); datum.z = step(datum.z, datum.goalZ);
     datum.mesh.position.set(datum.x, 0.18, datum.z);
-  }
-  at.bus.setEnabled(at.data.length > 0);
-  if (at.data.length > 0)
-  {
-    const first = at.data[0], last = at.data[at.data.length - 1];
-    const along = Math.hypot(last.x - first.x, last.z - first.z);
-    const ux = along > 0 ? (last.x - first.x) / along : -Math.sin(CAMPUS_ALPHA), uz = along > 0 ? (last.z - first.z) / along : Math.cos(CAMPUS_ALPHA);
-    at.bus.position.set(first.x - ux * 1.8, 0.05, first.z - uz * 1.8);
-    at.bus.rotation.set(0, Math.atan2(-uz, ux), 0);
-    at.bus.scaling.set(along + 3.6, 1, 1);
   }
 }
 
@@ -609,6 +571,40 @@ let arcMeshes: BABYLON.Mesh[] = [];
 let arcPins: Pin[] = [];
 let arcKey = "";
 let openBox: { minX: number; maxX: number; minZ: number } | null = null;
+let openHome: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
+let homeVersion = 0;
+const TraceY = 0.09;
+
+function traceMeshes(port: BABYLON.Vector3, datum: Datum, kind: "reads" | "writes", lane: number): BABYLON.Mesh[]
+{
+  if (!openHome) return [];
+  const files = S.CONCEPTS.data[datum.name]?.files ?? [];
+  const users = usingFiles(files, [...openHome.keys()], S.FILE_EDGES);
+  const targets = users.flatMap((path) => { const home = openHome?.get(path); return home ? [{ x: home.x, z: home.z }] : []; });
+  const circuit = routeCircuit({ port: { x: port.x, z: port.z }, targets, lane });
+  if (circuit.lines.length === 0) return [];
+  const made: BABYLON.Mesh[] = [];
+  const tubes: BABYLON.Mesh[] = [];
+  for (const line of circuit.lines)
+  {
+    const points = line.map((p) => new V3(p.x, TraceY, p.z));
+    const pieces = kind === "reads" ? dashPolyline(points, 0.3, 0.2) : [points];
+    for (const piece of pieces) if (piece.length >= 2) tubes.push(BABYLON.MeshBuilder.CreateTube("campus-trace", { path: piece, radius: 0.028, tessellation: 4 }, scene));
+  }
+  const pads = circuit.pads.map((p) =>
+  {
+    const pad = BABYLON.MeshBuilder.CreateCylinder("campus-trace-pad", { height: 0.03, diameter: 0.17, tessellation: 10 }, scene);
+    pad.position.set(p.x, TraceY, p.z);
+    return pad;
+  });
+  const merged = BABYLON.Mesh.MergeMeshes([...tubes, ...pads], true);
+  if (!merged) return made;
+  merged.material = goldMaterial(1);
+  merged.isPickable = false;
+  glow.addExcludedMesh(merged);
+  made.push(merged);
+  return made;
+}
 
 function disposeArcs(): void
 {
@@ -637,7 +633,7 @@ function syncArcs(): void
 {
   if (!campus) return;
   const focus = active ?? hovered;
-  const key = (focus ? focus.kind + ":" + focus.name : "") + "|" + campus.version + "|" + (openBox ? [openBox.minX, openBox.maxX, openBox.minZ].map(pinned).join(",") : "") + "|" + (filterView ? "f" : "");
+  const key = (focus ? focus.kind + ":" + focus.name : "") + "|" + campus.version + "|" + (openBox ? [openBox.minX, openBox.maxX, openBox.minZ].map(pinned).join(",") : "") + "|" + homeVersion + "|" + (filterView ? "f" : "");
   if (key === arcKey) return;
   disposeArcs();
   arcKey = key;
@@ -666,6 +662,7 @@ function syncArcs(): void
     }
   }
   const ports = new Set<string>();
+  const lanes = new Map<string, number>();
   for (const { spot, datum, kind } of links)
   {
     const port = portAt(spot, kind);
@@ -676,6 +673,8 @@ function syncArcs(): void
     const tip = kind === "reads" ? points[points.length - 1] : points[points.length - 1];
     arcMeshes.push(arrowHead(tip, points[points.length - 3]));
     const portKey = spot.name + kind;
+    if (trail.operation === spot.name && openBox !== null) arcMeshes.push(...traceMeshes(port, datum, kind, lanes.get(portKey) ?? 0));
+    lanes.set(portKey, (lanes.get(portKey) ?? 0) + 1);
     if (ports.has(portKey)) continue;
     ports.add(portKey);
     const block = BABYLON.MeshBuilder.CreateBox("campus-port", { width: 0.56, height: 0.3, depth: 0.14 }, scene);
@@ -1258,6 +1257,7 @@ function trayAt(): Tray | null
 
 const tagSizes = new WeakMap<HTMLElement, { w: number; h: number }>();
 let shownTags = new Set<string>();
+let shownNames = new Set<string>();
 let hoverStep: number | null = null;
 
 function stepFiles(): Set<string>
@@ -1276,6 +1276,7 @@ export function placeConceptLabels(): void
   const project = (point: BABYLON.Vector3): BABYLON.Vector3 => V3.Project(point, BABYLON.Matrix.IdentityReadOnly, transform, viewport);
   const taken: IScreenBox[] = [];
   const files: { one: Pin; x: number; y: number; depth: number }[] = [];
+  const names: { one: Pin; x: number; y: number; depth: number }[] = [];
   for (const one of pins)
   {
     const point = one.at();
@@ -1284,6 +1285,7 @@ export function placeConceptLabels(): void
     one.el.style.visibility = "";
     one.el.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(" + one.offset + ")" + (one.angle ? " rotate(" + one.angle(project).toFixed(1) + "deg)" : "");
     if (one.file !== undefined) { files.push({ one, x: p.x, y: p.y, depth: p.z }); continue; }
+    if (one.datum !== undefined) { names.push({ one, x: p.x, y: p.y, depth: p.z }); continue; }
     if (one.offset === "-50%,-50%" && one.el.style.display !== "none")
     {
       const w = one.el.offsetWidth / 2, h = one.el.offsetHeight / 2;
@@ -1310,6 +1312,28 @@ export function placeConceptLabels(): void
     const kept = claimBoxes(candidates, taken);
     for (const { one } of files) one.el.classList.toggle("culled", !kept.has(one.file as string));
     shownTags = kept;
+  }
+  if (names.length > 0)
+  {
+    const focus = active ?? hovered;
+    const op = focus?.kind === "op" ? S.CONCEPTS.operations[focus.name] : trail.operation !== null ? S.CONCEPTS.operations[trail.operation] : undefined;
+    const wired = new Set([...(op?.reads ?? []), ...(op?.writes ?? [])]);
+    const candidates: ICandidate[] = names.map(({ one, x, y, depth }) =>
+    {
+      const name = one.datum as string;
+      let size = tagSizes.get(one.el);
+      if (!size || size.w === 0) { size = { w: one.el.offsetWidth, h: one.el.offsetHeight }; tagSizes.set(one.el, size); }
+      return {
+        key: name,
+        box: { left: x - size.w / 2, right: x + size.w / 2, top: y + 16, bottom: y + 16 + size.h },
+        tier: focus?.kind === "datum" && focus.name === name ? 0 : wired.has(name) ? 1 : 2,
+        shown: shownNames.has(name),
+        depth,
+      };
+    });
+    const kept = claimBoxes(candidates, taken);
+    for (const { one } of names) one.el.classList.toggle("culled", !kept.has(one.datum as string));
+    shownNames = kept;
   }
   projection?.place(transform, viewport);
   placeLeaders(transform, viewport);
@@ -1385,7 +1409,7 @@ export function conceptTargets(): void
       enterPending = false;
       camera.alpha = CAMPUS_ALPHA;
       camera.beta = DEFAULT_BETA;
-      centerView(instantEnter);
+      if (instantEnter) frameCentroid(campus); else centerView(false);
       instantEnter = false;
       if (S.camGoal) S.camGoal.alpha = CAMPUS_ALPHA;
     }
@@ -1473,12 +1497,16 @@ function syncProjection(view: ICurrentDrill | null): void
     if (projection) { projection.dispose(); projection = null; projectionKey = ""; }
     unpin(fileTags);
     fileTags = [];
+    if (openHome !== null) { openHome = null; homeVersion++; syncArcs(); }
     return;
   }
   const drill = view.drill, box = view.box;
   const key = view.id + "|" + JSON.stringify([box, drill.strips, drill.slots.map((slot) => [slot.x, slot.label]), [...drill.home]]);
   if (key === projectionKey) return;
   projectionKey = key;
+  openHome = drill.home;
+  homeVersion++;
+  syncArcs();
   projection?.dispose();
   unpin(fileTags);
   fileTags = [];
@@ -1553,6 +1581,24 @@ function dropSlabs(): void
 }
 
 // ---- going in and out ----
+
+// The first look is centred on the middle of all the buildings, at a distance that frames every one.
+function frameCentroid(at: Campus): void
+{
+  if (at.spots.length === 0) { centerView(true); return; }
+  const cx = at.spots.reduce((sum, spot) => sum + spot.goalX, 0) / at.spots.length;
+  const cz = at.spots.reduce((sum, spot) => sum + spot.goalZ, 0) / at.spots.length;
+  const points = at.spots.flatMap((spot) => [0, spot.height].flatMap((y) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: spot.goalX + sx * Box / 2, y, z: spot.goalZ + sz * Box / 2 })))));
+  for (const datum of at.data) for (const y of [0, 0.4]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) points.push({ x: datum.goalX + sx * 0.8, y, z: datum.goalZ + sz * 0.8 });
+  const mirrored = points.map((p) => ({ x: 2 * cx - p.x, y: p.y, z: 2 * cz - p.z }));
+  const frame = conceptFraming([...points, ...mirrored], camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
+  if (!frame) { centerView(true); return; }
+  const radius = frame.radius * 0.95;
+  const target = clearOfPanel(new V3(cx, frame.center.y, cz), radius, CAMPUS_ALPHA);
+  camera.target.copyFrom(target);
+  camera.radius = radius;
+  S.camGoal = null;
+}
 
 function frameGroup(name: string | null): void
 {

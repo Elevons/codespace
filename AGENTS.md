@@ -49,8 +49,8 @@ The file has:
   define or hold it (drawn in a cluster under its hexagon), and `rules`. A file written before the rename that
   still says `things` is read as `data`, and is rewritten with the new key on the next apply. When a repository
   declares operations, the page itself is the campus: each operation is a solid building on its group's tray, its
-  name on the roof, and the data entries are hexagons in one row along the front, wired to an operation only while
-  it is hovered or open — dashed into its `READS` port, solid out of its `WRITES` port. Clicking an operation sinks its box and opens its projection, with its folder zones along the floor, its numbered
+  name on the roof, and the data entries are hexagons in a compact honeycomb just in front of the trays (each sits nearest the operations that use it, and the block stays on one world side so it does not move with the camera), wired to an operation only while
+  it is hovered or open — dashed into its `READS` port, solid out of its `WRITES` port. While the operation is open, circuit-board traces run on from that port across the projection floor to each of its files that uses the data (a file of the entry or one that imports it), dashed for reads and solid for writes. Clicking an operation sinks its box and opens its projection, with its folder zones along the floor, its numbered
   steps on the front edge, and the chosen step's files lifted as slabs joined to the sheet by cyan leader lines; the
   sheet lists In, Steps, Out, Rules. Hovering or choosing an item names what it touches. On desktop the Concepts index
   and process sheet dock into the right panel beside the Outliner (a `Concepts | Outliner` toggle); on a phone the

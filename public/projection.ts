@@ -132,15 +132,10 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
     return element;
   };
 
-  const width = box.maxX - box.minX, depth = box.maxZ - box.minZ;
-  const cx = (box.minX + box.maxX) / 2, cz = (box.minZ + box.maxZ) / 2;
+  const width = box.maxX - box.minX;
+  const cx = (box.minX + box.maxX) / 2;
 
   keep(wallsMesh(scene, box, rim));
-
-  const ground = BABYLON.MeshBuilder.CreateGround("projection-floor", { width, height: depth }, scene);
-  ground.material = flatMaterial(scene, "projection-floor", new BABYLON.Color3(0.08, 0.34, 0.48), 0.38);
-  ground.position.set(cx, 0.012, cz);
-  keep(ground);
 
   const outline = [new V3(box.minX, 0.03, box.minZ), new V3(box.maxX, 0.03, box.minZ), new V3(box.maxX, 0.03, box.maxZ), new V3(box.minX, 0.03, box.maxZ), new V3(box.minX, 0.03, box.minZ)];
   const edge = BABYLON.MeshBuilder.CreateLineSystem("projection-edge", { lines: [outline], colors: [outline.map(() => new BABYLON.Color4(rim.r, rim.g, rim.b, 1))], useVertexAlpha: true }, scene);
@@ -156,7 +151,11 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
     {
       const tint = BABYLON.Color3.FromHexString(strip.color);
       const mesh = BABYLON.MeshBuilder.CreateGround("projection-strip", { width, height: Math.max(0.2, strip.depth - 0.08) }, scene);
-      mesh.material = flatMaterial(scene, "projection-strip", tint.scale(0.7), 0.22);
+      const material = flatMaterial(scene, "projection-strip", tint.scale(0.7), 0.22);
+      material.disableDepthWrite = true;
+      material.zOffset = -2;
+      mesh.material = material;
+      mesh.alphaIndex = 10 + i;
       mesh.position.set(cx, 0.018 + i * 0.0005, strip.z);
       keep(mesh);
       tag(strip.folder === "" ? "(root)" : strip.folder + "/", "projection-folder", box.minX + 0.1, 0.05, strip.z);
