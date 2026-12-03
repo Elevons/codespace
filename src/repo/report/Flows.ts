@@ -1,4 +1,4 @@
-import { MaxFlowName, type IFlow, type IFlowStep } from '../../../public/data/flows.ts'
+import { MaxFlowName, type IFlow, type IFlowStep, type IFlowView } from '../../../public/data/flows.ts'
 import { CodespaceFolder, JsonStore } from '../JsonStore.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../ShowLimits.ts'
 import type { IArchitecture } from '../describe/Architecture.ts'
@@ -21,6 +21,44 @@ function validName(name: string): boolean
     return name.length > 0 && name.length <= MaxFlowName && !/[\u0000-\u001f\u007f]/.test(name)
 }
 
+/** The short strings of a list, with anything else left out. */
+function names(value: unknown): string[]
+{
+    return Array.isArray(value)
+        ? value.filter((item): item is string => typeof item === 'string').map((item) => item.trim()).filter((item) => item !== '')
+        : []
+}
+
+/** The design view a flow keeps, checked field by field, or undefined when it keeps none. */
+function viewOf(value: unknown): IFlowView | undefined
+{
+    if (value === undefined || value === null) return undefined
+    if (typeof value !== 'object' || Array.isArray(value)) throw new Error("A flow's view must be an object.")
+    const raw = value as Record<string, unknown>
+    const view: IFlowView = {}
+    if (raw.lens !== undefined)
+    {
+        if (raw.lens !== 'design' && raw.lens !== 'folders' && raw.lens !== 'churn') throw new Error(`A flow's lens must be "design", "folders", or "churn".`)
+        view.lens = raw.lens
+    }
+    if (raw.open !== undefined)
+    {
+        const open = raw.open as { kind?: unknown, name?: unknown } | null
+        const kind = open === null || typeof open !== 'object' ? undefined : open.kind
+        if (kind !== 'operation' && kind !== 'subsystem' && kind !== 'datum' && kind !== 'root') throw new Error("A flow's open must name an operation, a subsystem, a data entry, or root.")
+        const openName = text(open!.name, MaxFlowName)
+        if (kind !== 'root' && openName === '') throw new Error(`A flow that opens a ${kind} needs its name.`)
+        view.open = { kind, name: kind === 'root' ? '' : openName }
+    }
+    if (raw.filter !== undefined)
+    {
+        const filter = raw.filter as { subsystems?: unknown, layers?: unknown } | null
+        if (typeof filter !== 'object' || filter === null) throw new Error("A flow's filter must be an object.")
+        view.filter = { subsystems: names(filter.subsystems), layers: names(filter.layers) }
+    }
+    return Object.keys(view).length > 0 ? view : undefined
+}
+
 /**
  * Checks one flow as a caller sent it, and returns the flow the repository will keep: every string
  * trimmed and cut to its limit, and every file a real file when a set is given.
@@ -33,12 +71,14 @@ export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>): IFlo
     const flow = input as Record<string, unknown>
     const name = text(flow.name, MaxFlowName)
     if (!validName(name)) throw new Error(`A flow needs a name of 1 to ${MaxFlowName} characters.`)
-    if (!Array.isArray(flow.files) || flow.files.length === 0) throw new Error(`The flow "${name}" needs at least one file.`)
-    if (flow.files.length > MaxShown) throw new Error(`The flow "${name}" names more than ${MaxShown} files.`)
+    const view = viewOf(flow.view)
+    if (!Array.isArray(flow.files) && view === undefined) throw new Error(`The flow "${name}" needs at least one file or a view to open.`)
+    const listed = Array.isArray(flow.files) ? flow.files : []
+    if (listed.length > MaxShown) throw new Error(`The flow "${name}" names more than ${MaxShown} files.`)
 
     const files: IFlowStep[] = []
     const unknown: string[] = []
-    for (const item of flow.files)
+    for (const item of listed)
     {
         const step = typeof item === 'string' ? { path: item } : item
         if (typeof step !== 'object' || step === null) throw new Error(`A step of the flow "${name}" must be a path or an object with a path.`)
@@ -48,15 +88,17 @@ export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>): IFlo
         files.push({ path, note: text((step as { note?: unknown }).note, MaxFileNote) })
     }
     if (unknown.length > 0) throw new Error(`The flow "${name}" names files that are not in the repository: ${unknown.slice(0, 6).join(', ')}.`)
-    if (files.length === 0) throw new Error(`The flow "${name}" names no files in the repository.`)
+    if (files.length === 0 && view === undefined) throw new Error(`The flow "${name}" needs at least one file or a view to open.`)
 
-    return {
+    const kept: IFlow = {
         name,
         title: text(flow.title, MaxTitle) || name,
         note: text(flow.note, MaxNote),
         trace: flow.trace === true,
         files,
     }
+    if (view !== undefined) kept.view = view
+    return kept
 }
 
 /**

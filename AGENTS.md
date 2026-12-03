@@ -195,7 +195,8 @@ replaces the selection; `clear` does not remove an isolation or a selection. `GE
 **The design view follows too.** `open`, `lens`, and `filter` reach every open page the same way `show`
 does, so an agent can walk a person through the design: open an operation and its steps are drawn, switch
 the lens to Churn and the campus tints by recent work, narrow to one subsystem and the rest steps back.
-Opening an operation does not need the subsystem's gate — the map's own press flow does — since a tool
+The map keeps the open, the lens, and the filter, and tells a page that connects late, so reloading a page
+keeps the view it was showing. Opening an operation does not need the subsystem's gate — the map's own press flow does — since a tool
 asks for the thing itself.
 
 ### Creating an operation, a data entry, or a subsystem
@@ -242,7 +243,10 @@ Each answer is also an endpoint:
   at `.codespace/flows.json` in the repository they describe, so a flow travels with the repo and
   is drawn the same way on every page. `GET /api/flows` lists them; `POST /api/flows` with
   `{"action":"save","flow"}`, `{"action":"show","name"}`, or `{"action":"delete","name"}` keeps,
-  draws, or removes one. `GET /api/flows?draft=1` drafts a **start-here tour** from the
+  draws, or removes one. A flow may also keep a **design view** instead of files, with
+  `"view": {"lens": …, "open": {"kind": …, "name": …}, "filter": {"subsystems": [], "layers": []}}`,
+  so a saved view of the campus comes back as it was left; a flow saved with no view of its own
+  keeps the design view the map is opening now. `GET /api/flows?draft=1` drafts a **start-here tour** from the
   descriptions: the files tagged `entry` first, then their imports, one step per file, with each
   step's note taken from that file's summary. Save it as `start-here` to keep it. A flow's paths
   are checked against the repository whenever it is saved or shown, so it never lies about a file

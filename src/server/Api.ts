@@ -19,7 +19,7 @@ import { ReadJsonAsync, RefuseOutside, RefuseWrite, SendJson } from './Guard.ts'
 import { MapTools, RepoQueryDescription, type IToolList } from './Tools.ts'
 import type { IShownFile } from '../../public/data/shown.ts'
 import type { Workspace } from './Workspace.ts'
-import { MaxFlows } from '../../public/data/flows.ts'
+import { MaxFlows, type IFlowView } from '../../public/data/flows.ts'
 import type { IHealthAnswer } from '../../public/data/health.ts'
 import { ClampNeighbourDepth } from '../../public/data/neighbours.ts'
 import type { IIngestStatus } from '../../public/data/ingest.ts'
@@ -241,7 +241,7 @@ export class Api
         const name = typeof body.name === 'string' ? body.name.trim() : ''
         if (body.action === 'save')
         {
-            const flow = NormaliseFlow(body.flow, new Set(await repo.ListFilesAsync()))
+            const flow = NormaliseFlow(Api.WithDesign(body.flow, workspace.view.Design()), new Set(await repo.ListFilesAsync()))
             const flows = await JsonStore.RunAsync(repo.Root, async () =>
             {
                 const current = await ReadFlowsAsync(repo.Root)
@@ -272,10 +272,27 @@ export class Api
             const flow = flows.find((item) => item.name.toLowerCase() === name.toLowerCase())
             if (flow === undefined) throw new Error(`There is no flow named "${name}".`)
             const checked = NormaliseFlow(flow, new Set(await repo.ListFilesAsync()))
-            workspace.view.Show({ files: checked.files, trace: checked.trace, title: checked.title, note: checked.note })
+            if (checked.files.length > 0) workspace.view.Show({ files: checked.files, trace: checked.trace, title: checked.title, note: checked.note })
+            Api.ApplyDesign(workspace, checked.view)
             SendJson(response, 200, { ok: true, shown: checked.files.length, unknown: [] })
         }
         else throw new Error('action must be "save", "delete", or "show".')
+    }
+
+    /** The flow as sent, with the map's own design view added when the flow gives none. */
+    private static WithDesign(flow: unknown, design: IFlowView | null): unknown
+    {
+        if (design === null || typeof flow !== 'object' || flow === null) return flow
+        return (flow as { view?: unknown }).view === undefined ? { ...(flow as Record<string, unknown>), view: design } : flow
+    }
+
+    /** Opens a flow's design view, so a saved view of the campus comes back the way it was left. */
+    private static ApplyDesign(workspace: Workspace, design: IFlowView | undefined): void
+    {
+        if (design === undefined) return
+        if (design.lens !== undefined) workspace.view.Lens(design.lens)
+        if (design.open !== undefined) workspace.view.Open(design.open.kind, design.open.name)
+        if (design.filter !== undefined) workspace.view.Filter(design.filter.subsystems, design.filter.layers)
     }
 
     /**

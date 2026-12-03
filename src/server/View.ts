@@ -1,6 +1,7 @@
 import type { ServerResponse } from 'node:http'
 import type { ChatEvent } from '../agent/Chat.ts'
 import type { IShown } from '../../public/data/shown.ts'
+import type { IFlowView } from '../../public/data/flows.ts'
 
 /** How often an idle event stream is nudged, so a proxy does not close it, in milliseconds. */
 const KeepAliveInterval = 25_000
@@ -37,6 +38,15 @@ export class View
     /** The files a tool selected together, or null when the map selects one file itself. */
     private selected: string[] | null = null
 
+    /** What a design-view open last named, or null when no tool has opened anything. */
+    private open: { kind: OpenKind, name: string } | null = null
+
+    /** The map the design view was last asked to draw, or null when nothing chose one. */
+    private lens: MapLens | null = null
+
+    /** The subsystems and layers the map was last narrowed to, or null when it draws everything. */
+    private filter: { subsystems: string[], layers: string[] } | null = null
+
     /** The pages watching, each with whether it is on this machine and so may follow the chat. */
     private readonly clients = new Map<ServerResponse, boolean>()
 
@@ -56,6 +66,24 @@ export class View
     public get Selected(): string[] | null
     {
         return this.selected
+    }
+
+    /** The design view a saved flow keeps: what is open, the lens, and the filter, or null when none is set. */
+    public Design(): IFlowView | null
+    {
+        const view: IFlowView = {}
+        if (this.lens !== null) view.lens = this.lens
+        if (this.open !== null) view.open = { kind: this.open.kind, name: this.open.name }
+        if (this.filter !== null) view.filter = { subsystems: [...this.filter.subsystems], layers: [...this.filter.layers] }
+        return Object.keys(view).length > 0 ? view : null
+    }
+
+    /** Forgets the design view, for a map that now reads another repository. */
+    public ResetDesign(): void
+    {
+        this.open = null
+        this.lens = null
+        this.filter = null
     }
 
     /**
@@ -117,6 +145,7 @@ export class View
      */
     public Open(kind: OpenKind, name: string): void
     {
+        this.open = { kind, name }
         this.Broadcast({ type: 'open', kind, name })
     }
 
@@ -126,6 +155,7 @@ export class View
      */
     public Lens(lens: MapLens): void
     {
+        this.lens = lens
         this.Broadcast({ type: 'lens', lens })
     }
 
@@ -136,6 +166,7 @@ export class View
      */
     public Filter(subsystems: string[], layers: string[]): void
     {
+        this.filter = { subsystems: [...subsystems], layers: [...layers] }
         this.Broadcast({ type: 'filter', subsystems: [...subsystems], layers: [...layers] })
     }
 
@@ -168,7 +199,11 @@ export class View
         if (this.shown !== null) response.write(`data: ${JSON.stringify({ type: 'show', shown: this.shown } satisfies ViewEvent)}\n\n`)
         if (this.isolated !== null) response.write(`data: ${JSON.stringify({ type: 'isolate', files: this.isolated } satisfies ViewEvent)}\n\n`)
         if (this.selected !== null) response.write(`data: ${JSON.stringify({ type: 'select', files: this.selected } satisfies ViewEvent)}\n\n`)
-        if (this.shown === null && this.isolated === null && this.selected === null) response.write(': connected\n\n')
+        // A page that connects late is told the design view too, so a reload keeps what the map is opening.
+        if (this.open !== null) response.write(`data: ${JSON.stringify({ type: 'open', kind: this.open.kind, name: this.open.name } satisfies ViewEvent)}\n\n`)
+        if (this.lens !== null) response.write(`data: ${JSON.stringify({ type: 'lens', lens: this.lens } satisfies ViewEvent)}\n\n`)
+        if (this.filter !== null) response.write(`data: ${JSON.stringify({ type: 'filter', subsystems: this.filter.subsystems, layers: this.filter.layers } satisfies ViewEvent)}\n\n`)
+        if (this.shown === null && this.isolated === null && this.selected === null && this.open === null && this.lens === null && this.filter === null) response.write(': connected\n\n')
     }
 
     /**

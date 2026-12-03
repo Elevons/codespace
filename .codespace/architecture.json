@@ -199,7 +199,7 @@
     "public/data/flows.ts": {
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shape and the limits of a saved flow, shared by the server and the page."
+      "summary": "The shape and the limits of a saved flow, shared by the server and the page: the files it draws and the design view it opens."
     },
     "public/data/health.ts": {
       "layer": "model",
@@ -479,7 +479,7 @@
     "src/repo/report/Flows.ts": {
       "layer": "repo",
       "tags": ["data", "io"],
-      "summary": "Reads, checks, writes, and drafts the saved views the repository keeps at .codespace/flows.json."
+      "summary": "Reads, checks, writes, and drafts the saved views the repository keeps at .codespace/flows.json, each a route of files or a design view."
     },
     "src/repo/report/Health.ts": {
       "layer": "repo",
@@ -519,7 +519,7 @@
     "src/server/View.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "Holds what the map is showing now, what the design view should open, its lens, and its filter, and streams every view change to the open pages."
+      "summary": "Holds what the map is showing now, what the design view should open, its lens, and its filter, streams every view change to the open pages, and tells a page that connects late what it holds."
     },
     "src/server/Workspace.ts": {
       "layer": "api",
@@ -858,7 +858,7 @@
         ]
       },
     "Keep saved flows": {
-        "summary": "Keeps the saved views of the map, and drafts a start-here tour from the descriptions.",
+        "summary": "Keeps the saved views of the map — a route of files or a design view — and drafts a start-here tour from the descriptions.",
         "reads": ["Repository snapshot", "Architecture file", "Saved flows"],
         "writes": ["Saved flows"],
         "steps": [

@@ -301,7 +301,8 @@ Save it with save_flow to keep it. The answer is null when too few files have a 
     {
         name: 'save_flow', method: 'POST', path: '/api/flows', fixed: { action: 'save' }, writes: true,
         description: `Saves a flow under its name, and replaces a flow with the same name.
-Every path must be a file in the repository. Use show_flow to draw it on the map.`,
+Every path must be a file in the repository. A flow may name a design view instead of files, so a view of the campus is saved and comes back. When the flow gives no view, the map saves the design view it is opening now.
+Use show_flow to draw it on the map.`,
         parameters: {
             type: 'object',
             properties: {
@@ -313,7 +314,7 @@ Every path must be a file in the repository. Use show_flow to draw it on the map
                         note: { type: 'string', maxLength: MaxNote, description: 'One or two sentences about the whole flow.' },
                         trace: { type: 'boolean', description: 'Set true to show the steps as a numbered route.' },
                         files: {
-                            type: 'array', minItems: 1, maxItems: MaxShown,
+                            type: 'array', minItems: 0, maxItems: MaxShown,
                             items: {
                                 type: 'object',
                                 properties: {
@@ -323,8 +324,32 @@ Every path must be a file in the repository. Use show_flow to draw it on the map
                                 required: ['path'], additionalProperties: false,
                             },
                         },
+                        view: {
+                            type: 'object',
+                            description: 'The design view the flow opens: the map to draw, the thing to open, and the subsystems and layers to keep. Leave it out to save the view the map is opening now.',
+                            properties: {
+                                lens: { type: 'string', enum: ['design', 'folders', 'churn'], description: 'The map to draw: the campus of operations, the city of folders, or the churn tinting.' },
+                                open: {
+                                    type: 'object',
+                                    properties: {
+                                        kind: { type: 'string', enum: ['operation', 'subsystem', 'datum', 'root'], description: 'What to open. Use root for the whole campus.' },
+                                        name: { type: 'string', maxLength: MaxFlowName, description: 'The operation, subsystem, or data entry to open.' },
+                                    },
+                                    required: ['kind'], additionalProperties: false,
+                                },
+                                filter: {
+                                    type: 'object',
+                                    properties: {
+                                        subsystems: { type: 'array', items: { type: 'string' }, description: 'The subsystems to keep.' },
+                                        layers: { type: 'array', items: { type: 'string' }, description: 'The layers to keep.' },
+                                    },
+                                    additionalProperties: false,
+                                },
+                            },
+                            additionalProperties: false,
+                        },
                     },
-                    required: ['name', 'files'], additionalProperties: false,
+                    required: ['name'], additionalProperties: false,
                 },
             },
             required: ['flow'], additionalProperties: false,
@@ -332,7 +357,7 @@ Every path must be a file in the repository. Use show_flow to draw it on the map
     },
     {
         name: 'show_flow', method: 'POST', path: '/api/flows', fixed: { action: 'show' }, writes: true,
-        description: 'Draws one saved flow on the map, as a route or as a set of highlighted files. Every open page follows it.',
+        description: 'Draws one saved flow on the map: its files as a route or as a set of highlighted files, and the design view it kept. Every open page follows it.',
         parameters: { type: 'object', properties: { name: { type: 'string', maxLength: MaxFlowName, description: 'The name of the flow.' } }, required: ['name'], additionalProperties: false },
     },
     {

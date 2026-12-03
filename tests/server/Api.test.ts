@@ -40,6 +40,46 @@ test('The API reads the architecture and the import graph', async () =>
     finally { await stop(); await removeTemp(root) }
 })
 
+test('A design view is replayed to a page that connects late, and a flow keeps and restores it', async () =>
+{
+    const root = await makeRepo({
+        'src/a.ts': 'export const a = 1\n',
+        '.codespace/architecture.json': JSON.stringify({
+            layers: ['base'],
+            subsystems: { reader: { folders: ['src'] } },
+            files: { 'src/a.ts': { layer: 'base', tags: ['core'], summary: 'Keeps the record.' } },
+        }),
+    })
+    const { port, workspace, stop } = await startApi(root)
+    try
+    {
+        assert.equal((await request(port, 'POST', '/api/view', { action: 'lens', lens: 'design' })).status, 200)
+        assert.equal((await request(port, 'POST', '/api/view', { action: 'open', kind: 'subsystem', name: 'reader' })).status, 200)
+        assert.equal((await request(port, 'POST', '/api/view', { action: 'filter', subsystems: ['reader'], layers: [] })).status, 200)
+
+        // A page that connects now is told the design view, so a reload keeps what the map is opening.
+        const messages: string[] = []
+        const stream = watchStream(port, '/api/view/events', messages)
+        stream.end()
+        await waitFor(() => /"type":"open","kind":"subsystem","name":"reader"/.test(messages.join('')) &&
+            /"type":"lens","lens":"design"/.test(messages.join('')) && /"type":"filter"/.test(messages.join('')))
+        stream.destroy()
+
+        // A flow saved with no files keeps the design view the map is opening now.
+        const saved = await request(port, 'POST', '/api/flows', { action: 'save', flow: { name: 'Reader campus' } })
+        assert.equal(saved.status, 200, saved.text)
+        assert.deepEqual(saved.body.flows[0].files, [])
+        assert.deepEqual(saved.body.flows[0].view, { lens: 'design', open: { kind: 'subsystem', name: 'reader' }, filter: { subsystems: ['reader'], layers: [] } })
+
+        // Another view replaces it, and showing the flow brings the saved one back.
+        await request(port, 'POST', '/api/view', { action: 'lens', lens: 'folders' })
+        await request(port, 'POST', '/api/view', { action: 'open', kind: 'root' })
+        assert.equal((await request(port, 'POST', '/api/flows', { action: 'show', name: 'Reader campus' })).status, 200)
+        assert.deepEqual(workspace.view.Design(), { lens: 'design', open: { kind: 'subsystem', name: 'reader' }, filter: { subsystems: ['reader'], layers: [] } })
+    }
+    finally { await stop(); await removeTemp(root) }
+})
+
 test('Changes are refused from another host, another site, or without JSON', async () =>
 {
     const root = await repo()

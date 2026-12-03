@@ -42,6 +42,21 @@ test('A flow is trimmed, checked, and kept within the show limits', () =>
     assert.throws(() => NormaliseFlow({ name: 'Wrong', files: ['nope.ts'] }, new Set(['src/a.ts'])), /not in the repository/)
 })
 
+test('A flow can keep a design view instead of files', () =>
+{
+    const flow = NormaliseFlow({ name: 'Reader', view: { lens: 'design', open: { kind: 'subsystem', name: 'reader' }, filter: { subsystems: ['reader'], layers: [] } } })
+    assert.deepEqual(flow.files, [])
+    assert.deepEqual(flow.view, { lens: 'design', open: { kind: 'subsystem', name: 'reader' }, filter: { subsystems: ['reader'], layers: [] } })
+
+    // A flow with neither files nor a view is still refused, and a bad view names its problem.
+    assert.throws(() => NormaliseFlow({ name: 'Nothing' }), /at least one file/)
+    assert.throws(() => NormaliseFlow({ name: 'Sideways', view: { lens: 'sideways' } }), /lens/)
+    assert.throws(() => NormaliseFlow({ name: 'Nameless', view: { open: { kind: 'subsystem' } } }), /needs its name/)
+
+    // Root opens the whole campus, so it needs no name.
+    assert.deepEqual(NormaliseFlow({ name: 'Campus', view: { open: { kind: 'root' } } }).view, { open: { kind: 'root', name: '' } })
+})
+
 test('A start-here tour begins at the entry file and follows what it reaches', () =>
 {
     const tour = DraftTour(architecture(), edges, 'Codespace')

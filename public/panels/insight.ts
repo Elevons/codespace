@@ -313,19 +313,19 @@ async function renderFlows(mine: number): Promise<void>
   const flows: IFlow[] = Array.isArray(data.flows) ? data.flows : [];
   listedFlows = flows;
   const rows = flows.length === 0
-    ? '<p class="hint">No flows saved yet. Show something on the map, then save it here by name.</p>'
+    ? '<p class="hint">No flows saved yet. Show something on the map, or open a design view, then save it here by name.</p>'
     : '<div class="ilist">' + flows.map((flow) =>
       '<div class="irow rich">' +
         '<button type="button" class="iname" data-flow-show="' + escapeHtml(flow.name) + '">' + escapeHtml(flow.title) + "</button>" +
         '<button type="button" class="iact small" data-flow-show="' + escapeHtml(flow.name) + '">Show</button>' +
         '<button type="button" class="ix" data-flow-del="' + escapeHtml(flow.name) + '" title="Delete this flow" aria-label="Delete this flow">✕</button>' +
-        '<span class="isub">' + escapeHtml(flow.name) + " · " + flow.files.length + (flow.trace ? " steps" : " files") + "</span>" +
+        '<span class="isub">' + escapeHtml(flow.name) + " · " + escapeHtml(subOf(flow)) + "</span>" +
       "</div>").join("") + "</div>";
   body.innerHTML =
     '<div class="iacts">' +
       '<button type="button" class="iact" data-act="tour">Start here</button>' +
       '<input id="flow-name" type="text" maxlength="' + MaxFlowName + '" placeholder="Name this view" value="' + escapeHtml(flowName) + '" autocomplete="off" spellcheck="false">' +
-      '<button type="button" class="iact" data-act="save-flow">Save showing</button>' +
+      '<button type="button" class="iact" data-act="save-flow">Save view</button>' +
     "</div>" +
     '<p class="hint">Start here draws a tour from the entry points. A flow is a saved view of the map, kept in this repository at .codespace/flows.json.</p>' +
     '<p class="hint bad" id="flow-msg" hidden></p>' + rows;
@@ -388,26 +388,44 @@ function message(text: string, bad = true): void
 
 async function saveShowing(): Promise<void>
 {
-  if (S.trace === null)
-  {
-    message("Draw something on the map first, then save it.");
-    return;
-  }
-  const name = (flowName || S.trace.title || "view").trim();
+  const name = (flowName || S.trace?.title || "view").trim();
   const flow: IFlow = {
     name,
-    title: S.trace.title || name,
-    note: S.trace.note,
-    trace: S.trace.trace,
-    files: S.trace.paths.map((path, index) => ({ path, note: S.trace!.notes[index] ?? "" })),
+    title: S.trace?.title || name,
+    note: S.trace?.note ?? "",
+    trace: S.trace?.trace ?? false,
+    files: S.trace ? S.trace.paths.map((path, index) => ({ path, note: S.trace!.notes[index] ?? "" })) : [],
   };
   try
   {
+    // A view of the campus with no files is saved by the server, which adds what the map is opening.
     await post("flows", { action: "save", flow });
     flowName = name;
     await render();
   }
   catch (error) { message((error as Error).message); }
+}
+
+/** Opens a saved flow: its files as a route, and the design view it kept. */
+async function showSavedFlow(flow: IFlow): Promise<void>
+{
+  try
+  {
+    if (flow.files.length > 0) await draw(flow.title, flow.files, flow.trace, flow.note);
+    const design = flow.view;
+    if (design === undefined) return;
+    if (design.lens !== undefined) await changeView({ type: "lens", lens: design.lens });
+    if (design.open !== undefined) await changeView({ type: "open", kind: design.open.kind, name: design.open.name });
+    if (design.filter !== undefined) await changeView({ type: "filter", subsystems: design.filter.subsystems, layers: design.filter.layers });
+  }
+  catch (error) { message((error as Error).message); }
+}
+
+/** What a flow's row says under its name: its steps, or the design view it opens. */
+function subOf(flow: IFlow): string
+{
+  if (flow.files.length > 0) return flow.files.length + (flow.trace ? " steps" : " files");
+  return "a design view";
 }
 
 async function showTour(): Promise<void>
@@ -440,7 +458,7 @@ body.addEventListener("click", (event) =>
   if (showFlow)
   {
     const flow = listedFlows.find((each) => each.name === showFlow.dataset.flowShow);
-    if (flow) draw(flow.title, flow.files, flow.trace, flow.note).catch((error) => message((error as Error).message));
+    if (flow) void showSavedFlow(flow);
     return;
   }
 

@@ -18,6 +18,17 @@ export interface IFlowStep
     note: string
 }
 
+/** The design view a flow restores, so a saved view of the campus survives a reload. */
+export interface IFlowView
+{
+    /** The map to draw: the campus of operations, the city of folders, or the churn tinting. */
+    lens?: "design" | "folders" | "churn"
+    /** The one thing to open on the campus, or root for the whole of it. */
+    open?: { kind: "operation" | "subsystem" | "datum" | "root"; name: string }
+    /** The subsystems and the layers to keep, when the flow narrows the map. */
+    filter?: { subsystems: string[]; layers: string[] }
+}
+
 /** A saved view of the map: files in an order, with notes, shown again on demand. */
 export interface IFlow
 {
@@ -31,4 +42,6 @@ export interface IFlow
     trace: boolean
     /** The steps, in order. A file may appear more than once, each time with its own note. */
     files: IFlowStep[]
+    /** The design view the flow opens, when it keeps one; a flow may name this instead of files. */
+    view?: IFlowView
 }

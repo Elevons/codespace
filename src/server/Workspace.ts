@@ -94,6 +94,7 @@ export class Workspace
         this.view.Clear()
         this.view.Isolate(null)
         this.view.Select(null)
+        this.view.ResetDesign()
         this.Remember(repo)
         this.view.RepoChanged()
         return this.Info
