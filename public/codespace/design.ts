@@ -1,4 +1,5 @@
-import { S, V3, scene, camera, canvas, colorFor, layerRank, CODESPACE_ALPHA, CODESPACE_FOV, CITY_FOV, DEFAULT_ALPHA, DEFAULT_BETA, render, renderEdges, fileIndex, glow, hasFilters, inScene, revealFiles, filePath, glideTo } from "../core/state.js";
+import { S, V3, scene, camera, canvas, colorFor, layerRank, CODESPACE_ALPHA, CODESPACE_FOV, CITY_FOV, DEFAULT_ALPHA, DEFAULT_BETA, render, renderEdges, fileIndex, glow, hasFilters, inScene, revealFiles, filePath } from "../core/state.js";
+import type { CamGoal } from "../core/types.js";
 import { centerView, clearOfPanel, buildLayerPlanes, setDesignBounds, sceneryMeshes } from "../render/meshes.js";
 import { build } from "../render/city.js";
 import { pickFile, coverBoxes, showOnly } from "../render/boxes.js";
@@ -1059,10 +1060,19 @@ function setActive(next: Choice): void
     if (!phoneQuery.matches) { setRightTab("design"); revealOutliner(); }
   }
   renderSheet();
-  if (next !== null && document.body.classList.contains("phone")) frameChoice(next);
+  if (next !== null) frameChoice(next);
 }
 
-// On a phone the sheet covers the lower half, so the chosen building or hexagon is brought into the upper half.
+// The design view answers a choice by going there: opening a building or a hexagon is a camera
+// instruction, not the map drifting on its own, so it moves even when the Camera option is off. That
+// option governs the city view, where a map moving under the reader is what it was added for.
+function focusTo(goal: CamGoal): void
+{
+  S.camGoal = goal;
+}
+
+// Brings the chosen building or hexagon towards the middle of the canvas — on a phone into the upper
+// half, since the sheet covers the lower.
 function frameChoice(choice: NonNullable<Choice>): void
 {
   if (!codespace) return;
@@ -1081,7 +1091,7 @@ function frameChoice(choice: NonNullable<Choice>): void
   const a = camera.alpha, b = camera.beta;
   const up = new V3(-Math.cos(a) * Math.cos(b), Math.sin(b), -Math.sin(a) * Math.cos(b));
   const lift = camera.radius * Math.tan(camera.fov / 2) * 0.5;
-  glideTo({ target: point.subtract(up.scale(lift)), radius: camera.radius });
+  focusTo({ target: point.subtract(up.scale(lift)), radius: camera.radius });
 }
 
 function setChosenStep(index: number | null): void
@@ -1783,11 +1793,8 @@ function syncProjection(view: ICurrentDrill | null): void
   if (framePending)
   {
     framePending = false;
-    if (S.followCamera)
-    {
-      centerView(false);
-      if (S.camGoal) S.camGoal.alpha = CODESPACE_ALPHA;
-    }
+    centerView(false);
+    if (S.camGoal) S.camGoal.alpha = CODESPACE_ALPHA;
   }
 }
 
@@ -1862,8 +1869,7 @@ function frameSubsystem(name: string | null): void
   const members = name === null ? [] : codespace.spots.filter((spot) => spot.subsystem === name);
   const points = members.flatMap((spot) => [0, spot.height].flatMap((y) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: spot.goalX + sx * Box / 2, y, z: spot.goalZ + sz * Box / 2 })))));
   const frame = designFraming(points, camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
-  if (frame) { glideTo({ target: clearOfPanel(new V3(frame.center.x, frame.center.y, frame.center.z), frame.radius, CODESPACE_ALPHA), radius: frame.radius, alpha: CODESPACE_ALPHA, beta: DEFAULT_BETA }); return; }
-  if (!S.followCamera) return;
+  if (frame) { focusTo({ target: clearOfPanel(new V3(frame.center.x, frame.center.y, frame.center.z), frame.radius, CODESPACE_ALPHA), radius: frame.radius, alpha: CODESPACE_ALPHA, beta: DEFAULT_BETA }); return; }
   centerView(false);
   if (S.camGoal) S.camGoal.alpha = CODESPACE_ALPHA;
 }
@@ -1876,7 +1882,7 @@ export function designResized(): void
   if (!S.designZoom || codespace === null) return;
   if (trail.operation !== null) { framePending = true; return; }
   if (trail.subsystem !== null) { frameSubsystem(trail.subsystem); return; }
-  if (S.followCamera) centerView(false);
+  centerView(false);
 }
 
 function openSubsystem(name: string): void

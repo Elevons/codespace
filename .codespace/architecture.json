@@ -991,6 +991,7 @@
         "summary": "Offers the map's view options, its colour mode, its slicers, and its docks.",
         "reads": ["Live map state"],
         "writes": ["Live map state"],
+        "files": ["public/panels/controls.ts", "public/panels/topbar.ts", "public/panels/mobile.ts"],
         "steps": [
           { "text": "Offer the view options, the colour mode, and the slicers.", "files": ["public/panels/controls.ts"] },
           { "text": "Open and close the left dock from the top bar.", "files": ["public/panels/topbar.ts"] },
@@ -1021,6 +1022,7 @@
         "summary": "Shows the software as a campus of operations, each opened into its steps, folders, and files.",
         "reads": ["Architecture file"],
         "writes": ["Live map state"],
+        "files": ["public/codespace/design.ts", "public/codespace/codespace.ts", "public/codespace/projection.ts", "public/codespace/drill.ts", "public/codespace/circuit.ts", "public/codespace/codespacestyle.ts"],
         "steps": [
           { "text": "Stand each operation on the tray of the subsystem that owns most of its files.", "files": ["public/codespace/design.ts", "public/codespace/codespace.ts"] },
           { "text": "Raise an invisible wall over each subsystem, and open the subsystem when its wall is tapped.", "files": ["public/codespace/design.ts"] },
@@ -1042,6 +1044,7 @@
     "Run the tests": {
         "summary": "Runs the test suite, one file per piece, with node --test.",
         "reads": ["Repository files", "Architecture file", "Test suite"],
+        "files": ["tests/support.ts", "tests/browser/Circuit.test.ts", "tests/browser/Codespace.test.ts", "tests/browser/Declutter.test.ts", "tests/browser/Drill.test.ts", "tests/browser/Filter.test.ts", "tests/browser/Rules.test.ts", "tests/browser/Subsystems.test.ts", "tests/browser/Symbols.test.ts", "tests/repo/Architecture.test.ts", "tests/repo/Blocks.test.ts", "tests/repo/Cli.test.ts", "tests/repo/Design.test.ts", "tests/repo/Flows.test.ts", "tests/repo/Graph.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Install.test.ts", "tests/repo/JsonStore.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/Neighbours.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Repo.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Update.test.ts", "tests/server/Api.test.ts", "tests/server/BlockSummaries.test.ts", "tests/server/Chat.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Server.test.ts", "tests/server/Tools.test.ts", "tests/server/Workspace.test.ts"],
         "steps": [
           { "text": "Make temporary repositories and a started server, and send requests.", "files": ["tests/support.ts"] },
           { "text": "Run the browser helpers' tests.", "files": ["tests/browser/Circuit.test.ts", "tests/browser/Codespace.test.ts", "tests/browser/Declutter.test.ts", "tests/browser/Drill.test.ts", "tests/browser/Filter.test.ts", "tests/browser/Rules.test.ts", "tests/browser/Subsystems.test.ts", "tests/browser/Symbols.test.ts"] },
@@ -1063,6 +1066,7 @@
         "summary": "Keeps the project's prose: its front page, its rules, the architecture file's full explanation, the glossary, and the plans.",
         "reads": ["Project prose"],
         "writes": ["Project prose"],
+        "files": ["README.md", "AGENTS.md", "docs/architecture.md", "docs/GLOSSARY.md", "docs/review-rubric.md", "docs/FUTURE.md", "mockups/PLAN.md", "mockups/PLAN-2.md", "mockups/PLAN-3.md"],
         "steps": [
           { "text": "Explain what the project is and how to run it.", "files": ["README.md"] },
           { "text": "State the working rules, the CLI, and the HTTP API.", "files": ["AGENTS.md"] },
