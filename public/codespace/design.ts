@@ -314,11 +314,11 @@ function buildCodespace(): Codespace | null
     const tray: Tray = { subsystem, tint: tintOf(subsystem), goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag: null, blocker: null };
     if (subsystem !== null)
     {
-      const tag = el("button", subsystem, "cp-tray");
-      tag.type = "button";
-      tag.title = "Open this subsystem";
+      // The tray's name is a plain label: a tap over the tray is answered by the wall below it, so
+      // an HTML label never swallows a tap meant for a building or for the wall itself.
+      const tag = el("div", subsystem, "cp-tray");
+      tag.title = subsystem;
       tag.style.setProperty("--c", tray.tint);
-      tag.addEventListener("click", (event) => { event.stopPropagation(); openSubsystem(subsystem); });
       tray.tag = tag;
       // An invisible wall over the whole tray, as tall as its buildings. While the subsystem is
       // closed it takes the tap, so its concepts are reached through it; opening the subsystem

@@ -6,9 +6,8 @@ body.design-zoom #labels > *:not(#layer-gauge) { display: none; }
 #design-labels > .cp-roof:hover, #design-labels > .cp-roof.hot { color: #ffffff; text-shadow: 0 0 8px #3fe0ff; }
 #design-labels > .cp-roof.faded, #design-labels > .cp-badge.faded { opacity: .35; }
 #design-labels > .cp-roof.ghost { opacity: .15; }
-#design-labels > .cp-tray { z-index: 1; pointer-events: auto; cursor: pointer; padding: 2px 4px; border: 0; background: none;
+#design-labels > .cp-tray { z-index: 1; pointer-events: none; padding: 2px 4px; border: 0; background: none;
   font: 700 12px ui-sans-serif, system-ui, sans-serif; letter-spacing: .32em; text-transform: uppercase; color: var(--c, #7aa7d6); text-shadow: 0 1px 3px #070b14; transform-origin: center; }
-#design-labels > .cp-tray:hover { filter: brightness(1.3); }
 #design-labels > .cp-tray.faded { opacity: .35; }
 #design-labels > .cp-data { z-index: 2; pointer-events: auto; cursor: pointer; padding: 1px 4px; border: 0; background: none;
   font: 700 9.5px ui-sans-serif, system-ui, sans-serif; letter-spacing: .02em; text-transform: uppercase; color: #e3b341; opacity: .55; }
