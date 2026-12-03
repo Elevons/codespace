@@ -6,6 +6,7 @@ import { collapseAllOutliner, folderNode, select, selectFile, setOutlinerFocus, 
 import { escapeHtml } from "./code.js";
 import { buildChanged, loadGraph } from "../data/repo.js";
 import { lightLayerPlanes } from "../render/highlight.js";
+import { setLeftDock } from "./topbar.js";
 import type { ColorBy, GroupAxis } from "../core/types.js";
 
 function setToggleText(button: HTMLButtonElement, label: string, state: string): void
@@ -412,7 +413,13 @@ for (const fold of document.querySelectorAll<HTMLButtonElement>(".panel-fold[dat
     else { setFolded(id, true); announcePanels(); }
   });
 }
-window.addEventListener("codespace:panel-open", (event) => openOnly((event as CustomEvent<string>).detail));
+// A panel opening brings its dock into view: on a computer the left dock is folded away until the
+// menu button opens it, and a panel that opened inside a hidden dock would show nothing.
+window.addEventListener("codespace:panel-open", (event) =>
+{
+  if (!document.body.classList.contains("phone")) setLeftDock(true);
+  openOnly((event as CustomEvent<string>).detail);
+});
 // When a window closes, bring back the other one still visible, or the details by default.
 window.addEventListener("codespace:panel-closed", (event) =>
 {
@@ -460,7 +467,7 @@ let spreadFrame = 0;
 spreadSlider.addEventListener("input", () =>
 {
   S.layerGap = Number(spreadSlider.value);
-  // The map does not draw the layers' heights, so there is nothing to re-stack.
+  // The design view reads the gap on its own each frame, so there is no city to re-stack here.
   if (S.designZoom) return;
   if (spreadFrame !== 0) return;
   spreadFrame = requestAnimationFrame(() =>

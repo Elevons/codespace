@@ -217,10 +217,12 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
     }
     if (dropLines.length > 0) keep(BABYLON.MeshBuilder.CreateLineSystem("projection-drops", { lines: dropLines, colors: dropColors, useVertexAlpha: true }, scene));
 
+    // Each layer's own outline is drawn in that layer's colour, so the frames read as the layers they are.
     const frameLines: BABYLON.Vector3[][] = [], frameColors: BABYLON.Color4[][] = [];
-    const frameColor = new BABYLON.Color4(0.75, 0.88, 1, 0.55);
     for (const layer of detail.layers)
     {
+      const tint = BABYLON.Color3.FromHexString(layer.color);
+      const frameColor = new BABYLON.Color4(tint.r, tint.g, tint.b, 0.55);
       const loop = [new V3(box.minX, layer.y, box.minZ), new V3(box.maxX, layer.y, box.minZ), new V3(box.maxX, layer.y, box.maxZ), new V3(box.minX, layer.y, box.maxZ), new V3(box.minX, layer.y, box.minZ)];
       for (const piece of dashPolyline(loop, 0.3, 0.22)) { frameLines.push(piece); frameColors.push(piece.map(() => frameColor)); }
       tag(layer.name, "projection-layer", box.minX, layer.y, box.maxZ, null, "right").style.color = layer.color;

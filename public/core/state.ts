@@ -17,7 +17,7 @@ export const DEFAULT_ALPHA = -Math.PI / 2 - 0.62, DEFAULT_BETA = 0.95;
 // The map is read from the front-right with a long lens, so it looks nearly orthographic.
 export const CODESPACE_ALPHA = -Math.PI / 4 - Math.PI / 2, CODESPACE_FOV = 0.42, CITY_FOV = 0.8;
 const LAYER_GAP = 3;
-// The narrowest the spread slider allows, the gap the design view collapses to.
+// The narrowest the spread slider allows.
 export const MIN_LAYER_GAP = 0.3;
 
 // ---- the mutable world ----
@@ -83,7 +83,7 @@ export const S = {
   hasCentered: false,
   graphSignature: "",
   extrasShown: false,                          // whether the extras (tests, docs, library code) are shown
-  colorBy: "tag" as ColorBy,                   // what the boxes are coloured by
+  colorBy: "layer" as ColorBy,                 // what the boxes are coloured by; the layer is the default
   history: null as ITimeline | null,           // the git history the map highlights by, or null while no scrubber is open
   historyAt: 0,                                // the commit the history highlight stands at
   changesOn: false,                            // whether the Changes tab is lighting the files that differ from HEAD
@@ -196,7 +196,7 @@ export function historyMark(path: string): number
   return heat > 0 ? heat : 0;
 }
 
-// The colour of one file: by the map's chosen colouring, which defaults to its first tag.
+// The colour of one file: by the map's chosen colouring, which defaults to the file's layer.
 export function fileColor(path: string): string
 {
   const layer = S.FILE_LAYERS.get(path) ?? "";

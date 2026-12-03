@@ -18,7 +18,6 @@ import { api } from "../net/endpoint.js";
 import type { IHistoryAnswer } from "../data/history.js";
 import "./codespacestyle.js";
 
-const DrillGap = 1.5;
 const Box = 2.6;
 const BuildingGap = 1.3;
 const GoldHex = "#e3b341";
@@ -116,9 +115,6 @@ const opShown = (name: string): boolean => filterView === null || filterView.ope
 const dataShown = (name: string): boolean => filterView === null || filterView.data.has(name);
 const sizes = new WeakMap<import("../core/types.js").FileRecord, { rest: BABYLON.Vector3; mine: BABYLON.Vector3 }>();
 
-// A file box in the projection keeps this much air under the next layer's plane.
-const LayerClearance = 0.12;
-
 // A file's box height, from the size the map gave it, or a small default before it is sized.
 function fileHeightOf(path: string): number
 {
@@ -140,13 +136,14 @@ function layerBands(files: Iterable<string>): Map<string, number>
   return new Map(ordered.map((layer, band) => [layer, band]));
 }
 
-// One gap for every pair of drawn layers, the usual one widened when a file stands taller than it, so
-// no box can reach the plane of the layer above. Consistent spacing and no crossing come from one number.
+// One gap for every pair of drawn layers, taken from the spread slider so the design view moves with
+// every other view. It never drops below half again the tallest file's height, so no box, being at
+// most the tallest file, can reach the plane of the layer above it.
 function layerGapFor(files: Iterable<string>): number
 {
   let tallest = 0;
   for (const path of files) tallest = Math.max(tallest, fileHeightOf(path));
-  return Math.max(DrillGap, tallest + LayerClearance);
+  return Math.max(S.layerGap, tallest * 1.5);
 }
 
 // The height of a layer's plane: its band times the gap, or zero for a file that declares no layer.
@@ -1790,7 +1787,7 @@ interface ICurrentDrill { id: string; drill: IDrillLayout; box: { minX: number; 
 
 interface IDrillMemo
 {
-  name: string; op: unknown; x: number; z: number; open: unknown; step: number | null;
+  name: string; op: unknown; x: number; z: number; open: unknown; step: number | null; gap: number;
   records: number; first: unknown; design: unknown; layers: unknown; order: unknown; result: IDrillLayout | null;
 }
 const drillMemo: IDrillMemo[] = [];
@@ -1801,10 +1798,10 @@ function drillFor(name: string, center: { x: number; z: number }): IDrillLayout 
   if (!op) return null;
   const first = S.fileRecords.values().next().value;
   const hit = drillMemo.find((one) => one.name === name && one.op === op && one.x === center.x && one.z === center.z && one.open === openFolders && one.step === chosenStep
-    && one.records === S.fileRecords.size && one.first === first && one.design === S.DESIGN && one.layers === S.FILE_LAYERS && one.order === S.LAYERS);
+    && one.records === S.fileRecords.size && one.first === first && one.design === S.DESIGN && one.layers === S.FILE_LAYERS && one.order === S.LAYERS && one.gap === S.layerGap);
   if (hit) return hit.result;
   const result = computeDrill(name, op, center);
-  drillMemo.unshift({ name, op, x: center.x, z: center.z, open: openFolders, step: chosenStep, records: S.fileRecords.size, first, design: S.DESIGN, layers: S.FILE_LAYERS, order: S.LAYERS, result });
+  drillMemo.unshift({ name, op, x: center.x, z: center.z, open: openFolders, step: chosenStep, gap: S.layerGap, records: S.fileRecords.size, first, design: S.DESIGN, layers: S.FILE_LAYERS, order: S.LAYERS, result });
   drillMemo.length = Math.min(drillMemo.length, 4);
   return result;
 }

@@ -1,6 +1,6 @@
 const menu = document.getElementById("menu-btn") as HTMLButtonElement | null;
 
-function setLeftDock(open: boolean): void
+export function setLeftDock(open: boolean): void
 {
   document.body.classList.toggle("dock-left-open", open);
   menu?.setAttribute("aria-expanded", String(open));
