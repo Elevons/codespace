@@ -170,7 +170,7 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
         element.title = row.folder === "" ? "(root)" : row.folder + "/";
         element.addEventListener("click", (event) => { event.stopPropagation(); detail.toggle(row.folder); });
       }
-      const rim = [new V3(left, 0.022, row.z - row.depth / 2), new V3(box.maxX, 0.022, row.z - row.depth / 2)];
+      const rim = [new V3(left, 0.022, row.z + row.depth / 2), new V3(box.maxX, 0.022, row.z + row.depth / 2)];
       stripEdges.push(rim);
       stripEdgeColors.push(rim.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.5)));
     });

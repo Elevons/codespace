@@ -194,8 +194,8 @@ export function drillLayout(input: IDrillInput): IDrillLayout
   const shift = input.center.z - cursor / 2;
   for (const row of rows)
   {
-    row.z += shift;
-    if (row.kind === "band") row.anchor.z += shift;
+    row.z = 2 * input.center.z - (row.z + shift);
+    if (row.kind === "band") row.anchor.z = 2 * input.center.z - (row.anchor.z + shift);
   }
   const rowOf = new Map<string, IDrillStrip>();
   const bandOf = new Map<string, IDrillBand>();
@@ -213,7 +213,7 @@ export function drillLayout(input: IDrillInput): IDrillLayout
       {
         const line = cell.paths.slice(r * perRow, (r + 1) * perRow);
         const spacing = Math.max(FILE_SPACING, Math.min(FILE_SPACING * 1.6, slotWidth / line.length));
-        const z = strip.z + (r - (lines - 1) / 2) * FILE_SPACING;
+        const z = strip.z + ((lines - 1) / 2 - r) * FILE_SPACING;
         line.forEach((path, i) => home.set(path, { x: x + (i - (line.length - 1) / 2) * spacing, y: input.layerY(path), z }));
       }
     }
@@ -238,8 +238,8 @@ export function drillLayout(input: IDrillInput): IDrillLayout
   if (rows.length > 0)
   {
     const first = rows[0], last = rows[rows.length - 1];
-    minZ = first.z - first.depth / 2;
-    maxZ = last.z + last.depth / 2;
+    minZ = last.z - last.depth / 2;
+    maxZ = first.z + first.depth / 2;
   }
   for (const point of home.values())
   {
