@@ -1305,8 +1305,16 @@ export function conceptTap(): boolean
     return meta?.op !== undefined ? opShown(meta.op) : meta?.datum !== undefined && dataShown(meta.datum);
   });
   const meta = hit.hit ? hit.pickedMesh.metadata as Meta : null;
-  if (meta?.datum !== undefined) { choose("datum", meta.datum); return true; }
-  if (meta?.op !== undefined) { setActive({ kind: "op", name: meta.op }); return true; }
+  // A concept opens only once its group does. An operation opens the group it
+  // stands on first; a data hexagon has no tray, so it waits for any group to be open.
+  if (meta?.datum !== undefined) { if (trail.group !== null) choose("datum", meta.datum); return true; }
+  if (meta?.op !== undefined)
+  {
+    const group = declaredGroup(meta.op);
+    if (group !== null && trail.group !== group) { openGroup(group); return true; }
+    setActive({ kind: "op", name: meta.op });
+    return true;
+  }
   const tray = trayAt();
   if (tray !== null && tray.group !== null) { openGroup(tray.group); return true; }
   stepBack();
