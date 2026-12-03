@@ -50,19 +50,23 @@ test('A folder holding only one subfolder merges with it, and labels are relativ
     assert.equal(tree[0].count, 3)
 })
 
-test('Only top-level folders are open by default; folded bands hide their files and give anchors', () =>
+test('Every folder is open by default, so an opened operation shows all of its files', () =>
 {
     const files = ['src/a.ts', 'src/deep/b.ts', 'src/deep/c.ts', 'src/other/d.ts']
     const layout = drillLayout({ ...base, steps: [{ text: 'a', files }], files })
-    const deep = bands(layout).find((band) => band.folder === 'src/deep')!
+    for (const band of bands(layout)) assert.equal(band.open, true)
+    assert.equal(layout.hidden.size, 0)
+    for (const path of files) assert.ok(layout.home.has(path))
+    // A folded folder still hides its files and gives them an anchor, when the reader folds it.
+    const folded = drillLayout({ ...base, steps: [{ text: 'a', files }], files, open: new Set(['src', 'src/other']) })
+    const deep = bands(folded).find((band) => band.folder === 'src/deep')!
     assert.equal(deep.open, false)
     assert.equal(deep.count, 2)
     assert.equal(deep.level, 1)
-    assert.ok(layout.home.has('src/a.ts'))
-    assert.ok(!layout.home.has('src/deep/b.ts'))
-    assert.equal(layout.hidden.get('src/deep/b.ts')?.band, 'src/deep')
-    assert.equal(layout.hidden.get('src/deep/b.ts')?.z, deep.z)
-    assert.equal(layout.hidden.get('src/other/d.ts')?.band, 'src/other')
+    assert.ok(folded.home.has('src/a.ts'))
+    assert.ok(!folded.home.has('src/deep/b.ts'))
+    assert.equal(folded.hidden.get('src/deep/b.ts')?.band, 'src/deep')
+    assert.equal(folded.hidden.get('src/deep/b.ts')?.z, deep.z)
 })
 
 test('An open set reveals a folder, and a chosen step forces its folders and ancestors open', () =>
@@ -80,9 +84,9 @@ test('An open set reveals a folder, and a chosen step forces its folders and anc
     assert.ok(!unchosen.home.has('src/deep/x/c.ts'))
 })
 
-test('defaultOpen is the top-level nodes', () =>
+test('defaultOpen is every folder in the tree, at every level', () =>
 {
-    assert.deepEqual([...defaultOpen(['src/a/b.ts', 'src/c/d.ts', 'x.ts'], folderOf)].sort(), ['', 'src'])
+    assert.deepEqual([...defaultOpen(['src/a/b.ts', 'src/c/d.ts', 'x.ts'], folderOf)].sort(), ['', 'src', 'src/a', 'src/c'])
 })
 
 test('Many files in one cell wrap into rows and deepen the strip', () =>

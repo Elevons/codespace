@@ -93,9 +93,18 @@ export function folderTree(files: readonly string[], folderOf: (path: string) =>
   return tops;
 }
 
+/** Every folder in a tree, at every level: what a fresh view opens, so all of an operation's files show. */
+function everyFolder(tops: readonly IFolderNode[]): string[]
+{
+  const all: string[] = [];
+  const walk = (node: IFolderNode): void => { all.push(node.path); for (const child of node.children) walk(child); };
+  for (const top of tops) walk(top);
+  return all;
+}
+
 export function defaultOpen(files: readonly string[], folderOf: (path: string) => string): Set<string>
 {
-  return new Set(folderTree(files, folderOf).map((node) => node.path));
+  return new Set(everyFolder(folderTree(files, folderOf)));
 }
 
 export function drillLayout(input: IDrillInput): IDrillLayout
@@ -126,7 +135,9 @@ export function drillLayout(input: IDrillInput): IDrillLayout
 
   const everyFile = groups.flatMap((group) => group.files);
   const tops = folderTree(everyFile, input.folderOf);
-  const open = new Set(input.open ?? tops.map((node) => node.path));
+  // Every folder starts open, so opening an operation shows every one of its files; folding is a choice
+  // the reader makes, and a chosen step holds its own folders open.
+  const open = new Set(input.open ?? everyFolder(tops));
   const parentOf = new Map<string, IFolderNode | null>();
   const nodeOf = new Map<string, IFolderNode>();
   const index = (node: IFolderNode, parent: IFolderNode | null): void =>

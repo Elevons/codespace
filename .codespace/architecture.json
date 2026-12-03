@@ -144,7 +144,7 @@
     "public/codespace/drill.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "Lays out an opened operation: its numbered step slots, its folder strips, and the files lifted to their places."
+      "summary": "Lays out an opened operation: its numbered step slots, its folder strips, and every file lifted to its place, with all folders open at first."
     },
     "public/codespace/projection.ts": {
       "layer": "panels",
@@ -829,6 +829,7 @@
         "summary": "Works out what the software does, as operations and the data they move, and writes them down.",
         "reads": ["Repository snapshot", "Architecture file", "Upkeep guide"],
         "writes": ["Architecture file"],
+        "files": ["src/cli/Cli.ts", "src/repo/describe/Design.ts", "src/repo/describe/DesignGuide.ts", "src/repo/describe/Architecture.ts"],
         "steps": [
           { "text": "Read the command and its flags.", "files": ["src/cli/Cli.ts"] },
           { "text": "Page through every described file, with its place and its neighbours.", "files": ["src/repo/describe/Design.ts"] },
@@ -910,6 +911,7 @@
         "summary": "Serves the page, its assets, and the API, and streams every change to the open pages.",
         "reads": ["Show request", "Architecture file"],
         "writes": ["Show request"],
+        "files": ["src/server/Server.ts", "public/index.html", "public/style.css", "src/server/Guard.ts", "src/server/Api.ts", "src/server/View.ts", "src/server/Tools.ts"],
         "steps": [
           { "text": "Start the server, and serve the page, its assets, and Babylon.", "files": ["src/server/Server.ts", "public/index.html", "public/style.css"] },
           { "text": "Decide whether a request may read or write.", "files": ["src/server/Guard.ts"] },
@@ -925,6 +927,7 @@
         "summary": "Starts the page: reads the repository, builds the folder tree, and begins the render loop.",
         "reads": ["Architecture file"],
         "writes": ["Live map state"],
+        "files": ["public/net/endpoint.ts", "public/data/repo.ts", "public/main.ts", "public/index.html", "public/style.css"],
         "steps": [
           { "text": "Ask the server for the repository and its picture.", "files": ["public/net/endpoint.ts", "public/data/repo.ts"] },
           { "text": "Build the folder tree and load it into the world.", "files": ["public/data/repo.ts"] },
