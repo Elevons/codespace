@@ -18,6 +18,7 @@
   <div id="topbar-actions">
     <button type="button" class="insight-open" data-open-tab="panel" title="Changes, saved flows, commit history, and codebase health">Insights</button>
     <button id="chat-btn" type="button" title="Talk to the agent about this repository">Chat</button>
+    <button id="legend-btn" type="button" title="What the map shows: the marks, the subsystems, and the layers">Legend</button>
     <button id="live" class="on" title="Watch for file changes">Live<span class="state">on</span></button>
   </div>
 </header>
@@ -264,6 +265,14 @@
     <dt>drag</dt><dd>orbit · right-drag to pan · wheel to zoom</dd>
   </dl>
   <p class="hint key-only">Filter the map from the Outliner's strip (<kbd>Alt</kbd>-click solos a chip); an eye hides a row in the scene. Double-click a layer's name beside the map to pick it out (the other layers fade grey in place), another layer's name to move straight to it, and the same name again, or a double-click on the map, to bring them all back. In search, <kbd>↑</kbd> <kbd>↓</kbd> pick a match, <kbd>Enter</kbd> chooses it, <kbd>Esc</kbd> empties it. In the tree, arrows move and fold, <kbd>Enter</kbd> chooses, <kbd>Shift</kbd><kbd>Enter</kbd> or a double-click opens the source, <kbd>Space</kbd> flips the eye.</p>
+</div>
+
+<div class="panel" id="legend" hidden>
+  <div id="legend-head">
+    <h2 class="panel-title">Legend</h2>
+    <button id="legend-close" type="button" title="Close">Close</button>
+  </div>
+  <div id="legend-body"></div>
 </div>
 
 <script src="vendor/babylon.js"></script>

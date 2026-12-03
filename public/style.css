@@ -631,6 +631,30 @@
   #help-close:hover { background: #30363d; }
   body.phone #help-close { min-height: 40px; padding: 6px 16px; font-size: 14px; border-radius: 10px; }
 
+  /* The legend: what the map shows — its marks, the code's subsystems, and the layer ladder. */
+  #legend { position: fixed; z-index: 9; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: min(470px, calc(100vw - 28px)); max-height: min(660px, calc(100dvh - 110px)); overflow: auto; }
+  body.legend-open::before { content: ""; position: fixed; inset: 0; z-index: 6; background: rgba(4,7,13,.55); }
+  #legend[hidden] { display: none; }
+  #legend-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+  #legend-head .panel-title { margin: 0; }
+  #legend-close { background: #21262d; color: #e6edf3; border: 1px solid #30363d; border-radius: 7px; padding: 3px 10px; font-size: 12px; cursor: pointer; }
+  #legend-close:hover { background: #30363d; }
+  body.phone #legend-close { min-height: 40px; padding: 6px 16px; font-size: 14px; border-radius: 10px; }
+  #legend h3 { margin: 12px 0 5px; font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .8px; color: #9aa4b2; }
+  #legend h3:first-of-type { margin-top: 0; }
+  #legend .lg-marks { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12.5px; }
+  #legend .lg-marks dt { color: #c9d1d9; white-space: nowrap; }
+  #legend .lg-marks dd { margin: 0; color: #8b91ad; }
+  #legend .lg-list { list-style: none; margin: 0; padding: 0; }
+  #legend .lg-list li { display: flex; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 12.5px; color: #c9d1d9;
+    border-bottom: 1px solid rgba(48,54,61,.4); }
+  #legend .lg-list li:last-child { border-bottom: 0; }
+  #legend .lg-list .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; }
+  #legend .lg-list .lg-small { color: #6e7681; font-size: 11px; }
+  #legend .lg-layers li { padding: 3px 0; }
+  body.phone #legend { width: calc(100vw - 20px); max-height: calc(100dvh - 90px); }
+
   /* The chat built into the map: past chats, the conversation, and the prompt box, over the right column. */
   #chat-panel { position: fixed; z-index: 9; right: 14px; bottom: 124px; width: min(420px, calc(100vw - 28px));
     max-height: min(580px, calc(100dvh - 160px)); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }

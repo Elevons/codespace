@@ -63,6 +63,8 @@ interface Tray
   edge: BABYLON.Mesh;
   material: BABYLON.StandardMaterial;
   tag: HTMLElement | null;
+  /** An invisible wall over the tray, as tall as its buildings: it takes the tap while its subsystem is closed. */
+  blocker: BABYLON.Mesh | null;
 }
 
 interface Datum
@@ -309,7 +311,7 @@ function buildCodespace(): Codespace | null
     const edge = BABYLON.MeshBuilder.CreateLineSystem("codespace-tray-edge", { lines: [loop], colors: [loop.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.85))], useVertexAlpha: true }, scene);
     edge.isPickable = false;
     meshes.push(edge);
-    const tray: Tray = { subsystem, tint: tintOf(subsystem), goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag: null };
+    const tray: Tray = { subsystem, tint: tintOf(subsystem), goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag: null, blocker: null };
     if (subsystem !== null)
     {
       const tag = el("button", subsystem, "cp-tray");
@@ -318,6 +320,21 @@ function buildCodespace(): Codespace | null
       tag.style.setProperty("--c", tray.tint);
       tag.addEventListener("click", (event) => { event.stopPropagation(); openSubsystem(subsystem); });
       tray.tag = tag;
+      // An invisible wall over the whole tray, as tall as its buildings. While the subsystem is
+      // closed it takes the tap, so its concepts are reached through it; opening the subsystem
+      // takes the wall down, and closing the subsystem puts it back.
+      const wall = BABYLON.MeshBuilder.CreateBox("codespace-blocker", { size: 1 }, scene);
+      const wallMaterial = new BABYLON.StandardMaterial("codespace-blocker", scene);
+      wallMaterial.alpha = 0;
+      wallMaterial.disableDepthWrite = true;
+      wall.material = wallMaterial;
+      wall.visibility = 0;
+      wall.metadata = { blocker: subsystem };
+      wall.isPickable = false;
+      glow.addExcludedMesh(wall);
+      meshes.push(wall);
+      materials.push(wallMaterial);
+      tray.blocker = wall;
       const front = (): BABYLON.Vector3 => new V3(tray.x - tray.w / 2 - 0.55, 0.05, tray.z);
       pin(tag, front, "-50%,-50%", (project) =>
       {
@@ -419,6 +436,32 @@ function placeGoals(at: Codespace, snap: boolean): void
   at.version++;
   glideForce = true;
   setDesignBounds({ min: new V3(bounds.minX - 2, 0, bounds.minZ - 2), max: new V3(bounds.maxX + 2, 4, bounds.maxZ + 2) });
+}
+
+// The invisible walls: one per subsystem tray, the size of the tray and the height of its tallest
+// building. A closed subsystem's wall takes the tap; an open one's is out of the way.
+function syncBlockers(at: Codespace): void
+{
+  const tall = new Map<string, number>();
+  const shown = new Set<string>();
+  for (const spot of at.spots)
+  {
+    if (spot.subsystem === null) continue;
+    tall.set(spot.subsystem, Math.max(tall.get(spot.subsystem) ?? 0.6, spot.height));
+    if (opShown(spot.name)) shown.add(spot.subsystem);
+  }
+  for (const tray of at.trays)
+  {
+    const wall = tray.blocker;
+    if (wall === null || tray.subsystem === null) continue;
+    const height = tall.get(tray.subsystem) ?? 0.6;
+    wall.scaling.set(Math.max(0.001, tray.w), height, Math.max(0.001, tray.d));
+    wall.position.set(tray.x, height / 2, tray.z);
+    const up = trail.subsystem !== tray.subsystem && shown.has(tray.subsystem);
+    wall.setEnabled(up);
+    wall.isPickable = up;
+    wall.metadata = { blocker: tray.subsystem, up };
+  }
 }
 
 let lastGlide = performance.now();
@@ -530,7 +573,12 @@ function applyActive(): void
     spot.roof.classList.toggle("ghost", ghost);
     // A roof name waits for a hover or a click on its building, or for its subsystem to be open.
     const roofNamed = (focus?.kind === "op" && focus.name === spot.name) || trail.operation === spot.name || (trail.subsystem !== null && spot.subsystem === trail.subsystem);
+    // The name shows on a hover, but it takes a click only once its subsystem is open: a tap on a
+    // closed building passes through the name to the gate below it, so a concept is still reached
+    // through its group whether the tap lands on the name or on the body.
+    const roofOpen = trail.operation === spot.name || (trail.subsystem !== null && spot.subsystem === trail.subsystem);
     spot.roof.classList.toggle("quiet", !roofNamed);
+    spot.roof.classList.toggle("blocked", roofNamed && !roofOpen);
     spot.badge.classList.toggle("faded", !scoped);
   }
   for (const tray of codespace.trays)
@@ -553,6 +601,8 @@ function applyActive(): void
     // A hexagon's name waits for a hover or a click on it, or for its open operation to use it.
     const datumNamed = (focus?.kind === "datum" && focus.name === datum.name) || openNames.has(datum.name);
     datum.tag.classList.toggle("quiet", !datumNamed);
+    // A hexagon waits for a subsystem to be open before it takes a click, as a building does.
+    datum.tag.classList.toggle("blocked", datumNamed && trail.subsystem === null && trail.operation === null);
   }
   syncArcs();
   document.querySelectorAll<HTMLElement>("#design-list .index-op[data-op]").forEach((row) =>
@@ -1330,7 +1380,7 @@ function placeLeaders(transform: BABYLON.Matrix, viewport: BABYLON.Viewport): vo
 
 // ---- the map's pointer ----
 
-type Meta = { op?: string; datum?: string } | null;
+type Meta = { op?: string; datum?: string; blocker?: string; up?: boolean } | null;
 
 export function designHover(x: number, y: number): void
 {
@@ -1356,12 +1406,16 @@ export function designTap(): boolean
   if (file) { selectFile(file.node, file.file); return true; }
   const hit = scene.pick(scene.pointerX, scene.pointerY, (mesh) =>
   {
+    // A custom predicate replaces Babylon's own enabled/pickable checks; a wall taken down for an
+    // open subsystem says so in its metadata, and must not answer a tap.
     const meta = mesh.metadata as Meta;
+    if (meta?.blocker !== undefined) return meta.up === true;
     return meta?.op !== undefined ? opShown(meta.op) : meta?.datum !== undefined && dataShown(meta.datum);
   });
   const meta = hit.hit ? hit.pickedMesh.metadata as Meta : null;
-  // An operation opens only once its subsystem does. It opens the subsystem it
-  // stands on first; a data hexagon has no tray, so it waits for any subsystem to be open.
+  // A closed subsystem's wall takes the tap and opens that subsystem. A data hexagon has no tray,
+  // so it waits for any subsystem to be open.
+  if (meta?.blocker !== undefined) { openSubsystem(meta.blocker); return true; }
   if (meta?.datum !== undefined) { if (trail.subsystem !== null) choose("datum", meta.datum); return true; }
   if (meta?.op !== undefined)
   {
@@ -1543,6 +1597,7 @@ export function designTargets(): void
   setScenery(false);
   syncOpen(codespace);
   const glided = glide(codespace);
+  syncBlockers(codespace);
   const view = currentDrill(codespace);
   const drill = view?.drill ?? null;
   const first = S.fileRecords.values().next().value?.target;

@@ -1,14 +1,49 @@
 {
-  "layers": ["config", "docs", "model", "repo", "api", "render", "panels", "shell", "entry", "tests"],
-  "systems": {
+  "layers": ["docs", "config", "model", "data", "repo", "api", "render", "panels", "shell", "entry", "tests"],
+  "subsystems": {
+    "reader": {
+      "summary": "Reading a repository and answering about it: its files, imports, blocks, snapshot, history, flows, and neighbours.",
+      "folders": ["src", "src/repo", "src/repo/read", "src/repo/report"]
+    },
+    "ingest": {
+      "summary": "Writing and keeping the architecture file, from the CLI and the design pass.",
+      "folders": ["src/cli", "src/repo/describe"]
+    },
     "server": {
-      "summary": "The Node side: reading a repository, keeping its architecture file, serving the map, and running the built-in chat."
+      "summary": "Serving the map over HTTP: the endpoints, the tool list, the view stream, the write guard, and the workspace.",
+      "folders": ["src/server"]
     },
-    "browser": {
-      "summary": "The page: the Babylon 3D city, the panels and chat around it, and the state they share."
+    "agent": {
+      "summary": "The built-in chat agent and the model it talks to.",
+      "folders": ["src/agent"]
     },
-    "meta": {
-      "summary": "The repository's own documentation, configuration, and tests."
+    "map-core": {
+      "summary": "The page's shared rules, types, and live world.",
+      "folders": ["public/core"]
+    },
+    "map-data": {
+      "summary": "Loading and holding the page's answers, and reaching the server.",
+      "folders": ["public/data", "public/net"]
+    },
+    "page": {
+      "summary": "The page: its shell, its screens and panels, and its chat.",
+      "folders": ["public"]
+    },
+    "metadata": {
+      "summary": "Codespace's own metadata, kept beside the repository.",
+      "folders": [".codespace"]
+    },
+    "map-view": {
+      "summary": "The 3D city and the design campus: the layout, the meshes, the wires, the projections, and the drill path.",
+      "folders": ["public/render", "public/codespace"]
+    },
+    "documentation": {
+      "summary": "The repository's documentation and design mockups.",
+      "folders": ["docs", "mockups"]
+    },
+    "test-suite": {
+      "summary": "The tests, one file per piece.",
+      "folders": ["tests"]
     }
   },
   "files": {
@@ -19,1357 +54,1120 @@
       "summary": "Codespace metadata, written by the map and its tools rather than by hand."
     },
     "AGENTS.md": {
-      "system": "meta",
       "layer": "docs",
       "tags": ["config"],
-      "summary": "Instructions for an agent working in this repository: its commands, the architecture-file rule, the concepts view with its trays, drill path, hubs, and lens, the view actions, the insights panel, and where block wires meet."
+      "summary": "The working rules for this repository: the commands, the architecture-file upkeep rule, the CLI, the HTTP API, and the chat setup."
     },
     "README.md": {
-      "system": "meta",
       "layer": "docs",
       "tags": ["config"],
-      "summary": "The project's front page: what Codespace is, how to start it, and short examples with recordings of the map."
+      "summary": "The project's front page: what the 3D map is, how to start it, and how an agent draws on it."
     },
     "docs/FUTURE.md": {
-      "system": "meta",
       "layer": "docs",
       "tags": ["config"],
-      "summary": "Deferred design ideas, each written with the constraints needed to pick it up later."
+      "summary": "Deferred ideas and the constraints to settle before picking each one up."
     },
     "docs/GLOSSARY.md": {
-      "system": "meta",
       "layer": "docs",
-      "tags": ["config"],
-      "summary": "The words the map uses for a file and its parts, the selection, the block rail, the flows and health check, the wires a block names, and the concept view projection, slab preview, hub, and lens."
+      "tags": ["core"],
+      "summary": "The one word the map uses for each thing: file box, block, floor, lens, and the actions."
     },
     "docs/architecture.md": {
-      "system": "meta",
       "layer": "docs",
-      "tags": ["config"],
-      "summary": "The full explanation of the architecture file: its fields, the tag vocabulary, and what the map does with it, including operation groups, hubs, the Folders lens, a trace import graph, and where wires meet blocks."
+      "tags": ["core"],
+      "summary": "The full explanation of the architecture file: its layers, subsystems, files, operations, and data."
     },
     "docs/review-rubric.md": {
-      "system": "meta",
       "layer": "docs",
-      "tags": ["config"],
-      "summary": "The standing code-health review rubric for a change set in this repository."
+      "tags": ["test"],
+      "summary": "The standing review rubric for a change set: the baseline checks, the findings, and the fix phase."
     },
     "mockups/PLAN-2.md": {
-      "system": "meta",
       "layer": "docs",
       "tags": ["config"],
-      "summary": "The second plan for the concept view: slab previews, the drill path through groups, shared hubs, and the Folders lens."
+      "summary": "Phase 2 of the concepts view: slab previews, the drill path, hubs, and the Folders lens."
     },
     "mockups/PLAN-3.md": {
-      "system": "meta",
       "layer": "docs",
       "tags": ["config"],
-      "summary": "The phase-3 plan for the concepts codespace: one scene with no mode switch, group trays, operation buildings, the data bus along the front, read/write arcs, the lens bar, and the work split."
+      "summary": "Phase 3 of the concepts view: one campus drawn like the mockup, with no mode switch."
     },
     "mockups/PLAN.md": {
-      "system": "meta",
       "layer": "docs",
       "tags": ["config"],
-      "summary": "The first plan for opening a concept in place as a projection, with the split of work between two agents."
+      "summary": "The design plan for making the concepts view the primary one and opening an operation in place."
     },
     "package-lock.json": {
       "summary": "The locked dependency tree, generated by npm."
     },
     "package.json": {
-      "system": "meta",
       "layer": "config",
-      "tags": ["config", "data"],
-      "summary": "The package manifest: scripts, dependencies, and the Node version this project needs."
+      "tags": ["config"],
+      "summary": "The package manifest: its scripts, the required Node version, and its dependencies."
     },
     "public/babylon.d.ts": {
-      "system": "browser",
       "layer": "model",
-      "tags": ["data"],
-      "summary": "The slice of the Babylon.js global the page uses, so the browser code type-checks without importing the library.",
-      "notes": {
-        "Mesh.freezeWorldMatrix": "Declared for the static meshes the codespace and projection draw.",
-        "Material.freeze": "Declared so shared materials can be frozen."
-      }
+      "tags": ["core"],
+      "summary": "The slice of the Babylon.js global the page uses, so the browser code can be type-checked."
     },
     "public/chat/chat.ts": {
-      "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The built-in chat panel: the prompt box, the streaming conversation, and links from a reply to a file."
+      "summary": "The chat panel: the prompt box, the conversation, and the reply as it streams in."
     },
     "public/chat/chatwire.ts": {
-      "system": "browser",
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shapes of the chat event stream and state, shared by the page and the server."
+      "summary": "The shapes of the chat's state and its event stream, shared by the server and the page."
     },
     "public/codespace/circuit.ts": {
-      "system": "browser",
-      "layer": "model",
-      "tags": ["core"],
-      "summary": "Routes circuit-board traces from an operation's port to the files that use a data entry, as pure points in and polylines out.",
-      "notes": {
-        "routeCircuit": "Takes the port, the target floor spots and a lane; returns a trunk with right-angle branches at each target row, a 45 degree corner for one far target, and pads at the port, junctions and ends.",
-        "usingFiles": "A file uses a data entry when it is one of the entry's files or imports one of them.",
-        "ICircuit": "Polylines to draw and the pad points at ends and junctions."
-      }
-    },
-    "public/codespace/codespace.ts": {
-      "system": "browser",
-      "layer": "model",
-      "tags": ["core"],
-      "summary": "Pure layout of the concepts codespace: operations as buildings packed onto group trays, and the data hexagons as a honeycomb in front of them.",
-      "notes": {
-        "ICodespaceInput": "What the layout needs: operations in declaration order with group and file count, the open operation's projection footprint, and the cell sizes.",
-        "ICodespaceLayout": "The result: tray rectangles, each building's footprint and height, and bounds covering all of it.",
-        "buildingHeight": "Height grows with the operation's file count, clamped between 1.6 and 3.2.",
-        "ITrayPlan": "One tray measured on its own, with cell offsets from its corner.",
-        "planTray": "Packs a tray's operations in a near-square grid; the open operation's cell takes its given footprint and its row and column grow to fit.",
-        "codespaceLayout": "Groups operations into trays by first appearance and packs the trays in a near-square grid centred on the origin.",
-        "codespaceLayout:1": "Collect operations into trays by group, with ungrouped ones sharing one null tray.",
-        "codespaceLayout:2": "Plan each tray, then pack the trays in a grid centred on the origin.",
-        "codespaceLayout:3": "Place the buildings inside their trays.",
-        "IDataEntry": "A data entry's name and the positions of the operations that read or write it.",
-        "DATA_SPACING": "Distance between neighbouring hexagon centres in the honeycomb (a hexagon is 1.3 across).",
-        "DATA_GAP": "Clear space between the front tray edge and the first honeycomb row.",
-        "dataCells": "Lays about sqrt(n) columns of offset rows on the fixed minimum-Z side of the codespace, centred on its X, then seats entries column by column in order of their users' mean X, entries with no users last; returns the cells and bounds grown to hold them."
-      }
-    },
-    "public/codespace/codespacestyle.ts": {
-      "system": "browser",
-      "layer": "render",
-      "tags": ["ui"],
-      "summary": "The codespace labels' styles: roof names, tray tags, data names (culled when they would overlap), read/write ports, changed badges, and file pills.",
-      "notes": {
-        "css": "Scoped to body.concept-zoom and #concept-labels; a phone block shrinks the roof and tray type and hides the ports; the last rule keeps a roof or data name (`.quiet`) invisible and unclickable until its item is hovered or chosen, while a tray tag stays visible.",
-        "cp-file.culled": "Hides a file tag that declutter dropped, without taking it out of the page."
-      }
-    },
-    "public/codespace/concepts.ts": {
-      "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "Opens on operations as columns grouped into trays, the data they touch as hexagons, and a hub of shared files; operations open in place as projections along a drill path, and a Folders lens lays the same files out by folder.",
-      "notes": {
-        "buildLayout": "Also gathers the members of each declared operation group, per bank, into a tray with the group's name.",
-        "conceptTargets": "Each frame it glides the codespace, then re-aims the files, re-lifts the drawn set and re-syncs the projection and slabs only when the drill layout, the file records, a glide, or a shown route changed; the changed-file badges follow the S.FILE_CHANGES reference, which a graph refresh replaces.",
-        "setZoom": "Turns the zoom on or off: collapses the layer gap to its narrowest on the way in and restores the previous gap on the way out, puts away the city's ground, layer planes, labels, rings, and wires, frames the camera from above, and on the way back restores every file to its terrace.",
-        "conceptTap": "A tap on the map opens nothing until its group does: tapping an operation whose tray is not open opens that tray instead of the operation, and a data hexagon (which has no tray) waits for any group to be open before it is chosen. A tap on a lifted block slab is left to the page's own handler, so choosing a file's block never closes the opened operation.",
-        "openOperation": "Opens the operation in place, or closes it if already open; the next frame lays out its projection and frames the camera.",
-        "declutter": "Of the names shown, hides one that would cover a more important one (the chosen one and what it touches, then operations by size, then data).",
-        "renderIndex": "On desktop, lists every operation and data entry inside the right panel alongside the outliner; on a phone it stays folded above the tabs until opened. Hovering a row names it on the map, and filtered views show only what remains.",
-        "frameChoice": "On a phone, a data entry is framed together with its writers and readers.",
-        "dataLabel": "Names a hexagon with its layer and how many files it holds.",
-        "applyActive": "Lights a chosen entry's writers and readers and its links, fades the rest, and ghosts what the filters leave nothing of. A group's tray name always shows; an operation's roof name and a data entry's name stay quiet (hidden and unclickable) until its building or hexagon is hovered or chosen, or its open operation uses it.",
-        "renderData": "The data sheet lists Comes from and Goes to, each operation with the steps that touch the entry's files.",
-        "namedNow": "At rest each shown operation wears a quiet stem badge and data stays unnamed; hovering or choosing an item expands its full name and names what it touches.",
-        "conceptHover": "Hovering in the concept view names the first operation column or hexagon the pointer's ray meets (the columns are pickable for this alone), or the operation of a file outside any column.",
-        "placeLeaders": "Draws each listed file's pointer from whichever edge of the sheet faces the dot, hiding lines scrolled outside the sheet body or when the sheet is hidden.",
-        "conceptFiles": "The files an operation names in its own list and its steps, or the files a data entry holds, so choosing either can bring them back into the scene.",
-        "setActive": "Chooses an operation or data entry: brings back any of its files an eye hid, opens its sheet in the right panel, and on a phone frames the chosen column or hexagon in the upper half.",
-        "fitData": "Places every data hexagon below the lowest file dot and puts the spine deck just under it, so data reads as the ground the operations stand on rather than as more files among them.",
-        "syncProjection": "Skips at once while the drill view is the same object as last frame; only a new view compares the content key and rebuilds the projection and its file tags.",
-        "closeOperation": "Closes the opened operation, any open file, and returns the camera to the concept view.",
-        "stepBack": "Walks file, operation, group, codespace; an operation chosen inside a group leaves with its sheet.",
-        "trail": "The drill path: the open group and operation (the file level is the selected file).",
-        "special": "A projection that is not one operation: the shared hub or one folder zone.",
-        "buildZones": "Folders lens layout: a grid of zones, files placed on their layer's plane inside each.",
-        "buildLens": "Draws each zone floor, one bar per operation across its zones (amber when scattered), and drop lines to the floors.",
-        "fitHub": "Keeps the hub block under the data deck and a wire from the foot of each column that uses it.",
-        "currentDrill": "The open operation's drill and its box, kept while the drill layout object is the same, so callers can tell a new layout by identity.",
-        "spotlightNow": "The operations kept lit by the open hub, zone or group; everything else fades.",
-        "frameGroup": "Points the camera at an open group's columns, or at the whole codespace.",
-        "openGroup": "Opens a tray, framing its columns and dimming the rest.",
-        "popTo": "Pops the drill path to the level a crumb names.",
-        "syncCrumbs": "Rebuilds #concept-crumbs only when the path changes.",
-        "setLens": "Switches between the Concepts and Folders layouts, closing anything open.",
-        "floorAt": "Finds the tray or zone under the pointer on its floor plane.",
-        "openHub": "Opens a projection whose slots are the operations that use the hub files.",
-        "openZone": "Opens a projection whose slots are a zone's operations and whose strips are its subfolders.",
-        "renderSpecial": "The sheet for an opened folder zone or the shared hub: the operations the projection lifts as chips, the scattered ones named in amber, then its files with a leader to each. Its back arrow closes the projection.",
-        "head": "The sheet's header: a back arrow (all concepts by default, or the given leave action), the name in its colour, and an Open here / Close button when the item can be opened as a projection, plus a fold control on a phone.",
-        "foldControl": "The chevron that folds the phone's sheet to its title bar, so the walkthrough does not cover the map.",
-        "renderSheet": "Fills the sheet for the chosen operation, data entry, or the index, and folds it on a phone when the walkthrough has been folded.",
-        "placeConceptLabels": "Projects every pinned label, reads label sizes before any write (cached per element), writes a transform only when its text changed, and runs the overlap culling through stableClaimer so unmoved labels skip the sort; a quiet (hidden) label is left out of the overlap test so it never culls a shown one.",
-        "stepFiles": "The files of the hovered step, else the chosen step, which always win a label.",
-        "tagSizes": "Caches each file tag's measured width and height so the frame loop never calls getBoundingClientRect.",
-        "traceMeshes": "While an operation is open, draws the circuit traces from a data port across the projection floor to each using file, dashed for reads and solid for writes, as one merged mesh that is excluded from the glow and not pickable. A file in a folded folder ends at its band's anchor, with one pad per band and a ×N tag when several share it.",
-        "frameCentroid": "Frames the buildings and the data honeycomb together, mirrored about the buildings' centre so the first look is centred.",
-        "placeGoals": "Lays out buildings and trays, then seats the data hexagons in a honeycomb in front of them, each near the operations that read or write it, and grows the camera bounds to hold it.",
-        "syncGaugeLayers": "Sets S.gaugeOnly when the lens, open home map or layer map changes: null outside the Concepts lens, else the layers of the open operation's files.",
-        "toggleFolder": "Flips one folder in the open operation's open set (starting from the defaults) and redraws.",
-        "drillFor": "Lays the operation out with its open folders and chosen step; the last four answers are kept (drillMemo) keyed by operation, centre, open folders, step, file records, concepts and layers, so a settled frame costs a compare and not a layout.",
-        "syncOpen": "Recomputes the building's footprint when the operation, chosen step or open folders change, since they change the projection's depth.",
-        "syncSlabs": "Rebuilds the slabs only for a new drill layout, and re-places them only when the chosen file or a lifted box moved (a position checksum).",
-        "glide": "Eases spots, trays and data toward their goals and reports whether anything moved; meshes are only written when it did or placeGoals asked."
-      }
+      "summary": "Routes a circuit-board trace from a port to each of its files, with straight runs and pads."
+    },
+    "public/codespace/codespace.ts": {
+      "layer": "panels",
+      "tags": ["ui"],
+      "summary": "Lays out the campus: the trays and the operation buildings that stand on them."
+    },
+    "public/codespace/codespacestyle.ts": {
+      "layer": "panels",
+      "tags": ["ui"],
+      "summary": "The styles the design view's labels, roofs, and trays use."
+    },
+    "public/codespace/design.ts": {
+      "layer": "panels",
+      "tags": ["ui"],
+      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into, and the drill path between them."
     },
     "public/codespace/drill.ts": {
-      "system": "browser",
-      "layer": "model",
-      "tags": ["core"],
-      "summary": "Pure rules for the concepts drill: an opened projection's slots, folder tree rows and lifted positions, tray grouping, the breadcrumb path, shared hub files, and the Folders lens zones.",
-      "notes": {
-        "IDrillInput": "What the layout needs: the steps, the operation's files, how to find a file's height and folder, the centre and cell sizes, the user's open folders, and the chosen step.",
-        "IDrillLayout": "The result: numbered slots, folder rows in tree order, each visible file's home, the hidden files with their folded band's anchor, later steps that revisit a file, and bounds covering all of it.",
-        "drillLayout": "Places each file once at its first step's slot, then lays the visible folders out as band and strip rows centred on the cell. A folder is open if the user opened it or the chosen step has a file in it or below it; an open band's files wrap into rows in each slot column, and the files of folded bands go to hidden with their band's anchor.",
-        "groupOperations": "Gathers operations that share a group name into one entry at the group's first appearance; each ungrouped operation stays its own entry, in declaration order.",
-        "drillCrumbs": "Labels for the path codespace, group, operation, file, each with the level it pops to; an ungrouped operation has no group crumb, and a declared group shows even when the path did not choose it.",
-        "hubFiles": "Files named in the steps of at least half of the operations (and at least three); returns each with the operations that use it.",
-        "zoneOf": "A folder cut to its top two levels, the zone a file counts toward in the Folders lens.",
-        "folderLensLayout": "One zone per top-two-level folder, ordered by how many operations touch it, and the operations spread over more than the scatter limit.",
-        "DrillLevel": "The three levels a crumb can pop to.",
-        "IDrillBand": "A folder's header row: its own label, depth in the tree, whether it is open, the files beneath it, and the anchor point hidden files retarget to.",
-        "IDrillStrip": "The file area under an open band's header, as deep as the rows of files it holds.",
-        "IFolderNode": "One node of the folder tree, with its direct files, its children and the count of files beneath it.",
-        "folderTree": "Builds the folder tree sorted by path; a folder with no files and one subfolder merges with it, labelled relative to its parent (the top level shows the full path), and files with no folder form a (root) node.",
-        "defaultOpen": "The folders a fresh projection shows open: the top-level nodes only.",
-        "folderTree:1": "Group the files by folder into a trie.",
-        "folderTree:2": "Merge chains and label each node relative to its parent."
-      }
+      "layer": "panels",
+      "tags": ["ui"],
+      "summary": "Lays out an opened operation: its numbered step slots, its folder strips, and the files lifted to their places."
     },
     "public/codespace/projection.ts": {
-      "system": "browser",
-      "layer": "render",
+      "layer": "panels",
       "tags": ["ui"],
-      "summary": "Draws a projection as a holographic box: cyan fading walls and rim edge, an indented folder tree of clickable headers and file strips, numbered slot discs, dashed layer frames, return strands, and their labels.",
-      "notes": {
-        "buildProjection": "Builds the walls, the folder bands and strips, step tiles, layer frames and return strands, and returns a handle that places labels, highlights a step and disposes everything. Strips of one colour are merged into one mesh and material, their edges into one line system, and the two tile materials are shared, so a projection is a handful of draws; its static meshes are frozen and not pickable. Each band header is a DOM tag that calls detail.toggle.",
-        "wallsMesh": "Four open quads with vertex alpha 1 at the floor and 0 a quarter of the way up, so the box has no roof or top edge.",
-        "dashPolyline": "Cuts a polyline into even dashes by arc length; the concept view uses it for rims and bus links too.",
-        "IProjectionDetail": "Folder rows with colours, the toggle callback, slots, layer frames and return strands.",
-        "IProjection": "The handle: dispose, place labels for a frame, and highlight one step's disc and number."
-      }
+      "summary": "Builds the holographic box an operation opens into, with the folder strips and numbered slots on its floor."
     },
     "public/core/blocks.ts": {
-      "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "The blocks a source file is made of, the files and names each block imports, whether it is exported, and the rules that stack blocks into floors.",
-      "notes": {
-        "previewSlabs": "Merges a file's smallest neighbouring blocks down to a handful of slabs with fixed gaps, so a lifted file reads as separated layers without opening it."
-      }
+      "summary": "The block kinds, their colours, and the rule that stacks a file's blocks into floors."
     },
     "public/core/declutter.ts": {
-      "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "The pure rule that places screen labels in priority order and drops any whose box overlaps one already placed.",
-      "notes": {
-        "claimBoxes": "Sorts candidates by tier, then those shown last frame (to stop flicker), then nearer depth; keeps each whose box is clear of boxes already claimed and of the fixed ones passed in.",
-        "boxesOverlap": "True when two screen boxes share any area; boxes that only touch do not overlap.",
-        "ICandidate": "One label to place: its key, screen box, priority tier (lower wins), whether it was shown last frame, and projected depth.",
-        "stableClaimer": "Wraps claimBoxes with a memory of the last inputs: when every label has the same key, tier, shown flag and sits within a pixel of before, it returns the last answer without sorting."
-      }
+      "summary": "Decides which on-screen labels and badges to keep when they would overlap."
     },
     "public/core/filter.ts": {
-      "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "The pure filter and search rules the state and outliner share, kept testable away from the scene and DOM."
+      "summary": "The pure rules behind the map's filters, its search, and its grouping."
     },
     "public/core/rules.ts": {
-      "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "The map's pure folder, colour, layer-rank, visibility, ray-picking, and concept-spine layout rules, kept testable away from the scene.",
-      "notes": {
-        "conceptFileOwners": "Picks one column per file: the operation whose steps cite it most, the smaller on a tie, then gives any operation left empty a file back from the biggest column sharing it.",
-        "conceptDataClaims": "Picks the files that stand under a data entry's hexagon: each file it lists, unless an operation needs it to keep a column of its own.",
-        "conceptTrace": "For a data entry, the operations that write it (comes from) and read it (goes to), each with the step text that touches the entry's files.",
-        "conceptFilterView": "Which operations and data stay under the Outliner's filters: an operation with a drawn file, and data a remaining operation reads or writes.",
-        "conceptFraming": "The camera aim and distance that hold a set of points, never closer than the camera already is.",
-        "conceptStems": "Gives each operation a quiet one-word stem for its resting badge, adding a distinguishing word only when two operations open with the same verb.",
-        "gridPack": "Square-ish grid offsets and radius for a cluster of files; the folder zones use it too.",
-        "conceptSpineLayout": "Places the concept view at rest: operation columns on two rows either side of the data spine, data docked or on the spine, loose files in a tray, and hub files once beside the spine. Without groups the rows split by score as before; with groups, each group is one unit and the largest unit goes to the shorter row, so a tray never straddles the spine and the rows stay even. A group's members stand side by side.",
-        "gaugeNames": "Narrows the gauge's layer names to the ones a view allows, keeping their order; null allows all."
-      }
+      "summary": "The map's pure layout, colour, visibility, and picking rules, free of the scene and the DOM."
     },
     "public/core/state.ts": {
-      "system": "browser",
+      "layer": "data",
+      "tags": ["core", "data"],
+      "summary": "The page's mutable world: the live graph, the scene handles, the chosen file, and the render pass."
+    },
+    "public/core/subsystems.ts": {
       "layer": "model",
       "tags": ["core"],
-      "summary": "The page's mutable world and constants: the graph, the chosen file and block, the selection, import names, filters, the layer picked from or pointed at on the gauge, edit flashes, wire anchors, scene handles, the commit the history highlight stands at, whether the Changes tab is lighting the files that differ from HEAD, whether the Insights light is on and on screen, and camera framing for a file's block stack or a chosen floor.",
-      "notes": {
-        "frameFile": "Glides the camera to a chosen file and its block stack; in the concept view it goes to the file's dot instead, and frameFolder does nothing there.",
-        "revealFiles": "Brings files back from an eye that hid them, so a chosen concept or filter slice always draws its files. A file's own eye wins over its folder's, so it opens the folders above the file without showing the rest.",
-        "MIN_LAYER_GAP": "The narrowest the spread slider allows, the gap the concept view collapses to.",
-        "fileColor": "The colour of one file in the mode the menu holds, so the boxes keep their own colouring whatever the history scrubber or the Changes tab is lighting.",
-        "historyMark": "How recently the commit under the history scrubber touched one file: 1 for that commit, fading to 0 over the heat window, and 0 when no scrubber is open. It lights the file the way a live edit does; it never changes the colour the file's mode gives it.",
-        "changeWeight": "The share of the change ramp one file earns: 1 once its changed lines are worth noticing and 0 with none. The change colouring and the light the Changes tab gives the file share it.",
-        "S.gaugeOnly": "The layer names the gauge may list: null for all, a list (possibly empty) when the Concepts lens narrows it to the open operation's layers."
-      }
+      "summary": "Places a path in its subsystem by the longest folder prefix, and measures how a subsystem spreads over the layers."
     },
     "public/core/symbols.ts": {
-      "system": "browser",
       "layer": "model",
       "tags": ["core"],
-      "summary": "Reads the declarations a source file lists, with the lines they span, for search."
+      "summary": "Reads the declaration names a source file lists, from its text."
     },
     "public/core/tags.ts": {
-      "system": "browser",
       "layer": "model",
-      "tags": ["core"],
+      "tags": ["core", "config"],
       "summary": "The one ordered tag vocabulary and its colours, shared by the browser and the server."
     },
     "public/core/types.ts": {
-      "system": "browser",
       "layer": "model",
-      "tags": ["data"],
-      "summary": "The shapes the page shares between its modules: the folder tree, each file record, a shown route, and the concepts section with its operation groups."
+      "tags": ["core"],
+      "summary": "The shapes the page shares between its modules: the folder tree, each file's record, and what a tool asks to show."
     },
     "public/data/flows.ts": {
-      "system": "browser",
       "layer": "model",
       "tags": ["data"],
-      "summary": "The saved-view shape and its limits, shared by the page and the server so a field rename cannot drift."
+      "summary": "The shape and the limits of a saved flow, shared by the server and the page."
     },
     "public/data/health.ts": {
-      "system": "browser",
       "layer": "model",
       "tags": ["data"],
-      "summary": "The health check's answer and its parts, shared by the page and the server so a field rename cannot drift."
+      "summary": "The shape of the health report, shared by the server and the page."
     },
     "public/data/history.ts": {
-      "system": "browser",
       "layer": "model",
-      "tags": ["data", "core"],
-      "summary": "The shape of a commit and the rule that turns the git history into a per-file heat, shared by the server that reads git and the page that highlights the map by how recently each file was touched.",
-      "notes": {
-        "MaxHistoryCommits": "How many of the newest commits the server reads, so a long history stays a small answer.",
-        "HeatWindow": "How many commits a touched file takes to cool from the hot tint back to its own colour.",
-        "IHistoryCommit": "One commit: its hash, date, subject, and the files it touched, named as they are today.",
-        "buildTimeline": "Reads the commits once into each file's list of touching commits and the commit it first appeared in.",
-        "historyHeat": "A file's heat at one commit: -1 before it existed, 1 when that commit touched it, fading to 0 over the heat window; a file git never saw exists only at the newest commit."
-      }
+      "tags": ["data"],
+      "summary": "The shape of the commit history, and the heat each file carries as the scrubber moves."
     },
     "public/data/ingest.ts": {
-      "system": "browser",
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shape of the ingest-status response, shared by the page and the server."
+      "summary": "The shape of the ingest status the server answers, shared by the server and the page."
     },
     "public/data/neighbourhood.ts": {
-      "system": "browser",
-      "layer": "panels",
-      "tags": ["ui"],
-      "summary": "Narrows the map to one file and what it imports or is imported by, and chooses the file, from the server's neighbours endpoint."
+      "layer": "data",
+      "tags": ["data", "io"],
+      "summary": "Narrows the map to one file and its neighbours, and opens that file."
     },
     "public/data/neighbours.ts": {
-      "system": "browser",
       "layer": "model",
-      "tags": ["core"],
-      "summary": "The depth rule and the neighbour shape, shared by the server that walks the graph and the page that asks for one."
+      "tags": ["data"],
+      "summary": "The shape and the depth rules of a neighbourhood, shared by the server and the page."
     },
     "public/data/repo.ts": {
-      "system": "browser",
-      "layer": "model",
-      "tags": ["io", "core"],
-      "summary": "Loads the graph, source, blocks, and import names from the server, flashes edited files, and folds the folder tree into map nodes."
+      "layer": "data",
+      "tags": ["data", "io"],
+      "summary": "Loads the repository's graph from the server and answers the map's questions about it."
     },
     "public/data/shown.ts": {
-      "system": "browser",
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shape of a map show request, shared by the page and the server."
+      "summary": "The shape of what a tool asks the map to show, shared by the server and the page."
     },
     "public/index.html": {
-      "system": "browser",
       "layer": "shell",
-      "tags": ["ui", "entry"],
-      "summary": "The page's HTML shell: the canvas, the left-docked tools bar and detail panels, the right-docked concepts/outliner/chat tabs, the insights panel with its light button and its phone tab, and the bootstrap request for the repository."
+      "tags": ["ui"],
+      "summary": "The page's shell: the top bar, the canvas, and the markup every panel is built into."
     },
     "public/main.ts": {
-      "system": "browser",
-      "layer": "entry",
-      "tags": ["entry"],
-      "summary": "Boots the page: pointer interaction that picks files, folders, and floors, shift-click selection, the render loop with the edit flash, and the first load."
+      "layer": "shell",
+      "tags": ["entry", "ui"],
+      "summary": "Boots the page: loads the repository, drives the render loop, and wires pointer and keyboard input."
     },
     "public/net/endpoint.ts": {
-      "system": "browser",
-      "layer": "model",
+      "layer": "data",
       "tags": ["io"],
-      "summary": "Builds every address the page uses to reach the server, relative to the page and carrying its ?repo=."
+      "summary": "Builds every API address the page uses, relative to the page and carrying its own ?repo=."
     },
     "public/net/viewcall.ts": {
-      "system": "browser",
-      "layer": "api",
+      "layer": "data",
       "tags": ["io"],
-      "summary": "Changes the view for the page's own buttons: through the server so every page follows, or in this page alone when a read-only host refuses the write."
+      "summary": "Makes the page's own view changes, through the server or, when it is read only, in this page alone."
     },
     "public/panels/controls.ts": {
-      "system": "browser",
       "layer": "panels",
-      "tags": ["ui", "core"],
-      "summary": "The map's controls and options: framing the chosen block, file, or folder; colouring (choosing History opens its tab), grouping, filters (including pointing at and picking out a layer on the layer gauge), shift-click selection, collapsing the outliner, and refreshing the graph.",
-      "notes": {
-        "setupDockResize": "Attaches width resize grips to the left dock's panels (including the tools bar) and the right dock (saved in localStorage), and height resize grips to the left-column foldable panels, with double-click reset.",
-        "revealValue": "Brings back the hidden files of a system or layer being switched on, so a chosen slice always draws something.",
-        "toggleSlice": "Turns one system or layer on or off; switching one on brings back its hidden files, then reaches the other strip's values it needs so the selection never locks them out.",
-        "isolateSlice": "Shows only one system or layer, or brings them all back when it is already alone; isolating a value brings back its hidden files.",
-        "spotLayer": "Picks a layer from the gauge to keep bright while the rest fade in place; picking one brings back any of its files an eye hid.",
-        "setLayerGap": "Sets the layer gap from code and keeps the spread slider in step, without re-stacking the city, so the concept view can collapse and restore it."
-      }
+      "tags": ["ui"],
+      "summary": "The map's controls: the view options, the colour mode, the slicers, the map's buttons, and the legend card."
     },
     "public/panels/insight.ts": {
-      "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The Insights panel and its bottom-bar buttons: the files changed since HEAD, the saved flows with the start-here tour, the commit history scrubber, and the health check — the list of changes and the scrubber each lighting the map while its tab is open, under the light button in the panel head.",
-      "notes": {
-        "renderHistory": "Reads /api/history, turns it into the highlight the map wears while this tab is open, rings the files of the newest commit, and draws the commit bars, the scrubber and the play button.",
-        "paintHistory": "Updates the stats, the commit line and the bars for the commit the scrubber stands at, without redrawing the tab.",
-        "goToCommit": "Moves the scrubber to one commit, repaints the map, and rings the commit it lands on unless a drag is still in progress.",
-        "leaveHistory": "Takes the history highlight off the map when the tab closes or another tab is chosen, so it never outlives its controls.",
-        "pulseCommit": "Rings the files of the commit under the scrubber on their folders' floors, the way a live edit rings the file it touched.",
-        "renderRecent": "Lists the files that differ from HEAD with their line counts, and lights them on the map by how much each one changed while the tab is open, with the rest of the map stepped back.",
-        "leaveChanges": "Takes the Changes tab's light off the map when the tab closes or another tab is chosen, so it never outlives its controls.",
-        "paintLight": "Paints the panel head's light button from whether the Insights tabs are lighting the map, and the button flips that setting when pressed.",
-        "updateShown": "Watches whether the panel is really on screen — unfolded on a computer, its own sheet pane open on a phone — so the light its tabs cast never outlives them."
-      }
+      "summary": "The insights panel: recent changes, saved flows, commit history, and the health check."
     },
     "public/panels/mobile.ts": {
-      "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The phone layout: a bottom tab bar whose sheets hold the same panels rather than copies of them, with the insights panel in a sheet of its own."
+      "summary": "The phone layout: one sheet per tab, holding the panels moved into it."
     },
     "public/panels/panels.ts": {
-      "system": "browser",
       "layer": "panels",
-      "tags": ["ui", "core"],
-      "summary": "The outliner, the info panel with its block rail and start-here link, the neighbourhood action, and the selected files with their actions, and everything a person can click, select, fold, or search.",
-      "notes": {
-        "renderFilterStrip": "Draws one switch per system and layer with a live count. A value is selectable when it holds any file that passes the tag filter, even if an eye hid them all, since switching it on brings them back; only a value with no such file is empty."
-      }
+      "tags": ["ui"],
+      "summary": "The Outliner and the details panel: the file tree, the block rail, and the code view."
     },
     "public/panels/repo-switch.ts": {
-      "system": "browser",
       "layer": "panels",
-      "tags": ["ui", "io"],
-      "summary": "The Repo panel: points the map at another folder, walks and lists recent repositories, reports how much is left to describe, refine, and design, and starts the ingest, refine, and delete actions.",
-      "notes": {
-        "showPanel": "Opens the repository switcher, refreshes ingest status, and skips folder browsing when the page is pinned by ?repo=."
-      }
+      "tags": ["ui"],
+      "summary": "The repository switcher: points the map at another folder and says how much is still undescribed."
     },
     "public/panels/topbar.ts": {
-      "system": "browser",
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "Wires the top bar's hamburger to show or hide the left dock, and keeps the breadcrumb's newest crumb in view.",
-      "notes": {
-        "setLeftDock": "Toggles body.dock-left-open, mirrors it on the menu button, and nudges layout with a resize event.",
-        "menu click": "On a phone opens the Files tab; otherwise flips the left dock.",
-        "crumbs observer": "Scrolls #crumbs to its end whenever the drill path changes, so a long path truncates from the left."
-      }
+      "summary": "The top bar: the hamburger that opens the left dock, and the crumbs."
     },
     "public/panels/view.ts": {
-      "system": "browser",
       "layer": "panels",
-      "tags": ["ui", "io"],
-      "summary": "The Showing panel and view events from the server or this page: shows a route and its import graph, selects and isolates files, frames the whole route or selection, and does not repeat a step's own summary.",
-      "notes": {
-        "show": "Lights the files a tool or this page asked for, brings back any an eye hid, and frames the whole route or set."
-      }
+      "tags": ["ui", "orchestrate"],
+      "summary": "The Showing panel: what is shown, and the numbered list of a route's steps."
     },
     "public/render/batch.ts": {
-      "system": "browser",
       "layer": "render",
-      "tags": ["core"],
-      "summary": "Draws many copies of one shape in a single Babylon batch, tinted per slot for the file boxes and layer pads."
+      "tags": ["ui"],
+      "summary": "The shared look of a batch: white copies tinted per slot, with one glow and one alpha."
     },
     "public/render/boxes.ts": {
-      "system": "browser",
       "layer": "render",
-      "tags": ["core"],
-      "summary": "Draws and places every file box, batching the crowd, leaving out boxes a slab preview stands in for, and answering which box sits under the pointer."
+      "tags": ["ui"],
+      "summary": "Draws every file box in two batches, with a small pool of real meshes for the few that stand out."
     },
     "public/render/city.ts": {
-      "system": "browser",
       "layer": "render",
-      "tags": ["core"],
-      "summary": "Lays the repository's folder tree out as a treemap and feeds the shapes that draw it.",
-      "notes": {
-        "restack": "Re-heights the file boxes and layer planes when the spread slider moves the layer gap, without laying the treemap out again, so only a file's height changes. `snap` false moves only the resting heights, so leaving the concept view can glide back."
-      }
+      "tags": ["ui", "core"],
+      "summary": "Lays the folder tree out as a treemap and hands the shape to the meshes on screen."
     },
     "public/render/edges.ts": {
-      "system": "browser",
       "layer": "render",
-      "tags": ["core"],
-      "summary": "Draws import edges, tethers, route strands, a route's import graph, and block wires, landing an incoming wire on the exported block the importer names."
+      "tags": ["ui"],
+      "summary": "Draws the import wires between files as circuit-board traces."
     },
     "public/render/floors.ts": {
-      "system": "browser",
       "layer": "render",
-      "tags": ["core", "ui"],
-      "summary": "Opens a chosen file box into its block stack in two stages, frames a chosen block's floor, picks the block under a tap, and exposes each floor's top so wires can meet the block by name."
+      "tags": ["ui"],
+      "summary": "Opens a chosen file into its block stack, one floor for each block."
     },
     "public/render/highlight.ts": {
-      "system": "browser",
       "layer": "render",
-      "tags": ["core"],
-      "summary": "Paints each file for the current choice, tinting the batched crowd, lighting every selected file, fading a file that was just edited, one the history scrubber's commit touched, or one the Changes tab lists, while stepping back every file no light marks, greying the layers left out when one is picked from the gauge, and drawing bright the plane pointed at on it.",
-      "notes": {
-        "applyHighlight": "Gives each file its batch tint or, when it is chosen, hovered, shown, at the start of a route, freshly edited, lit by the commit under the history scrubber, or listed by the Changes tab, a mesh of its own with the glow its recency or its changed lines earn. While any of those lights is on, every file it does not mark goes grey and faint, and a file the user is on — chosen, hovered, or shown — never does. The panel's light button and the panel being off screen leave both insight lights out; a live edit still flashes."
-      }
+      "tags": ["ui"],
+      "summary": "Paints every file for the current choice, lighting the few that matter and stepping the rest back."
     },
     "public/render/labels.ts": {
-      "system": "browser",
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Places names, tags, step captions, and the layer gauge on screen without letting them pile up or overlap.",
-      "notes": {
-        "updateGauge": "Draws the gauge as one coloured bar per layer with its name beside it, listing only the layers S.gaugeOnly allows (all of them when it is null), hiding itself and clearing a picked layer when none remain, and folding to the bars alone when collapsed.",
-        "applyGaugeCollapsed": "Shows or hides the layer names on the gauge and points the fold button the right way.",
-        "setGaugeCollapsed": "Records the folded-or-open choice per machine and applies it."
-      }
+      "summary": "Places the names, tags, and steps the page wants on screen each frame."
     },
     "public/render/meshes.ts": {
-      "system": "browser",
       "layer": "render",
-      "tags": ["core"],
-      "summary": "Builds, reuses, and retires each file's mesh so its box sits on its folder's tile and animates into place."
+      "tags": ["ui"],
+      "summary": "Builds and reuses the scene's shared meshes: the grid, the folder plates, and the camera framing."
     },
     "public/render/pads.ts": {
-      "system": "browser",
       "layer": "render",
-      "tags": ["core"],
-      "summary": "Draws a thin ring for each file on its own layer plane, in the layer's colour, so its layer reads at a glance."
+      "tags": ["ui"],
+      "summary": "Draws a thin ring on each file's own layer plane, in the layer's colour."
     },
     "public/render/route.ts": {
-      "system": "browser",
       "layer": "render",
-      "tags": ["core"],
-      "summary": "Lifts the files of a shown route into an ordered lane in front of the city and settles them back home."
+      "tags": ["ui"],
+      "summary": "Spreads a shown route's files along a clear lane in front of the map, in order."
     },
     "public/render/slabs.ts": {
-      "system": "browser",
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Draws every lifted file of an open projection as a few thin, separated slabs, one per merged block, fetched from the outline endpoint.",
-      "notes": {
-        "ISlabs": "What the concepts view holds: sync repositions the slabs each frame, covered names the files whose own box is hidden, dispose frees the batch.",
-        "fetchOutline": "Asks /api/blocks/outline for the paths 64 at a time; a failed request throws so the plain boxes stay.",
-        "buildSlabs": "One instanced batch for all files, six slabs reserved per file. The chosen file is skipped so the block stack of floors.ts takes over."
-      }
+      "summary": "Draws a file's few separated preview slabs before the file is chosen."
     },
     "public/style.css": {
-      "system": "browser",
       "layer": "shell",
       "tags": ["ui"],
-      "summary": "The styles for the page, the left and right docks, the tools and bottom control bars, the outliner, the block rail, the insights panel, the concept view with its breadcrumb, projection labels, and lens bar, and the phone sheets."
+      "summary": "Every style the page uses, from the docks and panels to the phone layout and the map's labels."
     },
     "src/agent/BlockSummaries.ts": {
-      "system": "server",
       "layer": "api",
-      "tags": ["io", "core"],
-      "summary": "Writes one sentence for each block a file leaves without a comment, through the configured model, and keeps the answers for the session."
+      "tags": ["orchestrate", "io"],
+      "summary": "Asks the model for one sentence for each block the source leaves without a comment."
     },
     "src/agent/Chat.ts": {
-      "system": "server",
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "Runs the built-in pi agent in the repository being mapped, streams its replies, and lists past chats."
+      "summary": "Runs the built-in pi agent in the repository being mapped and streams its replies to the page."
     },
     "src/agent/Instructions.ts": {
-      "system": "server",
       "layer": "api",
       "tags": ["config"],
-      "summary": "The system prompt that tells the chat's agent about Codespace, the map's endpoints, and how to describe a repository."
+      "summary": "What the built-in chat's agent is told about Codespace, its map, and its tools."
     },
     "src/agent/ModelSettings.ts": {
-      "system": "server",
       "layer": "config",
-      "tags": ["config", "io"],
-      "summary": "Reads the chat's model endpoint and key from the environment, with sensible defaults."
+      "tags": ["config"],
+      "summary": "Reads the chat's model endpoint, model name, and key from the environment."
     },
     "src/cli/Cli.ts": {
-      "system": "server",
       "layer": "entry",
-      "tags": ["entry", "io"],
-      "summary": "The commands an agent runs to describe a repository: what is left, the next batch, applying it, installing the upkeep rules, and the second pass.",
-      "notes": {
-        "RunAsync": "apply records the files it names and the files of each concepts entry it writes (RecordAppliedAsync)."
-      }
+      "tags": ["entry"],
+      "summary": "The shell commands an agent runs to describe a repository and write its architecture file, with no server."
     },
     "src/cli/Options.ts": {
-      "system": "server",
-      "layer": "config",
-      "tags": ["config"],
-      "summary": "Reads `--name value` or `--name=value` options from a command line."
+      "layer": "api",
+      "tags": ["core"],
+      "summary": "Reads --name value and --name=value from a command line."
     },
     "src/repo/JsonStore.ts": {
-      "system": "server",
       "layer": "repo",
-      "tags": ["core", "io"],
-      "summary": "The one guarded atomic store for the files Codespace keeps beside a repository, JSON or text, refusing any path that leaves it."
+      "tags": ["io"],
+      "summary": "Reads and writes the JSON records Codespace keeps beside a repository, refusing any path that leads outside it."
     },
     "src/repo/ShowLimits.ts": {
-      "system": "server",
-      "layer": "config",
-      "tags": ["config"],
-      "summary": "The limits on one show request: how many files, and how long each note, the title, and the overall note may be."
+      "layer": "model",
+      "tags": ["core"],
+      "summary": "The limits on one show request: the most files, and the longest file note, title, and overall note."
     },
     "src/repo/describe/Architecture.ts": {
-      "system": "server",
       "layer": "repo",
-      "tags": ["core", "io"],
-      "summary": "Reads, validates, and writes a repository's architecture file and the batches applied to it.",
-      "notes": {
-        "Architecture.ReadConcepts": "Reads the optional concepts section: data by name, and operations with the files they live in and the data they read and write. A file that does not exist or a thing that is not declared is dropped with a warning.",
-        "LegacyConcepts": "Reads a file or patch written when data was called \"things\" as data, so older maps keep working."
-      }
-    },
-    "src/repo/describe/Concepts.ts": {
-      "system": "server",
-      "layer": "repo",
-      "tags": ["orchestrate", "core"],
-      "summary": "Hands out the concepts pass: every described file as a paged overview, then operations and data still missing fields, then the files nothing names, then entries whose files changed, then a review of what the design leaves.",
-      "notes": {
-        "ReviewConcepts": "Checks the design against the files and imports: systems with nothing placed, data no operation reads or writes, data holding more than 15 files, near-duplicate operations, unplaced imports, and writing issues.",
-        "ConceptsNextAsync": "Stages: overview, operations, data, place, changed, review, done. The changed stage hands back flagged entries with reason changed, the changed paths, and the current entry, and counts them in remaining.",
-        "DesignFiles": "Every file the design can name: all but the generated and vendored ones, so the agent judges tests, docs, and data tables itself.",
-        "BuildOverview": "Lists every design file with its system, layer, tags, summary, and import counts, cut into pages by size so nothing is trimmed.",
-        "FilesToPlace": "The described files the design must place: every one but the generated and vendored ones.",
-        "DataMissing": "A data entry is finished once it has a layer and names the files that define or hold it.",
-        "ConceptsDriftAsync": "Compares each operation's and data entry's stamped files with their text now; an entry with no stamps is never flagged.",
-        "RecordAppliedAsync": "Run after every apply: stamps the files the patch names, and the files each operation and data entry it writes names; removed entries lose their stamps.",
-        "ConceptsLeft": "Counts what the design still needs, plus (given the drift) how many operations and data entries changed."
-      }
-    },
-    "src/repo/describe/ConceptsGuide.ts": {
-      "system": "server",
-      "layer": "repo",
-      "tags": ["config"],
-      "summary": "The instructions an agent follows to write data and operations as process sheets, shared by the CLI and the chat."
+      "tags": ["core", "data"],
+      "summary": "Reads, validates, and writes the architecture file, and places a file in the subsystem that owns its folder."
     },
     "src/repo/describe/DescribeGuide.ts": {
-      "system": "server",
       "layer": "repo",
-      "tags": ["data"],
-      "summary": "The first-pass instructions for describing a repository, shared by the copied prompt and the built-in chat."
+      "tags": ["config"],
+      "summary": "The describe instructions for an agent, shared by the CLI prompt and the built-in chat."
+    },
+    "src/repo/describe/Design.ts": {
+      "layer": "repo",
+      "tags": ["orchestrate"],
+      "summary": "The design pass: the paged overview, the operations and data still to write, and the blocking review."
+    },
+    "src/repo/describe/DesignGuide.ts": {
+      "layer": "repo",
+      "tags": ["config"],
+      "summary": "The design instructions for an agent, shared by the CLI prompt and the built-in chat."
     },
     "src/repo/describe/Ingest.ts": {
-      "system": "server",
       "layer": "repo",
-      "tags": ["core", "io"],
-      "summary": "Chooses what an agent reads next to describe or update the codebase, and how large one batch may be."
+      "tags": ["orchestrate"],
+      "summary": "The describe loop's shared pieces: the status counts, the batch shape, and the generated files it settles."
     },
     "src/repo/describe/Install.ts": {
-      "system": "server",
       "layer": "repo",
-      "tags": ["core", "io"],
-      "summary": "Leaves the upkeep rules in the repository being mapped, so whoever changes it later keeps its architecture file true."
+      "tags": ["io"],
+      "summary": "Leaves the upkeep rules in the repository: a marked note in its AGENTS.md and the full rules in .codespace/README.md."
     },
     "src/repo/describe/Ledger.ts": {
-      "system": "server",
       "layer": "repo",
-      "tags": ["core", "io"],
-      "summary": "Remembers what each file, and each file an operation or data entry names, looked like when it was written, so a later pass can tell which descriptions and design entries have gone stale.",
-      "notes": {
-        "Ledger.ReadConceptsAsync": "The design stamps: for each operation and data entry, the hash of every file it named when it was applied. An entry with none was written before stamps existed and counts as current.",
-        "Ledger.RecordConceptsAsync": "Stamps the files an applied operation or data entry names, replacing that entry's earlier stamps.",
-        "Ledger.ForgetConceptsAsync": "Drops the stamps of removed entries.",
-        "Ledger.HashesAsync": "Hashes each named file once, so drift compares many entries without reading a file twice.",
-        "Ledger.ReadAllAsync": "Reads the whole ledger file: file stamps and design stamps.",
-        "Ledger.ChangeAsync": "Reads and rewrites the whole ledger under the lock, so a file-stamp change never drops the design stamps."
-      }
+      "tags": ["data", "io"],
+      "summary": "Records what each file's text was when its description was written, so a later pass can tell what went stale."
     },
     "src/repo/describe/Next.ts": {
-      "system": "server",
       "layer": "repo",
       "tags": ["orchestrate"],
-      "summary": "The one way to hand out the next files or folders to describe, shared by the CLI and the map API."
+      "summary": "Hands out the next files or folders to describe, after carrying entries along with moved files and settling generated ones."
     },
     "src/repo/describe/Refine.ts": {
-      "system": "server",
       "layer": "repo",
-      "tags": ["core"],
-      "summary": "Checks a repository's layers and systems against its imports and points at the breaks, misfits, and layering problems worth a second look."
+      "tags": ["orchestrate"],
+      "summary": "The second pass: the imports that point up the layers, the files that would sit better elsewhere, and the layering problems."
     },
     "src/repo/describe/RefineGuide.ts": {
-      "system": "server",
       "layer": "repo",
-      "tags": ["data"],
-      "summary": "The instructions for the second pass of describing a repository, shared by the copied prompt and the built-in chat."
+      "tags": ["config"],
+      "summary": "The refine instructions for an agent, shared by the CLI prompt and the built-in chat."
     },
     "src/repo/describe/Sync.ts": {
-      "system": "server",
       "layer": "repo",
-      "tags": ["core"],
-      "summary": "The housekeeping before an update: entries follow files that were moved, entries for deleted files are dropped, and older descriptions are stamped."
+      "tags": ["orchestrate"],
+      "summary": "Carries entries along with moved files and drops the entries of files and folders that are gone."
     },
     "src/repo/read/Blocks.ts": {
-      "system": "server",
       "layer": "repo",
       "tags": ["core"],
-      "summary": "Reads the blocks a file is made of, with a summary, their references, exported names, and the files their own text imports."
+      "summary": "Reads one file's blocks: its imports, its groups of constants and types, and each function and class."
     },
     "src/repo/read/Graph.ts": {
-      "system": "server",
-      "layer": "repo",
-      "tags": ["core", "data"],
-      "summary": "Reads the import graph between a repository's files, with the names each file takes from each imported file, and resolves one specifier to its file."
-    },
-    "src/repo/read/LiftNotes.ts": {
-      "system": "server",
-      "layer": "repo",
-      "tags": ["core", "io"],
-      "summary": "Moves the plain-English comments out of a repository's scripts into its architecture file as notes, so explanations live beside the map rather than in the code."
-    },
-    "src/repo/read/Repo.ts": {
-      "system": "server",
-      "layer": "repo",
-      "tags": ["core", "io"],
-      "summary": "Reads a folder as a repository: lists and stamps its files, giving each its own stamp so an edited file can be told, and reads source safely, honoring gitignore and skipping vendored code."
-    },
-    "src/repo/read/Snapshot.ts": {
-      "system": "server",
-      "layer": "repo",
-      "tags": ["core", "io"],
-      "summary": "Reads everything the page needs to draw a repository in one pass, with each file's stamp and import names, and reuses it until a file changes."
-    },
-    "src/repo/report/Flows.ts": {
-      "system": "server",
-      "layer": "repo",
-      "tags": ["core", "data"],
-      "summary": "Reads and writes the flows a repository keeps at .codespace/flows.json, checks them against the files, and drafts a start-here tour from the descriptions."
-    },
-    "src/repo/report/Health.ts": {
-      "system": "server",
-      "layer": "repo",
-      "tags": ["core", "data"],
-      "summary": "Describes the shape of a codebase and points at what is worth a look: its size, the files nobody described, the imports that go up the layers, the largest files, and values that look like keys."
-    },
-    "src/repo/report/History.ts": {
-      "system": "server",
-      "layer": "repo",
-      "tags": ["io", "core"],
-      "summary": "Reads the git history of the repository folder into commits with the files each touched, following renames to the name a file has now.",
-      "notes": {
-        "ParseHistory": "Splits the log into commits and walks them newest first, so a file touched before a rename is credited to its current path; deleted files are dropped.",
-        "ReadHistoryAsync": "Runs git log oldest first, relative to the repository folder, and returns no commits outside git or without git."
-      }
-    },
-    "src/repo/report/Neighbours.ts": {
-      "system": "server",
       "layer": "repo",
       "tags": ["core"],
-      "summary": "Finds the files around one file: the chosen file, the files it imports, and the files that import it, outward by one step."
+      "summary": "Builds the import graph between a repository's TypeScript, JavaScript, and C# files."
+    },
+    "src/repo/read/LiftNotes.ts": {
+      "layer": "repo",
+      "tags": ["io"],
+      "summary": "Moves JSDoc and step comments out of a repository's code and into its architecture file's notes."
+    },
+    "src/repo/read/Repo.ts": {
+      "layer": "repo",
+      "tags": ["io", "core"],
+      "summary": "Opens a folder as a repository: lists its readable files, applies its ignore rules, and reads source safely."
+    },
+    "src/repo/read/Snapshot.ts": {
+      "layer": "repo",
+      "tags": ["data", "io"],
+      "summary": "Reads a repository once for the page, its files, imports, line counts, and declarations, and reuses the read until its files change."
+    },
+    "src/repo/report/Flows.ts": {
+      "layer": "repo",
+      "tags": ["data", "io"],
+      "summary": "Reads, checks, writes, and drafts the saved views the repository keeps at .codespace/flows.json."
+    },
+    "src/repo/report/Health.ts": {
+      "layer": "repo",
+      "tags": ["orchestrate", "data"],
+      "summary": "Builds the health report: the size of the codebase, its layer breaks, its largest files, its undescribed files, and values that look like keys."
+    },
+    "src/repo/report/History.ts": {
+      "layer": "repo",
+      "tags": ["io", "data"],
+      "summary": "Reads the repository's git log as its recent commits, each credited to the paths its files have today."
+    },
+    "src/repo/report/Neighbours.ts": {
+      "layer": "repo",
+      "tags": ["core"],
+      "summary": "Walks the import graph outward from one file to the files it touches, by one or two steps."
     },
     "src/server/Api.ts": {
-      "system": "server",
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "The endpoints for the architecture, the import graph, a file's neighbours, the tool list, the view stream, flows, the health check, ingest status, next and refine, the selection, and the chat.",
-      "notes": {
-        "Api.UpdateArchitectureAsync": "Stamps files and design entries as the CLI's apply does; the status endpoint counts changed operations and data."
-      }
+      "summary": "The endpoints the page and the tools use to read the repository and the architecture, and to change what the map shows."
     },
     "src/server/Guard.ts": {
-      "system": "server",
       "layer": "api",
-      "tags": ["core", "io"],
-      "summary": "Decides whether a request may change anything, allowing writes from this machine or localhost unless told otherwise."
+      "tags": ["io"],
+      "summary": "Decides whether a request may write: from this machine and as JSON only, unless writes are allowed from anywhere."
     },
     "src/server/Server.ts": {
-      "system": "server",
       "layer": "entry",
       "tags": ["entry", "io"],
-      "summary": "Serves the page and its assets, the installed Babylon build, and the repository endpoints over HTTP, including block outlines, with stamps, import names, the workspace, and the view stream."
+      "summary": "Serves the page, its assets, Babylon, and the API over HTTP, and starts the built-in chat."
     },
     "src/server/Tools.ts": {
-      "system": "server",
       "layer": "api",
-      "tags": ["data"],
-      "summary": "The one list of what an agent can do with the map, including its neighbours, block outlines, history, health check, saved flows and tour, and the concepts pass, each as an HTTP call for hosts and the built-in chat."
+      "tags": ["config"],
+      "summary": "The one list of map actions an agent can call, each with its method, its path, and a schema for its arguments."
     },
     "src/server/View.ts": {
-      "system": "server",
       "layer": "api",
-      "tags": ["core", "io"],
-      "summary": "Holds what the map is being asked to show, isolate, and select, and streams view and chat events to every open page."
+      "tags": ["orchestrate", "io"],
+      "summary": "Holds what the map is showing now and streams every view change to the open pages."
     },
     "src/server/Workspace.ts": {
-      "system": "server",
       "layer": "api",
-      "tags": ["orchestrate"],
-      "summary": "The repositories a server reads, each with its own view and a watch on its architecture file that tells the open pages to redraw."
+      "tags": ["orchestrate", "io"],
+      "summary": "The repository being read, the recent ones it can switch between, and the watcher that announces a change."
     },
     "tests/browser/Circuit.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks that circuit routing reaches every target with axis-aligned branches and that using files are found through imports."
+      "summary": "Tests the circuit trace routing."
     },
     "tests/browser/Codespace.test.ts": {
-      "system": "browser",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks the codespace layout for overlaps, containment, heights, and determinism, and the data honeycomb's spacing, side, and ordering.",
-      "notes": {
-        "check": "Lays out the sample with or without an open operation and asserts no overlaps and buildings inside their trays.",
-        "overlap": "True when two footprints intrude on each other.",
-        "entries": "Sample data entries with users on the left, middle, right, and none."
-      }
+      "summary": "Tests the campus layout."
     },
     "tests/browser/Declutter.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks that label declutter keeps the better tier, prefers last frame's labels, then the nearer, skips taken boxes, and that stableClaimer reuses its answer until a box moves."
+      "summary": "Tests which overlapping labels and badges are kept."
     },
     "tests/browser/Drill.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the projection layout and folder tree, tray grouping, breadcrumb path, hub files, and Folders lens zones."
+      "summary": "Tests the drill layout of an opened operation."
     },
     "tests/browser/Filter.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the pure filter and search rules behind the map's outliner."
+      "summary": "Tests the pure filter and search rules."
     },
     "tests/browser/Rules.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the pure folder, colour, layer-rank, visibility, and ray-and-box rules the map shares.",
-      "notes": {
-        "gaugeNames": "Checks null keeps all layers, a list filters in order, and an empty list hides all."
-      }
+      "summary": "Tests the map's pure layout, colour, visibility, and picking rules."
+    },
+    "tests/browser/Subsystems.test.ts": {
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Tests placing a path in its subsystem."
     },
     "tests/browser/Symbols.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests reading the declarations a source file lists, and which files count as code."
+      "summary": "Tests reading a file's declaration names."
     },
     "tests/repo/Architecture.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests reading, validating, and patching the architecture file."
+      "summary": "Tests reading, validating, trimming, and writing the architecture file."
     },
     "tests/repo/Blocks.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests reading a file's blocks, their summaries, references, exports, and imported files, the floor stack they make, and the preview slabs."
+      "summary": "Tests reading a file's blocks."
     },
     "tests/repo/Cli.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the describe CLI's commands against temporary repositories, including size limits, generated files, malformed batches, the ledger, and next's move and delete housekeeping."
+      "summary": "Tests the CLI's commands."
     },
-    "tests/repo/Concepts.test.ts": {
-      "system": "meta",
+    "tests/repo/Design.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks the concepts pass: reading and merging the section, the staged hand-out, drift after a file changes, review, the layout with its hubs and groups, tracing and filtering."
+      "summary": "Tests the design pass."
     },
     "tests/repo/Flows.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks a flow is trimmed and checked, the tour begins at an entry and follows its imports, and the flows endpoints save, show, and delete."
+      "summary": "Tests saving, showing, and drafting flows."
     },
     "tests/repo/Graph.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the import graph between files, including the names each file takes from an import, for C# and TypeScript."
+      "summary": "Tests building the import graph."
     },
     "tests/repo/Health.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks the health survey counts a codebase and names its largest files and layer breaks, and that the secret scan finds key-shaped values without returning them."
+      "summary": "Tests the health report and the secret scan."
     },
     "tests/repo/History.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks renames are followed and deletions dropped, the heat rule, and that a real checkout is read oldest first and served at /api/history."
+      "summary": "Tests reading and naming the commit history."
     },
     "tests/repo/Ingest.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests which files and folders the describe loop hands back, which are settled, and how long files are cut."
+      "summary": "Tests the describe loop's status and batches."
     },
     "tests/repo/Install.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks the upkeep rules are written once, only inside their own marked block, and never through a link that leaves the repository."
+      "summary": "Tests leaving the upkeep rules in a repository."
     },
     "tests/repo/JsonStore.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the one write path: whole writes with no temporary file left, and a .codespace path that is a file being refused untouched."
+      "summary": "Tests reading and writing a repository's own JSON files."
     },
     "tests/repo/LiftNotes.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks that lifting comments makes the right notes, leaves other comments, and that the blocks then read their summaries from the notes."
+      "summary": "Tests moving comments into notes."
     },
     "tests/repo/Neighbours.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks a neighbourhood walks imports both ways by one step, caps its size, and clamps the depth asked for."
+      "summary": "Tests walking the import graph outward from one file."
     },
     "tests/repo/Refine.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks the second pass finds layer breaks, better layers, misplaced files, and layering problems, and stays quiet on a tidy repository."
+      "summary": "Tests the refine report."
     },
     "tests/repo/Repo.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests listing a repository's files, refusing paths outside it, and always hiding the machine-local ledger."
+      "summary": "Tests listing and reading a repository's files."
     },
     "tests/repo/Snapshot.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests reading a snapshot once and reusing it, each file's stamp, the names it imports, and narrowing import edges to a folder."
+      "summary": "Tests reading a repository's snapshot and reusing it."
     },
     "tests/repo/Update.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks an update hands back only what changed, catches equal-size edits, carries entries along with moved files, and drops those for deleted ones."
+      "summary": "Tests the update loop: moved, changed, and deleted files."
     },
     "tests/server/Api.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the HTTP endpoints over a small temporary repository, including the chat guard, show limits, and the view stream."
+      "summary": "Tests the API endpoints."
     },
     "tests/server/BlockSummaries.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests writing block summaries through a stand-in model: the request it sends, the replies it reads, the session cache, and the missing key."
+      "summary": "Tests the model-backed block summaries."
     },
     "tests/server/Chat.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the chat's transcript lines, model settings, instructions, and its busy, stop, and new-chat lifecycle."
+      "summary": "Tests the chat's model settings and state."
     },
     "tests/server/Guard.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests which requests may read or write through the server, and how request bodies are read."
+      "summary": "Tests the write guard."
     },
     "tests/server/Pinned.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests that ?repo= reads another repository beside the server's own, who may open one, and the server without its chat."
+      "summary": "Tests a page pinned to one repository with ?repo=."
     },
     "tests/server/Server.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests serving the page and assets, the bootstrap with stamps and import names, repository switching, changes (including a folder inside a larger checkout), and the view stream."
+      "summary": "Tests the HTTP server's responses."
     },
     "tests/server/Tools.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests that the tool list is well formed, is served, reaches the chat, and that every listed tool, including flows and health, answers through the real server."
+      "summary": "Calls every listed tool through the real server."
     },
     "tests/server/Workspace.test.ts": {
-      "system": "meta",
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests opening, switching, and listing recent repositories, and resolving typed paths."
+      "summary": "Tests switching repositories and the workspace."
     },
     "tests/support.ts": {
-      "system": "meta",
       "layer": "tests",
-      "tags": ["test", "config"],
-      "summary": "Shared helpers that make temporary repositories and start the API or server over them."
+      "tags": ["test"],
+      "summary": "The shared test helpers: temporary repositories, a started server, and HTTP requests."
     },
     "tsconfig.json": {
-      "system": "meta",
       "layer": "config",
       "tags": ["config"],
-      "summary": "The TypeScript settings for the server side and tests."
+      "summary": "The TypeScript config for the server, the CLI, and the tests, with no emit."
     },
     "tsconfig.web.json": {
-      "system": "meta",
       "layer": "config",
       "tags": ["config"],
-      "summary": "The TypeScript settings for the browser code in public/, which compiles beside its source."
+      "summary": "The TypeScript config for the browser code under public/, compiled beside it."
     }
   },
   "folders": {
     ".codespace": {
-      "summary": "The map's own description of this repository: the architecture file it reads."
+      "summary": "Codespace's own metadata folder: the architecture file and the ingest record it keeps beside the repository."
     },
     "docs": {
-      "summary": "Documentation for the map: the architecture-file guide, the glossary, the review rubric, and deferred ideas."
+      "summary": "The full documentation: the architecture file, the glossary, the review rubric, and deferred ideas."
     },
     "mockups": {
-      "summary": "Design mockups and the plans written from them for the concept view."
+      "summary": "The design mockups and the phase plans for the concepts view."
     },
     "public": {
-      "summary": "The browser side: the Babylon city, the panels and chat around it, and the state they share."
+      "summary": "The browser side of the map: the page's shell, its core rules, its 3D city, its panels, its loaded data, and its chat."
     },
     "public/chat": {
-      "summary": "The chat built into the map: the panel that drives it and the shape its messages share with the server."
+      "summary": "The chat panel built into the page, and the shapes its state and its events use."
     },
     "public/codespace": {
-      "summary": "The concepts codespace: its layout and styles, the concepts view and its projections, the circuit traces, and the drill-down path."
+      "summary": "The design view: the campus of operations, the projections, the drill layout, and the circuit traces."
     },
     "public/core": {
-      "summary": "The page's shared rules and state: the scene state, the shared types, the symbol and tag vocabularies, the block kinds, and the pure filter, layout, visibility, and declutter rules the server imports too."
+      "summary": "The rules and state the page shares, and the server reads the types from too: its types, tags, blocks, and live graph."
     },
     "public/data": {
-      "summary": "Loads and holds what the page reads: the repository graph, the ingest status, and the shapes and limits the page and the server share (flows, health, history, neighbours, shown)."
+      "summary": "Loading and holding the answers the page shows, and the shapes it shares with the server."
     },
     "public/net": {
-      "summary": "The page's reach to the server: every API address (endpoint) and the page's own view changes (viewcall)."
+      "summary": "How the page reaches the server: the API addresses, and the page's own view changes."
     },
     "public/panels": {
-      "summary": "The page's screens: the Outliner and details, the Insights panel, the controls and keyboard, the page's own view changes, the phone sheet, the top bar, and the repository panel."
+      "summary": "The page's screens: the outliner, the map controls, the insights, the showing panel, the phone layout, and the repository switcher."
     },
     "public/render": {
-      "summary": "Draws the 3D city: the file boxes and their meshes, the import wires, labels, route lines, block floors and slabs, pads, and the lit highlight."
+      "summary": "The 3D city: its layout, its boxes, its import wires, its block floors, its labels, and its routes."
     },
     "src": {
-      "summary": "The Node side: reading repositories, serving the map, the describe CLI, and the built-in chat."
+      "summary": "The server side of Codespace: the CLI, the repository reader, the HTTP server, and the chat agent."
     },
     "src/agent": {
-      "summary": "The built-in chat: its pi agent, what that agent is told, and which model it uses."
+      "summary": "The built-in chat: its pi agent, what that agent is told, and the model it uses."
     },
     "src/cli": {
-      "summary": "The commands an agent runs to describe a repository and write its architecture file."
+      "summary": "The shell commands an agent runs to describe a repository, and the flag reader they share."
     },
     "src/repo": {
-      "summary": "Reads a repository: its files, its architecture file, its import graph, and what to ingest next."
+      "summary": "The repository side: reading a repository and its parts, writing what the code is for, and answering questions about it."
     },
     "src/repo/describe": {
-      "summary": "Writes what the code is for: the architecture file, the describe loop (ingest and next), the concepts pass, sync, install, the ledger, refine, and the first-pass guides."
+      "summary": "Writing and keeping the architecture file: the describe loop, the design pass, refine, sync, install, and the ledger."
     },
     "src/repo/read": {
-      "summary": "Reads a repository and its parts: the file list and source, the import graph, a file's blocks, the cached snapshot, and lifting comments into notes."
+      "summary": "Reading a repository and its parts: its files, its import graph, one file's blocks, the cached snapshot, and moving comments into notes."
     },
     "src/repo/report": {
-      "summary": "Answers about a repository: its saved flows and drafted tour, its health report and secret scan, its commit history, and the neighbours of one file."
+      "summary": "Answers about a repository: its saved flows, its health report, its commit history, and the files around one file."
     },
     "src/server": {
-      "summary": "The HTTP server, its endpoints, the view stream, the write guard, and the switchable workspace."
+      "summary": "The HTTP server, its endpoints, the tool list, the view stream, the write guard, and the switchable workspace."
     },
     "tests": {
-      "summary": "Tests for the server side, plus the dependency-free browser helpers."
+      "summary": "The tests, one file per piece, run with node --test."
     },
     "tests/browser": {
-      "summary": "Tests of the dependency-free browser helpers: the codespace layout, the circuit, the label declutter, the drill layout, the filter, the rules, and the symbols."
+      "summary": "Tests for the browser's pure helpers, run under node."
     },
     "tests/repo": {
-      "summary": "Tests of reading a repository and of describing it: the architecture file, the graph, ingest, refine, sync, the ledger, and the guides."
+      "summary": "Tests for the repository side, its CLI, and its describe and design passes."
     },
     "tests/server": {
-      "summary": "Tests of the HTTP server, the API, the tool list, the write guard, the workspace, and the built-in chat."
+      "summary": "Tests for the HTTP server, its endpoints, its tools, and its write guard."
     }
   },
-  "concepts": {
-    "data": {
-      "Your folder": {
-        "summary": "The repository on disk: its text files, as the map is allowed to read them.",
-        "layer": "repo",
-        "files": ["src/repo/read/Repo.ts"],
-        "rules": [
-          "Files the repository ignores, and anything a link points outside the folder, are never read."
-        ]
-      },
-      "Snapshot": {
-        "summary": "Every readable file with its stamp, line count, declared names, and imports, read in one pass and reused until a file changes.",
-        "layer": "repo",
-        "files": ["src/repo/read/Snapshot.ts"],
-        "rules": [
-          "A failed read is never remembered, so the next request reads again."
-        ]
-      },
-      "Architecture file": {
-        "summary": "What each file is for, the layers and systems it sits in, and the data and operations of the design, kept beside the repository.",
-        "layer": "repo",
-        "files": [".codespace/README.md", "src/repo/describe/Architecture.ts", "public/core/types.ts"],
-        "rules": [
-          "A change is all or nothing: one problem refuses the whole change and writes nothing.",
-          "A system, layer, or data entry must be declared before anything uses it, and one still in use cannot be removed.",
-          "Every summary and note is at most 2000 characters.",
-          "It is written whole, so a reader never sees half of it, and only inside the repository."
-        ]
-      },
-      "View": {
-        "summary": "What every open page is showing: a lit set, a route, an isolation, or a selection.",
-        "layer": "api",
-        "files": ["src/server/View.ts", "public/data/shown.ts"],
-        "rules": [
-          "A new show replaces the last show, a new isolation the last isolation, and a new selection the last selection.",
-          "Clearing takes down the show but leaves an isolation in place."
-        ]
-      },
-      "Flows": {
-        "summary": "Saved walks through the code, kept with the repository.",
-        "layer": "repo",
-        "files": ["public/data/flows.ts"],
-        "rules": [
-          "A flow's paths are checked against the repository whenever it is saved or shown.",
-          "A repository keeps at most 50 flows."
-        ]
-      },
-      "Description record": {
-        "summary": "What each described file looked like when its entry was written, so a later edit shows up as changed.",
-        "layer": "repo",
-        "files": ["src/repo/describe/Ledger.ts", "public/data/ingest.ts"],
-        "rules": [
-          "It stays on this machine and is not committed."
-        ]
-      },
-      "Chat transcript": {
-        "summary": "The conversation with the built-in agent, kept for each repository so it can be reopened.",
-        "layer": "api",
-        "files": ["public/chat/chatwire.ts"],
-        "rules": [
-          "The chat reads only the server's own repository, never one opened with a repo address."
-        ]
-      },
-      "Drawn map": {
-        "summary": "The 3D city on the page: a box per file, layer pads, import wires, and the lit set.",
-        "layer": "render",
-        "files": ["public/core/state.ts", "public/core/tags.ts", "public/babylon.d.ts"]
-      }
-    },
-    "operations": {
-      "Read a repository": {
-        "summary": "Turns a folder into the snapshot every other operation reads.",
-        "group": "Ingestion",
-        "reads": ["Your folder"],
-        "writes": ["Snapshot"],
+  "operations": {
+    "Read a repository": {
+        "summary": "Lists a repository's files and works out the imports between them, in one cached read.",
+        "reads": ["Repository files"],
+        "writes": ["Repository snapshot"],
         "steps": [
-          { "text": "List the readable text files, leaving out ignored folders and anything outside the repository.", "files": ["src/repo/read/Repo.ts"] },
-          { "text": "Give every file a stamp from its size and time, and join them into one fingerprint for the whole repository.", "files": ["src/repo/read/Repo.ts"] },
-          { "text": "Read each code file to count its lines and find the names it declares.", "files": ["src/repo/read/Snapshot.ts", "public/core/symbols.ts"] },
-          { "text": "Work out which files import which, and which names each takes from the others.", "files": ["src/repo/read/Graph.ts"] },
-          { "text": "Keep the result and hand back the same one until the fingerprint changes.", "files": ["src/repo/read/Snapshot.ts"] }
+          { "text": "List every readable text file, skipping the ignored ones.", "files": ["src/repo/read/Repo.ts"] },
+          { "text": "Work out which files import which, from TypeScript, JavaScript, and C#.", "files": ["src/repo/read/Graph.ts"] },
+          { "text": "Count each file's lines and list the names it declares.", "files": ["public/core/symbols.ts"] },
+          { "text": "Keep the whole picture until a file changes, then read it again.", "files": ["src/repo/read/Snapshot.ts"] }
+        ]
+      },
+    "Read one file's blocks": {
+        "summary": "Reads one file's parts: its imports, its constants and types, and each function and class.",
+        "reads": ["Repository files"],
+        "writes": ["Block report"],
+        "steps": [
+          { "text": "Parse the file's text into its declarations, whole functions and classes kept whole.", "files": ["src/repo/read/Blocks.ts"] },
+          { "text": "Group runs of imports, constants, and types into single blocks.", "files": ["public/core/blocks.ts"] }
+        ]
+      },
+    "Describe files for the map": {
+        "summary": "Hands an agent the files that still need a description, and writes what comes back into the architecture file.",
+        "reads": ["Repository snapshot", "Architecture file", "Ingest ledger", "Ingest status", "Upkeep guide"],
+        "writes": ["Architecture file", "Ingest ledger"],
+        "steps": [
+          { "text": "Read the command and its flags.", "files": ["src/cli/Cli.ts", "src/cli/Options.ts"] },
+          { "text": "Carry entries along with moved files and drop the entries of files that are gone.", "files": ["src/repo/describe/Sync.ts"] },
+          { "text": "Hand back the next files or folders that still lack something.", "files": ["src/repo/describe/Next.ts", "src/repo/describe/Ingest.ts"] },
+          { "text": "Settle the generated files without reading them.", "files": ["src/repo/describe/Ingest.ts"] },
+          { "text": "Write what came back, trimmed and validated, and stamp each file's text.", "files": ["src/repo/describe/Architecture.ts", "src/repo/describe/Ledger.ts", "src/repo/JsonStore.ts"] },
+          { "text": "Tell the agent the batch shape and the rules.", "files": ["src/repo/describe/DescribeGuide.ts"] }
         ],
         "rules": [
-          "The snapshot is rebuilt only when the fingerprint changes."
+          "A layer must be declared before a file uses it.",
+          "A batch is refused whole when any part fails to validate."
         ]
       },
-      "Describe files": {
-        "summary": "An agent reads the code in batches and writes each file's summary, system, layer, and tags into the architecture file.",
-        "group": "Ingestion",
-        "reads": ["Your folder", "Snapshot", "Architecture file", "Description record"],
-        "writes": ["Architecture file", "Description record"],
+    "Refine the layers and subsystems": {
+        "summary": "Checks the written layers and subsystems against the imports and reports what looks wrong.",
+        "reads": ["Repository snapshot", "Architecture file", "Upkeep guide"],
         "steps": [
-          { "text": "Move entries along with files that were moved, and drop the entries of files that are gone.", "files": ["src/repo/describe/Sync.ts", "src/repo/describe/Ledger.ts"] },
-          { "text": "Settle generated and vendored files with a fixed summary, so nobody reads them.", "files": ["src/repo/describe/Ingest.ts", "src/repo/describe/Next.ts"] },
-          { "text": "Pick the next files that are new, changed since they were described, or missing a field, and hand them over with their text and imports.", "files": ["src/repo/describe/Ingest.ts", "src/repo/describe/Next.ts", "src/repo/read/Graph.ts", "src/cli/Cli.ts", "src/cli/Options.ts"] },
-          { "text": "The agent reads each file and writes its summary, system, layer, and tags, folders last.", "files": ["src/repo/describe/DescribeGuide.ts", "src/agent/Instructions.ts"] },
-          { "text": "Check the whole batch against the repository, then write it or refuse all of it with the reasons.", "files": ["src/repo/describe/Architecture.ts", "src/repo/JsonStore.ts", "src/server/Api.ts"] },
-          { "text": "Remember what each described file looked like, so a later edit offers it again.", "files": ["src/repo/describe/Ledger.ts"] },
-          { "text": "Leave the upkeep rules in the repository, so whoever changes it later keeps the file true.", "files": ["src/repo/describe/Install.ts"] },
-          { "text": "Move explanations written as code comments into the file's notes.", "files": ["src/repo/read/LiftNotes.ts"] }
-        ],
-        "rules": [
-          "A file counts as described only with a summary, a system, a layer, and tags; generated files need only a summary.",
-          "Run again after changes: only what is new, changed, or incomplete is handed back."
+          { "text": "Read the command and its flags.", "files": ["src/cli/Cli.ts"] },
+          { "text": "Find the imports that point up the layers, grouped by pair.", "files": ["src/repo/describe/Refine.ts", "src/repo/describe/RefineGuide.ts"] },
+          { "text": "List files that would sit better elsewhere, and the layering problems.", "files": ["src/repo/describe/Refine.ts"] }
         ]
       },
-      "Refine layers": {
-        "summary": "Checks the layers and systems against the imports so the picture of the stack is honest.",
-        "group": "Ingestion",
-        "reads": ["Snapshot", "Architecture file"],
+    "Write the design": {
+        "summary": "Works out what the software does, as operations and the data they move, and writes them down.",
+        "reads": ["Repository snapshot", "Architecture file", "Upkeep guide"],
         "writes": ["Architecture file"],
         "steps": [
-          { "text": "Collect imports that point from a lower layer up to a higher one, grouped by pair of layers.", "files": ["src/repo/describe/Refine.ts"] },
-          { "text": "Find files that would sit in fewer breaks on another layer, and files whose neighbours are mostly in another system.", "files": ["src/repo/describe/Refine.ts"] },
-          { "text": "Flag layers and systems that look wrong as a whole.", "files": ["src/repo/describe/Refine.ts"] },
-          { "text": "The agent reads the files named, judges each break, and applies new layers, systems, or moves.", "files": ["src/repo/describe/RefineGuide.ts", "src/repo/describe/Architecture.ts", "src/server/Api.ts"] }
+          { "text": "Read the command and its flags.", "files": ["src/cli/Cli.ts"] },
+          { "text": "Page through every described file, with its place and its neighbours.", "files": ["src/repo/describe/Design.ts"] },
+          { "text": "Ask for the operations and data still to write, and where each file goes.", "files": ["src/repo/describe/Design.ts", "src/repo/describe/DesignGuide.ts"] },
+          { "text": "Write the operations and data back, and stamp the files they name.", "files": ["src/repo/describe/Architecture.ts"] }
         ]
       },
-      "Chat": {
-        "summary": "The built-in agent answers questions and drives the map and the describe commands.",
-        "group": "Assistant",
-        "reads": ["Your folder"],
-        "writes": ["Chat transcript", "Architecture file", "View"],
-        "steps": [
-          { "text": "Open an agent session in the repository, told what the map offers and how to describe code.", "files": ["src/agent/Chat.ts", "src/agent/Instructions.ts", "src/agent/ModelSettings.ts"] },
-          { "text": "Send the person's message and stream the reply and each tool use to every open page.", "files": ["src/agent/Chat.ts", "src/server/Api.ts", "src/server/View.ts", "public/chat/chatwire.ts", "public/chat/chat.ts"] },
-          { "text": "The agent calls the map's endpoints and the describe commands to show code or write descriptions.", "files": ["src/server/Tools.ts", "src/cli/Cli.ts"] },
-          { "text": "Keep each chat for the repository so it can be reopened.", "files": ["src/agent/Chat.ts"] }
-        ],
-        "rules": [
-          "Only this machine may read or change the chat, and a page opened with a repo address has none."
-        ]
-      },
-      "Show on the map": {
-        "summary": "Lights up, isolates, selects, or frames files on every open page, as a route or a set.",
-        "group": "Live map",
-        "reads": ["Your folder"],
-        "writes": ["View"],
-        "steps": [
-          { "text": "Accept the request only from this machine, unless the server allows writes from anywhere.", "files": ["src/server/Guard.ts"] },
-          { "text": "Keep the paths that are real files and report the rest as unknown.", "files": ["src/server/Api.ts", "src/repo/ShowLimits.ts"] },
-          { "text": "Store the new view in place of the last of its kind and send it to every open page.", "files": ["src/server/View.ts", "src/server/Tools.ts"] },
-          { "text": "Each page lights the files, lifts a route into a lane, draws its wires, or narrows the map.", "files": ["public/panels/view.ts", "public/net/viewcall.ts", "public/render/route.ts", "public/render/highlight.ts", "public/render/edges.ts"] }
-        ],
-        "rules": [
-          "At most 1000 files, and each note and title within a fixed length, are accepted in one show."
-        ]
-      },
-      "Open a repository": {
-        "summary": "Points the map at another folder and makes every open page follow.",
-        "group": "Live map",
-        "reads": ["Your folder"],
-        "writes": ["View"],
-        "steps": [
-          { "text": "Accept the request only from this machine, unless the server allows writes from anywhere.", "files": ["src/server/Guard.ts", "src/server/Server.ts"] },
-          { "text": "Resolve the chosen folder to its real path and check that it is a folder.", "files": ["src/server/Workspace.ts", "src/repo/read/Repo.ts"] },
-          { "text": "Forget what was shown and isolated, and start watching the new folder's architecture file.", "files": ["src/server/Workspace.ts", "src/server/View.ts"] },
-          { "text": "Tell every open page to reload, and list the recent repositories in the Repo panel.", "files": ["src/server/View.ts", "public/panels/view.ts", "public/panels/repo-switch.ts"] }
-        ],
-        "rules": [
-          "A page opened on one repository with a repo address cannot switch to another."
-        ]
-      },
-      "Describe concepts": {
-        "summary": "An agent writes down the design as data and operations, for the person to confirm.",
-        "group": "Ingestion",
-        "reads": ["Snapshot", "Architecture file"],
-        "writes": ["Architecture file"],
-        "steps": [
-          { "text": "Hand out every described file with its system, layer, summary, and import counts, page by page, with nothing picked out.", "files": ["src/repo/describe/Concepts.ts", "src/cli/Cli.ts"] },
-          { "text": "The agent reads the files, finds where work starts, and proposes data, the files that hold it, and operations with their steps, inputs, and outputs.", "files": ["src/repo/describe/ConceptsGuide.ts", "src/agent/Instructions.ts"] },
-          { "text": "Hand back operations still missing steps, step files, or inputs and outputs (with nearby imports), and data missing a layer or files.", "files": ["src/repo/describe/Concepts.ts", "src/server/Api.ts"] },
-          { "text": "Review the design for files nothing names, uncovered systems, orphan data, overlaps, and unplaced imports.", "files": ["src/repo/describe/Concepts.ts"] },
-          { "text": "Check every named data entry, file, and layer, then write the batch or refuse all of it.", "files": ["src/repo/describe/Architecture.ts"] }
-        ],
-        "rules": [
-          "A thing that an operation still reads or writes cannot be removed."
-        ]
-      },
-      "Keep flows": {
-        "summary": "Saves named walks through the code with the repository, and drafts a start-here tour from the descriptions.",
-        "group": "Live map",
-        "reads": ["Architecture file", "Snapshot", "Flows"],
-        "writes": ["Flows", "View"],
-        "steps": [
-          { "text": "Trim a flow's name and notes and check its paths against the repository.", "files": ["src/repo/report/Flows.ts", "public/data/flows.ts"] },
-          { "text": "Save it by name in the repository's flows file, replacing one of the same name, or delete it.", "files": ["src/server/Api.ts", "src/repo/report/Flows.ts", "src/repo/JsonStore.ts"] },
-          { "text": "Draft a tour that starts at the entry files, then follows what they import, one step per file with its summary.", "files": ["src/repo/report/Flows.ts"] },
-          { "text": "Show a saved flow by sending it to the view.", "files": ["src/server/Api.ts", "public/panels/insight.ts"] }
-        ]
-      },
-      "Report on the codebase": {
-        "summary": "Answers what is large, undescribed, recently changed, or tangled, and what surrounds one file.",
-        "group": "Assistant",
-        "reads": ["Snapshot", "Architecture file", "Your folder"],
-        "steps": [
-          { "text": "Count the files and lines, the files nobody described, the largest files, and the imports that go up the layers.", "files": ["src/repo/report/Health.ts", "public/data/health.ts"] },
-          { "text": "Scan the files a browser can read for values that look like keys.", "files": ["src/repo/report/Health.ts"] },
-          { "text": "List the files changed since the last commit with their line counts.", "files": ["src/server/Server.ts"] },
-          { "text": "Read the last commits and the files each touched, following renames, and colour the map by them.", "files": ["src/repo/report/History.ts", "public/data/history.ts"] },
-          { "text": "Walk the imports one or two steps around a file in both directions.", "files": ["src/repo/report/Neighbours.ts", "public/data/neighbours.ts", "public/data/neighbourhood.ts"] },
-          { "text": "Show the answers in the Insights panel.", "files": ["public/panels/insight.ts"] }
-        ],
-        "rules": [
-          "The report decides nothing: the key scan is a pattern, not proof."
-        ]
-      },
-      "Explain a file": {
-        "summary": "Opens a file into its blocks, each with a sentence on what it is for.",
-        "group": "Live map",
-        "reads": ["Your folder", "Architecture file"],
-        "steps": [
-          { "text": "Read the file's text and split it into declarations and groups, with their line ranges and what they refer to.", "files": ["src/repo/read/Blocks.ts", "src/server/Server.ts"] },
-          { "text": "Give each block the note written for it in the architecture file, else its own comment, else a plain description of its shape.", "files": ["src/repo/read/Blocks.ts"] },
-          { "text": "For blocks left with none, ask the configured model for one sentence and keep it for the session.", "files": ["src/agent/BlockSummaries.ts", "src/agent/ModelSettings.ts"] },
-          { "text": "Stack the blocks into floors on the file's box and list them in the rail.", "files": ["public/core/blocks.ts", "public/render/floors.ts", "public/panels/panels.ts"] }
-        ]
-      },
-      "Draw the map": {
-        "summary": "Turns the snapshot and the architecture file into the 3D city, and redraws it when they change.",
-        "group": "Live map",
-        "reads": ["Snapshot", "Architecture file", "View"],
-        "writes": ["Drawn map"],
-        "steps": [
-          { "text": "Ask the server for the whole repository in one answer, and skip the rest if its fingerprint is unchanged.", "files": ["public/data/repo.ts", "public/net/endpoint.ts", "src/server/Server.ts"] },
-          { "text": "Fold the folder tree into nodes and lay them out as a treemap.", "files": ["public/render/city.ts", "public/data/repo.ts", "public/core/rules.ts"] },
-          { "text": "Build or reuse a box for each file on its folder's tile, and a ring on its layer's plane.", "files": ["public/render/meshes.ts", "public/render/boxes.ts", "public/render/pads.ts", "public/render/batch.ts"] },
-          { "text": "Colour and filter the files by tag, system, layer, or history.", "files": ["public/render/highlight.ts", "public/core/filter.ts", "public/panels/controls.ts"] },
-          { "text": "Draw the imports between files as wires, and label what is on screen.", "files": ["public/render/edges.ts", "public/render/labels.ts"] },
-          { "text": "Redraw when the server says the architecture changed, or when a poll finds a new fingerprint.", "files": ["public/main.ts", "public/core/state.ts", "public/panels/view.ts"] }
-        ]
-      },
-      "Open a concept": {
-        "summary": "Lays the design out as trays of operations and data, and opens an operation, a hub, or a folder in place as a projection of its files.",
-        "group": "Live map",
-        "reads": ["Architecture file", "Snapshot"],
-        "writes": ["Drawn map"],
-        "steps": [
-          { "text": "Stand each operation as a column, grouped operations side by side on one tray on one side of the data spine, and shared files once as a hub.", "files": ["public/codespace/concepts.ts", "public/core/rules.ts", "public/codespace/drill.ts"] },
-          { "text": "Open a tray, then an operation, recording the path the breadcrumb walks back along.", "files": ["public/codespace/concepts.ts", "public/codespace/drill.ts"] },
-          { "text": "Lift the operation's files by step and folder into a projection whose walls fade out a quarter of the way up.", "files": ["public/codespace/drill.ts", "public/codespace/projection.ts", "public/codespace/concepts.ts"] },
-          { "text": "Fetch the lifted files' block outlines and split each into slab previews in place of its box.", "files": ["public/core/blocks.ts", "public/render/slabs.ts", "public/render/boxes.ts", "src/server/Server.ts"] },
-          { "text": "In the Folders lens, lay the files out by folder zone and draw each operation across the zones it touches.", "files": ["public/codespace/concepts.ts", "public/codespace/drill.ts"] },
-          { "text": "Fit the sheet and lens bar to a desktop panel or a phone sheet.", "files": ["public/panels/mobile.ts", "public/style.css", "public/index.html"] }
-        ],
-        "rules": [
-          "With no groups or hubs declared, the resting view is the plain column layout.",
-          "A group is never split across the data spine."
-        ]
-      },
-      "Run the tests": {
-        "summary": "Checks the server, the command line, and the page's pure rules against temporary repositories.",
-        "group": "Upkeep",
-        "reads": ["Your folder", "Architecture file"],
-        "steps": [
-          { "text": "Make temporary repositories and start the server over them.", "files": ["tests/support.ts"] },
-          { "text": "Check reading a repository, its snapshot, imports, and symbols.", "files": ["tests/repo/Repo.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Graph.test.ts", "tests/browser/Symbols.test.ts"] },
-          { "text": "Check describing, updating, refining, and lifting notes into the architecture file.", "files": ["tests/repo/Architecture.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Update.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Install.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/JsonStore.test.ts", "tests/repo/Cli.test.ts", "tests/repo/Concepts.test.ts"] },
-          { "text": "Check the endpoints, write guard, workspace, pinned repositories, tool list, and chat.", "files": ["tests/server/Api.test.ts", "tests/server/Server.test.ts", "tests/server/Guard.test.ts", "tests/server/Workspace.test.ts", "tests/server/Pinned.test.ts", "tests/server/Tools.test.ts", "tests/server/Chat.test.ts"] },
-          { "text": "Check blocks, flows, history, health, and neighbourhoods.", "files": ["tests/repo/Blocks.test.ts", "tests/server/BlockSummaries.test.ts", "tests/repo/Flows.test.ts", "tests/repo/History.test.ts", "tests/repo/Health.test.ts", "tests/repo/Neighbours.test.ts"] },
-          { "text": "Check the page's pure filter, layout, and drill rules.", "files": ["tests/browser/Rules.test.ts", "tests/browser/Filter.test.ts", "tests/browser/Drill.test.ts"] }
-        ]
-      },
-      "Document the project": {
-        "summary": "Explains the project and the rules for working in it, for people and agents.",
-        "group": "Upkeep",
+    "Install the upkeep rules": {
+        "summary": "Leaves the architecture-file upkeep rules in the repository, so a later change keeps the map true.",
         "reads": ["Architecture file"],
+        "writes": ["Upkeep guide"],
         "steps": [
-          { "text": "Introduce the project and how to start it.", "files": ["README.md"] },
-          { "text": "Give agents the commands and the rule that keeps the architecture file true.", "files": ["AGENTS.md"] },
-          { "text": "Explain the architecture file, the map's words, and the review rubric in full.", "files": ["docs/architecture.md", "docs/GLOSSARY.md", "docs/review-rubric.md"] },
-          { "text": "Keep deferred ideas and the plans written from mockups.", "files": ["docs/FUTURE.md", "mockups/PLAN.md", "mockups/PLAN-2.md"] }
+          { "text": "Read the command and its flags.", "files": ["src/cli/Cli.ts"] },
+          { "text": "Leave a marked note in the agent instructions file.", "files": ["src/repo/describe/Install.ts"] },
+          { "text": "Write the full rules beside the architecture file.", "files": ["src/repo/describe/Install.ts", "src/repo/JsonStore.ts"] }
         ]
       },
-      "Build the project": {
-        "summary": "Installs the dependencies and compiles the page's scripts for the browser.",
-        "group": "Upkeep",
-        "reads": ["Your folder"],
+    "Lift notes from comments": {
+        "summary": "Moves JSDoc and step comments out of the code and into the architecture file's notes.",
+        "reads": ["Repository files", "Architecture file"],
+        "writes": ["Architecture file"],
         "steps": [
-          { "text": "Install the pinned dependencies and define the scripts.", "files": ["package.json", "package-lock.json"] },
-          { "text": "Type-check the server and compile the page's scripts beside their sources.", "files": ["tsconfig.json", "tsconfig.web.json"] }
+          { "text": "Read the command and its flags.", "files": ["src/cli/Cli.ts"] },
+          { "text": "Take each JSDoc and step comment out of the code.", "files": ["src/repo/read/LiftNotes.ts"] },
+          { "text": "Keep the notes by declaration name in the architecture file.", "files": ["src/repo/describe/Architecture.ts", "src/repo/describe/Ledger.ts"] }
+        ]
+      },
+    "Keep saved flows": {
+        "summary": "Keeps the saved views of the map, and drafts a start-here tour from the descriptions.",
+        "reads": ["Repository snapshot", "Architecture file", "Saved flows"],
+        "writes": ["Saved flows"],
+        "steps": [
+          { "text": "Check a flow as sent: its name, its steps, and that each file is real.", "files": ["src/repo/report/Flows.ts"] },
+          { "text": "Save, show, or delete it.", "files": ["src/repo/report/Flows.ts"] },
+          { "text": "Draft a start-here tour from the entry files and their imports.", "files": ["src/repo/report/Flows.ts"] }
+        ]
+      },
+    "Check the codebase's health": {
+        "summary": "Reports the shape of the codebase, as places to look rather than answers.",
+        "reads": ["Repository snapshot", "Architecture file"],
+        "writes": ["Health report"],
+        "steps": [
+          { "text": "Count the codebase and list its largest files.", "files": ["src/repo/report/Health.ts"] },
+          { "text": "Find the imports that point up the layers.", "files": ["src/repo/report/Health.ts"] },
+          { "text": "Scan the browser-reachable files for values that look like keys.", "files": ["src/repo/report/Health.ts"] }
+        ]
+      },
+    "Read the commit history": {
+        "summary": "Reads the repository's git log as its recent commits, each credited to the paths its files have today.",
+        "writes": ["Commit history"],
+        "steps": [
+          { "text": "Read the git log of the last commits.", "files": ["src/repo/report/History.ts"] },
+          { "text": "Credit each file to the name it has today and leave out the deleted ones.", "files": ["src/repo/report/History.ts"] }
+        ]
+      },
+    "Read the files around one file": {
+        "summary": "Walks the import graph outward from one file, and narrows the map to what it touches.",
+        "reads": ["Repository snapshot"],
+        "writes": ["Neighbourhood"],
+        "steps": [
+          { "text": "Follow the imports outward from the chosen file, both directions.", "files": ["src/repo/report/Neighbours.ts"] },
+          { "text": "Order the files by how many steps away they are.", "files": ["src/repo/report/Neighbours.ts"] },
+          { "text": "Narrow the map to them and open the chosen file.", "files": ["public/data/neighbourhood.ts"] }
+        ]
+      },
+    "Run the built-in chat": {
+        "summary": "Runs a pi agent in the repository being mapped, with the map's tools, and streams its reply.",
+        "reads": ["Model settings", "Architecture file", "Chat conversation"],
+        "writes": ["Chat conversation"],
+        "steps": [
+          { "text": "Read the model's endpoint, name, and key from the environment.", "files": ["src/agent/ModelSettings.ts"] },
+          { "text": "Tell the agent about the map, its tools, and the describe rules.", "files": ["src/agent/Instructions.ts"] },
+          { "text": "Run the pi agent in the repository with its basic tools.", "files": ["src/agent/Chat.ts"] },
+          { "text": "Ask the model for one sentence for each block the source leaves uncommented.", "files": ["src/agent/BlockSummaries.ts"] },
+          { "text": "Stream the reply to the page as it is written.", "files": ["src/agent/Chat.ts"] }
+        ]
+      },
+    "Serve the map over HTTP": {
+        "summary": "Serves the page, its assets, and the API, and streams every change to the open pages.",
+        "reads": ["Show request", "Architecture file"],
+        "writes": ["Show request"],
+        "steps": [
+          { "text": "Start the server, and serve the page, its assets, and Babylon.", "files": ["src/server/Server.ts", "public/index.html", "public/style.css"] },
+          { "text": "Decide whether a request may read or write.", "files": ["src/server/Guard.ts"] },
+          { "text": "Route it to the API, to the chat, or to the view stream.", "files": ["src/server/Api.ts", "src/server/View.ts"] },
+          { "text": "Hold what the map is showing, and stream each change to the open pages.", "files": ["src/server/View.ts"] },
+          { "text": "Offer the map's actions as tools an agent can call.", "files": ["src/server/Tools.ts"] }
+        ],
+        "rules": [
+          "A write is accepted from this machine and as JSON only, unless the server was started to allow writes from anywhere."
+        ]
+      },
+    "Boot the page": {
+        "summary": "Starts the page: reads the repository, builds the folder tree, and begins the render loop.",
+        "reads": ["Architecture file"],
+        "writes": ["Live map state"],
+        "steps": [
+          { "text": "Ask the server for the repository and its picture.", "files": ["public/net/endpoint.ts", "public/data/repo.ts"] },
+          { "text": "Build the folder tree and load it into the world.", "files": ["public/data/repo.ts"] },
+          { "text": "Start the render loop and wire pointer and keyboard input.", "files": ["public/main.ts"] },
+          { "text": "Lay out the page's shell, with the Legend button in the top bar.", "files": ["public/index.html", "public/style.css"] }
+        ]
+      },
+    "Draw the 3D city": {
+        "summary": "Draws the repository as a small 3D city: a box per file, a district per folder, and a wire per import.",
+        "reads": ["Repository snapshot", "Live map state"],
+        "writes": ["Live map state"],
+        "steps": [
+          { "text": "Lay the folder tree out as a treemap.", "files": ["public/render/city.ts", "public/core/rules.ts"] },
+          { "text": "Build the shared meshes: the grid and the folder plates.", "files": ["public/render/meshes.ts"] },
+          { "text": "Draw each file as a box, in two batches.", "files": ["public/render/boxes.ts", "public/render/batch.ts"] },
+          { "text": "Draw the import wires between files as circuit traces.", "files": ["public/render/edges.ts"] },
+          { "text": "Ring each file on its own layer plane.", "files": ["public/render/pads.ts"] },
+          { "text": "Paint the files for the current choice.", "files": ["public/render/highlight.ts", "public/core/declutter.ts"] },
+          { "text": "Place the names and tags on screen.", "files": ["public/render/labels.ts", "public/babylon.d.ts"] }
+        ]
+      },
+    "Open a file into its blocks": {
+        "summary": "Opens a chosen file into a stack of floors, one for each block of the file.",
+        "reads": ["Block report", "Live map state"],
+        "writes": ["Live map state"],
+        "steps": [
+          { "text": "Show the outliner, and the rail of the file's blocks.", "files": ["public/panels/panels.ts"] },
+          { "text": "Lift the chosen file into one floor per block.", "files": ["public/render/floors.ts"] },
+          { "text": "Show a few separated slabs before a file is chosen.", "files": ["public/render/slabs.ts"] }
+        ]
+      },
+    "Show a route through the code": {
+        "summary": "Draws a tool's answer as a numbered route through the files on the map.",
+        "reads": ["Show request"],
+        "writes": ["Live map state"],
+        "steps": [
+          { "text": "Take what a tool asked to show.", "files": ["public/panels/view.ts"] },
+          { "text": "Spread the route's files along a clear lane in front of the map, in order.", "files": ["public/render/route.ts"] },
+          { "text": "List the numbered steps beside the map.", "files": ["public/panels/view.ts"] }
+        ]
+      },
+    "Change what the map shows": {
+        "summary": "Makes the page's own view changes, through the server so every page follows.",
+        "reads": ["Show request"],
+        "writes": ["Show request"],
+        "steps": [
+          { "text": "Send the change to the server, so every open page follows it.", "files": ["public/net/viewcall.ts"] },
+          { "text": "When the server refuses, make the change in this page alone.", "files": ["public/net/viewcall.ts"] }
+        ]
+      },
+    "Filter and search the map": {
+        "summary": "Narrows the map and the outliner to the chosen subsystems and layers, and to the words searched.",
+        "reads": ["Live map state"],
+        "writes": ["Live map state"],
+        "steps": [
+          { "text": "Decide whether a file passes the chosen subsystems and layers.", "files": ["public/core/filter.ts"] },
+          { "text": "Narrow the scene and the outliner to the words searched.", "files": ["public/panels/panels.ts"] }
+        ]
+      },
+    "Control the map's view": {
+        "summary": "Offers the map's view options, its colour mode, its slicers, and its docks.",
+        "reads": ["Live map state"],
+        "writes": ["Live map state"],
+        "steps": [
+          { "text": "Offer the view options, the colour mode, and the slicers.", "files": ["public/panels/controls.ts"] },
+          { "text": "Open and close the left dock from the top bar.", "files": ["public/panels/topbar.ts"] },
+          { "text": "Move the panels into one sheet on a phone.", "files": ["public/panels/mobile.ts"] },
+          { "text": "Show the legend: how this repository is drawn, its subsystems, and its layers.", "files": ["public/panels/controls.ts"] }
+        ]
+      },
+    "Show the insights": {
+        "summary": "Shows recent changes, saved flows, commit history, and the health check beside the map.",
+        "reads": ["Commit history", "Saved flows", "Health report"],
+        "writes": ["Live map state"],
+        "steps": [
+          { "text": "List the files changed since the last commit.", "files": ["public/panels/insight.ts"] },
+          { "text": "Keep and show saved flows, and draft a tour.", "files": ["public/panels/insight.ts"] },
+          { "text": "Scrub through the commits and light the files each touched.", "files": ["public/panels/insight.ts", "public/data/history.ts"] }
+        ]
+      },
+    "Switch repositories": {
+        "summary": "Points the map at another folder, and says how much of it is still undescribed.",
+        "reads": ["Recent repositories"],
+        "writes": ["Recent repositories"],
+        "steps": [
+          { "text": "Point the server at another folder and keep the recent ones.", "files": ["src/server/Workspace.ts"] },
+          { "text": "Offer the switch and say what is still undescribed.", "files": ["public/panels/repo-switch.ts"] }
+        ]
+      },
+    "Show the design campus": {
+        "summary": "Shows the software as a campus of operations, each opened into its steps, folders, and files.",
+        "reads": ["Architecture file"],
+        "writes": ["Live map state"],
+        "steps": [
+          { "text": "Stand each operation on the tray of the subsystem that owns most of its files.", "files": ["public/codespace/design.ts", "public/codespace/codespace.ts"] },
+          { "text": "Raise an invisible wall over each subsystem, and open the subsystem when its wall is tapped.", "files": ["public/codespace/design.ts"] },
+          { "text": "Open an operation into its holographic projection.", "files": ["public/codespace/projection.ts"] },
+          { "text": "Place its numbered steps, its folder strips, and its lifted files.", "files": ["public/codespace/drill.ts"] },
+          { "text": "Route the circuit traces to the files each data entry touches.", "files": ["public/codespace/circuit.ts"] },
+          { "text": "Style the roofs, the trays, the walls, and the labels.", "files": ["public/codespace/codespacestyle.ts"] }
+        ]
+      },
+    "Chat on the page": {
+        "summary": "Shows the chat panel, and streams the agent's reply and the work it draws.",
+        "reads": ["Chat conversation"],
+        "writes": ["Chat conversation"],
+        "steps": [
+          { "text": "Show the conversation, the prompt box, and the starters.", "files": ["public/chat/chat.ts"] },
+          { "text": "Stream the reply in as it is written, and lead each file name to its file.", "files": ["public/chat/chat.ts"] }
+        ]
+      },
+    "Run the tests": {
+        "summary": "Runs the test suite, one file per piece, with node --test.",
+        "reads": ["Repository files", "Architecture file", "Test suite"],
+        "steps": [
+          { "text": "Make temporary repositories and a started server, and send requests.", "files": ["tests/support.ts"] },
+          { "text": "Run the browser helpers' tests.", "files": ["tests/browser/Circuit.test.ts", "tests/browser/Codespace.test.ts", "tests/browser/Declutter.test.ts", "tests/browser/Drill.test.ts", "tests/browser/Filter.test.ts", "tests/browser/Rules.test.ts", "tests/browser/Subsystems.test.ts", "tests/browser/Symbols.test.ts"] },
+          { "text": "Run the repository side's tests.", "files": ["tests/repo/Architecture.test.ts", "tests/repo/Blocks.test.ts", "tests/repo/Cli.test.ts", "tests/repo/Design.test.ts", "tests/repo/Flows.test.ts", "tests/repo/Graph.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Install.test.ts", "tests/repo/JsonStore.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/Neighbours.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Repo.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Update.test.ts"] },
+          { "text": "Run the server's tests.", "files": ["tests/server/Api.test.ts", "tests/server/BlockSummaries.test.ts", "tests/server/Chat.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Server.test.ts", "tests/server/Tools.test.ts", "tests/server/Workspace.test.ts"] }
+        ]
+      },
+    "Build and configure the toolchain": {
+        "summary": "Declares the project's scripts, its engine, and its two TypeScript builds.",
+        "reads": ["Build configuration"],
+        "writes": ["Build configuration"],
+        "steps": [
+          { "text": "Declare the scripts, the required Node version, and the dependencies.", "files": ["package.json"] },
+          { "text": "Configure the compiler for the server, the CLI, and the tests.", "files": ["tsconfig.json"] },
+          { "text": "Configure the compiler for the browser code.", "files": ["tsconfig.web.json"] }
+        ]
+      },
+    "Document the map": {
+        "summary": "Keeps the project's prose: its front page, its rules, the architecture file's full explanation, the glossary, and the plans.",
+        "reads": ["Project prose"],
+        "writes": ["Project prose"],
+        "steps": [
+          { "text": "Explain what the project is and how to run it.", "files": ["README.md"] },
+          { "text": "State the working rules, the CLI, and the HTTP API.", "files": ["AGENTS.md"] },
+          { "text": "Explain the architecture file in full.", "files": ["docs/architecture.md"] },
+          { "text": "Keep the one word for each thing.", "files": ["docs/GLOSSARY.md"] },
+          { "text": "Keep the review rubric for a change set.", "files": ["docs/review-rubric.md"] },
+          { "text": "Note the work deliberately deferred.", "files": ["docs/FUTURE.md"] },
+          { "text": "Keep the design mockups and the phase plans.", "files": ["mockups/PLAN.md", "mockups/PLAN-2.md", "mockups/PLAN-3.md"] }
         ]
       }
-    }
+  },
+  "data": {
+    "Repository files": {
+        "summary": "A repository's own readable text files, as the person wrote them.",
+        "layer": "repo",
+        "files": ["src/repo/read/Repo.ts"]
+      },
+    "Repository snapshot": {
+        "summary": "Every file, its imports, its line count, and the names it declares, read once and reused.",
+        "layer": "repo",
+        "files": ["src/repo/read/Snapshot.ts", "src/repo/read/Graph.ts", "public/core/symbols.ts"],
+        "rules": [
+          "Rebuilt when any file's text or time changes."
+        ]
+      },
+    "Block report": {
+        "summary": "One file's parts in reading order, each with a kind and a summary.",
+        "layer": "repo",
+        "files": ["src/repo/read/Blocks.ts", "public/core/blocks.ts"]
+      },
+    "Architecture file": {
+        "summary": "What the map knows: the layers, the subsystems, each file's entry, and the operations and data.",
+        "layer": "repo",
+        "files": ["src/repo/describe/Architecture.ts", "src/repo/JsonStore.ts", "public/core/tags.ts", "public/core/subsystems.ts"],
+        "rules": [
+          "A write is all or nothing; a caller's change is refused whole when any part fails.",
+          "A path never leaves the repository."
+        ]
+      },
+    "Ingest ledger": {
+        "summary": "What each file's text was when its description was written.",
+        "layer": "repo",
+        "files": ["src/repo/describe/Ledger.ts"]
+      },
+    "Ingest status": {
+        "summary": "How much of the repository is left to describe, refine, and design.",
+        "layer": "api",
+        "files": ["public/data/ingest.ts"]
+      },
+    "Saved flows": {
+        "summary": "The saved views of the map, kept in the repository at .codespace/flows.json.",
+        "layer": "repo",
+        "files": ["src/repo/report/Flows.ts", "public/data/flows.ts"]
+      },
+    "Health report": {
+        "summary": "The codebase's size, its layer breaks, its largest files, its undescribed files, and values that look like keys.",
+        "layer": "repo",
+        "files": ["src/repo/report/Health.ts", "public/data/health.ts"]
+      },
+    "Commit history": {
+        "summary": "The repository's recent commits, each with the files it touched under the names they have today.",
+        "layer": "repo",
+        "files": ["src/repo/report/History.ts", "public/data/history.ts"]
+      },
+    "Neighbourhood": {
+        "summary": "One file and the files around it, by one or two import steps.",
+        "layer": "repo",
+        "files": ["src/repo/report/Neighbours.ts", "public/data/neighbours.ts"]
+      },
+    "Show request": {
+        "summary": "What a tool has asked the map to show, and the limits on it.",
+        "layer": "api",
+        "files": ["src/repo/ShowLimits.ts", "public/data/shown.ts", "src/server/View.ts"]
+      },
+    "Live map state": {
+        "summary": "The page's live graph, its scene handles, and what the person has chosen.",
+        "layer": "data",
+        "files": ["public/core/state.ts", "public/core/types.ts"]
+      },
+    "Chat conversation": {
+        "summary": "The chat's lines, its state, and the events as a reply streams in.",
+        "layer": "api",
+        "files": ["src/agent/Chat.ts", "public/chat/chatwire.ts"]
+      },
+    "Model settings": {
+        "summary": "The chat's model endpoint, model name, and key, read from the environment.",
+        "layer": "config",
+        "files": ["src/agent/ModelSettings.ts"]
+      },
+    "Upkeep guide": {
+        "summary": "The upkeep rules left in a repository and handed to an agent that describes it.",
+        "layer": "repo",
+        "files": ["src/repo/describe/Install.ts", "src/repo/describe/DescribeGuide.ts", "src/repo/describe/RefineGuide.ts", "src/repo/describe/DesignGuide.ts"]
+      },
+    "Recent repositories": {
+        "summary": "The repositories the map has opened and can switch back to.",
+        "layer": "api",
+        "files": ["src/server/Workspace.ts"]
+      },
+    "Build configuration": {
+        "summary": "The project's scripts, its engine, and its two TypeScript builds.",
+        "layer": "config",
+        "files": ["package.json", "tsconfig.json", "tsconfig.web.json"]
+      },
+    "Test suite": {
+        "summary": "The tests, one file per piece, and the helpers they share.",
+        "layer": "tests",
+        "files": ["tests/support.ts"]
+      },
+    "Project prose": {
+        "summary": "The project's prose: what it is, its rules, and its plans.",
+        "layer": "docs",
+        "files": ["README.md", "AGENTS.md", "docs/architecture.md", "docs/GLOSSARY.md", "docs/review-rubric.md", "docs/FUTURE.md", "mockups/PLAN.md", "mockups/PLAN-2.md", "mockups/PLAN-3.md"]
+      }
   }
 }

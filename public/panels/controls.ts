@@ -1,8 +1,8 @@
-import { S, camera, canvas, CODESPACE_ALPHA, DEFAULT_ALPHA, filePath, frameBlock, frameFile, frameFolder, glow, hasFilters, isFileVisible, matchesTagFilter, MIN_LAYER_GAP, render, renderEdges, fileIndex, pathIndex, revealFiles, sliceValue } from "../core/state.js";
+import { S, colorFor, colorForSubsystem, camera, canvas, CODESPACE_ALPHA, DEFAULT_ALPHA, filePath, frameBlock, frameFile, frameFolder, glow, hasFilters, isFileVisible, matchesTagFilter, MIN_LAYER_GAP, render, renderEdges, fileIndex, pathIndex, revealFiles, sliceValue } from "../core/state.js";
 import { api } from "../net/endpoint.js";
 import { build, restack } from "../render/city.js";
 import { centerView, recenterTarget, pulseFile } from "../render/meshes.js";
-import { collapseAllOutliner, folderNode, select, selectFile, setOutlinerFocus, openSymbol, openFile, renderOutliner, renderSelection, revealOutliner, sliceSet, toggleFileSelection, toggleFold } from "./panels.js";
+import { collapseAllOutliner, escapeHtml, folderNode, select, selectFile, setOutlinerFocus, openSymbol, openFile, renderOutliner, renderSelection, revealOutliner, sliceSet, toggleFileSelection, toggleFold } from "./panels.js";
 import { buildChanged, loadGraph } from "../data/repo.js";
 import { lightLayerPlanes } from "../render/highlight.js";
 import type { ColorBy, GroupAxis } from "../core/types.js";
@@ -271,6 +271,7 @@ function stepFile(direction: number): void
 const helpPanel = document.getElementById("help") as HTMLElement;
 function setHelp(open: boolean): void
 {
+  if (open) setLegend(false);
   helpPanel.hidden = !open;
   document.body.classList.toggle("help-open", open);
 }
@@ -282,6 +283,70 @@ document.addEventListener("pointerdown", (event) =>
 {
   const target = event.target as Node;
   if (!helpPanel.hidden && !helpPanel.contains(target) && !document.getElementById("help-btn")!.contains(target)) setHelp(false);
+});
+
+/* ------------------------------------------------------------ legend ---- */
+
+// What the map shows, in one card: the marks it draws, the subsystems the code is grouped into,
+// and the layer ladder. The body is built fresh each time the card opens, from what the page knows.
+const legendPanel = document.getElementById("legend") as HTMLElement;
+const legendBody = document.getElementById("legend-body") as HTMLElement;
+
+// One row per subsystem: its colour, its name, what it is for, and the folders it owns.
+function legendSubsystems(): string
+{
+  if (S.SUBSYSTEMS.length === 0) return '<p class="hint">This repository declares no subsystems, so the map draws one undivided city.</p>';
+  const counts = new Map<string, number>();
+  for (const name of S.FILE_SUBSYSTEMS.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  const rows = S.SUBSYSTEMS.map((name) =>
+  {
+    const def = S.SUBSYSTEM_DEFS[name];
+    const files = counts.get(name) ?? 0;
+    const detail = [def?.folders?.join(" · ") ?? "", files > 0 ? files + (files === 1 ? " file" : " files") : ""].filter((part) => part !== "").join(" · ");
+    return '<li><i class="dot" style="background:' + colorForSubsystem(name) + '"></i><span><b>' + escapeHtml(name) + "</b>" +
+      (def?.summary ? " — " + escapeHtml(def.summary) : "") +
+      (detail !== "" ? '<br><span class="lg-small">' + escapeHtml(detail) + "</span>" : "") + "</span></li>";
+  });
+  return '<ul class="lg-list">' + rows.join("") + "</ul>";
+}
+
+// The layer ladder, bottom plane first, so what a file may import reads top to bottom.
+function legendLayers(): string
+{
+  if (S.LAYERS.length === 0) return '<p class="hint">This repository declares no layers yet.</p>';
+  const rows = S.LAYERS.map((name) => '<li><i class="dot" style="background:' + colorFor(name) + '"></i><span>' + escapeHtml(name) + "</span></li>");
+  return '<p class="hint">A file may import its own layer or a lower one, never a higher one.</p><ul class="lg-list lg-layers">' + rows.join("") + "</ul>";
+}
+
+function renderLegend(): void
+{
+  legendBody.innerHTML =
+    '<p class="hint">How this repository is drawn.</p>' +
+    "<h3>Marks</h3>" +
+    '<dl class="lg-marks">' +
+    "<dt>box</dt><dd>a file</dd>" +
+    "<dt>wire</dt><dd>an import</dd>" +
+    "<dt>red wire</dt><dd>an import that points up the layers</dd>" +
+    "<dt>tray</dt><dd>a subsystem: a bundle of folders</dd>" +
+    "<dt>building</dt><dd>an operation: one thing the software does</dd>" +
+    "<dt>hexagon</dt><dd>a data entry: what is kept or passed between steps</dd>" +
+    "</dl>" +
+    "<h3>Subsystems</h3>" + legendSubsystems() +
+    "<h3>Layers</h3>" + legendLayers();
+}
+
+function setLegend(open: boolean): void
+{
+  if (open) { renderLegend(); setHelp(false); }
+  legendPanel.hidden = !open;
+  document.body.classList.toggle("legend-open", open);
+}
+document.getElementById("legend-btn")!.addEventListener("click", () => setLegend(legendPanel.hidden));
+document.getElementById("legend-close")!.addEventListener("click", () => setLegend(false));
+document.addEventListener("pointerdown", (event) =>
+{
+  const target = event.target as Node;
+  if (!legendPanel.hidden && !legendPanel.contains(target) && !document.getElementById("legend-btn")!.contains(target)) setLegend(false);
 });
 
 // The left column keeps one fixed order; opening a panel folds the others to their headers, so a

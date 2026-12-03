@@ -339,3 +339,13 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
 - `tests/` — one test file per piece, under `server/`, `repo/`, and `browser/`, with `support.ts` shared
   and the dependency-free browser helpers; run `npm test`.
 - `docs/` — architecture file details, the review rubric, and deferred ideas.
+
+<!-- codespace:start -->
+## Codespace map
+
+`.codespace/architecture.json` says what each file in this repository is for, and which layer
+it sits on, and which subsystems bundle its folders; the Codespace map is drawn from it. Keep it true as you work: when you add, move, rename,
+delete, or change what a file is for, update its entry in the same change. Explanations of what the code's
+classes, functions, and steps are for go in that entry's `notes`, not in comments in the code. The format and
+the rules are in `.codespace/README.md`.
+<!-- codespace:end -->

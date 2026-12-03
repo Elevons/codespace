@@ -16,6 +16,7 @@ body.design-zoom #labels > *:not(#layer-gauge) { display: none; }
 #design-labels > .cp-data.culled { opacity: 0; pointer-events: none; }
 #design-labels > .cp-data.ghost { opacity: .15; }
 #design-labels > .cp-roof.quiet, #design-labels > .cp-data.quiet { opacity: 0; pointer-events: none; }
+#design-labels > .cp-roof.blocked, #design-labels > .cp-data.blocked { pointer-events: none; }
 #design-labels > .cp-port { z-index: 2; pointer-events: none; font: 700 9px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; color: #e3b341; text-shadow: 0 1px 2px #070b14; }
 #design-labels > .cp-badge { z-index: 2; pointer-events: none; padding: 0 5px; border-radius: 6px; border: 1px solid #f0a020; background: rgba(60,38,6,.92); color: #ffc65a;
   font: 700 9px ui-sans-serif, system-ui, sans-serif; letter-spacing: .04em; }
