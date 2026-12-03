@@ -8,6 +8,7 @@ import { pickFloor } from "./floors.js";
 import { drillLayout, drillCrumbs, type DrillLevel, type IDrillLayout } from "./drill.js";
 import { buildProjection, dashPolyline, RimCyan, type IProjection } from "./projection.js";
 import { setSpin } from "./controls.js";
+import { claimBoxes, type ICandidate, type IScreenBox } from "./declutter.js";
 import { campusLayout, type ICampusLayout } from "./campus.js";
 import { conceptTrace, conceptFilterView, conceptFraming, folderColor, folderOf, type IConceptFilterView, type IConceptTraceHop } from "./rules.js";
 import { api } from "./endpoint.js";
@@ -80,6 +81,7 @@ interface Pin
   at: () => BABYLON.Vector3 | null;
   offset: string;
   angle?: (project: (point: BABYLON.Vector3) => { x: number; y: number }) => number;
+  file?: string;
 }
 
 interface Campus
@@ -930,6 +932,7 @@ function setActive(next: Choice): void
   if (trail.operation !== null) closeOperation();
   active = next;
   chosenStep = null;
+  hoverStep = null;
   if (next !== null)
   {
     if (revealFiles(conceptFiles(next))) { build(); renderOutliner(); }
@@ -1127,8 +1130,8 @@ function renderOperation(spot: Spot): void
       row.appendChild(pills);
     }
     row.addEventListener("click", () => setChosenStep(on ? null : index));
-    row.addEventListener("pointerenter", () => projection?.highlight(index));
-    row.addEventListener("pointerleave", () => projection?.highlight(chosenStep));
+    row.addEventListener("pointerenter", () => { hoverStep = index; projection?.highlight(index); });
+    row.addEventListener("pointerleave", () => { hoverStep = null; projection?.highlight(chosenStep); });
     stepList.appendChild(row);
   });
   sheet.appendChild(stepList);
@@ -1253,13 +1256,26 @@ function trayAt(): Tray | null
   return campus.trays.find((tray) => Math.abs(x - tray.goal.x) <= tray.goal.w / 2 && Math.abs(z - tray.goal.z) <= tray.goal.d / 2) ?? null;
 }
 
+const tagSizes = new WeakMap<HTMLElement, { w: number; h: number }>();
+let shownTags = new Set<string>();
+let hoverStep: number | null = null;
+
+function stepFiles(): Set<string>
+{
+  const index = hoverStep ?? chosenStep;
+  const op = trail.operation === null ? undefined : S.CONCEPTS.operations[trail.operation];
+  return new Set(index === null || !op ? [] : op.steps[index]?.files ?? []);
+}
+
 export function placeConceptLabels(): void
 {
   if (overlay.hidden) return;
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const transform = scene.getTransformMatrix();
   const viewport = camera.viewport.toGlobal(width, height);
-  const project = (point: BABYLON.Vector3): { x: number; y: number } => V3.Project(point, BABYLON.Matrix.IdentityReadOnly, transform, viewport);
+  const project = (point: BABYLON.Vector3): BABYLON.Vector3 => V3.Project(point, BABYLON.Matrix.IdentityReadOnly, transform, viewport);
+  const taken: IScreenBox[] = [];
+  const files: { one: Pin; x: number; y: number; depth: number }[] = [];
   for (const one of pins)
   {
     const point = one.at();
@@ -1267,6 +1283,33 @@ export function placeConceptLabels(): void
     const p = project(point);
     one.el.style.visibility = "";
     one.el.style.transform = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(" + one.offset + ")" + (one.angle ? " rotate(" + one.angle(project).toFixed(1) + "deg)" : "");
+    if (one.file !== undefined) { files.push({ one, x: p.x, y: p.y, depth: p.z }); continue; }
+    if (one.offset === "-50%,-50%" && one.el.style.display !== "none")
+    {
+      const w = one.el.offsetWidth / 2, h = one.el.offsetHeight / 2;
+      taken.push({ left: p.x - w, right: p.x + w, top: p.y - h, bottom: p.y + h });
+    }
+  }
+  if (files.length > 0)
+  {
+    const selected = S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : null;
+    const inStep = stepFiles();
+    const candidates: ICandidate[] = files.map(({ one, x, y, depth }) =>
+    {
+      const path = one.file as string;
+      let size = tagSizes.get(one.el);
+      if (!size || size.w === 0) { size = { w: one.el.offsetWidth, h: one.el.offsetHeight }; tagSizes.set(one.el, size); }
+      return {
+        key: path,
+        box: { left: x - size.w / 2, right: x + size.w / 2, top: y - size.h, bottom: y },
+        tier: path === selected ? 0 : inStep.has(path) ? 1 : isChanged(path) ? 2 : 3,
+        shown: shownTags.has(path),
+        depth,
+      };
+    });
+    const kept = claimBoxes(candidates, taken);
+    for (const { one } of files) one.el.classList.toggle("culled", !kept.has(one.file as string));
+    shownTags = kept;
   }
   projection?.place(transform, viewport);
   placeLeaders(transform, viewport);
@@ -1468,11 +1511,13 @@ function syncProjection(view: ICurrentDrill | null): void
     tag.appendChild(el("span", path.split("/").pop() ?? path, "name"));
     tag.title = path + (S.FILE_SUMMARIES.get(path) ? "\n" + S.FILE_SUMMARIES.get(path) : "");
     tag.addEventListener("click", (event) => { event.stopPropagation(); openFile(path); });
-    fileTags.push(pin(tag, () =>
+    const filePin = pin(tag, () =>
     {
       const rec = S.fileRecords.get(path);
       return rec ? new V3(rec.shape.position.x, rec.shape.position.y + rec.shape.scaling.y / 2 + 0.05, rec.shape.position.z) : null;
-    }, "-50%,-100%"));
+    }, "-50%,-100%");
+    filePin.file = path;
+    fileTags.push(filePin);
   }
   if (framePending)
   {
@@ -1547,6 +1592,7 @@ function closeOperation(): void
   trail.operation = null;
   if (active?.kind === "op") active = null;
   chosenStep = null;
+  hoverStep = null;
   framePending = false;
   projection?.dispose();
   projection = null;
@@ -1569,6 +1615,7 @@ function openOperation(name: string): void
   trail.operation = name;
   trail.group = declaredGroup(name);
   chosenStep = null;
+  hoverStep = null;
   framePending = true;
   projectionKey = "";
   if (revealFiles(operationFiles(name))) { build(); renderOutliner(); }

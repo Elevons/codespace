@@ -126,7 +126,8 @@
       "tags": ["ui"],
       "summary": "The campus labels' styles: roof names, tray tags, data names, read/write ports, changed badges, and file pills.",
       "notes": {
-        "css": "Scoped to body.concept-zoom and #concept-labels; a phone block shrinks the roof and tray type and hides the ports."
+        "css": "Scoped to body.concept-zoom and #concept-labels; a phone block shrinks the roof and tray type and hides the ports.",
+        "cp-file.culled": "Hides a file tag that declutter dropped, without taking it out of the page."
       }
     },
     "public/chat.ts": {
@@ -194,7 +195,10 @@
         "renderSpecial": "The sheet for an opened folder zone or the shared hub: the operations the projection lifts as chips, the scattered ones named in amber, then its files with a leader to each. Its back arrow closes the projection.",
         "head": "The sheet's header: a back arrow (all concepts by default, or the given leave action), the name in its colour, and an Open here / Close button when the item can be opened as a projection, plus a fold control on a phone.",
         "foldControl": "The chevron that folds the phone's sheet to its title bar, so the walkthrough does not cover the map.",
-        "renderSheet": "Fills the sheet for the chosen operation, data entry, or the index, and folds it on a phone when the walkthrough has been folded."
+        "renderSheet": "Fills the sheet for the chosen operation, data entry, or the index, and folds it on a phone when the walkthrough has been folded.",
+        "placeConceptLabels": "Pins every other label as before, then claims screen boxes for the file tags with claimBoxes (selected file, then the chosen or hovered step's files, then changed files, then nearer first) and hides the rest with the culled class.",
+        "stepFiles": "The files of the hovered step, else the chosen step, which always win a label.",
+        "tagSizes": "Caches each file tag's measured width and height so the frame loop never calls getBoundingClientRect."
       }
     },
     "public/controls.ts": {
@@ -209,6 +213,17 @@
         "isolateSlice": "Shows only one system or layer, or brings them all back when it is already alone; isolating a value brings back its hidden files.",
         "spotLayer": "Picks a layer from the gauge to keep bright while the rest fade in place; picking one brings back any of its files an eye hid.",
         "setLayerGap": "Sets the layer gap from code and keeps the spread slider in step, without re-stacking the city, so the concept view can collapse and restore it."
+      }
+    },
+    "public/declutter.ts": {
+      "system": "browser",
+      "layer": "model",
+      "tags": ["core"],
+      "summary": "The pure rule that places screen labels in priority order and drops any whose box overlaps one already placed.",
+      "notes": {
+        "claimBoxes": "Sorts candidates by tier, then those shown last frame (to stop flicker), then nearer depth; keeps each whose box is clear of boxes already claimed and of the fixed ones passed in.",
+        "boxesOverlap": "True when two screen boxes share any area; boxes that only touch do not overlap.",
+        "ICandidate": "One label to place: its key, screen box, priority tier (lower wins), whether it was shown last frame, and projected depth."
       }
     },
     "public/drill.ts": {
@@ -790,6 +805,12 @@
       "layer": "tests",
       "tags": ["test"],
       "summary": "Checks the concepts pass: reading and merging the section, the staged hand-out, drift after a file changes, review, the layout with its hubs and groups, tracing and filtering."
+    },
+    "tests/Declutter.test.ts": {
+      "system": "meta",
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Checks that label declutter keeps the better tier, prefers last frame's labels, then the nearer, and skips taken boxes."
     },
     "tests/Drill.test.ts": {
       "system": "meta",

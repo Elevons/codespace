@@ -21,6 +21,7 @@ body.concept-zoom #labels > *:not(#layer-gauge) { display: none; }
 #concept-labels > .cp-file span.name { padding: 1px 6px; border-radius: 4px; border: 1px solid rgba(63,224,255,.55); background: rgba(8,14,26,.92); color: #e6edf3;
   font: 600 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
 #concept-labels > .cp-file:hover span.name { border-color: #3fe0ff; color: #fff; }
+#concept-labels > .cp-file.culled { opacity: 0; pointer-events: none; }
 #concept-labels > .cp-file.changed span.name { border-color: #f0a020; }
 #concept-labels > .cp-file span.chg { padding: 0 5px; border-radius: 6px; border: 1px solid #f0a020; background: rgba(60,38,6,.92); color: #ffc65a;
   font: 700 8px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; }
