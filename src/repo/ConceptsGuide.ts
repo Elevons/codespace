@@ -9,22 +9,26 @@ It prints JSON and decides nothing. It works in stages:
 - "place": described files that no operation and no data entry names yet, each with its imports, importers, and "near" (where those neighbours already sit, a hint only). Put every one somewhere: in a step of the operation it does work in, or in the "files" of the data it holds. Nothing is finished while a file is unplaced.
 - "changed": operations and data whose files changed since you wrote them. Each item has "reason": "changed", "changedFiles", and the "current" entry. Read the changed files, then apply the entry again, rewritten if it no longer fits (steps, reads, writes, files, rules); applying it restamps it. An entry written before stamps existed is treated as current.
 - "review": blocking gaps — data that no operation reads or writes, or whole systems with no file in any operation or data entry.
-- "done": every required field and blocking check is satisfied; read "review" anyway (import divergences, overlapping operations, oversized data, and issues) and do one polish pass if anything real is flagged.
+- "done": every required field and blocking check is satisfied; read "review" anyway (import divergences, overlapping operations, oversized operations and data, a system all in one operation, and issues) and do one polish pass if anything real is flagged.
 Every operation and every data entry must end up with files: an operation through its steps, data through "files".
 
 Two ideas:
 - Data is what is kept or passed between steps: a type that crosses a boundary, a store, a world or session state, a file written to disk, a message on a stream. It is not a module, class, system, or folder. Name each entry as a noun the person would use ("Snapshot", "Architecture file"). Give it a "summary", a "layer": where it is held, from the declared layers, and "files": the few files that define or hold it — its type or schema, its store, its authored tables or saved state — so the map draws them under it. Code that uses the data belongs in an operation's steps, not in its files; an entry with more than about 15 files is usually several entries, or code that belongs to an operation.
-- An operation is something that changes data, started by one entry point, command, endpoint, handler, or loop: "Read a repository", "Describe files", "Advance one simulation tick". It reads some data and writes other data. About 6 to 15 operations cover a typical repository; cover every working system rather than stopping after one or two entry points, and merge near-duplicates.
-Supporting work gets one operation per kind, not one per area: all the tests in one operation ("Run the tests", a step per area tested), the docs in one, and the build and dev tooling in one.
+- An operation is something that changes data, started by one entry point, command, endpoint, handler, or loop: "Read a repository", "Describe files", "Advance one simulation tick". It reads some data and writes other data.
+- An operation is one feature or flow, never a whole subsystem. A subsystem holds several operations. Cover every working system, but break each into its parts rather than stopping at one operation per system, or after one or two entry points.
+- Let the count follow the code: a small repository takes a handful, a large one many — aim for roughly one operation per 15 to 25 files, and split any operation whose files number more than about 40, whose files scatter over several systems, or whose steps run distinct features behind one entry point. One building covering a third of the code is a subsystem, not an operation.
+- Merge the other way only when two operations run the same flow from different entry points.
+- Supporting work follows the same scale: while it is small, one operation per kind — all the tests in one, the docs in one, the build and dev tooling in one. Once a kind grows into distinct areas (unit and browser tests, fixtures; guides and reference), split it by area, a step per part.
+- Give each operation a "group" naming the subsystem or area it belongs to ("Live map", "Ingest", "Accounts"); the group stands its operations together on one tray, so a group is a subsystem and its operations are the features inside it. The operations of one subsystem share its group; leave "group" off only for an operation that stands alone.
 
 How the map draws it, so the shape of an entry matters:
-- One operation stands as one building, its height its file count. Operations that share a "group" stand together on one named tray, so group the operations of one flow and leave off any group that would only restate them.
+- One operation stands as one building, its height its file count. Operations that share a "group" stand together on one named tray, so a subsystem reads as one tray of feature-buildings: give every operation its subsystem's group rather than leaving a crowd of loose buildings.
 - Open an operation and its steps rise inside it: a step's "files" become the slabs lifted over a floor zoned by their folders, with the step tiles along the front. Keep a step's files to the few that do that work, and let a step span the folders it really touches.
 - Data stands in one row along the front of the map and joins an operation only while that operation is open: "reads" draws a dashed link, "writes" a solid one. Data nothing touches leaves a gap in the row.
 - The Folders lens shows the same operations on disk, so an operation whose files scatter over many folders reads as scattered — a sign that it is really several operations, or that one step is doing too much.
 
 How to write an operation, as a process sheet:
-- "group" (optional): a short plain name such as "Live map" that sits related operations together on the map; leave it off when nothing relates.
+- "group" (optional): the subsystem or area the operation belongs to, a short plain name such as "Live map"; it sits the group's operations together on one tray. Give one operation the group alone when it is the whole of its area.
 - "steps": 3 to 8, in order, in plain words, each saying what happens to which data ("Read every file and its imports into the snapshot"). No function, class, or file names in the text. Tie every step to the files that do it with "files" (they are the evidence, not the subject), and do not leave files in the operation untied to any step.
 - "reads" and "writes": the data it takes in and puts out. Check each against the code: data is written only if the code stores, mutates, or sends it.
 - "rules": only what the code enforces or clearly intends ("All or nothing: one problem refuses the whole change"). Leave it out when unsure; never invent a rule.
@@ -49,5 +53,5 @@ Save with apply, in one batch, under "concepts" (merged by name; null removes on
     }
   }
 }
-Declare data before an operation reads or writes it, in the same batch or earlier. Data an operation still uses cannot be removed. Repeat until "remaining" is 0, then check "review" and fix any real gaps (oversized data, import divergences, near-duplicate operations, or missing summaries) in at most two review passes.`
+Declare data before an operation reads or writes it, in the same batch or earlier. Data an operation still uses cannot be removed. Repeat until "remaining" is 0, then check "review" and fix any real gaps (oversized operations and data, a system all in one operation, import divergences, near-duplicate operations, or missing summaries) in at most two review passes.`
 }

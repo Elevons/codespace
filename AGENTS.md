@@ -68,7 +68,9 @@ The file has:
   names in `.codespace/ingested.json`, entries written before stamps count as current; re-apply the entry,
   rewritten if it no longer fits); then a review. There is no separate button for
   it: Ingest Codebase (and Update Map) writes the files, refines the layers, then runs this pass, and the
-  Repo panel's status counts what is left of the design.
+  Repo panel's status counts what is left of the design. One operation is one feature and never a whole
+  subsystem: its count scales with the code, an operation that swallows the codebase is split into several,
+  and a subsystem's operations share one `group`.
 
 Tags come only from: `entry`, `orchestrate`, `core`, `data`, `io`, `ui`, `config`,
 `test`. Other tags are accepted and stored, but drawn grey. Summaries are one plain sentence

@@ -615,7 +615,7 @@
       "tags": ["orchestrate", "core"],
       "summary": "Hands out the concepts pass: every described file as a paged overview, then operations and data still missing fields, then the files nothing names, then entries whose files changed, then a review of what the design leaves.",
       "notes": {
-        "ReviewConcepts": "Checks the design against the files and imports: systems with nothing placed, data no operation reads or writes, data holding more than 15 files, near-duplicate operations, unplaced imports, and writing issues.",
+        "ReviewConcepts": "Checks the design against the files and imports: systems with nothing placed, data no operation reads or writes, data holding more than 15 files, an operation that covers too many files for one feature, a large system whose files all fall in one operation, near-duplicate operations, unplaced imports, and writing issues.",
         "ConceptsNextAsync": "Stages: overview, operations, data, place, changed, review, done. The changed stage hands back flagged entries with reason changed, the changed paths, and the current entry, and counts them in remaining.",
         "DesignFiles": "Every file the design can name: all but the generated and vendored ones, so the agent judges tests, docs, and data tables itself.",
         "BuildOverview": "Lists every design file with its system, layer, tags, summary, and import counts, cut into pages by size so nothing is trimmed.",

@@ -503,6 +503,66 @@ test('The review flags data that holds more than 15 files', async () =>
     finally { await removeTemp(root) }
 })
 
+test('The review tells an operation that swallows the codebase to split into features', async () =>
+{
+    const files: Record<string, string> = {}
+    for (let i = 0; i < 45; i++) files[`src/f${i}.ts`] = `export const f${i} = ${i}\n`
+    const known = Object.keys(files)
+    const archFiles = Object.fromEntries(known.map((path) => [path, { system: 'app', layer: 'data', tags: ['core'], summary: 'F.' }]))
+    const root = await makeRepo({
+        ...files,
+        '.codespace/architecture.json': JSON.stringify({
+            layers: ['data'],
+            systems: { app: { summary: 'The whole app.' } },
+            files: archFiles,
+            concepts: {
+                data: { Input: { summary: 'In.', layer: 'data', files: ['src/f0.ts'] } },
+                operations: { Everything: { summary: 'Does it all.', reads: ['Input'], files: known, steps: [{ text: 'Do everything.', files: known }] } },
+            },
+        }),
+    }, 'codespace-split-')
+    try
+    {
+        const opened = await Repo.OpenAsync(root)
+        const review = ReviewConcepts(await Architecture.ReadAsync(root, known), await Graph.BuildAsync(opened), known)
+        assert.ok(review.issues.some((issue) => /"Everything" covers 45 of 45 files/.test(issue)), 'flags one operation over the whole codebase')
+        assert.ok(review.issues.some((issue) => /system "app" \(45 files\) is all in one operation/.test(issue)), 'flags one system in one operation')
+    }
+    finally { await removeTemp(root) }
+})
+
+test('The review leaves a split design alone', async () =>
+{
+    const files: Record<string, string> = {}
+    for (let i = 0; i < 45; i++) files[`src/f${i}.ts`] = `export const f${i} = ${i}\n`
+    const known = Object.keys(files)
+    const archFiles = Object.fromEntries(known.map((path) => [path, { system: 'app', layer: 'data', tags: ['core'], summary: 'F.' }]))
+    const operations: Record<string, unknown> = {}
+    for (let part = 0; part < 3; part++)
+    {
+        const slice = known.slice(part * 15, part * 15 + 15)
+        operations[`Feature ${part}`] = { summary: `Does part ${part}.`, reads: ['Input'], group: 'App', files: slice, steps: [{ text: 'Start.', files: slice.slice(0, 7) }, { text: 'Finish.', files: slice.slice(7) }] }
+    }
+    const root = await makeRepo({
+        ...files,
+        '.codespace/architecture.json': JSON.stringify({
+            layers: ['data'],
+            systems: { app: { summary: 'The whole app.' } },
+            files: archFiles,
+            concepts: { data: { Input: { summary: 'In.', layer: 'data', files: ['src/f0.ts'] } }, operations },
+        }),
+    }, 'codespace-split-ok-')
+    try
+    {
+        const opened = await Repo.OpenAsync(root)
+        const review = ReviewConcepts(await Architecture.ReadAsync(root, known), await Graph.BuildAsync(opened), known)
+        assert.equal(review.issues.some((issue) => /subsystem, not one feature/.test(issue)), false, 'no operation is called a subsystem')
+        assert.equal(review.issues.some((issue) => /is all in one operation/.test(issue)), false, 'no system is left in one operation')
+    }
+    finally { await removeTemp(root) }
+})
+
+
 const Finished = {
     data: { Data: { summary: 'The data.', layer: 'data', files: ['src/b.ts'] } },
     operations: { Run: { summary: 'Runs.', reads: ['Data'], writes: ['Data'], steps: [{ text: 'Start.', files: ['src/Cli.ts'] }, { text: 'Go.', files: ['src/a.ts'] }] } },

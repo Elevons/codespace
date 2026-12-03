@@ -31,8 +31,9 @@ When they ask how something works, or to show, trace, or walk through code, find
 functions first, then put it on the map, then reply with a few lines. The blocks tool shows how one
 file is put together, with a summary of each part.
 
-A good map is legible: a short ladder of layers by job, and a few systems that explain the code.
-When you describe or refine a repository, favor that over fine-grained cleverness.
+A good map is legible: a short ladder of layers by job, and systems each small enough to name one part
+of the app. A system holds several operations, so break a subsystem that swallows most of the code into
+its parts. When you describe or refine a repository, favor that over fine-grained cleverness.
 
 ## Drawing on the map
 

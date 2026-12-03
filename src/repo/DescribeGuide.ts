@@ -45,8 +45,9 @@ Three ideas, each answering a different question. Keep them apart:
   so each one you create is a mistake on the map.
 - Systems are the app's functional parts, each with files across several layers: a browser,
   a server, a game loop, a build tool, a billing flow. Choose systems that still explain the
-  code when their files live in unrelated folders. The map groups and filters the 3D scene by
-  system and layer; until a repository declares systems, those controls stay hidden.
+  code when their files live in unrelated folders. A system is a subsystem: when one owns most of
+  the code and falls into distinct areas, split it into a few, each explaining one part. The map
+  groups and filters the 3D scene by system and layer; until a repository declares systems, those controls stay hidden.
 
 Choosing the ladder:
 - Declare it once, bottom plane first, ordered by what may use what. A sound starting point is

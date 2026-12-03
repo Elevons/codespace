@@ -23,6 +23,10 @@ const MaxUnplacedListed = 150
 const MaxPlaceBatch = 20
 const MaxDataFiles = 15
 const MinSystemFilesForCoverageCheck = 3
+/** A system this large whose files all fall in one operation is one mega-concept, and is flagged for splitting. */
+const LargeSystemFiles = 12
+/** The most files one operation may hold before the review calls it a subsystem rather than a feature. */
+const MaxOperationFiles = 40
 const CodeFileMention = /\b[\w-]+\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|go|rs|java|kt|rb|php|swift|cpp|hpp|c|h|vue|svelte)\b/
 
 export interface IConceptFile
@@ -428,6 +432,20 @@ export function ReviewConcepts(architecture: IArchitecture, graph: Graph, known:
 
     for (const system of uncoveredSystems)
         blocking.push(`The system "${system.name}" (${system.files} files) has no file in any operation or data; decide where its files belong.`)
+
+    // A large system whose files all fall in one operation is one mega-concept; its parts should show as operations.
+    for (const [name, counts] of systemCounts)
+    {
+        if (counts.total < LargeSystemFiles) continue
+        const owners = new Set<string>()
+        for (const path of files)
+        {
+            if (architecture.files[path]?.system !== name) continue
+            for (const [opName, set] of opFiles) if (set.has(path)) owners.add(opName)
+        }
+        if (owners.size === 1)
+            issues.push(`The system "${name}" (${counts.total} files) is all in one operation, "${[...owners][0]}"; split it into one operation per feature so the subsystem shows its parts.`)
+    }
     if (opEntries.length > 0 && unplaced.length > 0)
         issues.push(`${unplaced.length} of ${files.length} files are in no operation and no data (listed in "coverage.unplaced"); for each, decide whether it does work in an operation or holds data.`)
 
@@ -438,8 +456,9 @@ export function ReviewConcepts(architecture: IArchitecture, graph: Graph, known:
         const count = opFiles.get(name)?.size ?? 0
         if (op.files.length >= 4 && op.steps.length === 1)
             issues.push(`The operation "${name}" covers ${op.files.length} files in one step; split it into 3 to 8 ordered steps showing what happens to the data.`)
-        if (files.length >= 12 && count > Math.max(20, Math.floor(files.length * 0.6)))
-            issues.push(`The operation "${name}" covers ${count} of ${files.length} files; consider splitting it into distinct operations.`)
+        const tooWide = Math.min(MaxOperationFiles, Math.max(15, Math.floor(files.length * 0.3)))
+        if (count > tooWide)
+            issues.push(`The operation "${name}" covers ${count} of ${files.length} files — a subsystem, not one feature; split it into one operation per feature, and give them a shared "group".`)
         const emptySteps = op.steps.filter((step) => step.files.length === 0).length
         if (emptySteps > 0 && emptySteps < op.steps.length)
             issues.push(`The operation "${name}" has ${emptySteps} step(s) with no files cited as evidence.`)
