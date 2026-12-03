@@ -310,11 +310,17 @@ body.phone #mpane-details #info .chosen-file { padding: 10px 12px; border-radius
 body.phone #mpane-details #info .chosen-name { font-size: 14px; }
 body.phone #mpane-details #showing { margin-bottom: 10px; border-radius: 12px; }
 
-body.phone #mpeek { bottom: calc(var(--tabs-h, 55px) + 6px); padding: 3px; border-radius: 12px; }body.phone #mpeek-open { min-height: 38px; gap: 9px; padding: 4px 8px; border-radius: 10px; }
+/* The view switcher (Design / Folders / Churn / Stress / Flow) sat under the tab bar on a phone.
+   It now sits just above it, full width, and the bars that share that edge stack above it. */
+body.phone #lens-bar { left: 6px; right: 6px; transform: none; width: auto; bottom: calc(var(--tabs-h, 55px) + 6px);
+  display: flex; gap: 2px; padding: 2px; }
+body.phone #lens-bar .lens-btn { flex: 1 1 0; min-width: 0; height: 28px; padding: 0 4px; font-size: 11.5px; }
+
+body.phone #mpeek { bottom: calc(var(--tabs-h, 55px) + 44px); padding: 3px; border-radius: 12px; }body.phone #mpeek-open { min-height: 38px; gap: 9px; padding: 4px 8px; border-radius: 10px; }
 body.phone #mpeek-dot { width: 10px; height: 10px; }
 body.phone #mpeek-name { font-size: 13px; }
 
-body.phone #design-list { bottom: calc(var(--tabs-h, 55px) + 5px); border-radius: 12px; font-size: 12px; max-height: 40dvh; }
+body.phone #design-list { bottom: calc(var(--tabs-h, 55px) + 44px); border-radius: 12px; font-size: 12px; max-height: 40dvh; }
 body.phone #design-list .cl-head { padding: 4px 10px; gap: 5px; font-size: 11.5px; }
 body.phone #design-list.folded .cl-head { padding: 4px 10px; }
 body.phone #design-list .cl-head .panel-title { font-size: 10.5px; }
