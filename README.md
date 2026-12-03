@@ -16,7 +16,7 @@ curl -s -X POST localhost:5190/api/view -H 'Content-Type: application/json' -d '
   "action": "show", "trace": true, "title": "How a map request is served",
   "files": [{"path": "src/server/Server.ts", "note": "Starts the HTTP server."},
             {"path": "src/server/Api.ts",    "note": "Routes GET /api/graph."},
-            {"path": "src/repo/Graph.ts",    "note": "Reads the import edges."}]}'
+            {"path": "src/repo/read/Graph.ts",    "note": "Reads the import edges."}]}'
 ```
 
 ![A traced route through the server](docs/media/trace.gif)

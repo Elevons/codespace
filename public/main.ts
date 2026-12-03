@@ -1,22 +1,22 @@
-import { S, V3, scene, camera, canvas, engine, loadingNote, render } from "./state.js";
-import { settleCamera, updatePulses } from "./meshes.js";
-import { pickFile, placeBox, flushBoxes } from "./boxes.js";
-import { rayBox } from "./rules.js";
-import { applyHighlight } from "./highlight.js";
-import { pickFloor, syncFloors } from "./floors.js";
-import { rebuildEdges, updateFlow } from "./edges.js";
-import { updateLabels } from "./labels.js";
-import { openBlockAt, select, selectFile, toggleFileSelection } from "./panels.js";
-import { setSpin, refreshGraph } from "./controls.js";
-import { loadRepo } from "./repo.js";
-import { routeTargets } from "./route.js";
-import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./concepts.js";
-import { syncPads } from "./pads.js";
-import "./view.js";
-import "./repo-switch.js";
-import "./chat.js";
-import "./insight.js";
-import "./mobile.js";
+import { S, V3, scene, camera, canvas, engine, loadingNote, render } from "./core/state.js";
+import { settleCamera, updatePulses } from "./render/meshes.js";
+import { pickFile, placeBox, flushBoxes } from "./render/boxes.js";
+import { rayBox } from "./core/rules.js";
+import { applyHighlight } from "./render/highlight.js";
+import { pickFloor, syncFloors } from "./render/floors.js";
+import { rebuildEdges, updateFlow } from "./render/edges.js";
+import { updateLabels } from "./render/labels.js";
+import { openBlockAt, select, selectFile, toggleFileSelection } from "./panels/panels.js";
+import { setSpin, refreshGraph } from "./panels/controls.js";
+import { loadRepo } from "./data/repo.js";
+import { routeTargets } from "./render/route.js";
+import { conceptHover, conceptTargets, conceptTap, placeConceptLabels } from "./campus/concepts.js";
+import { syncPads } from "./render/pads.js";
+import "./panels/view.js";
+import "./panels/repo-switch.js";
+import "./chat/chat.js";
+import "./panels/insight.js";
+import "./panels/mobile.js";
 
 /* -------------------------------------------------------- interaction ---- */
 

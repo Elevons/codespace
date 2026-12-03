@@ -26,7 +26,7 @@ the code.
       "tags": ["entry", "io"],
       "summary": "Serves the page, its assets, Babylon, and the API over HTTP."
     },
-    "src/repo/Repo.ts": {
+    "src/repo/read/Repo.ts": {
       "system": "server",
       "layer": "repo",
       "tags": ["core", "io"],
@@ -75,7 +75,7 @@ also covers only readable text files: tracked root files with no extension, such
 
 ## The tag vocabulary (fixed for colour; unknown tags are kept but drawn grey)
 
-The vocabulary and its colours are defined once in `public/tags.ts`; the server imports it too, so
+The vocabulary and its colours are defined once in `public/core/tags.ts`; the server imports it too, so
 the two trees cannot drift.
 
 | Tag | Means |
@@ -145,7 +145,7 @@ the two trees cannot drift.
 - On a phone (a screen 720px wide or less) the map fills the screen and a tab bar along the bottom
   opens one sheet at a time: Files (the search and the tree, where tapping a folder folds it),
   Filters (every system and layer as a large tile, the tag filter, and the view options), Details
-  (what is chosen), and View (the map's controls as big buttons). `public/mobile.ts` moves the same
+  (what is chosen), and View (the map's controls as big buttons). `public/panels/mobile.ts` moves the same
   panels into the sheet rather than copying them, and puts them back on a wider screen. Choosing a
   file closes the sheet so the map can glide to it, and a strip above the tabs names the choice;
   dragging the sheet's handle down closes it.

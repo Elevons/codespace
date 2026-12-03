@@ -1,0 +1,345 @@
+import ts from 'typescript'
+import { TS_JS_FILE } from '../../../public/core/symbols.ts'
+import { shortSummary, type BlockInfo, type BlockKind, type IBlocksReport } from '../../../public/core/blocks.ts'
+
+/** The most references one block lists to the file's other blocks. */
+const MaxRefs = 8
+
+/** A generic name a grouped block gets, such as "6 types", rather than one declaration's name. */
+const GenericName = /^\d+ (constants|types)$/
+
+/**
+ * Reads the blocks a file is made of: its imports, its groups of constants and types, and each
+ * function and class. Every function and class stays one block, however long it is. TypeScript and
+ * JavaScript are read with the TypeScript parser, so braces in strings and comments cannot fool it;
+ * every other language falls back to a line scan of its top-level declarations.
+ */
+export class Blocks
+{
+    /**
+     * Reads one file's blocks.
+     * @param path the file's repository-relative path, which picks the parser
+     * @param text the file's text
+     * @param resolve finds the file an import specifier names
+     * @param notes the file's notes in the architecture file, which come before its comments
+     */
+    public static Read(path: string, text: string, resolve: (specifier: string) => string | null = () => null, notes: Record<string, string> = {}): IBlocksReport
+    {
+        const blocks = TS_JS_FILE.test(path) ? ScriptBlocks(text, path, resolve) : LineBlocks(text, path)
+        AddNotes(blocks, notes)
+        AddReferences(text, blocks)
+        return { path, lines: text.split('\n').length, blocks }
+    }
+}
+
+/** Whether a declaration carries the `export` keyword. */
+function HasExport(node: ts.Node): boolean
+{
+    return ts.canHaveModifiers(node) && (ts.getModifiers(node)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) ?? false)
+}
+
+/** A line as a reader counts it, starting at 1. */
+function LineOf(source: ts.SourceFile, position: number): number
+{
+    return source.getLineAndCharacterOfPosition(position).line + 1
+}
+
+/** The line a node ends on, counting the last character it holds rather than the one after it. */
+function EndLineOf(source: ts.SourceFile, node: ts.Node): number
+{
+    return LineOf(source, Math.max(node.getStart(source), node.getEnd() - 1))
+}
+
+/** Why a run of statements is grouped into one block, or null when it is not grouped. */
+function Family(node: ts.Statement): 'import' | 'constant' | 'type' | null
+{
+    if (ts.isImportDeclaration(node) || ts.isImportEqualsDeclaration(node)) return 'import'
+    if (ts.isVariableStatement(node)) return 'constant'
+    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node)) return 'type'
+    return null
+}
+
+/** The names a statement declares, for the block that groups it. */
+function NamesOf(node: ts.Statement, source: ts.SourceFile): string[]
+{
+    if (ts.isImportDeclaration(node)) return [node.moduleSpecifier.getText(source).replace(/^['"]|['"]$/g, '')]
+    if (ts.isImportEqualsDeclaration(node)) return [node.name.text]
+    if (ts.isVariableStatement(node)) return node.declarationList.declarations.map((declaration) => declaration.name.getText(source))
+    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node)) return [node.name.text]
+    return []
+}
+
+/** The blocks of a TypeScript or JavaScript file. */
+function ScriptBlocks(text: string, path: string, resolve: (specifier: string) => string | null): BlockInfo[]
+{
+    const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
+    const statements = [...source.statements]
+    const blocks: BlockInfo[] = []
+    let index = 0
+
+    while (index < statements.length)
+    {
+        const node = statements[index]
+        const family = Family(node)
+
+        // A run of imports, constants, or types reads as one block, so a file's four thresholds
+        // are one floor, not four slivers.
+        if (family !== null)
+        {
+            const group: ts.Statement[] = [node]
+            let next = index + 1
+            while (next < statements.length && Family(statements[next]) === family) group.push(statements[next++])
+            blocks.push(GroupBlock(text, source, group, family))
+            index = next
+            continue
+        }
+
+        if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && node.name !== undefined)
+        {
+            const name = node.name.text
+            const line = LineOf(source, node.getStart(source))
+            const endLine = EndLineOf(source, node)
+            const kind: BlockKind = ts.isClassDeclaration(node) ? 'class' : 'function'
+            const written = CommentAbove(text, line)
+            blocks.push({
+                name, kind, line, endLine, depth: 0,
+                summary: written.summary !== '' ? written.summary : FallbackSummary(kind, name, endLine - line + 1),
+                fromComment: written.summary !== '',
+                exported: HasExport(node),
+                refs: [],
+            })
+        }
+
+        index++
+    }
+
+    AddImports(text, blocks, ImportBindings(source), resolve)
+    return blocks
+}
+
+/** The local names a file's imports bind, each to its module specifier, and every specifier it names. */
+interface IImportBindings
+{
+    /** Each local name an import binds, mapped to the module specifier it came from. */
+    local: Map<string, string>
+    /** Every module specifier the file names, including side-effect imports and re-exports. */
+    all: Set<string>
+}
+
+/** Reads the imports of a TypeScript or JavaScript file, for attributing them to the blocks that use them. */
+function ImportBindings(source: ts.SourceFile): IImportBindings
+{
+    const local = new Map<string, string>(), all = new Set<string>()
+    for (const statement of source.statements)
+    {
+        if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier))
+        {
+            const specifier = statement.moduleSpecifier.text
+            all.add(specifier)
+            const clause = statement.importClause
+            if (clause === undefined) continue
+            if (clause.name !== undefined) local.set(clause.name.text, specifier)
+            if (clause.namedBindings === undefined) continue
+            if (ts.isNamespaceImport(clause.namedBindings)) local.set(clause.namedBindings.name.text, specifier)
+            else for (const element of clause.namedBindings.elements) local.set(element.name.text, specifier)
+        }
+        else if (ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined && ts.isStringLiteral(statement.moduleSpecifier))
+        {
+            all.add(statement.moduleSpecifier.text)
+        }
+        else if (ts.isImportEqualsDeclaration(statement) && ts.isExternalModuleReference(statement.moduleReference))
+        {
+            const expression = statement.moduleReference.expression
+            if (ts.isStringLiteral(expression)) { all.add(expression.text); local.set(statement.name.text, expression.text) }
+        }
+    }
+    return { local, all }
+}
+
+/** Gives each block the imported files its text uses, so a selected block can show its own wires. */
+function AddImports(text: string, blocks: BlockInfo[], bindings: IImportBindings, resolve: (specifier: string) => string | null): void
+{
+    const lines = text.split('\n')
+    for (const block of blocks)
+    {
+        const specs = new Set<string>()
+        if (block.kind === 'import') for (const specifier of bindings.all) specs.add(specifier)
+        else
+        {
+            const words = new Set(lines.slice(block.line - 1, block.endLine).join('\n').match(/[A-Za-z_$][\w$]*/g) ?? [])
+            for (const [name, specifier] of bindings.local) if (words.has(name)) specs.add(specifier)
+        }
+        const files = new Set<string>()
+        for (const specifier of specs)
+        {
+            const file = resolve(specifier)
+            if (file !== null) files.add(file)
+        }
+        if (files.size > 0) block.imports = [...files].sort()
+    }
+}
+
+/** One block for a run of statements that declare the same kind of thing. */
+function GroupBlock(text: string, source: ts.SourceFile, group: ts.Statement[], family: 'import' | 'constant' | 'type'): BlockInfo
+{
+    const names = group.flatMap((node) => NamesOf(node, source))
+    const line = LineOf(source, group[0].getStart(source))
+    const endLine = EndLineOf(source, group[group.length - 1])
+    const kind: BlockKind = family
+    const name = family === 'import' ? 'imports' : names.length === 1 ? names[0] : `${names.length} ${family === 'constant' ? 'constants' : 'types'}`
+    const written = CommentAbove(text, line)
+    const summary = written.summary !== ''
+        ? written.summary
+        : family === 'import'
+            ? `The ${names.length === 1 ? 'module' : names.length + ' modules'} this file uses.`
+            : `${family === 'constant' ? 'Constants' : 'Types'}: ${names.join(', ')}.`
+    return { name, kind, line, endLine, depth: 0, summary, fromComment: written.summary !== '', members: names, exported: group.some(HasExport), refs: [] }
+}
+
+/** A block's summary when the source gives it no comment: a plain description of its shape. */
+function FallbackSummary(kind: BlockKind, name: string, lines: number): string
+{
+    if (kind === 'function') return `${name}: a function of ${lines} lines.`
+    if (kind === 'class') return `${name}: a class of ${lines} lines.`
+    return `${name}: ${lines} lines.`
+}
+
+/** The comment lines that lead into the line, and the summary they make. */
+function CommentAbove(text: string, line: number): { lines: number, summary: string }
+{
+    const all = text.split('\n')
+    const gathered: string[] = []
+    for (let at = line - 2; at >= 0; at--)
+    {
+        const trimmed = all[at].trim()
+        if (trimmed === '' || IsComment(trimmed) === false) break
+        gathered.unshift(trimmed)
+    }
+    return { lines: gathered.length, summary: CleanComment(gathered) }
+}
+
+/** Whether a trimmed line is a comment, in the shapes the map reads. */
+function IsComment(line: string): boolean
+{
+    return /^(\/\/|#(?!\!)|<!--|\*|\/\*)/.test(line)
+}
+
+/** The prose a comment holds, without its markers, its tags, or its line breaks. */
+function CleanComment(lines: string[]): string
+{
+    const kept: string[] = []
+    for (const raw of lines)
+    {
+        const part = raw
+            .replace(/^\/\/+\s?/, '')
+            .replace(/^#+\s?/, '')
+            .replace(/^\/\*+\s?/, '')
+            .replace(/\*\/\s*$/, '')
+            .replace(/^\*+\s?/, '')
+            .trim()
+        // JSDoc tags such as @param describe the code below; the sentence comes before them.
+        if (/^@\w/.test(part)) break
+        if (part !== '') kept.push(part)
+    }
+    return shortSummary(kept.join(' '), 200)
+}
+
+/** What a line scan can see of a declaration in a language TypeScript does not parse. */
+const LineDeclaration = /^(?:export\s+)?(?:public\s+|private\s+|protected\s+|internal\s+|static\s+|async\s+|override\s+)*(function\*?|class|interface|struct|enum|impl|trait|func|fn|def|module|namespace|type)\s+([A-Za-z_$][\w$]*)|^(const|let|var)\s+([A-Za-z_$][\w$]*)|^([A-Z][A-Z0-9_]*)\s*=/
+
+/** The blocks of any other text file, read from the declarations its top level starts. */
+function LineBlocks(text: string, path: string): BlockInfo[]
+{
+    const lines = text.split('\n')
+    const starts: { line: number, name: string, kind: BlockKind, exported: boolean }[] = []
+    lines.forEach((raw, at) =>
+    {
+        if (/^\s/.test(raw) || raw.trim() === '') return
+        const match = LineDeclaration.exec(raw)
+        if (match === null) return
+        const keyword = match[1] ?? '', name = match[2] ?? match[4] ?? match[5] ?? ''
+        const kind: BlockKind = keyword === '' ? 'constant'
+            : /^(function|func|fn|def)$/.test(keyword) ? 'function'
+            : /^(class|interface|struct|enum|impl|trait)$/.test(keyword) ? 'type'
+            : 'declaration'
+        starts.push({ line: at + 1, name, kind, exported: /^(?:export|public)\b/.test(raw.trim()) })
+    })
+
+    if (starts.length === 0)
+    {
+        const name = path.split('/').pop() ?? path
+        return [{
+            name, kind: 'declaration', line: 1, endLine: lines.length, depth: 0,
+            summary: `The whole of ${name}.`, fromComment: false, refs: [],
+        }]
+    }
+
+    return starts.map((start, at) =>
+    {
+        const next = starts[at + 1]
+        const endLine = next === undefined ? lines.length : Math.max(start.line, next.line - 1)
+        const written = CommentAbove(text, start.line)
+        return {
+            name: start.name, kind: start.kind, line: start.line, endLine, depth: 0,
+            summary: written.summary !== '' ? written.summary : FallbackSummary(start.kind, start.name, endLine - start.line + 1),
+            fromComment: written.summary !== '', exported: start.exported, refs: [],
+        }
+    })
+}
+
+/**
+ * Puts the architecture file's notes on the blocks they name. A block's own note becomes its summary,
+ * in place of any comment; its members' and steps' notes become its details.
+ */
+function AddNotes(blocks: BlockInfo[], notes: Record<string, string>): void
+{
+    const keys = Object.keys(notes)
+    if (keys.length === 0) return
+    // The notes under one name: the members ("Name.member") and steps ("Name:1") it holds.
+    // Inside a block of one declaration the name is dropped; in a group it is kept, to say whose they are.
+    const under = (name: string, whole = false): { name: string, note: string }[] => keys
+        .filter((key) => key.startsWith(name + '.') || key.startsWith(name + ':'))
+        .map((key) => ({ name: whole ? key : key[name.length] === ':' ? key.slice(name.length) : key.slice(name.length + 1), note: notes[key]! }))
+    for (const block of blocks)
+    {
+        const members = block.members !== undefined && GenericName.test(block.name) ? block.members : [block.name]
+        const own = members.length === 1 ? notes[members[0]!] : undefined
+        if (own !== undefined)
+        {
+            block.summary = own
+            block.fromComment = true
+            block.fromNotes = true
+        }
+        const details: { name: string, note: string }[] = []
+        if (members.length === 1) details.push(...under(members[0]!))
+        else for (const member of members)
+        {
+            if (notes[member] !== undefined) details.push({ name: member, note: notes[member]! })
+            details.push(...under(member, true))
+        }
+        if (details.length > 0) block.details = details
+    }
+}
+
+/** Fills in which of the file's other blocks each block mentions. */
+function AddReferences(text: string, blocks: BlockInfo[]): void
+{
+    const lines = text.split('\n')
+    for (const block of blocks)
+    {
+        const words = new Set(lines.slice(block.line - 1, block.endLine).join('\n').match(/[A-Za-z_$][\w$]*/g) ?? [])
+        const refs: string[] = []
+        for (const other of blocks)
+        {
+            if (other === block || other.kind === 'import') continue
+            // A block and anything nested inside it use each other by definition, so they are not refs.
+            if (other.parent === block.name || block.parent === other.name) continue
+            const names = other.members !== undefined && GenericName.test(other.name) ? other.members : [other.name]
+            const hit = names.find((name) => words.has(name))
+            if (hit === undefined) continue
+            if (refs.includes(hit) === false) refs.push(hit)
+            if (refs.length >= MaxRefs) break
+        }
+        block.refs = refs
+    }
+}

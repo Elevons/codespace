@@ -240,7 +240,7 @@ the honest answer to "what does this part of the app touch" without guessing at 
 several files selected, the file panel's **Only these** isolates the selection and **Show as set**
 lights it up.
 
-The page's own buttons change the view through `public/viewcall.ts`: a `POST /api/view`, so every
+The page's own buttons change the view through `public/net/viewcall.ts`: a `POST /api/view`, so every
 open page follows, or, when a host serves the map read only and refuses that write (Bartleby's
 framed board does), the same change made in that page alone. Saving or deleting a flow needs a
 write, so a read-only page says so instead.
@@ -279,7 +279,7 @@ and an open block's rail row also lists its members' and steps' notes. A block w
 shows a plain description of its shape first, then `POST /api/blocks/summaries` (a page call, not a tool)
 asks the configured model for one sentence, kept in memory for the session; a server with no model leaves
 the plain description. The file's own comments are never replaced. Every function and class stays one
-block, however long it is. See `src/repo/Blocks.ts`, and `docs/GLOSSARY.md` for these words.
+block, however long it is. See `src/repo/read/Blocks.ts`, and `docs/GLOSSARY.md` for these words.
 
 `POST /api/architecture` is the CLI's `apply` over HTTP: same validation, same ledger stamp.
 
@@ -290,7 +290,7 @@ Any `/api/` call, and the page itself (`http://localhost:5190/?repo=/abs/folder`
 so pages on different repositories do not move each other's map. A pinned page cannot switch repository, and the
 chat stays with the server's own. Opening a new one is accepted only from this machine (as for writes);
 one already open is read like the server's own. Up to 16 are held open, the least recently used let go first.
-The page reaches the server by relative addresses (`public/endpoint.ts`), so a proxy may serve it under a path.
+The page reaches the server by relative addresses (`public/net/endpoint.ts`), so a proxy may serve it under a path.
 
 Start the server with `--no-chat` (or `CODESPACE_CHAT=0`) when a host runs its own agent; the page then hides
 the chat and its Ingest buttons. Set `HOST=127.0.0.1` to keep it off the network.
@@ -301,7 +301,7 @@ the chat and its Ingest buttons. Set `HOST=127.0.0.1` to keep it off the network
 serves it as `{"version": 1, "repoQuery": {...}, "tools": [...]}` so a host such as Bartleby can register each as a tool of its
 own that forwards the call (a GET sends the arguments as query values, a POST sends them as the JSON body with
 `fixed` merged in), and the built-in chat's endpoint list is generated from it. **When you add or change an
-endpoint an agent should use, add or change its entry in `MapTools` in the same change**; `tests/Tools.test.ts`
+endpoint an agent should use, add or change its entry in `MapTools` in the same change**; `tests/server/Tools.test.ts`
 calls every listed tool through the real server.
 
 Writes (`POST /api/view`, `POST /api/repo`, `POST /api/flows`, `POST /api/ingest/next`, `POST`/`DELETE /api/architecture`) are accepted from
@@ -324,23 +324,33 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
 ## Layout worth knowing
 
 - `src/cli/` — the commands an agent runs to describe a repository, and `Options.ts` for reading their flags.
-- `src/repo/` — reading a repository, its architecture file, the import graph, and
-  what to ingest next (`Next.ts` is the one `next`, shared by the CLI and the API), and its files'
-  blocks on demand (`Blocks.ts`). `Flows.ts` keeps saved views and drafts the tour, `Health.ts` makes
-  the health report and the secret scan, and `Neighbours.ts` walks the files around one file. No HTTP in here.
-  `LiftNotes.ts` moves JSDoc and step comments out of scripts into notes.
-  `DescribeGuide.ts`, `JsonStore.ts`, and `ShowLimits.ts` hold the first-pass instructions, the
-  repository-scoped JSON access, and the show limits.
+- `src/repo/` — the repository side: three subfolders, plus `JsonStore.ts` (repository-scoped JSON
+  access) and `ShowLimits.ts` (the show limits). No HTTP in here.
+  - `read/` — reading a repository and its parts: `Repo.ts` lists and reads files, `Graph.ts` the import
+    edges, `Blocks.ts` a file's blocks on demand, `Snapshot.ts` the cached picture, and `LiftNotes.ts`
+    (which moves JSDoc and step comments out of scripts into notes).
+  - `describe/` — writing what the code is for: `Architecture.ts` the file itself; `Ingest.ts` and `Next.ts`
+    the describe loop (`Next.ts` is the one `next`, shared by the CLI and the API); `Concepts.ts` the concepts
+    pass; `Sync.ts`, `Install.ts`, and `Ledger.ts`; `Refine.ts` with `RefineGuide.ts`; and `DescribeGuide.ts`
+    with `ConceptsGuide.ts`, the first-pass instructions.
+  - `report/` — answers about a repository: `Flows.ts` saved views and the tour, `Health.ts` the health report
+    and the secret scan, `History.ts` the commit log, and `Neighbours.ts` the files around one file.
 - `src/server/` — the HTTP server, the endpoints, the tool list (`Tools.ts`), the view stream,
   the write guard, and the switchable workspace.
 - `src/agent/` — the built-in chat: its pi agent, what that agent is told, and which model it uses.
-- `public/` — the browser side: the campus (the 3D map of operations, data, and files; `campus.ts` lays it out, `campusstyle.ts` styles its labels, and `topbar.ts` drives the top bar), the Outliner with its system/layer filters,
-  the panels and controls, the chat, and the phone sheet. `insight.ts` is the Insights panel
-  (recent work, flows, health), `viewcall.ts` makes the page's own view changes, and `neighbourhood.ts` isolates the files around one file. `public/endpoint.ts` builds every API address. `public/filter.ts`, `public/rules.ts`, and
-  `public/symbols.ts` hold the pure filter, layout/visibility, and symbol rules; `public/blocks.ts` holds
-  the block kinds, colours, and the rule that stacks blocks into floors, and `public/floors.ts` draws them;
-  `public/flows.ts`, `public/health.ts`, and `public/neighbours.ts` hold the shapes and limits the page and
-  the server share; `public/tags.ts` is the one tag vocabulary the server shares.
-- `tests/` — one test file per piece of the server side, plus the dependency-free browser
-  helpers; run `npm test`.
+- `public/` — the browser side: seven subfolders, plus the entry and its assets.
+  - `core/` — the rules and state the server imports too: `state.ts`, `types.ts`, `symbols.ts`, `tags.ts` (the
+    one tag vocabulary), `blocks.ts` (block kinds, colours, and the stacking rule), `filter.ts`, `rules.ts`, `declutter.ts`.
+  - `render/` — the 3D city: `city.ts` lays it out, with `boxes.ts`, `meshes.ts`, `edges.ts` (the wires),
+    `floors.ts` and `slabs.ts` (the blocks), `labels.ts`, `route.ts`, `pads.ts`, `batch.ts`, `highlight.ts`.
+  - `campus/` — the concepts view: `concepts.ts`, with `campus.ts` (the layout), `campusstyle.ts`, `projection.ts`, `circuit.ts`, `drill.ts`.
+  - `panels/` — the screens: `panels.ts` (the Outliner and details), `insight.ts` (recent work, flows, history,
+    health), `controls.ts`, `view.ts`, `mobile.ts` (the phone sheet), `topbar.ts`, `repo-switch.ts`.
+  - `data/` — loading and holding answers: `repo.ts`, `ingest.ts`, and the shapes and limits the page and the
+    server share (`flows.ts`, `health.ts`, `history.ts`, `neighbours.ts`, `neighbourhood.ts`, `shown.ts`).
+  - `net/` — `endpoint.ts` builds every API address, and `viewcall.ts` makes the page's own view changes.
+  - `chat/` — `chat.ts` the chat panel, and `chatwire.ts` its shape.
+  - `main.ts` boots the page; `index.html` and `style.css` are the shell; `babylon.d.ts` types the Babylon global.
+- `tests/` — one test file per piece, under `server/`, `repo/`, and `browser/`, with `support.ts` shared
+  and the dependency-free browser helpers; run `npm test`.
 - `docs/` — architecture file details, the review rubric, and deferred ideas.

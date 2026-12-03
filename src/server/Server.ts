@@ -12,12 +12,12 @@ import { MaxBlocks, SummarizeBlocksAsync } from '../agent/BlockSummaries.ts'
 import { ReadModelSettings } from '../agent/ModelSettings.ts'
 import { ReadOption } from '../cli/Options.ts'
 import { ReadJsonAsync, RefuseOutside, RefuseRemoteRead, RefuseWrite, SendJson } from './Guard.ts'
-import { Architecture } from '../repo/Architecture.ts'
-import { Blocks } from '../repo/Blocks.ts'
-import { Graph } from '../repo/Graph.ts'
-import { ReadHistoryAsync } from '../repo/History.ts'
+import { Architecture } from '../repo/describe/Architecture.ts'
+import { Blocks } from '../repo/read/Blocks.ts'
+import { Graph } from '../repo/read/Graph.ts'
+import { ReadHistoryAsync } from '../repo/report/History.ts'
 import { CodespaceFolder } from '../repo/JsonStore.ts'
-import { Snapshot } from '../repo/Snapshot.ts'
+import { Snapshot } from '../repo/read/Snapshot.ts'
 import { Workspace, Workspaces, type IWorkspaceInfo } from './Workspace.ts'
 
 const BlockOutlineLimit = 64
@@ -334,7 +334,7 @@ export class Server
      */
     private static async BuildStampAsync(publicRoot: string): Promise<string>
     {
-        const names = await readdir(publicRoot)
+        const names = await readdir(publicRoot, { recursive: true })
         let newest = 0
         for (const name of names)
         {

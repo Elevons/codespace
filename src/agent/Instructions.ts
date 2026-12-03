@@ -1,6 +1,6 @@
-import { ConceptsGuide } from '../repo/ConceptsGuide.ts'
-import { DescribeGuide } from '../repo/DescribeGuide.ts'
-import { RefineGuide } from '../repo/RefineGuide.ts'
+import { ConceptsGuide } from '../repo/describe/ConceptsGuide.ts'
+import { DescribeGuide } from '../repo/describe/DescribeGuide.ts'
+import { RefineGuide } from '../repo/describe/RefineGuide.ts'
 import { MapTools } from '../server/Tools.ts'
 
 /** Where the chat's agent finds the map and its tools. */

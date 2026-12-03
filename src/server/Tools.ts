@@ -1,10 +1,10 @@
-import { DefaultConceptsSize } from '../repo/Concepts.ts'
-import { DefaultBatch, MaxBatchSize } from '../repo/Ingest.ts'
-import { DefaultRefineSize } from '../repo/Refine.ts'
+import { DefaultConceptsSize } from '../repo/describe/Concepts.ts'
+import { DefaultBatch, MaxBatchSize } from '../repo/describe/Ingest.ts'
+import { DefaultRefineSize } from '../repo/describe/Refine.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
-import { MaxFlowName } from '../../public/flows.ts'
-import { MaxNeighbourDepth } from '../../public/neighbours.ts'
-import { TAG_VOCABULARY } from '../../public/tags.ts'
+import { MaxFlowName } from '../../public/data/flows.ts'
+import { MaxNeighbourDepth } from '../../public/data/neighbours.ts'
+import { TAG_VOCABULARY } from '../../public/core/tags.ts'
 
 /** A JSON Schema for one tool's arguments. */
 export interface IToolParameters

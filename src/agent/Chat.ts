@@ -8,7 +8,7 @@ import
 } from '@earendil-works/pi-coding-agent'
 import { Instructions, type IInstructionPlaces } from './Instructions.ts'
 import { ReadModelSettings, type IModelSettings } from './ModelSettings.ts'
-import type { ChatEvent, IChatLine, IChatSummary, IChatState } from '../../public/chatwire.ts'
+import type { ChatEvent, IChatLine, IChatSummary, IChatState } from '../../public/chat/chatwire.ts'
 
 export type { ChatEvent, IChatLine, IChatSummary, IChatState }
 

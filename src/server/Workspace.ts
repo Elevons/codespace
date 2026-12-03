@@ -2,7 +2,7 @@ import { watch, type FSWatcher } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { ArchitecturePath, CodespaceFolder } from '../repo/JsonStore.ts'
-import { Repo } from '../repo/Repo.ts'
+import { Repo } from '../repo/read/Repo.ts'
 import { View } from './View.ts'
 
 /** One repository the map has been pointed at, as the page lists it. */

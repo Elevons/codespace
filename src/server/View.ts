@@ -1,8 +1,8 @@
 import type { ServerResponse } from 'node:http'
 import type { ChatEvent } from '../agent/Chat.ts'
-import type { IShown } from '../../public/shown.ts'
+import type { IShown } from '../../public/data/shown.ts'
 
-export type { IShown, IShownFile } from '../../public/shown.ts'
+export type { IShown, IShownFile } from '../../public/data/shown.ts'
 
 /** How often an idle event stream is nudged, so a proxy does not close it, in milliseconds. */
 const KeepAliveInterval = 25_000

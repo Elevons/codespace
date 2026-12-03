@@ -141,7 +141,7 @@ Deduplicate by primary `file:line` + category.
 
 | Pass | Area | Scope |
 | --- | --- | --- |
-| A | Server & Repository | `src/repo/Repo.ts`, `src/server/Server.ts` |
+| A | Server & Repository | `src/repo/read/Repo.ts`, `src/server/Server.ts` |
 | B | City & visualizer | `public/*.ts`, `public/index.html`, `public/style.css` |
 | C | Tests | `tests/**` |
 | D | Cross-cutting | whole-repo dead-code/duplication sweep |

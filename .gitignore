@@ -3,7 +3,7 @@ public/vectors/chunks.json
 .env
 .DS_Store
 # Compiled browser output; the TypeScript in public/ is the source.
-public/*.js
+public/**/*.js
 
 # A scratch batch an agent writes for `apply`; it is not part of the project.
 batch.json
