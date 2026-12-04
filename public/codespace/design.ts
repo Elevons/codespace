@@ -29,6 +29,11 @@ const SideColor = BABYLON.Color3.FromHexString("#1b2533");
 const RoofColor = BABYLON.Color3.FromHexString("#2d3d54");
 const TrayTints = ["#3fe0ff", "#4d8dff", "#a78bfa", "#8b98a8", "#3fcf9f", "#e08bd0"];
 const GreyTint = "#8b98a8";
+// See-through things share one queue, ordered first by this number where a mesh gives one, and by a single
+// distance per mesh where it does not (Babylon's default). A tray plate is the floor the campus stands on,
+// so it takes a low number: at the default it can land after the projection's own floor markings and paint
+// its 0.88 over them, which is what makes a step's dotted lines go faint.
+const TrayOrder = 1;
 
 interface Spot
 {
@@ -346,6 +351,7 @@ function buildCodespace(): Codespace | null
     const plate = BABYLON.MeshBuilder.CreateGround("codespace-tray", { width: 1, height: 1 }, scene);
     const material = flat("codespace-tray", BABYLON.Color3.FromHexString("#0d1726"), 0.88);
     keep(plate, material);
+    plate.alphaIndex = TrayOrder;
     const loop = [new V3(-0.5, 0, -0.5), new V3(0.5, 0, -0.5), new V3(0.5, 0, 0.5), new V3(-0.5, 0, 0.5), new V3(-0.5, 0, -0.5)];
     const edge = BABYLON.MeshBuilder.CreateLineSystem("codespace-tray-edge", { lines: [loop], colors: [loop.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.85))], useVertexAlpha: true }, scene);
     edge.isPickable = false;
