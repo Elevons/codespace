@@ -2,7 +2,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { ActivityRelay, LatestSentence, ParseActivity, PathsInCommand, RelativePath, ResultText, SearchResultPaths, ToolActivity } from '../../src/agent/Activity.ts'
+import { ActivityRelay, IsDuplicate, IsEmptyActivity, LatestSentence, MatchKnown, ParseActivity, PathsInCommand, RelativePath, ResultText, SearchResultPaths, StripCd, ToolActivity } from '../../src/agent/Activity.ts'
+import { View } from '../../src/server/View.ts'
 import { Chat } from '../../src/agent/Chat.ts'
 import { HookActivity, HookRoot, RunHookAsync } from '../../src/cli/Hook.ts'
 import { MaxActivityText, type IActivity } from '../../public/data/activity.ts'
@@ -162,7 +163,7 @@ test('POST /api/activity draws on the map, GET /api/activity returns the turn, a
     {
         await waitFor(() => messages.length > 0)
         const empty = await send(port, '/api/activity')
-        assert.deepEqual(empty.body, { trail: [], live: false })
+        assert.deepEqual(empty.body, { trail: [], live: false, agents: [] })
 
         const posted = await request(port, 'POST', '/api/activity', { agent: 'claude-code', kind: 'read', paths: ['src/a.ts', 'src/missing.ts'], text: 'Reading a' })
         assert.equal(posted.status, 200)
@@ -174,12 +175,12 @@ test('POST /api/activity draws on the map, GET /api/activity returns the turn, a
         assert.equal(now.body.trail.length, 1)
         assert.deepEqual(now.body.trail[0].paths, ['src/a.ts'])
 
-        await request(port, 'POST', '/api/activity', { kind: 'end' })
+        await request(port, 'POST', '/api/activity', { agent: 'claude-code', kind: 'end' })
         const done = await send(port, '/api/activity')
         assert.equal(done.body.live, false)
         assert.equal(done.body.trail.length, 2, 'a finished turn is kept until the next one starts')
 
-        await request(port, 'POST', '/api/activity', { kind: 'narrate', text: 'Next turn.', paths: ['src/b.ts'] })
+        await request(port, 'POST', '/api/activity', { agent: 'claude-code', kind: 'narrate', text: 'Next turn.', paths: ['src/b.ts'] })
         const next = await send(port, '/api/activity')
         assert.deepEqual(next.body.trail.map((a: IActivity) => a.kind), ['narrate'])
 
@@ -205,4 +206,130 @@ test('The chat sends an end activity when its reply finishes', async () =>
         assert.equal(sent[sent.length - 1]!.agent, 'chat')
     }
     finally { await removeTemp(agentDir) }
+})
+
+const made = (kind: IActivity['kind'], paths: string[], text: string, at: number, agent = 'claude-code'): IActivity => ({ agent, kind, paths, text, at })
+
+test('A leading cd is taken off a command, and the command\'s relative paths follow it', () =>
+{
+    assert.equal(StripCd('cd /repo && sed -n 1,5p src/a.ts'), 'sed -n 1,5p src/a.ts')
+    assert.equal(StripCd('cd "/my repo" && cd src && ls'), 'ls')
+    assert.equal(StripCd('echo cd /repo && ls'), 'echo cd /repo && ls')
+    assert.equal(ToolActivity('bash', { command: 'cd /repo && sed -n 1,5p src/a.ts' }, Root, Known)!.text, 'sed -n 1,5p src/a.ts')
+    assert.equal(ParseActivity({ kind: 'run', text: 'cd /repo/src && cat a.ts' }, Root, Known, 1).activity.text, 'cat a.ts')
+    assert.deepEqual(PathsInCommand('cd /repo/src && cat a.ts', Root, Known), ['src/a.ts'])
+    assert.deepEqual(PathsInCommand('cd /repo/src && cat a.ts', Root, null), ['src/a.ts'])
+    assert.deepEqual(PathsInCommand('cd /repo && sed -n 1,5p src/a.ts', Root, null), ['src/a.ts'], 'the repository itself is not a file')
+})
+
+test('The hook resolves relative paths against the payload cwd, then makes them relative to the repository', () =>
+{
+    const payload = { tool_name: 'Bash', tool_input: { command: 'cat a.ts ../docs/x.md /etc/hosts' }, cwd: '/repo/src' }
+    assert.deepEqual(HookActivity(payload, '/repo')!.paths, ['src/a.ts', 'docs/x.md'])
+    assert.deepEqual(HookActivity({ tool_name: 'Read', tool_input: { file_path: 'a.ts' }, cwd: '/repo/src' }, '/repo')!.paths, ['src/a.ts'])
+    assert.deepEqual(HookActivity({ tool_name: 'Read', tool_input: { file_path: 'a.ts' } }, '/repo')!.paths, ['a.ts'])
+})
+
+test('A path that is only a basename or a tail matches the one known file ending in it, and nothing when it is ambiguous', () =>
+{
+    const known = new Set(['src/server/Server.ts', 'src/cli/Cli.ts', 'tests/server/Server.test.ts', 'src/a/index.ts', 'src/b/index.ts'])
+    assert.equal(MatchKnown('Server.ts', known), 'src/server/Server.ts')
+    assert.equal(MatchKnown('server/Server.ts', known), 'src/server/Server.ts')
+    assert.equal(MatchKnown('./Cli.ts', known), 'src/cli/Cli.ts')
+    assert.equal(MatchKnown('src/cli/Cli.ts', known), 'src/cli/Cli.ts')
+    assert.equal(MatchKnown('index.ts', known), null, 'two files end in it')
+    assert.equal(MatchKnown('erver.ts', known), null, 'only whole segments')
+    assert.equal(MatchKnown('src', known), null)
+    assert.equal(MatchKnown('../Cli.ts', known), null)
+    assert.deepEqual(ParseActivity({ kind: 'read', paths: ['Cli.ts', 'index.ts', '/repo/src/cli/Cli.ts'] }, Root, known, 1), { activity: { agent: 'agent', kind: 'read', paths: ['src/cli/Cli.ts'], text: '', at: 1 }, unknown: ['index.ts'] })
+    assert.deepEqual(ToolActivity('read', { path: 'Server.ts' }, Root, known)!.paths, ['src/server/Server.ts'])
+    assert.deepEqual(PathsInCommand('sed -n 1,5p Server.ts', Root, known), ['src/server/Server.ts'])
+})
+
+test('An activity with a file kind and no files and no words is noise, and so is the same one again within two seconds', () =>
+{
+    for (const kind of ['read', 'search', 'edit', 'run'] as const) assert.equal(IsEmptyActivity(made(kind, [], '', 0)), true)
+    assert.equal(IsEmptyActivity(made('run', [], 'ls', 0)), false)
+    assert.equal(IsEmptyActivity(made('read', ['a'], '', 0)), false)
+    assert.equal(IsEmptyActivity(made('end', [], '', 0)), false)
+    assert.equal(IsEmptyActivity(made('say', [], '', 0)), false)
+
+    const first = made('run', ['src/a.ts'], 'sed -n 1,5p src/a.ts', 1000)
+    assert.equal(IsDuplicate(first, made('run', ['src/a.ts'], 'sed -n 1,5p src/a.ts', 1500)), true)
+    assert.equal(IsDuplicate(first, made('run', ['src/a.ts'], 'cd /repo && sed -n 1,5p src/a.ts', 1500)), true, 'one text ends the other')
+    assert.equal(IsDuplicate(first, made('run', ['src/a.ts'], 'sed -n 1,5p src/a.ts', 3500)), false, 'later than two seconds')
+    assert.equal(IsDuplicate(first, made('run', ['src/b.ts'], 'sed -n 1,5p src/a.ts', 1500)), false)
+    assert.equal(IsDuplicate(first, made('read', ['src/a.ts'], 'sed -n 1,5p src/a.ts', 1500)), false)
+    assert.equal(IsDuplicate(first, made('run', ['src/a.ts'], 'sed -n 1,5p src/a.ts', 1500, 'chat')), false)
+    assert.equal(IsDuplicate(first, made('run', ['src/a.ts'], 'cat src/a.ts', 1500)), false)
+    assert.equal(IsDuplicate(made('say', [], 'Hi.', 0), made('say', [], 'Hi.', 100)), false, 'a sentence said twice is the relay\'s to judge')
+})
+
+test('The view drops the noise before it tells any page, and keeps the first of a duplicate', () =>
+{
+    const view = new View()
+    assert.equal(view.Activity(made('run', [], '', 1000)), false)
+    assert.equal(view.Activity(made('read', ['src/a.ts'], '', 1000)), true)
+    assert.equal(view.Activity(made('say', [], 'Looking.', 1100)), true)
+    assert.equal(view.Activity(made('read', ['src/a.ts'], '', 1900)), false, 'a say in between does not hide the duplicate')
+    assert.equal(view.Activity(made('read', ['src/a.ts'], '', 3500)), true)
+    assert.deepEqual(view.Trail(3600).trail.map((activity) => activity.kind), ['read', 'say', 'read'])
+})
+
+test('POST /api/activity says when it dropped an activity', async () =>
+{
+    const root = await makeRepo({ 'src/a.ts': 'export const a = 1\n' }, 'codespace-activity-noise-')
+    const publicRoot = await makeTemp('codespace-activity-noise-public-')
+    await writeFile(join(publicRoot, 'index.html'), '<!doctype html>')
+    const { port, stop } = await startServer(root, publicRoot)
+    try
+    {
+        const empty = await request(port, 'POST', '/api/activity', { kind: 'run', text: '  ' })
+        assert.deepEqual(empty.body, { ok: true, paths: 0, unknown: [], dropped: true })
+        const first = await request(port, 'POST', '/api/activity', { kind: 'read', paths: ['a.ts'] })
+        assert.deepEqual(first.body, { ok: true, paths: 1, unknown: [] })
+        const again = await request(port, 'POST', '/api/activity', { kind: 'read', paths: ['src/a.ts'] })
+        assert.equal(again.body.dropped, true)
+        assert.deepEqual((await send(port, '/api/activity')).body.trail.map((a: IActivity) => a.paths), [['src/a.ts']])
+    }
+    finally { await stop(); await removeTemp(root, publicRoot) }
+})
+
+test('The view keeps one row per agent, and a finished agent starting again clears only its own trail', () =>
+{
+    const view = new View()
+    view.Activity(made('read', ['src/a.ts'], '', 1000, 'chat'))
+    view.Activity(made('say', [], 'Reading a.', 1100, 'chat'))
+    view.Activity(made('edit', ['src/b.ts'], '', 1200, 'claude-code'))
+    view.Activity(made('end', [], '', 1300, 'chat'))
+    const answer = view.Trail(1400)
+    assert.deepEqual(answer.agents.map((row) => [row.agent, row.ended, row.path, row.caption]), [['chat', true, 'src/a.ts', 'Reading a.'], ['claude-code', false, 'src/b.ts', '']])
+    assert.equal(answer.live, true)
+    assert.deepEqual(view.Trail(1400, 'chat').trail.map((one) => one.kind), ['read', 'say', 'end'])
+    assert.equal(view.Trail(1400, 'chat').live, false)
+    assert.equal(view.Trail(1400, 'claude-code').live, true)
+    assert.equal(view.Trail(1400, 'nobody').trail.length, 0)
+    view.Activity(made('read', ['src/b.ts'], '', 5000, 'chat'))
+    assert.deepEqual(view.Trail(5100, 'chat').trail.map((one) => one.paths[0]), ['src/b.ts'])
+    assert.equal(view.Trail(5100, 'claude-code').trail.length, 1, 'the other agent keeps its trail')
+})
+
+test('GET /api/activity?agent= answers one agent\'s trail and still lists every agent', async () =>
+{
+    const root = await makeRepo({ 'src/a.ts': 'export const a = 1\n', 'src/b.ts': 'export const b = 1\n' }, 'codespace-activity-agent-')
+    const publicRoot = await makeTemp('codespace-activity-agent-public-')
+    await writeFile(join(publicRoot, 'index.html'), '<!doctype html>')
+    const { port, stop } = await startServer(root, publicRoot)
+    try
+    {
+        await request(port, 'POST', '/api/activity', { agent: 'one', kind: 'read', paths: ['src/a.ts'] })
+        await request(port, 'POST', '/api/activity', { agent: 'two', kind: 'narrate', text: 'Going to b.', paths: ['src/b.ts'] })
+        const mine = await send(port, '/api/activity?agent=two')
+        assert.deepEqual(mine.body.trail.map((one: IActivity) => one.agent), ['two'])
+        assert.equal(mine.body.live, true)
+        assert.deepEqual(mine.body.agents.map((row: { agent: string }) => row.agent).sort(), ['one', 'two'])
+        const none = await send(port, '/api/activity?agent=ghost')
+        assert.deepEqual([none.body.trail, none.body.live], [[], false])
+    }
+    finally { await stop(); await removeTemp(root, publicRoot) }
 })

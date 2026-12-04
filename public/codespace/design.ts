@@ -13,10 +13,12 @@ import { setSpin } from "../panels/controls.js";
 import { stableClaimer, type ICandidate, type IScreenBox } from "../core/declutter.js";
 import { codespaceLayout, dataCells, type ICodespaceLayout } from "./codespace.js";
 import { designTrace, designFilterView, designFraming, folderColor, folderOf, type IDesignFilterView, type IDesignTraceHop } from "../core/rules.js";
-import { spreadOfFiles, type ISubsystemSpread } from "../core/subsystems.js";
+import { spreadOfFiles, subsystemOfPath, type ISubsystemSpread } from "../core/subsystems.js";
 import { api } from "../net/endpoint.js";
 import type { IHistoryAnswer } from "../data/history.js";
-import { agentCaptionText, agentVisible } from "../render/agent.js";
+import { agentVisible, registerAgentHost, AGENT_COLORS } from "../render/agent.js";
+import type { IAnchor, IDrawn, IPointerGroup } from "../core/pointers.js";
+import type { IFollowGoal } from "../core/follow.js";
 import "./codespacestyle.js";
 
 const Box = 2.6;
@@ -430,8 +432,8 @@ function disposeCodespace(): void
   for (const spot of codespace.spots) spot.mesh.dispose();
   for (const datum of codespace.data) datum.mesh.dispose();
   overlay.replaceChildren();
-  agentTag = null;
   agentShown = "";
+  litTrays.clear();
   pins = [];
   fileTags = [];
   projectionKey = "";
@@ -1682,7 +1684,7 @@ function syncGaugeLayers(): void
 export function designTargets(): void
 {
   syncGaugeLayers();
-  if (!S.designZoom) { S.agentDesign = false; return; }
+  if (!S.designZoom) return;
   const key = S.graphSignature + "|" + S.fileRecords.size + "|" + filterSignature() + "|" + designSignature();
   const rebuilt = codespace === null || key !== layoutKey;
   if (rebuilt)
@@ -1776,52 +1778,114 @@ export function designTargets(): void
 
 // ---- the agent ----
 
-let agentTag: { pin: Pin; el: HTMLElement; spot: Spot | null } | null = null;
 let agentShown = "";
-let agentMemo: { path: string | null; at: Codespace; filter: IDesignFilterView | null; spots: Spot[] } | null = null;
 let agentStepKey = "";
 let agentProjection: IProjection | null = null;
+let agentFoldersFor: IProjection | null = null;
+const litTrays = new Set<Tray>();
+const TrayBase = BABYLON.Color3.FromHexString("#0d1726");
+
+// The operations that name a file, in the order the map lists them.
+function operationsNaming(path: string): { name: string; subsystem: string | null; shown: boolean }[]
+{
+  if (!codespace) return [];
+  const found: { name: string; subsystem: string | null; shown: boolean }[] = [];
+  for (const spot of codespace.spots) if (spot.files.includes(path)) found.push({ name: spot.name, subsystem: spot.subsystem, shown: opShown(spot.name) });
+  return found;
+}
+
+function agentDrawn(): IDrawn
+{
+  return {
+    campus: lens !== "folders",
+    operation: trail.operation,
+    subsystem: trail.subsystem,
+    fileBox: (path) => trail.operation !== null && openHome !== null && openHome.has(path) && S.fileRecords.has(path) && inScene(path),
+    headerOf: (path) => trail.operation === null ? null : openHidden.get(path)?.band ?? null,
+    operationsNaming,
+    hasTray: (subsystem) => codespace?.trays.some((tray) => tray.subsystem === subsystem) ?? false,
+    subsystemOf: (path) => subsystemOfPath(S.SUBSYSTEM_DEFS, path) ?? null,
+    shown: inScene,
+  };
+}
+
+// Where an agent's pointer lands on the campus, when the thing is a building, a tray, or a folder header.
+function agentWorld(anchor: IAnchor): BABYLON.Vector3 | null
+{
+  if (!codespace) return null;
+  if (anchor.kind === "building")
+  {
+    const spot = codespace.spots.find((one) => one.name === anchor.name);
+    return spot === undefined || spot.sink > 0.6 ? null : new V3(spot.x, 0.1 + spot.height * (1 - spot.sink), spot.z);
+  }
+  if (anchor.kind === "tray")
+  {
+    const tray = codespace.trays.find((one) => one.subsystem === anchor.name);
+    return tray === undefined ? null : new V3(tray.x, 0.15, tray.z);
+  }
+  if (anchor.kind === "header" && trail.operation !== null && projectedView !== null)
+  {
+    const row = projectedView.drill.rows.find((one) => one.kind === "band" && one.folder === anchor.name);
+    return row !== undefined && row.kind === "band" ? new V3(row.anchor.x, row.anchor.y, row.anchor.z) : null;
+  }
+  return null;
+}
+
+// The operation, or failing that the subsystem, that a file is in: what following the agent opens.
+function agentGoal(path: string): IFollowGoal | null
+{
+  if (!codespace || lens === "folders") return null;
+  const naming = operationsNaming(path).filter((one) => one.shown);
+  const open = trail.operation === null ? undefined : naming.find((one) => one.name === trail.operation);
+  const op = open ?? naming[0];
+  if (op !== undefined) return { kind: "operation", name: op.name };
+  if (operationsNaming(path).length > 0) return null;
+  const subsystem = subsystemOfPath(S.SUBSYSTEM_DEFS, path);
+  return subsystem !== undefined && codespace.trays.some((tray) => tray.subsystem === subsystem) ? { kind: "subsystem", name: subsystem } : null;
+}
+
+// Makes the buildings, trays, and folder headers under the agent's pointers glow in its colours.
+function lightAgent(groups: readonly IPointerGroup[]): void
+{
+  if (!codespace) return;
+  const spots = new Map<string, BABYLON.Color3>(), trays = new Map<string, BABYLON.Color3>(), folders = new Set<string>();
+  for (const group of groups)
+  {
+    const color = BABYLON.Color3.FromHexString(AGENT_COLORS[group.kind] ?? AGENT_COLORS.read);
+    if (group.anchor.kind === "building" && !spots.has(group.anchor.name)) spots.set(group.anchor.name, color);
+    else if (group.anchor.kind === "tray" && !trays.has(group.anchor.name)) trays.set(group.anchor.name, color);
+    else if (group.anchor.kind === "header") folders.add(group.anchor.name);
+  }
+  const key = [...spots.keys()].join("|") + "#" + [...trays.keys()].join("|") + "#" + [...folders].join("|");
+  if (key !== agentShown || projection !== agentFoldersFor)
+  {
+    agentShown = key;
+    agentFoldersFor = projection;
+    applyActive();
+    projection?.agentFolders(folders);
+    for (const tray of [...litTrays]) if (!trays.has(tray.subsystem ?? "")) { tray.material.emissiveColor = TrayBase; litTrays.delete(tray); }
+  }
+  const t = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+  for (const spot of codespace.spots)
+  {
+    const color = spots.get(spot.name);
+    if (color === undefined || spot.sink >= 0.3 || !opShown(spot.name)) continue;
+    spot.mesh.edgesColor = new BABYLON.Color4(color.r, color.g, color.b, 0.7 + 0.3 * t);
+    spot.mesh.edgesWidth = 8 + 4 * t;
+  }
+  for (const tray of codespace.trays)
+  {
+    const color = tray.subsystem === null ? undefined : trays.get(tray.subsystem);
+    if (color === undefined) continue;
+    litTrays.add(tray);
+    const mix = 0.22 + 0.18 * t;
+    tray.material.emissiveColor = new BABYLON.Color3(TrayBase.r + (color.r - TrayBase.r) * mix, TrayBase.g + (color.g - TrayBase.g) * mix, TrayBase.b + (color.b - TrayBase.b) * mix);
+  }
+}
 
 function syncAgent(): void
 {
-  const at = codespace;
-  if (!at) { S.agentDesign = false; return; }
-  const campus = lens !== "folders";
-  // With no operation open the files are tucked inside their buildings, so the caption hangs over a building.
-  S.agentDesign = campus && trail.operation === null;
-  const path = campus && agentVisible() ? S.agentCursor : null;
-  if (agentMemo === null || agentMemo.path !== path || agentMemo.at !== at || agentMemo.filter !== filterView)
-  {
-    const spots = path === null ? [] : at.spots.filter((spot) => opShown(spot.name) && spot.files.includes(path));
-    agentMemo = { path, at, filter: filterView, spots };
-  }
-  const spots = agentMemo.spots.filter((spot) => spot.sink < 0.3);
-  const key = spots.map((spot) => spot.name).join("|");
-  if (key !== agentShown) { agentShown = key; applyActive(); }
-  if (spots.length > 0)
-  {
-    const t = 0.5 + 0.5 * Math.sin(performance.now() / 260);
-    for (const spot of spots)
-    {
-      spot.mesh.edgesColor = new BABYLON.Color4(0.29, 0.85, 1, 0.6 + 0.4 * t);
-      spot.mesh.edgesWidth = 7 + 4 * t;
-    }
-  }
-  if (agentTag === null && S.agentDesign)
-  {
-    const el = document.createElement("div");
-    el.id = "design-agent";
-    const made = { pin: null as unknown as Pin, el, spot: null as Spot | null };
-    made.pin = pin(el, () => made.spot === null ? null : new V3(made.spot.x, 0.05 + made.spot.height * (1 - made.spot.sink) + 0.5, made.spot.z), "-50%,-100%");
-    agentTag = made;
-  }
-  if (agentTag !== null)
-  {
-    const first = S.agentDesign && spots.length > 0 ? spots[0] : null;
-    const text = first === null ? "" : agentCaptionText() || S.agentWhat;
-    agentTag.spot = first;
-    if (agentTag.el.textContent !== text) agentTag.el.textContent = text;
-  }
+  const path = lens !== "folders" && agentVisible() ? S.agentCursor : null;
   const op = trail.operation === null ? undefined : S.DESIGN.operations[trail.operation];
   const stepIndexes = new Set<number>();
   if (op !== undefined && path !== null) op.steps.forEach((step, index) => { if (step.files.includes(path)) stepIndexes.add(index); });
@@ -1834,6 +1898,15 @@ function syncAgent(): void
     listBody.querySelectorAll<HTMLElement>(".op-step").forEach((row, index) => row.classList.toggle("agent", stepIndexes.has(index)));
   }
 }
+
+// Follow drills the way the map's own press does, and on this page only: the subsystem first, then the operation.
+registerAgentHost({
+  drawn: agentDrawn,
+  world: agentWorld,
+  goalOf: agentGoal,
+  open: (goal) => designOpen(goal.kind, goal.name),
+  light: lightAgent,
+});
 
 function setScenery(visible: boolean): void
 {

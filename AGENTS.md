@@ -3,7 +3,7 @@
 Codespace is a small 3D map of a codebase: a Node server reads one repository and
 serves a Babylon page, plus a small CLI that agents use to describe a repository and
 write its architecture file. The page has a chat built in: a pi agent that uses the same
-CLI and map API. There is no MCP server to connect.
+CLI and map API. An MCP server is an optional bridge (`src/mcp/`, `Cli.ts mcp`): it is generated from `MapTools` and forwards each tool to the HTTP API, which stays the source of truth.
 
 ## Commands
 
@@ -235,38 +235,97 @@ The map shows what an agent is doing as it works. Every tool call the built-in c
 purpose), or `end` (its turn is over). Paths are repository-relative; the server drops any that are not files.
 
 - The view stream carries them as `activity` events, to pages on this machine only (the same rule as the chat).
-- `GET /api/activity` returns `{trail, live}`: the current turn's activities (at most 200, oldest first; a finished turn
-  stays until the next activity begins a new one) and whether the agent is still working.
+- `GET /api/activity` returns `{trail, live, agents}`: the current activities (at most 200, oldest first; an agent whose
+  turn is finished keeps its part until that agent's next activity begins a new one), whether any agent is still working,
+  and one row per agent seen since the server started (`{agent, at, ended, kind, path, caption}`: its latest file touch and
+  latest sentence), newest first. `?agent=name` limits `trail` and `live` to that agent; `agents` always lists them all.
 - `POST /api/activity` takes `{agent?, kind, paths?, text?}` (text at most 300 characters, at most 50 paths) and answers
-  `{ok, paths, unknown}`. It is a write, so it goes through the write guard like `POST /api/view`, and it respects `?repo=`.
+  `{ok, paths, unknown}` (plus `dropped: true` when it was noise). It is a write, so it goes through the write guard like `POST /api/view`, and it respects `?repo=`.
   It is the hook for agents outside the page, and the `narrate` tool: an agent may pin one sentence on the files it is
   about to work on. Its own tool calls are drawn without it.
+- The server drops noise before it tells any page (`View.Activity`, answered as `dropped: true` by `POST /api/activity`): a
+  read, search, edit, or run with no file and no words; and a repeat of an activity (same agent, kind, and files, the text
+  equal or one a tail of the other) within two seconds. A leading `cd <dir> &&` is taken off a run's text, and its relative
+  paths are read from that folder. A path that is only a basename or a tail of a path matches the one known file ending in
+  it (`MatchKnown`); an ambiguous one is `unknown`. The hook resolves relative words against the payload's `cwd`.
 - On the page, the files the agent touched light the way a live edit does and fade over twenty seconds (cyan for reads,
   amber for edits, dimmer for searches); the newest is the cursor and stays brightest, and the other files step back
-  while any is lit. Its latest sentence hangs above the cursor file and in a line at the bottom of the map
-  (`chat · reading src/x.ts — caption`); a pinned sentence wins for six seconds. The line hides after twenty idle seconds
-  or a few seconds after the turn ends. On the design campus the cursor file maps to the operations whose files or steps
-  name it: their buildings pulse, the sentence hangs over the building, and an open operation marks its steps that name the
-  file. Ghosted operations stay ghosted.
+  while any is lit. The default lenses draw no file boxes at the campus level, so the agent is also shown by **pointers**
+  (`public/render/pointers.ts`, anchors chosen by `resolveAnchor` in `public/core/pointers.ts`, found again every frame
+  so they follow the camera): a callout `<agent> · <verb> <file>` (and the pinned sentence, else the latest one, on the
+  cursor's) joined by a leader line to the most specific thing drawn for the file. On the Folders city that is its file
+  box. On the campus with an operation open it is the file's slab, or the folder header when it sits in a folded folder,
+  and otherwise (an operation or subsystem open, or neither) the operation building naming it (the open subsystem's first;
+  the open operation's own building has sunk), else the tray of the subsystem owning it. A ghosted or filtered anchor has
+  no pointer. At most three are drawn (the cursor's at full strength, the two previous places fading over twenty seconds);
+  files on one anchor share one ("2 files"); the building, tray, or folder header glows in the agent's colour. A callout
+  keeps inside the free screen, clear of the bottom line, the lens bar, and the phone's tabs, and an anchor off the screen
+  gets an arrow at the edge. The line at the bottom says `claude-code · reading Repo.ts in Read a repository`; a pinned
+  sentence wins for six seconds, and the line hides after twenty idle seconds or a few seconds after the turn ends.
+- **Follow agent** (chat panel toggle, on by default, kept in localStorage) drills this page, and only this page (it
+  never posts `/api/view`), to where the agent works, through `designOpen`, the function the `open` action uses. When the
+  cursor file's operation has stayed the same for two file activities in a row, or at one edit, that operation's projection
+  opens (the file's subsystem when it is in no operation); a move to another operation needs the same dwell. The rules are
+  the reducer `followStep` in `public/core/follow.ts`. A pointer press, wheel, or key on the map, or a click in the
+  Outliner, pauses it for twenty seconds ("Follow paused · resume" in the bottom line; a click resumes), it never leaves a
+  file the person has open, it stays where it is when the turn ends, and it does not act on the Folders city.
 - The chat panel has a **Show agent on map** toggle (kept in localStorage; off draws none of the above), and after a turn
   **Replay on map** (a `show` with `trace: true`, one step per file touched, noted by the sentence said before it) and
   **Save as flow** (a flow named `agent-YYYY-MM-DD-HHMM`; a read-only page says it cannot).
+- The **Agents** tab of the Insights panel (on a phone, the Insights sheet) is the feed, and it works with `--no-chat`, where
+  the chat panel is hidden: one row per agent seen (`chat`, `claude-code`, others by name) with a live dot while it works (no
+  `end` and activity within twenty seconds), its latest verb and file name, and its latest sentence. Clicking a row focuses
+  that agent's cursor file on this page only, and the buttons below act on that agent's trail (`GET /api/activity?agent=`):
+  Replay on map and Save as flow (named `agent-<name>-YYYY-MM-DD-HHMM`). The chat panel's "All agents" button opens it.
+
+**Finding the server.** Each running server records itself in `~/.codespace/servers.json` (`CODESPACE_HOME` replaces
+`~/.codespace`) as `{url, pid, root, repos, started}`: `repos` is every repository it holds open, its own and the `?repo=`
+ones. It writes on listen, again when a `?repo=` workspace opens or is let go or the server's own repository switches, and
+removes its entry on exit, SIGINT, or SIGTERM (it works with `--no-chat`). Writes go through a lock and a temp-file rename,
+so servers may write at once; readers drop entries whose process is gone. `FindServer(root, entries)`
+(`src/server/Registry.ts`) picks the newest live server with that root open, else the newest live server. Every outside
+command resolves its address the same way: `--server`, then `CODESPACE_SERVER`, then the registry, then
+`http://localhost:5190`, so an agent never needs the port.
 
 Outside agents: `src/cli/Cli.ts hook` reads one Claude Code hook payload on stdin (`tool_name`, `tool_input` with
-`file_path`, `path`, `pattern`, or `command`), maps it the same way, and posts it as agent `claude-code` to `--server`
-(default `http://localhost:5190`, or `CODESPACE_SERVER`) with `?repo=` set to `--repo`, `CODESPACE_REPO`,
+`file_path`, `path`, `pattern`, or `command`), maps it the same way, and posts it as agent `claude-code` to the server
+found as above, with `?repo=` set to `--repo`, `CODESPACE_REPO`,
 `CLAUDE_PROJECT_DIR`, the payload's `cwd`, or the current folder. It never fails the hook: it exits 0, prints nothing,
-and gives up after 1.5 seconds. Add it to a repository's `.claude/settings.json`:
+and gives up after 1.5 seconds. `Cli.ts install-hook [--scope user|project] [--repo]` merges the entry into
+`~/.claude/settings.json` (`CLAUDE_CONFIG_DIR` replaces `~/.claude`) or `<repo>/.claude/settings.json`: matcher
+`Read|Edit|Write|MultiEdit|Grep|Glob|Bash`, command `node --experimental-transform-types <this checkout>/src/cli/Cli.ts hook || exit 0`,
+timeout 5. Other keys and hooks are kept, an earlier entry whose command contains `Cli.ts hook` is replaced, and a
+settings file that is not valid JSON is refused untouched. It prints what changed.
+
+`Cli.ts activity --kind narrate --text "..." --paths a.ts,b.ts [--agent name] [--repo] [--server]` posts one activity
+(`kind` defaults to `narrate`) with the same address resolution, prints the server's reply, and exits non-zero when no
+server answers.
+
+**The MCP bridge.** `Cli.ts mcp [--repo] [--server]` (`npm run mcp`) is a stdio MCP server
+(`@modelcontextprotocol/sdk`, `src/mcp/`). On each request it finds the server as above, reads `GET /api/tools`, and offers
+every tool with its name, description, and input schema. A call is forwarded as "The tool list" below describes: a GET sends
+the arguments as query values, a POST sends the JSON body with `fixed` merged in, `?repo=<--repo or the current folder>`
+always goes on, and the answer comes back as text. With no server it answers with an error that says to run
+`npm start -- --repo <root>`. Client setup, for Claude Code or Claude Desktop (`mcpServers` in `.mcp.json` or
+`claude_desktop_config.json`):
 
 ```json
-{"hooks": {"PreToolUse": [{"matcher": "Read|Edit|Write|MultiEdit|Grep|Glob|Bash",
-  "hooks": [{"type": "command", "command": "node --experimental-transform-types /path/to/Codespace/src/cli/Cli.ts hook"}]}]}}
+{"mcpServers": {"codespace": {"command": "node",
+  "args": ["--experimental-transform-types", "/path/to/Codespace/src/cli/Cli.ts", "mcp", "--repo", "/path/to/repo"]}}}
+```
+
+and for Codex (`~/.codex/config.toml`):
+
+```toml
+[mcp_servers.codespace]
+command = "node"
+args = ["--experimental-transform-types", "/path/to/Codespace/src/cli/Cli.ts", "mcp", "--repo", "/path/to/repo"]
 ```
 
 ### Insights: recent work, flows, history, and a health check
 
-The left sidebar's **Insights** button opens one panel with four tabs (Changes, Flows — with Start here, which draws
-the tour — History, and Health); on a phone the panel has its own Insights tab in the tab bar. The Changes and
+The left sidebar's **Insights** button opens one panel with five tabs (Changes, Flows — with Start here, which draws
+the tour — History, Health, and Agents); on a phone the panel has its own Insights tab in the tab bar. The Changes and
 History tabs light the map while they are open; the light button in the panel head switches that off, and the light
 never outlives the tab that casts it — closing the panel, or moving the phone's sheet to another tab, puts it out.
 Each answer is also an endpoint:
@@ -331,7 +390,7 @@ Reading, for finding the right files and steps before you show them:
 | `GET /api/ingest/status` | how much is left to describe and to refine |
 | `POST /api/ingest/next` | `{"size": n}`: the CLI's `next` over HTTP (it can settle generated files, so it is a write) |
 | `GET /api/ingest/refine?size=n` | the CLI's `refine` over HTTP |
-| `GET /api/activity` | the agent's current turn: `{trail, live}` (this machine only) |
+| `GET /api/activity` | the agents' current activity: `{trail, live, agents}`, `?agent=` for one agent (this machine only) |
 | `POST /api/activity` | `{"agent"?, "kind", "paths"?, "text"?}`: draw what an agent is doing, or pin a sentence with kind `narrate` |
 | `POST /api/view` | `{"action": …}` — `show`, `isolate`, `select`, `focus`, `clear`, `open`, `lens`, or `filter`: what every open page draws |
 | `GET /api/design` | what the design pass still needs: the CLI's `design` over HTTP |
@@ -396,7 +455,8 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
 
 ## Layout worth knowing
 
-- `src/cli/` — the commands an agent runs to describe a repository, `Hook.ts` (the Claude Code hook that reports a tool call to the map), and `Options.ts` for reading their flags.
+- `src/cli/` — the commands an agent runs to describe a repository, `Hook.ts` (the Claude Code hook that reports a tool call to the map), `Activity.ts` (the `activity` command), `InstallHook.ts`, `Address.ts` (which server a command talks to), and `Options.ts` for reading their flags.
+- `src/mcp/` — the optional MCP bridge: `Bridge.ts` maps `MapTools` to MCP tools and forwards calls, `Mcp.ts` is the stdio server.
 - `src/repo/` — the repository side: three subfolders, plus `JsonStore.ts` (repository-scoped JSON
   access) and `ShowLimits.ts` (the show limits). No HTTP in here.
   - `read/` — reading a repository and its parts: `Repo.ts` lists and reads files, `Graph.ts` the import
@@ -409,7 +469,7 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
   - `report/` — answers about a repository: `Flows.ts` saved views and the tour, `Health.ts` the health report
     and the secret scan, `History.ts` the commit log, and `Neighbours.ts` the files around one file.
 - `src/server/` — the HTTP server, the endpoints, the tool list (`Tools.ts`), the view stream,
-  the write guard, and the switchable workspace.
+  the write guard, the switchable workspace, and `Registry.ts` (the running-server registry).
 - `src/agent/` — the built-in chat: its pi agent, what that agent is told, and which model it uses; `Activity.ts` turns its tool calls and sentences (and an outside agent's) into the activities the map draws.
 - `public/` — the browser side: seven subfolders, plus the entry and its assets.
   - `core/` — the rules and state the server imports too: `state.ts`, `types.ts`, `symbols.ts`, `tags.ts` (the

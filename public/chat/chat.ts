@@ -9,7 +9,7 @@ import { S } from "../core/state.js";
 import { escapeHtml } from "../panels/code.js";
 import { focusPath } from "../panels/view.js";
 import { changeView } from "../net/viewcall.js";
-import { setAgentOn } from "../render/agent.js";
+import { setAgentFollow, setAgentOn } from "../render/agent.js";
 import { TrailSteps, type IActivity, type IActivityAnswer, type ITrailStep } from "../data/activity.js";
 
 import type { ChatEvent, IChatLine as ChatLine, IChatState as ChatState } from "./chatwire.js";
@@ -32,6 +32,7 @@ const form = byId<HTMLFormElement>("chat-form");
 const input = byId<HTMLTextAreaElement>("chat-input");
 const sendButton = byId<HTMLButtonElement>("chat-send");
 const agentToggle = byId<HTMLInputElement>("agent-toggle");
+const followToggle = byId<HTMLInputElement>("agent-follow");
 const replayButton = byId<HTMLButtonElement>("agent-replay");
 const saveButton = byId<HTMLButtonElement>("agent-save");
 const agentNote = byId<HTMLSpanElement>("agent-note");
@@ -361,7 +362,9 @@ let lastSteps: ITrailStep[] = [];
 
 agentToggle.checked = S.agentOn;
 agentToggle.addEventListener("change", () => setAgentOn(agentToggle.checked));
-window.addEventListener("codespace:agent-toggle", () => { agentToggle.checked = S.agentOn; });
+followToggle.checked = S.agentFollow;
+followToggle.addEventListener("change", () => setAgentFollow(followToggle.checked));
+window.addEventListener("codespace:agent-toggle", () => { agentToggle.checked = S.agentOn; followToggle.checked = S.agentFollow; });
 
 function say(text: string): void
 {

@@ -27,6 +27,7 @@ export interface IProjection
   place(transform: BABYLON.Matrix, viewport: BABYLON.Viewport): void;
   highlight(slot: number | null): void;
   agent(slots: ReadonlySet<number>): void;
+  agentFolders(folders: ReadonlySet<string>): void;
 }
 
 const FadeShare = 0.25;
@@ -113,7 +114,7 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
 {
   const meshes: BABYLON.Mesh[] = [];
   const materials: BABYLON.Material[] = [];
-  const tags: { element: HTMLElement; x: number; y: number; z: number; slot: number | null; anchor: "left" | "center" | "right"; last?: string }[] = [];
+  const tags: { element: HTMLElement; x: number; y: number; z: number; slot: number | null; anchor: "left" | "center" | "right"; folder?: string; last?: string }[] = [];
   const tiles = new Map<number, BABYLON.Mesh>();
   const tileRest = flatMaterial(scene, "projection-tile", new BABYLON.Color3(0.05, 0.09, 0.14), 0.96);
   const tileOn = flatMaterial(scene, "projection-tile", new BABYLON.Color3(0.1, 0.5, 0.62), 0.96);
@@ -134,7 +135,7 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
     element.className = "projection-tag " + className;
     element.textContent = text;
     labels.appendChild(element);
-    tags.push({ element, x, y, z, slot, anchor });
+    tags.push({ element, x, y, z, slot, anchor, folder: undefined });
     return element;
   };
 
@@ -169,6 +170,7 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
         const text = (row.open ? "\u25be " : "\u25b8 ") + row.label + (row.open ? "" : " \u00b7 " + row.count + (row.count === 1 ? " file" : " files"));
         const element = tag(text, "projection-folder toggle", left + 0.1, 0.05, row.z);
         element.title = row.folder === "" ? "(root)" : row.folder + "/";
+        tags[tags.length - 1].folder = row.folder;
         element.addEventListener("click", (event) => { event.stopPropagation(); detail.toggle(row.folder); });
       }
       const rim = [new V3(left, 0.022, row.z + row.depth / 2), new V3(box.maxX, 0.022, row.z + row.depth / 2)];
@@ -269,6 +271,10 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
     agent(slots): void
     {
       for (const one of tags) if (one.slot !== null) one.element.classList.toggle("agent", slots.has(one.slot));
+    },
+    agentFolders(folders): void
+    {
+      for (const one of tags) if (one.folder !== undefined) one.element.classList.toggle("agent", folders.has(one.folder));
     },
     highlight(slot): void
     {

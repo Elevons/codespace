@@ -71,6 +71,7 @@
         <button type="button" data-itab="flows" role="tab" aria-selected="false">Flows</button>
         <button type="button" data-itab="history" role="tab" aria-selected="false">History</button>
         <button type="button" data-itab="health" role="tab" aria-selected="false">Health</button>
+        <button type="button" data-itab="agents" role="tab" aria-selected="false">Agents</button>
       </div>
       <button id="insight-light" class="hicon on" type="button" aria-pressed="true" title="Light the map for these tabs" aria-label="Light the map for these tabs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.4a3.6 3.6 0 0 1 2.2 6.4V11H5.8V8.8A3.6 3.6 0 0 1 8 2.4z"/><path d="M6.5 13h3"/></svg></button>
       <button class="panel-fold" type="button" data-fold="insight" aria-expanded="true" title="Collapse the insights" aria-label="Collapse the insights"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
@@ -149,8 +150,10 @@
     <div id="chat-status" hidden><span class="pulse" aria-hidden="true"></span><span id="chat-status-text"></span><span id="chat-status-time"></span></div>
     <div id="chat-agent">
       <label title="Light the files the agent reads and edits on the map, with what it says"><input type="checkbox" id="agent-toggle" checked> Show agent on map</label>
+      <label title="Open the operation or subsystem the agent is working in, on this page only; anything you do on the map pauses it for 20 seconds"><input type="checkbox" id="agent-follow" checked> Follow agent</label>
       <button type="button" class="agent-act" id="agent-replay" hidden title="Draw the files the agent touched in its last turn as a numbered route">Replay on map</button>
       <button type="button" class="agent-act" id="agent-save" hidden title="Keep the last turn's route as a saved flow">Save as flow</button>
+      <button type="button" class="agent-act insight-open" data-open-tab="agents" title="Every agent working on this repository, with its latest file and sentence">All agents</button>
       <span class="hint" id="agent-note" hidden></span>
     </div>
     <div id="chat-log" aria-live="polite"></div>

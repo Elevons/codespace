@@ -23,25 +23,76 @@ const ToolKinds: Record<string, ActivityKind> = {
     bash: 'run',
 }
 
-export function RelativePath(root: string, value: unknown): string | null
+export function RelativePath(root: string, value: unknown, from: string = root): string | null
 {
     if (typeof value !== 'string') return null
     const text = value.trim().replace(/\\/g, '/')
     if (text === '') return null
     const base = resolve(root)
-    const found = relative(base, isAbsolute(text) ? resolve(text) : resolve(base, text)).split(sep).join('/')
+    const found = relative(base, isAbsolute(text) ? resolve(text) : resolve(from, text)).split(sep).join('/')
     return found === '' || found === '..' || found.startsWith('../') || isAbsolute(found) ? null : found
 }
 
-export function PathsInCommand(command: string, root: string, known: ReadonlySet<string> | null): string[]
+const LeadingCd = /^\s*cd\s+("[^"]*"|'[^']*'|[^\s&;|]+)\s*&&\s*/
+
+export function SplitCd(command: string): { dir: string | null, rest: string }
+{
+    const match = LeadingCd.exec(command)
+    if (match === null) return { dir: null, rest: command }
+    return { dir: match[1]!.replace(/^["']|["']$/g, ''), rest: command.slice(match[0].length) }
+}
+
+export function StripCd(command: string): string
+{
+    let text = command
+    for (let times = 0; times < 3; times++)
+    {
+        const split = SplitCd(text)
+        if (split.dir === null) break
+        text = split.rest
+    }
+    return text
+}
+
+export function MatchKnown(path: string, known: ReadonlySet<string>): string | null
+{
+    if (known.has(path)) return path
+    if (path === '' || !/[./]/.test(path) || path.startsWith('/') || path.split('/').includes('..')) return null
+    const tail = `/${path.replace(/^\.\//, '')}`
+    let found: string | null = null
+    for (const candidate of known)
+    {
+        if (!candidate.endsWith(tail)) continue
+        if (found !== null) return null
+        found = candidate
+    }
+    return found
+}
+
+export function PathsInCommand(command: string, root: string, known: ReadonlySet<string> | null, cwd: string = root): string[]
 {
     const found = new Set<string>()
-    for (const word of command.split(/[\s'"`=;|&<>()]+/))
+    let from = cwd
+    let rest = command
+    for (let times = 0; times < 3; times++)
+    {
+        const split = SplitCd(rest)
+        if (split.dir === null) break
+        from = isAbsolute(split.dir) ? split.dir : resolve(from, split.dir)
+        rest = split.rest
+    }
+    for (const word of rest.split(/[\s'"`=;|&<>()]+/))
     {
         if (word === '' || word.startsWith('-')) continue
-        const path = RelativePath(root, word.replace(/:\d+(:\d+)?$/, ''))
+        const bare = word.replace(/:\d+(:\d+)?$/, '')
+        const path = RelativePath(root, bare, from)
         if (path === null) continue
-        if (known === null ? /[./]/.test(path) : known.has(path)) found.add(path)
+        if (known === null) { if (/[./]/.test(bare)) found.add(path) }
+        else
+        {
+            const matched = MatchKnown(path, known)
+            if (matched !== null) found.add(matched)
+        }
         if (found.size >= MaxActivityPaths) break
     }
     return [...found]
@@ -62,7 +113,7 @@ export function SearchResultPaths(text: string, root: string, known: ReadonlySet
     return [...found]
 }
 
-export function ToolActivity(tool: string, args: unknown, root: string, known: ReadonlySet<string> | null): IToolActivity | null
+export function ToolActivity(tool: string, args: unknown, root: string, known: ReadonlySet<string> | null, cwd: string = root): IToolActivity | null
 {
     const kind = ToolKinds[tool.toLowerCase()]
     if (kind === undefined) return null
@@ -70,18 +121,19 @@ export function ToolActivity(tool: string, args: unknown, root: string, known: R
     const paths: string[] = []
     if (kind === 'run')
     {
-        if (typeof given.command === 'string') paths.push(...PathsInCommand(given.command, root, known))
+        if (typeof given.command === 'string') paths.push(...PathsInCommand(given.command, root, known, cwd))
     }
     else
     {
         for (const value of [given.file_path, given.path, given.notebook_path])
         {
-            const path = RelativePath(root, value)
-            if (path !== null && (known === null || known.has(path)) && !paths.includes(path)) paths.push(path)
+            const resolved = RelativePath(root, value, cwd)
+            const path = resolved === null ? null : known === null ? resolved : MatchKnown(resolved, known)
+            if (path !== null && !paths.includes(path)) paths.push(path)
         }
     }
     const said = kind === 'run' ? given.command : kind === 'search' ? given.pattern : undefined
-    return { kind, paths: paths.slice(0, MaxActivityPaths), text: typeof said === 'string' ? Clip(said, MaxToolText) : '' }
+    return { kind, paths: paths.slice(0, MaxActivityPaths), text: typeof said === 'string' ? Clip(kind === 'run' ? StripCd(said) : said, MaxToolText) : '' }
 }
 
 export function ResultText(result: unknown): string
@@ -121,12 +173,32 @@ export function ParseActivity(body: Record<string, unknown>, root: string, known
     const unknown: string[] = []
     for (const item of (body.paths ?? []) as unknown[])
     {
-        const path = RelativePath(root, item)
-        if (path !== null && known.has(path)) { if (!paths.includes(path) && paths.length < MaxActivityPaths) paths.push(path) }
+        const resolved = RelativePath(root, item)
+        const path = resolved === null ? null : MatchKnown(resolved, known)
+        if (path !== null) { if (!paths.includes(path) && paths.length < MaxActivityPaths) paths.push(path) }
         else if (typeof item === 'string') unknown.push(item)
     }
     const agent = Clip(String(body.agent ?? '').replace(/[\x00-\x1f]/g, ' '), 40) || 'agent'
-    return { activity: { agent, kind: kind as ActivityKind, paths, text: Clip(String(body.text ?? ''), MaxActivityText), at: now }, unknown }
+    const said = String(body.text ?? '')
+    return { activity: { agent, kind: kind as ActivityKind, paths, text: Clip(kind === 'run' ? StripCd(said) : said, MaxActivityText), at: now }, unknown }
+}
+
+const DuplicateWindow = 2000
+
+const FileKinds: readonly ActivityKind[] = ['read', 'search', 'edit', 'run']
+
+export function IsEmptyActivity(activity: IActivity): boolean
+{
+    return FileKinds.includes(activity.kind) && activity.paths.length === 0 && activity.text === ''
+}
+
+export function IsDuplicate(previous: IActivity, next: IActivity): boolean
+{
+    if (!FileKinds.includes(next.kind) || previous.agent !== next.agent || previous.kind !== next.kind) return false
+    if (next.at - previous.at > DuplicateWindow || previous.paths.length !== next.paths.length) return false
+    if (previous.paths.some((path, index) => path !== next.paths[index])) return false
+    const a = StripCd(previous.text), b = StripCd(next.text)
+    return a === b || a.endsWith(b) || b.endsWith(a)
 }
 
 export class ActivityRelay

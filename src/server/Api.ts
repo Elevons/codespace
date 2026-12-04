@@ -157,7 +157,7 @@ export class Api
             // What the agent says and reads can be private, so like the chat it is kept to this machine.
             const refusal = RefuseOutside(request, this.allowWrites)
             if (refusal !== null) { SendJson(response, 403, { error: refusal }); return true }
-            SendJson(response, 200, view.Trail())
+            SendJson(response, 200, view.Trail(Date.now(), url.searchParams.get('agent')))
         }
         else if (path === '/api/view/events' && reading) view.Subscribe(response, RefuseOutside(request, this.allowWrites) === null)
         else if (path === '/api/chat' && (this.chat === null || workspace.pinned)) SendJson(response, 404, { error: this.chat === null ? 'This server was started without the chat.' : "The chat reads only the server's own repository, not one opened with ?repo=." })
@@ -241,8 +241,8 @@ export class Api
     {
         const repo = workspace.repo
         const { activity, unknown } = ParseActivity(body, repo.Root, new Set(await repo.ListFilesAsync()), Date.now())
-        workspace.view.Activity(activity)
-        SendJson(response, 200, { ok: true, paths: activity.paths.length, unknown })
+        const kept = workspace.view.Activity(activity)
+        SendJson(response, 200, { ok: true, paths: activity.paths.length, unknown, ...(kept ? {} : { dropped: true }) })
     }
 
     /**

@@ -3,7 +3,6 @@ import { gaugeNames } from "../core/rules.js";
 import { labelOf, plateLabel } from "../data/repo.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import { lightLayerPlanes } from "./highlight.js";
-import { placeAgentCaption } from "./agent.js";
 import { boxesOverlap, type IScreenBox } from "../core/declutter.js";
 
 /** One name, tag, or step the page wants on screen this frame. */
@@ -105,7 +104,7 @@ function onPhone(): boolean { return document.body.classList.contains("phone"); 
 
 // How much of the screen's bottom is covered by the controls: the bottom bars on a computer, or the
 // tab bar and the strip naming the choice above it on a phone.
-function bottomReserve(): number
+export function bottomReserve(): number
 {
   if (!onPhone()) return 90;
   const tabs = document.getElementById("mtabs"), peek = document.getElementById("mpeek");
@@ -113,7 +112,7 @@ function bottomReserve(): number
 }
 
 // The screen columns free of the side panels.
-function openSpan(width: number): [number, number]
+export function openSpan(width: number): [number, number]
 {
   let left = 0, right = width;
   const dockLeft = document.getElementById("dock-left"), dockRight = document.getElementById("dock-right");
@@ -386,7 +385,6 @@ function updateLabels(): void
   // The screen boxes already claimed this frame, so names never pile up; the step rail goes first.
   const taken = updateRail(width, height, transform, viewport);
   taken.push(...updateGauge(width, height));
-  placeAgentCaption(width, height, transform, viewport);
   for (const item of collectLabels())
   {
     const p = V3.Project(item.pos, BABYLON.Matrix.IdentityReadOnly, transform, viewport);

@@ -2,7 +2,8 @@ import type { ServerResponse } from 'node:http'
 import type { ChatEvent } from '../agent/Chat.ts'
 import type { IShown } from '../../public/data/shown.ts'
 import type { IFlowView } from '../../public/data/flows.ts'
-import { MaxTrail, type IActivity, type IActivityAnswer } from '../../public/data/activity.ts'
+import { IsDuplicate, IsEmptyActivity } from '../agent/Activity.ts'
+import { MaxTrail, NoteAgentRow, SortedAgentRows, type IActivity, type IActivityAnswer, type IAgentRow } from '../../public/data/activity.ts'
 
 /** How often an idle event stream is nudged, so a proxy does not close it, in milliseconds. */
 const KeepAliveInterval = 25_000
@@ -53,6 +54,8 @@ export class View
     private filter: { subsystems: string[], layers: string[] } | null = null
 
     private trail: IActivity[] = []
+
+    private readonly agents = new Map<string, IAgentRow>()
 
     /** The pages watching, each with whether it is on this machine and so may follow the chat. */
     private readonly clients = new Map<ServerResponse, boolean>()
@@ -143,6 +146,7 @@ export class View
     public RepoChanged(): void
     {
         this.trail = []
+        this.agents.clear()
         this.Broadcast({ type: 'repo' })
     }
 
@@ -187,19 +191,28 @@ export class View
         this.Broadcast({ type: 'chat', chat }, true)
     }
 
-    public Activity(activity: IActivity): void
+    public Activity(activity: IActivity): boolean
     {
-        const last = this.trail[this.trail.length - 1]
-        if (last?.kind === 'end' && activity.kind !== 'end') this.trail = []
+        if (IsEmptyActivity(activity)) return false
+        for (let index = this.trail.length - 1; index >= 0 && activity.at - this.trail[index]!.at <= 2000; index--)
+            if (IsDuplicate(this.trail[index]!, activity)) return false
+        if (this.agents.get(activity.agent)?.ended === true && activity.kind !== 'end') this.trail = this.trail.filter((one) => one.agent !== activity.agent)
+        NoteAgentRow(this.agents, activity)
         this.trail.push(activity)
         if (this.trail.length > MaxTrail) this.trail.splice(0, this.trail.length - MaxTrail)
         this.Broadcast({ type: 'activity', activity }, true)
+        return true
     }
 
-    public Trail(now = Date.now()): IActivityAnswer
+    public Trail(now = Date.now(), agent: string | null = null): IActivityAnswer
     {
-        const last = this.trail[this.trail.length - 1]
-        return { trail: [...this.trail], live: last !== undefined && last.kind !== 'end' && now - last.at < LiveWindow }
+        const rows = SortedAgentRows(this.agents.values()).map((row) => ({ ...row }))
+        const mine = rows.filter((row) => agent === null || row.agent === agent)
+        return {
+            trail: this.trail.filter((one) => agent === null || one.agent === agent),
+            live: mine.some((row) => !row.ended && now - row.at < LiveWindow),
+            agents: rows,
+        }
     }
 
     /** Tells the pages the architecture file changed, so they read it again. */

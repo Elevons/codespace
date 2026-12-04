@@ -4,6 +4,7 @@ import { pickFile, placeBox, flushBoxes } from "./render/boxes.js";
 import { rayBox } from "./core/rules.js";
 import { applyHighlight } from "./render/highlight.js";
 import { tickAgent } from "./render/agent.js";
+import { placeAgentPointers } from "./render/pointers.js";
 import { pickFloor, syncFloors } from "./render/floors.js";
 import { rebuildEdges, updateFlow } from "./render/edges.js";
 import { updateLabels } from "./render/labels.js";
@@ -186,6 +187,7 @@ engine.runRenderLoop(() =>
   loadingNote.style.display = S.NODES.length > 0 ? "none" : "";
   scene.render();
   placeDesignLabels();
+  placeAgentPointers();
   labelClock += seconds;
   if (labelClock >= LABEL_INTERVAL) { labelClock = 0; updateLabels(); }
 });

@@ -285,13 +285,19 @@ A new call replaces the last filter.`,
         },
     },
     {
-        name: 'activity', method: 'GET', path: '/api/activity', writes: false, parameters: NoArguments,
-        description: `Returns what the agent did in its current turn, oldest first: the files it read, searched, and edited, the commands it ran, and what it said.
-live tells whether the agent is still working. The map draws the same activity as a cursor on the file in use.`,
+        name: 'activity', method: 'GET', path: '/api/activity', writes: false,
+        description: `Returns what the agents did in their current turn, oldest first: the files they read, searched, and edited, the commands they ran, and what they said.
+live tells whether an agent is still working. agents lists every agent seen since the server started, newest first, with its latest file, its latest sentence, and whether its turn is over.
+Give agent to get the trail and live of one agent only. The map draws the same activity as a pointer on the file in use.`,
+        parameters: {
+            type: 'object',
+            properties: { agent: { type: 'string', description: 'The name of one agent, as listed in agents, to return its trail alone.' } },
+            additionalProperties: false,
+        },
     },
     {
         name: 'narrate', method: 'POST', path: '/api/activity', fixed: { kind: 'narrate' }, writes: true,
-        description: `Pins one sentence on the map that tells what you are about to do. Name the files that you work on. The map shows the sentence over the file or over its operation for a few seconds.
+        description: `Pins one sentence on the map that tells what you are about to do. Name the files that you work on. The map shows the sentence in a pointer on the file, or on its operation or subsystem, for a few seconds.
 Call it before a notable step, and keep it short. Your tool calls are drawn on the map by themselves, so do not narrate each one.
 A path that is not a file in the repository is listed in unknown and is left out.`,
         parameters: {

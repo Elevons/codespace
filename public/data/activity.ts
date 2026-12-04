@@ -20,10 +20,21 @@ export interface IActivity
     at: number
 }
 
+export interface IAgentRow
+{
+    agent: string
+    at: number
+    ended: boolean
+    kind: ActivityKind | null
+    path: string | null
+    caption: string
+}
+
 export interface IActivityAnswer
 {
     trail: IActivity[]
     live: boolean
+    agents: IAgentRow[]
 }
 
 export interface ITrailStep
@@ -65,4 +76,32 @@ export function TrailSteps(activities: readonly IActivity[], limit = MaxTrail): 
         }
     }
     return steps
+}
+
+export function NoteAgentRow(rows: Map<string, IAgentRow>, activity: IActivity): void
+{
+    const row = rows.get(activity.agent) ?? { agent: activity.agent, at: activity.at, ended: false, kind: null, path: null, caption: '' }
+    row.at = activity.at
+    row.ended = activity.kind === 'end'
+    if (TouchesFiles(activity.kind) && activity.paths.length > 0)
+    {
+        row.kind = activity.kind
+        row.path = activity.paths[activity.paths.length - 1]!
+    }
+    else if (activity.kind === 'say' || activity.kind === 'narrate')
+    {
+        if (activity.text !== '') row.caption = activity.text
+        if (activity.paths.length > 0) row.path = activity.paths[activity.paths.length - 1]!
+    }
+    rows.set(activity.agent, row)
+}
+
+export function AgentIsLive(row: IAgentRow, now: number): boolean
+{
+    return !row.ended && now - row.at < ActivityFade * 1000
+}
+
+export function SortedAgentRows(rows: Iterable<IAgentRow>): IAgentRow[]
+{
+    return [...rows].sort((a, b) => b.at - a.at || a.agent.localeCompare(b.agent))
 }

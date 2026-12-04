@@ -43,7 +43,7 @@ export const S = {
   agentNarrateLeft: 0,                         // seconds the pinned sentence still wins
   agentIdle: 0,                                // seconds since the agent last did anything
   agentEnded: false,                           // whether its turn is over
-  agentDesign: false,                          // whether the design campus draws the caption over a building instead of a file
+  agentFollow: true,                           // whether the view drills to where the agent is working (the chat panel's toggle)
   BLOCKS: new Map<string, IBlocksReport>(),    // path -> the blocks its text is made of, read when the file is opened
   selectedBlock: -1,                           // which block of the opened file the rail picked, or -1
   floorAnchors: null as {

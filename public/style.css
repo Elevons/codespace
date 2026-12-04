@@ -233,6 +233,13 @@
   #insight button.iname { flex: 1 1 auto; min-width: 0; background: none; border: 0; padding: 0;
     color: #c9d1d9; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
   #insight span.iname { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+  #insight .arow { flex-wrap: wrap; align-items: center; }
+  #insight .arow.on { background: #161b22; }
+  #insight .adot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #484f58; }
+  #insight .adot.live { background: #3fb950; animation: chat-pulse 1.2s ease-in-out infinite; }
+  #insight .arow .iname { flex: none; color: #e6edf3; }
+  #insight .arow .awhat { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #8b949e; }
+  #insight .arow .acap { flex: 1 0 100%; padding-left: 14px; color: #8b949e; font-size: 11px; font-style: italic; }
   #insight .irow .inum { flex: none; color: #d29922; }
   #insight .irow .isub { flex: none; color: #6e7681; font-size: 10.5px; }
   #insight .irow .ix { flex: none; background: none; border: 0; color: #8b949e; cursor: pointer; font-size: 11px; padding: 0 2px; }
@@ -1258,16 +1265,27 @@ body.phone #design-list .op-sheet .op-foot { display: none; }
 #agent-hud b { color: #4ad8ff; font-weight: 600; }
 #agent-hud.pinned { border-color: rgba(255,176,46,.6); }
 body.phone #agent-hud { bottom: calc(var(--tabs-h, 67px) + 58px); max-width: calc(100vw - 16px); font-size: 11.5px; }
-#agent-caption { position: absolute; left: 0; top: 0; max-width: 260px; padding: 3px 8px; border-radius: 8px; pointer-events: none;
-  background: rgba(13,17,23,.9); border: 1px solid rgba(74,216,255,.55); color: #e6edf3; font: 11.5px/1.3 ui-sans-serif, system-ui, sans-serif; text-align: center; }
-#agent-caption.pinned { border-color: rgba(255,176,46,.7); }
+/* A pointer: a callout joined by a leader line to the file, folder header, building, or tray the agent is working on. */
+#agent-pointers { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
+#agent-pointers svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#agent-pointers line { stroke-width: 1.5; }
+.agent-pointer { position: absolute; left: 0; top: 0; max-width: 260px; padding: 4px 9px; border-radius: 8px; border: 1px solid #4ad8ff;
+  background: rgba(13,17,23,.93); color: #c9d1d9; font: 11.5px/1.3 ui-sans-serif, system-ui, sans-serif; white-space: normal; }
+.agent-pointer b { font-weight: 600; }
+.agent-pointer em { font-style: normal; color: #8b91ad; }
+.agent-pointer.cursor { color: #e6edf3; box-shadow: 0 0 10px rgba(74,216,255,.35); }
+.agent-pointer.pinned { box-shadow: 0 0 10px rgba(255,176,46,.4); }
+.agent-pointer .say { margin-top: 2px; color: #e6edf3; }
+.agent-pointer .say[hidden] { display: none; }
+.agent-arrow { position: absolute; left: 0; top: 0; font-size: 20px; line-height: 1; text-shadow: 0 0 6px rgba(7,11,20,.9); }
+.projection-folder.agent { color: #4ad8ff; text-shadow: 0 0 8px #4ad8ff; }
+#agent-hud .resume { pointer-events: auto; cursor: pointer; margin-left: 10px; padding: 1px 8px; border-radius: 10px; border: 1px solid rgba(255,176,46,.7);
+  background: rgba(60,38,6,.9); color: #ffc65a; font: inherit; }
 #chat-agent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: #8b91ad; }
 #chat-agent label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
 #chat-agent .agent-act { font-size: 11.5px; padding: 2px 8px; }
 #chat-agent[hidden] { display: none; }
 #agent-note { flex-basis: 100%; }
-.cp-roof.agent, .op-step.agent .n { color: #4ad8ff; }
+.op-step.agent .n { color: #4ad8ff; }
 .op-step.agent { box-shadow: inset 2px 0 0 #4ad8ff; }
-#design-agent { position: absolute; left: 0; top: 0; max-width: 240px; padding: 3px 8px; border-radius: 8px; pointer-events: none;
-  background: rgba(13,17,23,.92); border: 1px solid rgba(74,216,255,.6); color: #e6edf3; font: 11.5px/1.3 ui-sans-serif, system-ui, sans-serif; text-align: center; white-space: normal; }
 .projection-step.agent { color: #4ad8ff; text-shadow: 0 0 8px #4ad8ff; }

@@ -180,6 +180,9 @@ export class Workspaces
     /** The repositories asked for with ?repo=, by root, the one used most recently last. */
     private readonly pinned = new Map<string, Workspace>()
 
+    /** Told when the set of open repositories changes, so the server registry stays true. */
+    public onChange: (() => void) | null = null
+
     /**
      * Holds the server's own repository.
      * @param main the repository from --repo
@@ -194,6 +197,18 @@ export class Workspaces
     {
         const resolved = Workspace.ResolvePath(root)
         return resolved === this.main.repo.Root || this.pinned.has(resolved)
+    }
+
+    /** The roots of every repository held open: the server's own first. */
+    public Roots(): string[]
+    {
+        return [this.main.repo.Root, ...this.pinned.keys()]
+    }
+
+    /** Tells the listener the open repositories changed, after the server's own was switched. */
+    public Changed(): void
+    {
+        this.onChange?.()
     }
 
     /** Stops watching every repository this server holds, for a server that is shutting down. */
@@ -232,6 +247,7 @@ export class Workspaces
             this.pinned.get(oldest)?.Close()
             this.pinned.delete(oldest)
         }
+        this.onChange?.()
         return opened
     }
 }
