@@ -178,7 +178,8 @@
         "clearHint": "Hides the hint now, so a view's hint never outlives the view it describes.",
         "boardPath": "One data link, as a circuit-board trace: it rises from the operation's port to a routing level just above the trays, runs in straight lines with cut corners, and drops onto the hexagon. It uses traceThrough from render/edges.ts, so a data path has the shape of the import wires. Links that share a port run side by side, a lane apart.",
         "pulseOperation": "A live edit's ring in the design view: it rises from the operation that owns the file and lights the whole building green, then settles back. It registers as the pulse host of render/meshes.ts. A live edit also moves a line count, so the campus often rebuilds in the same breath; the path is held and taken up on the campus that stands next, and a sunken operation is left alone.",
-        "spotColors": "A building's resting colours, the Churn lens's tint included, so a pulse can settle back to them."
+        "spotColors": "A building's resting colours, the Churn lens's tint included, so a pulse can settle back to them.",
+        "blockOf": "The footprint a file takes in an open operation's projection: its city size, capped to fit the shelf pitch so crowded blocks never overlap. Its height is left alone, so the layers still stack by a file's line count."
       }
     },
     "public/codespace/drill.ts": {
@@ -187,7 +188,9 @@
       "summary": "Lays out an opened operation: its numbered step slots, its folder strips, and every file lifted to its place, with all folders open at first.",
       "notes": {
         "everyFolder": "Every folder in a tree, at every level: what a fresh view opens, so all of an operation's files show.",
-        "trayOperations": "Sets the operations on trays: each stands on the tray of its principal subsystem, and an operation with no subsystem stands alone.\nsubsystemOf: the subsystem an operation stands on, or null when its files sit in none"
+        "trayOperations": "Sets the operations on trays: each stands on the tray of its principal subsystem, and an operation with no subsystem stands alone.\nsubsystemOf: the subsystem an operation stands on, or null when its files sit in none",
+        "FILE_SPACING": "The shelf pitch an open operation packs its files on: every file's home sits at least this far from its neighbours in x and z, so the block drawn for a file must fit inside it.",
+        "FILE_BLOCK": "The footprint a file's block takes in a projection, smaller than the city's own block (FILE_SIZE in core/state.ts), because there each file gets a whole treemap cell while here the blocks share one shelf."
       }
     },
     "public/codespace/projection.ts": {

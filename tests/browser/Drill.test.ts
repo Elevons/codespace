@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { defaultOpen, drillCrumbs, drillLayout, folderTree, trayOperations } from '../../public/codespace/drill.ts'
+import { defaultOpen, drillCrumbs, drillLayout, folderTree, trayOperations, FILE_BLOCK, FILE_SPACING } from '../../public/codespace/drill.ts'
 import { folderOf } from '../../public/core/rules.ts'
 
 const base = { layerY: (path: string) => (path.startsWith('src/') ? 1 : 3), folderOf, center: { x: 10, z: 20 } }
@@ -109,6 +109,16 @@ test('Files crowded into one cell never overlap', () =>
     const points = files.map((path) => layout.home.get(path)!)
     for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++)
         assert.ok(Math.hypot(points[i].x - points[j].x, points[i].z - points[j].z) >= 0.5 - 1e-9)
+})
+
+test('A drawn block fits inside the shelf pitch, so crowded files never touch', () =>
+{
+    const files = Array.from({ length: 9 }, (_, i) => `src/f${i}.ts`)
+    const layout = drillLayout({ ...base, steps: [{ text: 'a', files }], files })
+    const points = files.map((path) => layout.home.get(path)!)
+    for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++)
+        assert.ok(Math.hypot(points[i].x - points[j].x, points[i].z - points[j].z) >= FILE_BLOCK + 1e-9)
+    assert.ok(FILE_BLOCK < FILE_SPACING)
 })
 
 test('Bounds cover every home', () =>

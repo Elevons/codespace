@@ -55,7 +55,13 @@ export interface IFolderNode
   count: number;
 }
 
-const FILE_SPACING = 0.5;
+// The shelf pitch an open operation packs its files on. Every file's home sits at least this far
+// from its neighbours in x and z, so the block drawn for a file must fit inside it.
+export const FILE_SPACING = 0.5;
+// The footprint a file's block takes in a projection. It is smaller than the city's own block
+// (FILE_SIZE in core/state.ts, 0.72), because there each file gets a whole treemap cell, while here
+// the blocks share one shelf: a block at the city's size would spill over its neighbour.
+export const FILE_BLOCK = 0.42;
 const BAND_DEPTH = 0.5;
 
 export function folderTree(files: readonly string[], folderOf: (path: string) => string): IFolderNode[]

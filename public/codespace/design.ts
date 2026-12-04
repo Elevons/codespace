@@ -7,7 +7,7 @@ import { buildSlabs, type ISlabs } from "../render/slabs.js";
 import { traceThrough, TRACE_LIFT, TRACE_GAP } from "../render/edges.js";
 import { revealOutliner, renderOutliner, select, selectFile } from "../panels/panels.js";
 import { pickFloor } from "../render/floors.js";
-import { drillLayout, drillCrumbs, trayOperations, defaultOpen, type DrillLevel, type IDrillLayout } from "./drill.js";
+import { drillLayout, drillCrumbs, trayOperations, defaultOpen, FILE_BLOCK, type DrillLevel, type IDrillLayout } from "./drill.js";
 import { buildProjection, dashPolyline, RimCyan, type IProjection } from "./projection.js";
 import { routeCircuit, usingFiles } from "./circuit.js";
 import { setSpin } from "../panels/controls.js";
@@ -121,7 +121,15 @@ let hiddenScenery: BABYLON.Mesh[] = [];
 let filterView: IDesignFilterView | null = null;
 const opShown = (name: string): boolean => filterView === null || filterView.operations.has(name);
 const dataShown = (name: string): boolean => filterView === null || filterView.data.has(name);
-const sizes = new WeakMap<import("../core/types.js").FileRecord, { rest: BABYLON.Vector3; mine: BABYLON.Vector3 }>();
+const sizes = new WeakMap<import("../core/types.js").FileRecord, { rest: BABYLON.Vector3; block: BABYLON.Vector3; mine: BABYLON.Vector3 }>();
+
+// The footprint a file takes in an open operation's projection: its city size, capped to fit the
+// shelf pitch so crowded blocks never overlap (drill.ts, FILE_BLOCK). Its height is left alone, so
+// the layers still stack by a file's line count.
+function blockOf(rest: BABYLON.Vector3): BABYLON.Vector3
+{
+  return new V3(Math.min(rest.x, FILE_BLOCK), rest.y, Math.min(rest.z, FILE_BLOCK));
+}
 
 // A file's box height, from the size the map gave it, or a small default before it is sized.
 function fileHeightOf(path: string): number
@@ -1827,9 +1835,9 @@ export function designTargets(): void
     {
       const home = view?.drill.home.get(rec.path);
       let size = sizes.get(rec);
-      if (!size) { size = { rest: rec.targetSize, mine: new V3(0.02, 0.02, 0.02) }; sizes.set(rec, size); }
-      else if (rec.targetSize !== size.mine && rec.targetSize !== size.rest) { size = { rest: rec.targetSize, mine: size.mine }; sizes.set(rec, size); }
-      if (home) { rec.target.set(home.x, home.y, home.z); rec.targetSize = size.rest; continue; }
+      if (!size) { size = { rest: rec.targetSize, block: blockOf(rec.targetSize), mine: new V3(0.02, 0.02, 0.02) }; sizes.set(rec, size); }
+      else if (rec.targetSize !== size.mine && rec.targetSize !== size.rest && rec.targetSize !== size.block) { size = { rest: rec.targetSize, block: blockOf(rec.targetSize), mine: size.mine }; sizes.set(rec, size); }
+      if (home) { rec.target.set(home.x, home.y, home.z); rec.targetSize = size.block; continue; }
       const owner = codespace.owner.get(rec.path);
       rec.target.set(owner ? owner.x : 0, 0.5, owner ? owner.z : 0);
       rec.targetSize = size.mine;
@@ -2508,7 +2516,7 @@ function leaveCodespace(): void
   {
     rec.target.copyFrom(rec.terrace);
     const size = sizes.get(rec);
-    if (size && rec.targetSize === size.mine) rec.targetSize = size.rest;
+    if (size && (rec.targetSize === size.mine || rec.targetSize === size.block)) rec.targetSize = size.rest;
     sizes.delete(rec);
   }
   showOnly(null);
