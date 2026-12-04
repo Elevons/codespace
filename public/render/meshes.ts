@@ -228,6 +228,12 @@ function settleCamera(share: number): void
 interface Ring { mesh: BABYLON.Mesh; material: BABYLON.StandardMaterial; start: number; life: number }
 const rings: Ring[] = [];
 
+// The design view draws the campus in place of the city, so a live edit's ring belongs on the
+// operation that owns the file, not on the hidden city's floor. The design view registers here.
+export interface IPulseHost { pulse(path: string): void }
+let pulseHost: IPulseHost | null = null;
+export function registerPulseHost(next: IPulseHost | null): void { pulseHost = next; }
+
 // A file box that flashes bright after a live change, alongside the ring on its folder's floor.
 interface Flash { start: number }
 const flashes = new Map<string, Flash>();
@@ -239,6 +245,9 @@ export function pulseFile(path: string): void
 {
   const rec = S.fileRecords.get(path);
   if (!rec) return;
+  // In the design view the city is put away, so the ring would sit in the wrong place; the design
+  // view takes the pulse and lights the operation that owns the file instead.
+  if (S.designZoom && pulseHost !== null) { pulseHost.pulse(path); return; }
   flashes.set(path, { start: -1 });
   const folder = S.NODES[rec.node];
   const y = (folder && folder.topY !== undefined ? folder.topY : rec.terrace.y) + 0.02;

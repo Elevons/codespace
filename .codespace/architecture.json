@@ -175,7 +175,9 @@
         "agentDrawn": "What the campus draws for an agent's pointer: the city's folder and file rules plus the campus's own operation, subsystem, and header fields.",
         "Tray.blocker": "An invisible wall over the tray, as tall as its buildings: it takes the tap while its subsystem is closed.",
         "pendingOpen": "What a tool asked to open, held until the campus exists.",
-        "clearHint": "Hides the hint now, so a view's hint never outlives the view it describes."
+        "clearHint": "Hides the hint now, so a view's hint never outlives the view it describes.",
+        "pulseOperation": "A live edit's ring in the design view: it rises from the operation that owns the file and lights the whole building green, then settles back. It registers as the pulse host of render/meshes.ts. A live edit also moves a line count, so the campus often rebuilds in the same breath; the path is held and taken up on the campus that stands next, and a sunken operation is left alone.",
+        "spotColors": "A building's resting colours, the Churn lens's tint included, so a pulse can settle back to them."
       }
     },
     "public/codespace/drill.ts": {
@@ -676,7 +678,7 @@
     "public/panels/topbar.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The top bar: the hamburger that opens the left dock, and the crumbs."
+      "summary": "The top bar: the hamburger and the left-edge tab that collapse and reopen the left dock, and the crumbs."
     },
     "public/panels/view.ts": {
       "layer": "panels",
@@ -784,7 +786,10 @@
     "public/render/meshes.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Builds and reuses the scene's shared meshes: the grid, the folder plates, and the camera framing."
+      "summary": "Builds and reuses the scene's shared meshes: the grid, the folder plates, and the camera framing.",
+      "notes": {
+        "pulseFile": "Draws a live edit's green ring on the folder's floor when the city is shown. In the design view the city is put away, so it hands the pulse to the host registered by codespace/design.ts, and the ring lands on the operation that owns the file."
+      }
     },
     "public/render/pads.ts": {
       "layer": "render",
@@ -2152,7 +2157,7 @@
         "steps": [
           { "text": "Offer the view options, the colour mode, and the slicers, and take a filter a tool or the chat asks for.", "files": ["public/panels/controls.ts"] },
           { "text": "Offer the Agent row: whether to show an agent's work on the map and whether to follow it.", "files": ["public/panels/controls.ts"] },
-          { "text": "Open and close the left dock from the top bar.", "files": ["public/panels/topbar.ts"] },
+          { "text": "Collapse the left dock to a left-edge tab, and open it again, from its top bar and that tab.", "files": ["public/panels/topbar.ts"] },
           { "text": "Move the panels into one sheet on a phone.", "files": ["public/panels/mobile.ts"] },
           { "text": "Show the legend: how this repository is organised, its subsystems, and its layers.", "files": ["public/panels/controls.ts"] }
         ]

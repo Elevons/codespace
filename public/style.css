@@ -72,7 +72,9 @@
   .dock { position: fixed; top: 58px; bottom: calc(var(--dock-bottom-h, 54px) + 26px); display: flex; flex-direction: column; gap: 8px;
     pointer-events: none; }
   #dock-left { left: 14px; bottom: 14px; width: var(--dock-left-w); }
-  body:not(.dock-left-open):not(.phone) #dock-left { display: none; }
+  /* The left column is always on; it collapses to the left edge, leaving a tab to bring it back. */
+  body.dock-left-collapsed:not(.phone) #dock-left { display: none; }
+  body.dock-left-collapsed:not(.phone) { --dock-left-w: 28px; }
   #dock-right { right: 14px; width: var(--dock-right-w); }
   #dock-right-tabs { flex: none; display: flex; align-items: center; gap: 4px; padding: 4px; overflow: visible; }
   #dock-right-tabs[hidden], body.phone #dock-right-tabs { display: none; }
@@ -109,6 +111,17 @@
   body.outliner-hidden:not(.chat-open) { --dock-right-w: 28px; }
   body.chat-open #outliner-show { display: none; }
   body.phone #outliner-show, body.phone #outliner-hide { display: none; }
+  /* The left column puts itself away to the left edge, leaving this tab to bring it back. */
+  #left-show { position: fixed; left: 0; top: 50%; z-index: 5; transform: translateY(-50%);
+    display: flex; align-items: center; gap: 6px; padding: 12px 5px;
+    writing-mode: vertical-rl; text-orientation: mixed;
+    background: rgba(22,27,34,.9); color: #c9d1d9; border: 1px solid #30363d; border-left: 0;
+    border-radius: 0 10px 10px 0; font: 600 10px ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: .12em; text-transform: uppercase; cursor: pointer;
+    backdrop-filter: blur(8px); box-shadow: 6px 0 18px rgba(0,0,0,.35); }
+  #left-show:hover { background: #21262d; color: #e6edf3; }
+  #left-show[hidden] { display: none; }
+  body.phone #left-show, body.phone #dock-left-hide { display: none; }
 
   #dock-bottom { position: fixed; left: 14px; right: 14px; bottom: 14px; display: flex;
     justify-content: flex-end; align-items: flex-end; flex-wrap: wrap; gap: 10px; pointer-events: none; }
@@ -453,6 +466,8 @@
   #dock-left > #tools #spin, #dock-left > #tools #reset, #dock-left > #tools #refresh, #dock-left > #tools #live {
     flex: 1 1 auto; text-align: center; white-space: nowrap; padding: 4px 5px; }
   #dock-left > #tools #spin::before, #dock-left > #tools #live::before { margin-right: 5px; }
+  #dock-left > #tools #dock-left-hide { flex: none; display: grid; place-items: center; width: 26px; padding: 4px 0; }
+  #dock-left > #tools #dock-left-hide svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
   body:not(.phone):not(.outliner-hidden) #controls,
   body:not(.phone).chat-open #controls { min-width: var(--dock-right-w); justify-content: space-between; }
   #controls label { font-size: 11.5px; color: #8b949e; white-space: nowrap; }
@@ -1151,7 +1166,7 @@ body.phone #design-lens { display: none; }
   padding: 0 16px 0 12px; background: rgba(7,11,20,.94); border-bottom: 1px solid #1a2433; backdrop-filter: blur(10px); }
 #menu-btn { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; background: none; border: 1px solid transparent;
   border-radius: 6px; color: #aab6c6; cursor: pointer; }
-#menu-btn:hover, body.dock-left-open #menu-btn { background: #131c2b; border-color: #1f2a3a; color: #e6edf3; }
+#menu-btn:hover, body:not(.phone).dock-left-open #menu-btn { background: #131c2b; border-color: #1f2a3a; color: #e6edf3; }
 #menu-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }
 #crumbs { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; overflow: hidden; white-space: nowrap;
   font: 600 13px ui-sans-serif, system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #e6edf3; }

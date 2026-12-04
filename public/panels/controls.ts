@@ -371,8 +371,10 @@ document.addEventListener("pointerdown", (event) =>
 });
 
 // The left column keeps one fixed order; opening a panel folds the others to their headers, so a
-// window never pushes another one down.
-const FoldedPanels = ["info", "showing", "insight"];
+// window never pushes another one down. The Insights panel is always on, so it is never folded away.
+const FoldedPanels = ["info", "showing"];
+// The left panels that can be dragged to resize, which includes the always-on Insights panel.
+const ResizablePanels = ["info", "showing", "insight"];
 function setFolded(id: string, folded: boolean): void
 {
   const panel = document.getElementById(id);
@@ -681,7 +683,7 @@ function setupDockResize(): void
       toolsBar.appendChild(handle);
       bindWidthResize(handle, dockLeft, "left");
     }
-    for (const id of FoldedPanels)
+    for (const id of ResizablePanels)
     {
       const panel = document.getElementById(id);
       if (!panel) continue;

@@ -16,7 +16,6 @@
   <button id="menu-btn" type="button" aria-expanded="false" title="Show or hide the left panels" aria-label="Show or hide the left panels"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   <nav id="crumbs" aria-label="Where you are"><span class="crumb-brand">Codespace</span></nav>
   <div id="topbar-actions">
-    <button type="button" class="insight-open" data-open-tab="panel" title="Changes, saved flows, commit history, and codebase health">Insights</button>
     <button id="chat-btn" type="button" title="Talk to the agent about this repository">Chat</button>
     <button id="legend-btn" type="button" title="What the map shows: the marks, the subsystems, and the layers">Legend</button>
     <button id="live" class="on" title="Watch for file changes">Live<span class="state">on</span></button>
@@ -45,6 +44,8 @@
     <button id="spin" class="on" title="Toggle camera spin">Spin<span class="state">on</span></button>
     <button id="reset" title="Reset view (R)">Reset</button>
     <button id="refresh" title="Reload repository">Refresh</button>
+    <span class="tools-break" aria-hidden="true"></span>
+    <button id="dock-left-hide" type="button" aria-expanded="true" title="Collapse the left panels" aria-label="Collapse the left panels"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg></button>
   </div>
   <section class="panel empty" id="info">
     <div id="info-head">
@@ -63,7 +64,7 @@
     </div>
     <div id="showing-body"></div>
   </section>
-  <section class="panel" id="insight" hidden>
+  <section class="panel" id="insight">
     <div id="insight-head">
       <h2 class="panel-title">Insights</h2>
       <div id="insight-tabs" role="tablist" aria-label="Insight">
@@ -75,7 +76,6 @@
       </div>
       <button id="insight-light" class="hicon on" type="button" aria-pressed="true" title="Light the map for these tabs" aria-label="Light the map for these tabs"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2.4a3.6 3.6 0 0 1 2.2 6.4V11H5.8V8.8A3.6 3.6 0 0 1 8 2.4z"/><path d="M6.5 13h3"/></svg></button>
       <button class="panel-fold" type="button" data-fold="insight" aria-expanded="true" title="Collapse the insights" aria-label="Collapse the insights"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 6l4 4 4-4"/></svg></button>
-      <button id="insight-close" type="button" title="Close the insights">Close</button>
     </div>
     <div id="insight-body"></div>
   </section>
@@ -158,6 +158,7 @@
 </div>
 
 <button id="outliner-show" type="button" hidden title="Show the outliner" aria-label="Show the outliner">Outliner</button>
+<button id="left-show" type="button" hidden title="Show the left panels" aria-label="Show the left panels">Panels</button>
 
 <div id="dock-bottom">
   <div class="panel bar" id="controls">

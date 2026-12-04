@@ -1,6 +1,6 @@
 import { S, V3, scene, camera, canvas, colorFor, layerRank, CODESPACE_ALPHA, CODESPACE_FOV, CITY_FOV, DEFAULT_ALPHA, DEFAULT_BETA, render, renderEdges, fileIndex, glow, hasFilters, inScene, revealFiles, filePath } from "../core/state.js";
 import type { CamGoal } from "../core/types.js";
-import { centerView, clearOfPanel, buildLayerPlanes, setDesignBounds, sceneryMeshes } from "../render/meshes.js";
+import { centerView, clearOfPanel, buildLayerPlanes, setDesignBounds, sceneryMeshes, registerPulseHost } from "../render/meshes.js";
 import { build } from "../render/city.js";
 import { pickFile, coverBoxes, showOnly } from "../render/boxes.js";
 import { buildSlabs, type ISlabs } from "../render/slabs.js";
@@ -424,6 +424,7 @@ function buildCodespace(): Codespace | null
 function disposeCodespace(): void
 {
   disposeArcs();
+  clearOpPulses();
   if (!codespace) return;
   for (const mesh of codespace.meshes) mesh.dispose();
   for (const material of codespace.materials) material.dispose();
@@ -1013,16 +1014,114 @@ function lensHeat(): Map<string, number>
 function paintSpots(): void
 {
   if (!codespace) return;
+  for (const spot of codespace.spots) paintSpot(spot);
+}
+
+// A building's resting colours, the Churn lens's tint included, so a pulse can settle back to them.
+function spotColors(spot: Spot): { side: BABYLON.Color3; roof: BABYLON.Color3 }
+{
   const values = lensHeat();
   const most = Math.max(1, ...values.values());
   const hot = BABYLON.Color3.FromHexString("#e3b341");
-  for (const spot of codespace.spots)
+  const t = Math.min(1, (values.get(spot.name) ?? 0) / most) * 0.8;
+  return { side: blend(SideColor, hot, t), roof: blend(RoofColor, hot, t) };
+}
+
+function blend(from: BABYLON.Color3, to: BABYLON.Color3, k: number): BABYLON.Color3
+{
+  return new BABYLON.Color3(from.r + (to.r - from.r) * k, from.g + (to.g - from.g) * k, from.b + (to.b - from.b) * k);
+}
+
+function paintSpot(spot: Spot): void
+{
+  const colors = spotColors(spot);
+  paintBuilding(spot.mesh, colors.side, colors.roof);
+}
+
+// A live edit draws its ring on the owning operation in the design view: a green ring rises from the
+// building and the whole cube takes the edit's colour, then settles back. The city's own ring, on the
+// folder's floor, is left to meshes.ts when the city is what is drawn.
+interface OpPulse { spot: Spot; ring: BABYLON.Mesh; material: BABYLON.StandardMaterial; start: number }
+const opPulses: OpPulse[] = [];
+let pendingPulses: string[] = [];
+const OpPulseGreen = BABYLON.Color3.FromHexString("#3fb950");
+const OpPulseLife = 2.5;
+
+// A live edit also moves a line count, which is part of the campus key, so the campus often rebuilds in
+// the same breath as the pulse. The path is therefore held, and taken up on whatever campus stands next,
+// rather than tied to the buildings that are about to be replaced.
+function pulseOperation(path: string): void
+{
+  pendingPulses.push(path);
+}
+
+function startOpPulse(path: string): void
+{
+  // The pulse host is only called while the campus is drawn; a build may still be pending.
+  if (codespace === null) return;
+  const spot = codespace.owner.get(path);
+  if (spot === undefined) return;
+  // The open operation's own building has sunk away; its slabs stand in for it, so leave it be.
+  if (spot.sink > 0.5) return;
+  const ring = BABYLON.MeshBuilder.CreateTorus("op-pulse:" + path, { diameter: 1, thickness: 0.03, tessellation: 32 }, scene);
+  ring.isPickable = false;
+  glow.addExcludedMesh(ring);
+  const material = new BABYLON.StandardMaterial("op-pulse", scene);
+  material.disableLighting = true;
+  material.emissiveColor = OpPulseGreen;
+  material.alpha = 0.9;
+  ring.material = material;
+  opPulses.push({ spot, ring, material, start: -1 });
+}
+
+function clearOpPulses(): void
+{
+  for (const pulse of opPulses) pulse.ring.dispose();
+  opPulses.length = 0;
+}
+
+// Leaving the design view abandons a pulse that was never drawn.
+function dropPendingPulses(): void
+{
+  pendingPulses = [];
+}
+
+function updateOpPulses(now: number): void
+{
+  if (pendingPulses.length > 0)
   {
-    const t = Math.min(1, (values.get(spot.name) ?? 0) / most) * 0.8;
-    const mix = (base: BABYLON.Color3): BABYLON.Color3 => new BABYLON.Color3(base.r + (hot.r - base.r) * t, base.g + (hot.g - base.g) * t, base.b + (hot.b - base.b) * t);
-    paintBuilding(spot.mesh, mix(SideColor.scale(1)), mix(RoofColor.scale(1)));
+    for (const path of pendingPulses) startOpPulse(path);
+    pendingPulses = [];
+  }
+  for (let i = opPulses.length - 1; i >= 0; i--)
+  {
+    const pulse = opPulses[i];
+    if (pulse.start < 0) pulse.start = now;
+    const age = now - pulse.start;
+    if (age > OpPulseLife)
+    {
+      pulse.ring.dispose();
+      opPulses.splice(i, 1);
+      paintSpot(pulse.spot);
+      applyActive();
+      continue;
+    }
+    const t = age / OpPulseLife;
+    const tall = pulse.spot.height * (1 - pulse.spot.sink);
+    pulse.ring.position.set(pulse.spot.x, 0.06 + tall, pulse.spot.z);
+    const scale = 1.4 + t * 3.2;
+    pulse.ring.scaling.set(scale, 1, scale);
+    pulse.material.alpha = 0.9 * (1 - t);
+    // The whole building lights in the edit's colour, brightest at the start and settling back.
+    const k = (1 - t) ** 2;
+    const base = spotColors(pulse.spot);
+    paintBuilding(pulse.spot.mesh, blend(base.side, OpPulseGreen, k), blend(base.roof, OpPulseGreen, k));
+    pulse.spot.mesh.edgesColor = new BABYLON.Color4(OpPulseGreen.r, OpPulseGreen.g, OpPulseGreen.b, 0.5 + 0.5 * k);
+    pulse.spot.mesh.edgesWidth = 5 + 5 * k;
   }
 }
+
+registerPulseHost({ pulse: pulseOperation });
 
 async function loadChurn(): Promise<void>
 {
@@ -1772,6 +1871,7 @@ export function designTargets(): void
     pendingOpen = null;
     applyOpen(wanted.kind, wanted.name);
   }
+  updateOpPulses(performance.now());
 }
 
 // ---- the agent ----
@@ -2408,6 +2508,7 @@ function leaveCodespace(): void
   syncCrumbs();
   renderSheet();
   disposeCodespace();
+  dropPendingPulses();
   filterView = null;
   setDesignBounds(null);
   setScenery(true);

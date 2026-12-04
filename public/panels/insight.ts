@@ -23,10 +23,8 @@ type Tab = "recent" | "flows" | "history" | "health" | "agents";
 
 function byId<T extends HTMLElement>(id: string): T { return document.getElementById(id) as T; }
 
-const openers = [...document.querySelectorAll<HTMLButtonElement>(".insight-open")];
 const panel = byId<HTMLElement>("insight");
 const body = byId<HTMLElement>("insight-body");
-const closeButton = byId<HTMLButtonElement>("insight-close");
 const tabs = byId<HTMLElement>("insight-tabs");
 const lightButton = byId<HTMLButtonElement>("insight-light");
 const sheet = byId<HTMLElement>("msheet");
@@ -80,37 +78,20 @@ function choose(path: string): void
 
 // ---- the panel ----
 
+// The panel is always on in the left column, so opening it only chooses a tab and brings the column
+// back into view; there is nothing to close.
 function openInsight(next: Tab = tab): void
 {
-  panel.hidden = false;
   window.dispatchEvent(new CustomEvent("codespace:panel-open", { detail: "insight" }));
   tab = next;
-  paintOpeners();
+  paintTabs();
   updateShown();
   if (document.body.classList.contains("phone")) window.dispatchEvent(new Event("codespace:open-insight"));
   void render();
 }
 
-function close(): void
-{
-  stopAgentClock();
-  leaveHistory();
-  leaveChanges();
-  panel.hidden = true;
-  paintOpeners();
-  updateShown();
-  window.dispatchEvent(new CustomEvent("codespace:panel-closed", { detail: "insight" }));
-}
-
-function paintOpeners(): void
-{
-  for (const opener of openers)
-    opener.classList.toggle("on", !panel.hidden && !panel.classList.contains("collapsed") && (opener.dataset.openTab === "panel" || opener.dataset.openTab === tab));
-}
-
 function paintTabs(): void
 {
-  paintOpeners();
   tabs.querySelectorAll<HTMLButtonElement>("[data-itab]").forEach((element) =>
   {
     const on = element.dataset.itab === tab;
@@ -186,7 +167,7 @@ function stopAgentClock(): void
 
 function agentsShown(): boolean
 {
-  return tab === "agents" && !panel.hidden;
+  return tab === "agents" && !panel.classList.contains("collapsed");
 }
 
 function setHtml(element: HTMLElement, html: string): void
@@ -696,39 +677,19 @@ async function onlyUndescribed(): Promise<void>
   await only(paths);
 }
 
-// Each of the bottom bar's buttons opens the panel on its own tab, and closes it when that tab is
-// already showing. On a phone a button always opens it, since a panel moved into a closed sheet is
-// out of sight but not hidden. Start here draws the tour and opens Flows, where it can be saved.
-for (const opener of openers)
-{
-  opener.addEventListener("click", () =>
-  {
-    const want = opener.dataset.openTab;
-    if (want === "tour") { openInsight("flows"); void showTour(); return; }
-    if (want === "panel")
-    {
-      if (!document.body.classList.contains("phone") && !panel.hidden && !panel.classList.contains("collapsed")) { close(); return; }
-      openInsight(tab);
-      return;
-    }
-    const next = want as Tab;
-    if (!document.body.classList.contains("phone") && !panel.hidden && !panel.classList.contains("collapsed") && tab === next) { close(); return; }
-    openInsight(next);
-  });
-}
 // On a phone the Insights tab opens the panel's sheet, and moving the sheet to another tab carries
-// the panel off screen; either way the light follows what is on screen.
+// the panel off screen; either way the light follows what is on screen. Opening its tab on a phone
+// draws it; on a computer the panel is always on and already drawn.
 window.addEventListener("codespace:pane", (event) =>
 {
   const pane = (event as CustomEvent).detail as string | null;
-  if (pane === "insight" && panel.hidden) openInsight();
+  if (pane === "insight" && document.body.classList.contains("phone")) openInsight();
   else updateShown();
 });
-window.addEventListener("codespace:panels-changed", () => { paintOpeners(); updateShown(); });
+window.addEventListener("codespace:panels-changed", updateShown);
 // The repository's first panel offers the tour too.
 window.addEventListener("codespace:open-history", () => { openInsight("history"); });
 window.addEventListener("codespace:tour", () => { openInsight("flows"); void showTour(); });
-closeButton.addEventListener("click", close);
 // The light button is the one switch for both lights: it leaves the colouring alone and only stops
 // the two insight tabs from lighting and stepping back the map.
 lightButton.addEventListener("click", () =>
@@ -747,5 +708,10 @@ tabs.addEventListener("click", (event) =>
 });
 
 // A redraw can change the changed files and the undescribed ones, so an open tab reads them again.
-window.addEventListener("codespace:built", () => { if (!panel.hidden && (tab === "recent" || tab === "health")) void render(); });
-window.addEventListener("codespace:architecture", () => { if (!panel.hidden && tab === "health") void render(); });
+window.addEventListener("codespace:built", () => { if (!panel.classList.contains("collapsed") && (tab === "recent" || tab === "health")) void render(); });
+window.addEventListener("codespace:architecture", () => { if (!panel.classList.contains("collapsed") && tab === "health") void render(); });
+
+// The panel is always on in the left column, so it draws once as the page loads; a built event
+// refreshes it once the repository is read.
+updateShown();
+void render();
