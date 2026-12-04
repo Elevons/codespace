@@ -694,7 +694,8 @@
       "tags": ["ui"],
       "summary": "Keeps what an agent is doing: the files it touched lit and fading with the newest as the cursor, the pointers' groups, the line at the top, and following it to where it works.",
       "notes": {
-        "cityDrawn": "What the folder city draws, for choosing anchors; exported so the campus description starts from the same folder and file rules."
+        "cityDrawn": "What the folder city draws, for choosing anchors; exported so the campus description starts from the same folder and file rules.",
+        "noteActivity": "Takes one activity and keeps what the map draws for it: the files it touched (lit, newest first), the cursor, the pinned or latest sentence, and what it is doing. An end activity, the turn's last, clears the lit files, the cursor, and the pointers at once so the map is not left dimmed on the last thing the agent touched."
       }
     },
     "public/render/batch.ts": {
@@ -2299,6 +2300,7 @@
         "rules": [
           "The View tab's Show on map box turns all of it off and the choice is kept on this machine.",
           "A file nothing touched for twenty seconds is back to how it sat.",
+          "An agent's turn ending takes its light down at once, so the map is never left dimmed on the last file it touched.",
           "Following is local to the page and never posts a view change.",
           "Any input on the map pauses following for twenty seconds, and it never leaves a file the person has open.",
           "A pointer whose anchor is ghosted, filtered out, or hidden is not drawn."

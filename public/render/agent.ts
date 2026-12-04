@@ -168,6 +168,12 @@ export function noteActivity(a: IActivity): void
     S.agentEnded = true;
     S.agentWhat = "finished";
     S.agentNarrateLeft = 0;
+    // The turn is over, so the files it lit come down at once instead of fading on for twenty seconds
+    // and leaving the map dimmed on the last thing it touched.
+    recent = [];
+    S.agentTrail.clear();
+    S.agentCursor = null;
+    host?.light([]);
   }
   else if (a.kind === "say") S.agentSay = a.text;
   else if (a.kind === "narrate")

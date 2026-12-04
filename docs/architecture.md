@@ -190,7 +190,8 @@ the two trees cannot drift.
   an exact repeat (same agent, kind, and files, the text equal or one a tail of the other) within two seconds, or a say whose sentence equals that agent's last kept say since its last end; a leading
   `cd <dir> &&` is taken off a command's text, and a file named by only its basename or a tail of its path matches the
   one known file ending in it. The files touched light like a live edit (cyan for reads, amber for edits, dimmer for
-  searches) and fade over twenty seconds, and the newest is the cursor. Because the default lenses draw no file boxes
+  searches) and fade over twenty seconds, and the newest is the cursor. The light comes down at once when the agent's turn
+  ends (its `end` activity), so the map is not left dimmed on the last file it touched. Because the default lenses draw no file boxes
   at the campus level, the agent is shown by **pointers** (`public/render/pointers.ts`): a callout (`<agent> ·
   <verb> <file>`, plus the pinned or latest sentence on the cursor's) joined by a cyan or amber leader line to the most
   specific thing drawn for the file, found every frame by `resolveAnchor` (`public/core/pointers.ts`). That is the file

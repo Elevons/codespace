@@ -251,7 +251,8 @@ purpose), or `end` (its turn is over). Paths are repository-relative; the server
   it (`MatchKnown`); an ambiguous one is `unknown`. A raw tool event's relative words are read from its `cwd`.
 - On the page, the files the agent touched light the way a live edit does and fade over twenty seconds (cyan for reads,
   amber for edits, dimmer for searches); the newest is the cursor and stays brightest, and the other files step back
-  while any is lit. The default lenses draw no file boxes at the campus level, so the agent is also shown by **pointers**
+  while any is lit. When the agent's turn ends the whole light comes down at once, so the map is never left dimmed on
+  the last thing it touched. The default lenses draw no file boxes at the campus level, so the agent is also shown by **pointers**
   (`public/render/pointers.ts`, anchors chosen by `resolveAnchor` in `public/core/pointers.ts`, found again every frame
   so they follow the camera): a callout `<agent> · <verb> <file>` (and the pinned sentence, else the latest one, on the
   cursor's) joined by a leader line to the most specific thing drawn for the file. On the Folders city that is its file
