@@ -1,0 +1,6 @@
+{
+  "name": "Codespace",
+  "setup": ["npm ci"],
+  "start": "npm start",
+  "tools": "/api/tools"
+}
