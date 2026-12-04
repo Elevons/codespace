@@ -3,23 +3,13 @@ import { Ledger } from './Ledger.ts'
 import { SkippedSummary } from './Ingest.ts'
 import type { Repo } from '../read/Repo.ts'
 
-/** What a sync changed. */
 interface ISynced
 {
-    /** Entries carried to a new path, because the file was moved and its text is the same. */
     renamed: Array<{ from: string, to: string }>
-    /** Entries dropped, for files and folders that are gone. */
     forgotten: string[]
-    /** Described files stamped for the first time, which are taken as up to date as they stand. */
     stamped: number
 }
 
-/**
- * The housekeeping that needs no judgment, done before an update reads anything: an entry for a file that
- * was moved follows it (found by matching text), an entry for a file that is gone is dropped, and a file
- * that was described before the record existed is stamped as it stands. Run again, it changes nothing.
- * @param repo the repository
- */
 export async function SyncAsync(repo: Repo): Promise<ISynced>
 {
     const known = await repo.ListFilesAsync()

@@ -3,25 +3,20 @@ import { CodespaceFolder, JsonStore } from '../JsonStore.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../ShowLimits.ts'
 import type { IArchitecture } from '../describe/Architecture.ts'
 
-/** Where a repository's saved flows live, relative to its root. */
 const FlowsPath = `${CodespaceFolder}/flows.json`
 
-/** The most steps a drafted start-here tour takes. */
 export const MaxTourSteps = 12
 
-/** A string cut to a length and trimmed, or empty for anything that is not a string. */
 function text(value: unknown, max: number): string
 {
     return typeof value === 'string' ? value.trim().slice(0, max) : ''
 }
 
-/** Whether a name can be saved: it is not empty, and it has nothing that would make it unreadable. */
 function validName(name: string): boolean
 {
     return name.length > 0 && name.length <= MaxFlowName && !/[\u0000-\u001f\u007f]/.test(name)
 }
 
-/** The short strings of a list, with anything else left out. */
 function names(value: unknown): string[]
 {
     return Array.isArray(value)
@@ -29,7 +24,6 @@ function names(value: unknown): string[]
         : []
 }
 
-/** The design view a flow keeps, checked field by field, or undefined when it keeps none. */
 function viewOf(value: unknown): IFlowView | undefined
 {
     if (value === undefined || value === null) return undefined
@@ -59,12 +53,6 @@ function viewOf(value: unknown): IFlowView | undefined
     return Object.keys(view).length > 0 ? view : undefined
 }
 
-/**
- * Checks one flow as a caller sent it, and returns the flow the repository will keep: every string
- * trimmed and cut to its limit, and every file a real file when a set is given.
- * @param input the flow, as sent
- * @param known every file path in the repository, or undefined to accept any path
- */
 export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>): IFlow
 {
     if (typeof input !== 'object' || input === null || Array.isArray(input)) throw new Error('A flow must be a JSON object with a name and a files list.')
@@ -101,11 +89,6 @@ export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>): IFlo
     return kept
 }
 
-/**
- * Reads the flows a repository has saved, oldest first. A repository with none answers with an
- * empty list; a file that cannot be read as flows names the problem rather than hiding it.
- * @param root the repository's real path
- */
 export async function ReadFlowsAsync(root: string): Promise<IFlow[]>
 {
     const stored = await JsonStore.ReadAsync(root, FlowsPath)
@@ -118,26 +101,11 @@ export async function ReadFlowsAsync(root: string): Promise<IFlow[]>
     return list.map((item) => NormaliseFlow(item))
 }
 
-/**
- * Writes the flows a repository keeps. Call it inside `JsonStore.RunAsync`, so a read and the
- * write that follows it cannot interleave with another change.
- * @param root the repository's real path
- * @param flows every flow to keep, in order
- */
 export async function WriteFlowsAsync(root: string, flows: readonly IFlow[]): Promise<void>
 {
     await JsonStore.WriteAsync(root, FlowsPath, JSON.stringify({ flows }, null, 2) + '\n')
 }
 
-/**
- * Drafts a tour to start with, from what the architecture file already says: it begins at the
- * files tagged `entry` (or, failing that, at the files nothing imports), then follows their imports
- * out, taking one step per file until the tour is long enough. Notes are the files' own summaries,
- * so a tour is no better than the descriptions it is built from.
- * @param architecture what the architecture file says
- * @param edges every import, as the importing file and the imported one
- * @param repoName the repository's name, for the tour's note
- */
 export function DraftTour(architecture: IArchitecture, edges: ReadonlyArray<readonly [string, string]>, repoName: string): IFlow | null
 {
     const described = Object.keys(architecture.files).filter((path) => architecture.files[path]?.summary !== undefined)

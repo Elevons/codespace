@@ -6,26 +6,21 @@ import { api } from "../net/endpoint.js";
 import { copyText } from "../core/state.js";
 import type { IIngestStatus } from "../data/ingest.js";
 
-/** What the server says about the repository it reads, and the recent ones. */
 interface IRepoInfo
 {
   name: string;
   root: string;
   recent: Array<{ name: string; root: string }>;
-  /** Whether the page was opened on this repository with ?repo=, so it cannot switch. */
   pinned?: boolean;
-  /** Whether the built-in chat is there for this page. */
   chat?: boolean;
 }
 
-/** One folder the picker can walk into. */
 interface IBrowseEntry
 {
   name: string;
   path: string;
 }
 
-/** What the server lists for one folder on the machine it runs on. */
 interface IBrowse
 {
   path: string;
@@ -57,22 +52,16 @@ const deleteQuestion = byId<HTMLParagraphElement>("repo-delete-question");
 const deleteYes = byId<HTMLButtonElement>("repo-delete-yes");
 const deleteCancel = byId<HTMLButtonElement>("repo-delete-cancel");
 
-/** The prompt handed to an agent, as the server words it, naming the CLI commands. */
 let ingestPrompt = "";
 
-/** What the server said last, so a recent entry can be opened by its root. */
 let info: IRepoInfo | null = null;
 
-/** The timer that keeps the status fresh while the panel is open, or null. */
 let statusTimer: number | null = null;
 
-/** The folder the picker is showing, or null for the repository being read. */
 let browsing: string | null = null;
 
-/** The folder above the one being shown, or null at the filesystem root. */
 let browsingParent: string | null = null;
 
-/** Finds an element the page must have. */
 function byId<T extends HTMLElement>(id: string): T
 {
   const element = document.getElementById(id);
@@ -80,7 +69,6 @@ function byId<T extends HTMLElement>(id: string): T
   return element as T;
 }
 
-/** Says what is left to describe, or that everything is. */
 async function refreshStatus(): Promise<void>
 {
   try
@@ -130,11 +118,6 @@ async function refreshStatus(): Promise<void>
   }
 }
 
-/**
- * Shows the folders inside one folder of the machine running Codespace, so a repository can be
- * walked to rather than typed from memory. An empty path is the repository being read.
- * @param path the folder to show
- */
 async function browse(path: string | null): Promise<void>
 {
   try
@@ -172,7 +155,6 @@ async function browse(path: string | null): Promise<void>
   }
 }
 
-/** Lists the recent repositories, newest first, each opening on a click. */
 function renderRecent(): void
 {
   recent.replaceChildren();
@@ -187,7 +169,6 @@ function renderRecent(): void
   }
 }
 
-/** Reads what the server is reading, and updates the button and list. */
 async function refreshInfo(): Promise<void>
 {
   info = await fetch(api("repo"), { cache: "no-cache" }).then((response) => response.json());
@@ -204,10 +185,6 @@ async function refreshInfo(): Promise<void>
   renderRecent();
 }
 
-/**
- * Points the map at a folder, and reloads the page onto it.
- * @param path the folder to open
- */
 async function open(path: string): Promise<void>
 {
   errorNote.hidden = true;
@@ -230,10 +207,6 @@ async function open(path: string): Promise<void>
   }
 }
 
-/**
- * Deletes the repository's .codespace folder, so its layers, subsystems, and summaries are gone and an
- * agent can describe the codebase again from nothing. The map reloads onto the now-bare repository.
- */
 async function deleteArchitecture(): Promise<void>
 {
   errorNote.hidden = true;
@@ -258,7 +231,6 @@ async function deleteArchitecture(): Promise<void>
   }
 }
 
-/** Shows the panel over the map, ready to take a path. */
 function showPanel(): void
 {
   document.getElementById("codeblock")!.hidden = true;
@@ -277,7 +249,6 @@ function showPanel(): void
   if (statusTimer === null) statusTimer = window.setInterval(() => { if (!panel.hidden) void refreshStatus(); }, 4000);
 }
 
-/** Hides the panel. */
 function hidePanel(): void
 {
   panel.hidden = true;
@@ -304,11 +275,6 @@ form.addEventListener("submit", (event) =>
 
 upButton.addEventListener("click", () => { if (browsingParent !== null) void browse(browsingParent); });
 
-/**
- * Swaps the delete button for an in-panel question, or back. A native confirm box is not used,
- * since embedded previews may never show it and the click would silently do nothing.
- * @param asking whether to show the question
- */
 function askDelete(asking: boolean): void
 {
   deleteButton.hidden = asking;

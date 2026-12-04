@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { RefuseRemoteRead, RefuseWrite, ReadJsonAsync } from '../../src/server/Guard.ts'
 import { Readable } from 'node:stream'
 
-/** A request as the guard sees it, from this machine over localhost unless overridden. */
 function request(overrides: Record<string, unknown> = {}): Parameters<typeof RefuseWrite>[0]
 {
     return {
@@ -51,7 +50,6 @@ test('The folder picker is only available on this machine, over localhost', () =
     assert.match(RefuseRemoteRead(request({ headers: { host: 'evil.example' } }))!, /on this machine/)
 })
 
-/** A request body as the JSON reader sees it. */
 function bodyRequest(body: string | Buffer): Parameters<typeof ReadJsonAsync>[0]
 {
     return Readable.from([Buffer.from(body)]) as unknown as Parameters<typeof ReadJsonAsync>[0]

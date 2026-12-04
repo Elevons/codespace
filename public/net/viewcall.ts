@@ -5,7 +5,6 @@
 import { api } from "./endpoint.js";
 import type { IShown } from "../data/shown.js";
 
-/** A change to the view, in the shape the view stream sends it. */
 export type ViewChange =
   | { type: "show"; shown: IShown }
   | { type: "isolate"; files: string[] | null }
@@ -15,13 +14,10 @@ export type ViewChange =
   | { type: "lens"; lens: "design" | "folders" | "churn" }
   | { type: "filter"; subsystems: string[]; layers: string[] };
 
-/** The event the view listens for to make a change in this page only. */
 export const LocalViewEvent = "codespace:view";
 
-/** Whether the server refused a view write, so later calls go straight to this page. */
 let readOnly = false;
 
-/** The request body the server's view endpoint takes for a change. */
 function body(change: ViewChange): Record<string, unknown>
 {
   if (change.type === "show") return { action: "show", ...change.shown };
@@ -32,11 +28,6 @@ function body(change: ViewChange): Record<string, unknown>
   return { action: change.type, files: change.files ?? [] };
 }
 
-/**
- * Changes the view for every page through the server, or for this page alone when the server
- * refuses the write.
- * @param change what to show, isolate, select, or clear
- */
 export async function changeView(change: ViewChange): Promise<void>
 {
   // On a phone the button sits in a sheet over the map, so put the sheet away to show the change.

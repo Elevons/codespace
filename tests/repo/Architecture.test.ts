@@ -7,7 +7,6 @@ import { Architecture, SubsystemOf } from '../../src/repo/describe/Architecture.
 import { Repo } from '../../src/repo/read/Repo.ts'
 import { TAG_COLORS, TAG_VOCABULARY } from '../../public/core/tags.ts'
 
-/** Makes a repository holding the given architecture text, or none. */
 function makeArchRepo(architecture: string | null): Promise<string>
 {
     return makeRepo({
@@ -254,7 +253,6 @@ test('UpdateAsync keeps simultaneous changes from overwriting each other', async
     finally { await removeTemp(root) }
 })
 
-/** A repository with folders under src, public, and docs, for the tests of subsystems. */
 function makeFolders(architecture: object): Promise<string>
 {
     return makeRepo({

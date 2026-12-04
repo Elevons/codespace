@@ -72,7 +72,6 @@ test('The agent is told where the repository, the map, and the CLI are', () =>
     assert.match(text, /\/cs\/src\/cli\/Cli\.ts next --repo \/repo/)
 })
 
-/** A stand-in pi session, so a test never contacts a model or writes a chat. */
 function fakeSession(prompt: () => Promise<void>, messages: readonly unknown[] = [])
 {
     const prompts: string[] = []
@@ -91,7 +90,6 @@ function fakeSession(prompt: () => Promise<void>, messages: readonly unknown[] =
     return result
 }
 
-/** A chat over a temporary home, with the session factory stubbed. */
 async function chatWith(session: ReturnType<typeof fakeSession> | (() => Promise<unknown>))
 {
     const agentDir = await makeTemp('codespace-chat-')

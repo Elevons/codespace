@@ -1,12 +1,5 @@
 import { TAG_VOCABULARY } from '../../../public/core/tags.ts'
 
-/**
- * The first pass of describing a repository, as instructions for an agent: the commands, the batch
- * shape, and the rules for folders, subsystems, and layers. Shared by the prompt a person copies to an
- * outside agent and by what the built-in chat is told, so the two cannot drift apart.
- * @param cli the CLI script's absolute path
- * @param root the repository's absolute path
- */
 export function DescribeGuide(cli: string, root: string): string
 {
     const tags = TAG_VOCABULARY.join('/')

@@ -5,35 +5,23 @@ import { JsonStore } from '../JsonStore.ts'
 import { Ledger } from '../describe/Ledger.ts'
 import type { Repo } from './Repo.ts'
 
-/** What lifting one file's comments found and left. */
 export interface ILifted
 {
-    /** The file's text with those comments taken out. */
     text: string
-    /** The notes, by name: "Name", "Class.member", and each function's steps as "Name:1", "Name:2". */
     notes: Record<string, string>
-    /** The names whose steps were lifted, so steps kept before for them are replaced, not added to. */
     stepped: string[]
-    /** How many comments were taken out. */
     count: number
 }
 
-/** What lifting a whole repository did. */
 export interface ILiftReport
 {
-    /** The files whose comments were moved. */
     files: number
-    /** The comments moved, in all. */
     comments: number
-    /** The notes written to the architecture file. */
     notes: number
-    /** Notes cut to the longest kept, by file and name. */
     cut: string[]
-    /** Whether anything was written; false for a dry run. */
     written: boolean
 }
 
-/** The name a declaration is known by in a note, or null for one that is not named. */
 function NameOf(node: ts.Node): string | null
 {
     if (ts.isConstructorDeclaration(node)) return 'constructor'
@@ -54,7 +42,6 @@ function NameOf(node: ts.Node): string | null
     return null
 }
 
-/** A JSDoc comment's prose: no markers, each tag as a plain line ("name: meaning" for a parameter). */
 function CleanDoc(raw: string): string
 {
     const lines = raw.replace(/^\/\*\*+/, '').replace(/\*+\/$/, '').split('\n').map((line) => line.replace(/^\s*\*+ ?/, '').trimEnd())
@@ -80,20 +67,11 @@ function CleanDoc(raw: string): string
     return [text, ...tags].filter((part) => part !== '').join('\n')
 }
 
-/** A run of `//>` lines as one step's prose. */
 function CleanSteps(lines: string[]): string
 {
     return lines.map((line) => line.replace(/^\/\/>\s?/, '').trim()).filter((line) => line !== '').join(' ')
 }
 
-/**
- * Takes a script's plain-English comments out of it, as notes for the architecture file: every JSDoc
- * comment (`/** … *\/`) and every step comment (`//>`). A JSDoc comment on a declaration becomes that
- * declaration's note; anything else becomes the next step of the declaration it sits in. Other
- * comments, the short reasons code is the way it is, stay where they are.
- * @param path the file's path, which picks how it is parsed
- * @param text the file's text
- */
 export function LiftNotes(path: string, text: string): ILifted
 {
     const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, path.endsWith('x') ? ts.ScriptKind.TSX : undefined)
@@ -198,14 +176,6 @@ export function LiftNotes(path: string, text: string): ILifted
     return { text: result, notes, stepped: [...steps.keys()], count: cuts.length }
 }
 
-/**
- * Moves the plain-English comments of every script in a repository into its architecture file, as
- * notes, and takes them out of the code. A note already kept is replaced by one lifted for the same
- * name, and a function's lifted steps replace the steps kept for it; other notes are kept. Files
- * whose description was up to date are stamped again, so taking comments out does not mark them changed.
- * @param repo the repository
- * @param dryRun when true, only reports what it would do
- */
 export async function LiftNotesAsync(repo: Repo, dryRun: boolean): Promise<ILiftReport>
 {
     const files = await repo.ListFilesAsync()

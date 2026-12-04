@@ -216,7 +216,6 @@ function OperationFiles(operation: { files: readonly string[], steps: ReadonlyAr
     return [...new Set([...operation.files, ...operation.steps.flatMap((step) => step.files)])]
 }
 
-/** Which operations read and write each datum, and the layers those operations' files sit on. */
 function DataUsage(architecture: IArchitecture): { readBy: Map<string, string[]>, writtenBy: Map<string, string[]>, touchedLayers: Map<string, Set<string>> }
 {
     const readBy = new Map<string, string[]>()

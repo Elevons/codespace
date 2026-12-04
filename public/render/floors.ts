@@ -2,16 +2,9 @@ import { S, V3, camera, scene, filePath, materialFor, renderEdges, frameBlock, f
 import { rayBox } from "../core/rules.js";
 import { blockColor, STACK_SCALE, stackLayout, type BlockInfo, type IBlocksReport, type IFloor } from "../core/blocks.js";
 
-/**
- * A chosen file opened into floors. The file's cube shrinks to the height of its lowest block
- * and becomes it, then the rest of the blocks grow upward from the cube's top, one per block,
- * to a stack taller than the cube so small blocks stay readable. A click on a slab picks its block.
- */
 
-/** One block's slab on screen. */
 interface Slab
 {
-  /** The block's place in the report's reading order. */
   index: number;
   block: BlockInfo;
   mesh: BABYLON.Mesh;
@@ -19,34 +12,24 @@ interface Slab
 
 let slabs: Slab[] = [];
 
-/** The stack currently built, by the file and the blocks it holds, so a re-choice rebuilds it. */
 let openKey = "";
 
-/** The report the slabs were built from, so a re-read report with new block objects rebuilds them. */
 let openReport: IBlocksReport | null = null;
 
-/** The path whose cube is hidden behind the stack, so its accent can come back when it closes. */
 let hiddenPath = "";
 
-/** Seconds since the cube started opening, which drives the two stages below. */
 let opened = 0;
 
-/** Which block the wires were last built for, so a new choice rebuilds them with its own anchor. */
 let lastChosenBlock = -1;
 
-/** How long the cube takes to shrink into its lowest block, in seconds. */
 const ShrinkTime = 0.18;
 
-/** How long the rest of the blocks then take to grow from the cube's top, in seconds. */
 const GrowTime = 0.32;
 
-/** The share of a floor's slot filled by the slab; the rest is the gap between blocks. */
 const SlabFill = 0.88;
 
-/** The floors of the last frame, by block, so a block can be found by the one it draws. */
 let floorsByBlock = new Map<BlockInfo, IFloor>();
 
-/** The chosen file's blocks as floors, rebuilt when the choice changes and opened in two stages. */
 export function syncFloors(seconds = 1 / 60): void
 {
   const path = S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : "";
@@ -164,15 +147,11 @@ export function syncFloors(seconds = 1 / 60): void
   }
 }
 
-/** The share of an open animation's time that has passed, eased out so a block settles gently. */
 function Ease(t: number): number
 {
   return 1 - Math.pow(1 - t, 3);
 }
 
-/** The fallback point a wire joins: the top of the stack for what the file imports, the top of
- * its first exported block (else its first block) for what imports it. A named import is placed
- * on its exact block by `WireEnd`, from the importing file's own names. */
 function AnchorOf(floors: IFloor[], role: "user" | "used", position: BABYLON.Vector3, width: number, base: number): BABYLON.Vector3
 {
   const top = floors[floors.length - 1];
@@ -184,9 +163,6 @@ function AnchorOf(floors: IFloor[], role: "user" | "used", position: BABYLON.Vec
   return new V3(position.x + (role === "user" ? width * 0.25 : -width * 0.25), y, position.z);
 }
 
-/** Which block's slab sits under a screen point, or null. Only once the cube has opened.
- * The whole cube answers, not each slab on its own, so a tap in the hairline gap between two
- * floors still picks one; the point where the ray enters the cube sets which. */
 export function pickFloor(x: number, y: number): number | null
 {
   if (slabs.length === 0 || opened < ShrinkTime + GrowTime || hiddenPath === "") return null;
@@ -214,7 +190,6 @@ export function pickFloor(x: number, y: number): number | null
   return best === null ? null : best.index;
 }
 
-/** Builds one slab per block, in the block's kind colour, and gives the chosen one an outline. */
 function build(report: IBlocksReport): void
 {
   closeFloors();
@@ -232,7 +207,6 @@ function build(report: IBlocksReport): void
   });
 }
 
-/** Puts a file's cube back to its full size, after the open animation left it short. */
 function RestoreCube(path: string): void
 {
   const rec = S.fileRecords.get(path);
@@ -242,7 +216,6 @@ function RestoreCube(path: string): void
   rec.accent.setEnabled(true);
 }
 
-/** Takes the floors down and gives the file its cube back. */
 function closeFloors(): void
 {
   for (const slab of slabs) slab.mesh.dispose();

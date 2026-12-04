@@ -3,14 +3,11 @@ import { join, sep } from 'node:path'
 import { TAG_VOCABULARY } from '../../../public/core/tags.ts'
 import { GitignorePath, GuidePath, JsonStore } from '../JsonStore.ts'
 
-/** The lines that mark the block Codespace owns in an agent instructions file. */
 const BlockStart = '<!-- codespace:start -->'
 const BlockEnd = '<!-- codespace:end -->'
 
-/** The instruction files an agent reads on arrival, in the order one is chosen. */
 const InstructionFiles = ['AGENTS.md', 'CLAUDE.md']
 
-/** The short note left in the repository's instruction file, which points to the full rules. */
 const Block = `${BlockStart}
 ## Codespace map
 
@@ -22,7 +19,6 @@ the rules are in \`.codespace/README.md\`.
 ${BlockEnd}
 `
 
-/** The full upkeep rules, kept in the repository beside the file they are about. */
 const Guide = `# Keeping the Codespace map true
 
 \`architecture.json\` in this folder describes the repository to the Codespace map: what each file is for,
@@ -97,24 +93,13 @@ reach Codespace's command line (\`src/cli/Cli.ts\`), \`apply --file change.json\
 and reports anything wrong, and \`refine\` lists imports that point up the layers.
 `
 
-/** What `install` did. */
 interface IInstalled
 {
-    /** The instruction file the note went in, relative to the repository. */
     instructions: string
-    /** Whether that file was created, had the note added, had it updated, or already had it. */
     note: 'created' | 'added' | 'updated' | 'unchanged'
-    /** The full rules file, relative to the repository. */
     guide: string
 }
 
-/**
- * Leaves the upkeep rules in a repository, so whoever changes it later keeps its architecture file true:
- * a short note in its agent instructions file (AGENTS.md, or CLAUDE.md when that is the one it has), and
- * the full rules in `.codespace/README.md`. Running it again changes nothing that is already current, and
- * touches nothing outside the marked block of the instructions file.
- * @param root the repository's real path
- */
 export async function InstallAsync(root: string): Promise<IInstalled>
 {
     // The file to put the note in: the first that exists, else a new AGENTS.md.
@@ -157,7 +142,6 @@ export async function InstallAsync(root: string): Promise<IInstalled>
     return { instructions: name, note, guide: GuidePath }
 }
 
-/** Whether something is at a path, without following a link at the end of it. */
 async function Exists(path: string): Promise<boolean>
 {
     try { await lstat(path); return true }

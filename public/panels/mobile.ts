@@ -8,7 +8,6 @@ import { S, filePath, fileColor, hasFilters } from "../core/state.js";
 import { labelFor } from "../core/rules.js";
 import { select } from "./panels.js";
 
-/** The tabs that open a sheet; Map closes it. */
 type Pane = "files" | "filters" | "details" | "insight" | "chat" | "view";
 
 const narrow = window.matchMedia("(max-width: 720px)");
@@ -30,7 +29,6 @@ const tabs = document.getElementById("mtabs") as HTMLElement;
 const peek = document.getElementById("mpeek") as HTMLElement;
 const search = document.getElementById("search") as HTMLInputElement;
 
-/** Where each moved element came from, so it can be put back exactly; restored last-moved first. */
 const homes: Array<{ element: HTMLElement; parent: Node; next: Node | null }> = [];
 
 let open: Pane | null = null;
@@ -66,7 +64,6 @@ function leavePhone(): void
   document.body.classList.remove("phone");
 }
 
-/** Opens one sheet, or closes the sheet with null (the Map tab). */
 function setPane(pane: Pane | null): void
 {
   open = pane;

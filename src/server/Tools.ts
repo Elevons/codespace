@@ -7,7 +7,6 @@ import { MaxFlowName } from '../../public/data/flows.ts'
 import { MaxNeighbourDepth } from '../../public/data/neighbours.ts'
 import { TAG_VOCABULARY } from '../../public/core/tags.ts'
 
-/** A JSON Schema for one tool's arguments. */
 export interface IToolParameters
 {
     type: 'object'
@@ -16,59 +15,38 @@ export interface IToolParameters
     additionalProperties: false
 }
 
-/**
- * One action an agent can do with the map, as one HTTP call. A host turns each into a tool of its own
- * that forwards the call: a GET sends the arguments as query values, a POST sends them as the JSON body
- * along with `fixed`. Either may add `?repo=<absolute path>` to choose the repository. The answer is the
- * endpoint's JSON, as is. Descriptions are written in ASD-STE100 style, as a host such as Bartleby checks.
- */
 export interface IMapTool
 {
-    /** The tool's name: lower case, words joined by underscores. A host may add its own prefix. */
     name: string
-    /** What it is for and what it answers, written for the agent that calls it. */
     description: string
-    /** The HTTP method. */
     method: 'GET' | 'POST'
-    /** The endpoint's path on the map server. */
     path: string
-    /** Fields always sent in a POST body, such as the view action. */
     fixed?: Record<string, unknown>
-    /** The arguments: query values for a GET, the JSON body for a POST. */
     parameters: IToolParameters
-    /** Whether it changes what the map shows, the repository it reads, or the architecture file. */
     writes: boolean
 }
 
-/** The shape of `GET /api/tools`: the version of this list's format, how to choose a repository, and the tools. */
 export interface IToolList
 {
     version: 1
-    /** The query value every call may carry to read one repository, whatever the server's own is. */
     repoQuery: { name: 'repo', description: string }
     tools: IMapTool[]
 }
 
-/** What `?repo=` does, for a host to tell its agent or to fill in itself. */
 export const RepoQueryDescription = 'The absolute path of the repository to read. Without it, a call reads the server repository. Only this machine can open a new repository.'
 
-/** Arguments for a tool that takes none. */
 const NoArguments: IToolParameters = { type: 'object', properties: {}, additionalProperties: false }
 
-/** A repository-relative path argument. */
 const PathArgument = (description: string): Record<string, unknown> => ({ type: 'string', description })
 
-/** A batch size argument. */
 const SizeArgument = (fallback: number): Record<string, unknown> => ({
     type: 'integer', minimum: 1, maximum: MaxBatchSize, description: `The number of items to return. The default is ${fallback}. The maximum is ${MaxBatchSize}.`,
 })
 
 const DesignEntry = { type: ['object', 'null'] }
 
-/** A summary entry, for a folder. Null removes it. */
 const SummaryEntry = { type: ['object', 'null'], properties: { summary: { type: ['string', 'null'] } }, additionalProperties: false }
 
-/** A subsystem entry: a summary and the folders it owns. Null removes it. */
 const SubsystemEntry = {
     type: ['object', 'null'],
     properties: {
@@ -78,7 +56,6 @@ const SubsystemEntry = {
     additionalProperties: false,
 }
 
-/** One file's entry, as `apply` takes it. A field set to null is removed. */
 const FileEntry = {
     type: 'object',
     properties: {
@@ -94,10 +71,6 @@ const FileEntry = {
     additionalProperties: false,
 }
 
-/**
- * Every tool the map offers, in the order an agent would usually want them: reading first, then
- * drawing, then describing. The built-in chat's instructions and `GET /api/tools` are both made from this.
- */
 export const MapTools: readonly IMapTool[] = [
     {
         name: 'repo', method: 'GET', path: '/api/repo', writes: false, parameters: NoArguments,

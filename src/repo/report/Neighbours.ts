@@ -1,13 +1,5 @@
 import { ClampNeighbourDepth, MaxNeighbourhood, type INeighbour } from '../../../public/data/neighbours.ts'
 
-/**
- * The files around one file: the chosen file first, then the files it imports and the files that
- * import it, outward by one step each time. An import is followed in both directions, so a
- * neighbourhood answers "what does this part of the code touch" rather than only "what does it use".
- * @param edges every import, as the importing file and the imported one
- * @param path the file to stand at
- * @param depth how many steps out to walk, from 1 to `MaxNeighbourDepth`
- */
 export function Neighbours(edges: ReadonlyArray<readonly [string, string]>, path: string, depth = 1): INeighbour[]
 {
     const steps = ClampNeighbourDepth(depth)

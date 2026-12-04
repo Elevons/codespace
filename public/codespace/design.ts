@@ -71,7 +71,6 @@ interface Tray
   edge: BABYLON.Mesh;
   material: BABYLON.StandardMaterial;
   tag: HTMLElement | null;
-  /** An invisible wall over the tray, as tall as its buildings: it takes the tap while its subsystem is closed. */
   blocker: BABYLON.Mesh | null;
 }
 
@@ -164,7 +163,6 @@ let heat = new Map<string, number>();
 let enterPending = false;
 let instantEnter = true;
 let pendingDesign: string | null = new URLSearchParams(location.search).get("operation");
-/** What a tool asked to open, held until the campus exists. */
 let pendingOpen: { kind: "operation" | "subsystem" | "datum"; name: string } | null = null;
 
 const overlay = document.createElement("div");
@@ -2422,7 +2420,6 @@ function leaveCodespace(): void
 
 let hintTimer = 0;
 
-/** Hides the hint now, so a view's hint never outlives the view it describes. */
 function clearHint(): void
 {
   clearTimeout(hintTimer);

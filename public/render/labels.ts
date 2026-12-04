@@ -6,7 +6,6 @@ import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import { lightLayerPlanes } from "./highlight.js";
 import { boxesOverlap, type IScreenBox } from "../core/declutter.js";
 
-/** One name, tag, or step the page wants on screen this frame. */
 interface LabelItem
 {
   key: string;
@@ -100,7 +99,6 @@ function ensureRail(): void
   labelLayer.appendChild(rail);
 }
 
-/** Whether the page is in its phone layout (mobile.ts). */
 function onPhone(): boolean { return document.body.classList.contains("phone"); }
 
 // How much of the screen's bottom is covered by the controls: the bottom bars on a computer, or the

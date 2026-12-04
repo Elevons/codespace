@@ -4,41 +4,26 @@ import { subsystemOfPath } from '../../../public/core/subsystems.ts'
 import { TAG_VOCABULARY } from '../../../public/core/tags.ts'
 import { ArchitecturePath, CodespaceFolder, JsonStore } from '../JsonStore.ts'
 
-/** The longest summary or note kept, in characters. */
 export const MaxSummary = 2000
 
-/** The longest name a note may be kept under, in characters. */
 const MaxNoteKey = 200
 
-/** Whether a value is a plain JSON object, not null and not a list. */
 function IsObject(value: unknown): value is Record<string, unknown>
 {
     return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-/** What the architecture file says about one file. */
 interface IFileEntry
 {
-    /** The layer the file belongs to. */
     layer?: string
-    /** The role tags it carries, primary first. */
     tags?: string[]
-    /** What it is for, in a sentence. */
     summary?: string
-    /**
-     * What the file's declarations are for, kept here rather than as comments in the code. Each is
-     * keyed by the declaration's name, with a class's members as "Class.member", and the steps of a
-     * function as "Function:1", "Function:2", in order.
-     */
     notes?: Record<string, string>
 }
 
-/** What the architecture file says about one subsystem: a named bundle of folders. */
 interface ISubsystemEntry
 {
-    /** What the subsystem is for, in a sentence. */
     summary?: string
-    /** The folders it owns. A file belongs to the subsystem whose folder is the longest prefix of its path. */
     folders: string[]
 }
 
@@ -84,95 +69,58 @@ interface IOperationPatch
     rules?: string[] | null
 }
 
-/** A repository's architecture, as the map reads it. */
 export interface IArchitecture
 {
-    /** The layer names, bottom plane first. */
     layers: string[]
-    /** The subsystems, by name. Each is a bundle of folders; a file's subsystem is derived from its path. */
     subsystems: Record<string, ISubsystemEntry>
-    /** What is known about each file, by repository-relative path. */
     files: Record<string, IFileEntry>
-    /** What each folder is for, in a sentence, by repository-relative path. */
     folders: Record<string, string>
-    /** What the software does, by name: ordered steps over files that read and write data. */
     operations: Record<string, IOperation>
-    /** What operations keep or pass between steps, by name. */
     data: Record<string, IDataEntry>
-    /** Problems worth fixing in the file that did not stop it being read. */
     warnings: string[]
-    /** Why the file could not be read at all, or empty. */
     error: string
 }
 
-/** A change to the architecture file. Nothing in it is required. */
 export interface IArchitecturePatch
 {
-    /** The new layer order, replacing the old one. */
     layers?: string[]
-    /** Subsystems to add, change, or remove, merged by name. Null removes one. */
     subsystems?: Record<string, { summary?: string | null, folders?: string[] | null } | null>
-    /** Changes to individual files by path. A field set to null is removed. */
     files?: Record<string, { layer?: string | null, tags?: string[] | null, summary?: string | null,
         notes?: Record<string, string | null> | null, replaceNotes?: boolean }>
-    /** Changes to folder summaries by path. Null removes one. */
     folders?: Record<string, { summary?: string | null }>
-    /** Operations to add, change, or remove, merged by name. Null removes one; a field set to null is removed. */
     operations?: Record<string, IOperationPatch | null>
-    /** Data to add, change, or remove, merged by name. Null removes one; a field set to null is removed. */
     data?: Record<string, IDataPatch | null>
-    /** Entries to move to a new path, for a file that was moved or renamed. Applied first. */
     renames?: Array<{ from: string, to: string }>
-    /** Entries to delete for files and folders that are gone. A path that still exists is refused. */
     forget?: string[]
 }
 
-/** The result of a change that was made. */
 interface IUpdated
 {
-    /** The architecture as it now reads. */
     architecture: IArchitecture
-    /** Notes worth knowing about the change that did not stop it. */
     notes: string[]
 }
 
-/** Keys an older architecture file used: ignored on read, dropped on the next write, and refused in a change. */
 const RetiredKeys = ['systems', 'concepts']
 const RetiredFileFields = ['system']
 const RetiredOperationFields = ['group']
 
-/** The top-level keys a change may carry. */
 const FileFields = ['layer', 'tags', 'summary', 'notes', 'replaceNotes']
 const OperationFields = ['summary', 'files', 'reads', 'writes', 'steps', 'rules']
 const DataFields = ['summary', 'layer', 'files', 'rules']
 const PatchKeys = ['layers', 'subsystems', 'files', 'folders', 'operations', 'data', 'renames', 'forget']
 
-/** A folder path as it is kept: no trailing slash and no leading "./". */
 function CleanFolder(path: string): string
 {
     return path.trim().replace(/^\.\//, '').replace(/\/+$/, '')
 }
 
-/**
- * The subsystem a file belongs to: the declared subsystem whose folder is the longest prefix of its path,
- * by whole path segments.
- * @param architecture what the architecture file says
- * @param path the file's repository-relative path
- * @returns the subsystem's name, or undefined when no subsystem owns the file
- */
 export function SubsystemOf(architecture: Pick<IArchitecture, 'subsystems'>, path: string): string | undefined
 {
     return subsystemOfPath(architecture.subsystems, path)
 }
 
-/** Reads the one file that says how a repository is laid out: its layers, tags, and summaries. */
 export class Architecture
 {
-    /**
-     * Reads a repository's architecture file. A repository without one simply has none.
-     * @param root the repository's real path
-     * @param known every file in the repository, so entries for files that are gone can be reported
-     */
     public static async ReadAsync(root: string, known: readonly string[]): Promise<IArchitecture>
     {
         const result: IArchitecture = { layers: [], subsystems: {}, files: {}, folders: {}, operations: {}, data: {}, warnings: [], error: '' }
@@ -283,12 +231,6 @@ export class Architecture
         return result
     }
 
-    /**
-     * The topmost folders no subsystem owns. A folder is owned when a declared folder is it or one of its
-     * parents; a folder that only holds owned folders, and no files of its own, needs no owner.
-     * @param subsystems the declared subsystems
-     * @param known every file in the repository
-     */
     public static UnownedFolders(subsystems: Readonly<Record<string, ISubsystemEntry>>, known: readonly string[]): string[]
     {
         const declared = Object.values(subsystems).flatMap((entry) => entry.folders)
@@ -396,24 +338,11 @@ export class Architecture
         }
     }
 
-    /**
-     * Changes the architecture file, all or nothing: if any part of the change is wrong, nothing is written.
-     * @param root the repository's real path
-     * @param known every file in the repository
-     * @param patch the change to make
-     * @returns the architecture as it now reads
-     */
     public static UpdateAsync(root: string, known: readonly string[], patch: IArchitecturePatch): Promise<IUpdated>
     {
         return JsonStore.RunAsync(root, () => Architecture.ApplyAsync(root, known, patch))
     }
 
-    /**
-     * Lists the entries the file keeps for files and folders that are gone: read from the raw file,
-     * since reading it for the map drops them.
-     * @param root the repository's real path
-     * @param known every file in the repository
-     */
     public static async StaleAsync(root: string, known: readonly string[]): Promise<{ files: string[], folders: string[] }>
     {
         const stale = { files: [] as string[], folders: [] as string[] }
@@ -430,12 +359,6 @@ export class Architecture
         return stale
     }
 
-    /**
-     * Deletes a repository's architecture folder, so the map draws it with no layers, subsystems, or
-     * summaries, as a repository that was never described. This removes the whole `.codespace` folder,
-     * including the upkeep rules and ledger kept there, and nothing else in the repository.
-     * @param root the repository's real path
-     */
     public static DeleteAsync(root: string): Promise<void>
     {
         return JsonStore.RunAsync(root, async () =>
@@ -446,12 +369,6 @@ export class Architecture
         })
     }
 
-    /**
-     * Makes one change to the file.
-     * @param root the repository's real path
-     * @param known every file in the repository
-     * @param patch the change to make
-     */
     private static async ApplyAsync(root: string, known: readonly string[], patch: IArchitecturePatch): Promise<IUpdated>
     {
         // First we check the change's shape, so a wrongly typed field can never reach the file.
@@ -637,16 +554,6 @@ export class Architecture
         return { architecture: await Architecture.ReadAsync(root, known), notes }
     }
 
-    /**
-     * Writes the file the way it is kept by hand: one entry per file, tags on one line.
-     * @param layers the layer order
-     * @param subsystems each subsystem's entry, in the order they were declared
-     * @param files each file's entry, by path
-     * @param folders each folder's entry, by path
-     * @param operations each operation's entry, in the order they were written
-     * @param data each data entry, in the order they were written
-     * @param others any other top-level fields the file had, which are kept
-     */
     private static Serialize(layers: readonly string[], subsystems: Record<string, Record<string, unknown>>, files: Record<string, Record<string, unknown>>, folders: Record<string, Record<string, unknown>>, operations: Record<string, Record<string, unknown>>, data: Record<string, Record<string, unknown>>, others: Record<string, unknown>): string
     {
         const order = ['layer', 'tags', 'summary']
@@ -675,11 +582,6 @@ export class Architecture
         return `{\n  "layers": ${Architecture.Inline(layers)}${subsystemSection},\n  "files": ${section(files)}${folderSection}${operationSection}${dataSection}${extra}\n}\n`
     }
 
-    /**
-     * Checks that a change has the shape it claims, before any of it is applied.
-     * @param patch the change to make
-     * @returns a sentence for each field whose type or shape is wrong
-     */
     private static ShapeProblems(patch: IArchitecturePatch): string[]
     {
         if (!IsObject(patch)) return ['The change must be a JSON object: {"files": {...}, "folders": {...}}.']
@@ -920,10 +822,6 @@ export class Architecture
         return lines.length === 0 ? '{}' : `{\n${lines.join(',\n')}\n  }`
     }
 
-    /**
-     * Lists every folder that holds a file, at any depth. The repository root is not one.
-     * @param known every file in the repository
-     */
     public static Folders(known: readonly string[]): Set<string>
     {
         const folders = new Set<string>()
@@ -931,31 +829,17 @@ export class Architecture
         return folders
     }
 
-    /**
-     * Writes an object of notes with one note per line, in the order they were given.
-     * @param notes the notes, by name
-     */
     private static Block(notes: Record<string, unknown>): string
     {
         const lines = Object.entries(notes).map(([key, note]) => `        ${JSON.stringify(key)}: ${JSON.stringify(note)}`)
         return lines.length === 0 ? '{}' : `{\n${lines.join(',\n')}\n      }`
     }
 
-    /**
-     * Writes a value on one line, with a space after each comma in a list.
-     * @param value the value to write
-     */
     private static Inline(value: unknown): string
     {
         return Array.isArray(value) ? `[${value.map((item) => JSON.stringify(item)).join(', ')}]` : JSON.stringify(value)
     }
 
-    /**
-     * What one file's entry still lacks: "summary", "layer", or "tags". A layer the architecture does not
-     * declare counts as missing, since the map cannot place the file on it.
-     * @param architecture what the architecture file says
-     * @param path the file's repository-relative path
-     */
     public static Lacks(architecture: IArchitecture, path: string): string[]
     {
         const entry = architecture.files[path]
@@ -967,12 +851,6 @@ export class Architecture
         return lacks
     }
 
-    /**
-     * Keeps the well-formed fields of one file's entry.
-     * @param path the file's path, for messages
-     * @param raw the entry as written
-     * @param result the architecture being built, which collects warnings and knows the layers
-     */
     private static ReadEntry(path: string, raw: Record<string, unknown>, result: IArchitecture): IFileEntry
     {
         const entry: IFileEntry = {}

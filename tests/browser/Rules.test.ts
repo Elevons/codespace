@@ -60,10 +60,8 @@ test('nodeMatchesFilters is true when any file in the folder passes', () =>
     assert.equal(nodeMatchesFilters([], matches), false)
 })
 
-/** A point or direction, as the ray rules read it. */
 const v = (x: number, y: number, z: number) => ({ x, y, z })
 
-/** A unit box centred on the origin. */
 const unit = (o: { x: number, y: number, z: number }, d: { x: number, y: number, z: number }) => rayBox(o, d, -1, 1, -1, 1, -1, 1)
 
 test('rayBox returns the distance where a ray enters a box', () =>

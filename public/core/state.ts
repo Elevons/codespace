@@ -114,16 +114,13 @@ export const S = {
   undescribed: 0,                              // how many files that leaves out of the map
 };
 
-/** Folders the Extras toggle hides by default: tests, docs, scripts, assets, and library code. */
 const EXTRA_FOLDER = /(^|\/)(tests|node_modules|bower_components|jspm_packages|vendor|third_party|third-party|site-packages|__pycache__|\.venv|venv|Pods|Carthage)$|^docs$|^scripts$|^\.codespace$/;
 
-/** Whether a folder counts as an extra: tests, docs, scripts, assets, or library code. */
 function isExtraFolder(id: string): boolean
 {
   return EXTRA_FOLDER.test(id);
 }
 
-/** Whether the Extras toggle hides this folder: it is an extra, the extras are off, and no one re-showed it. */
 export function hiddenByExtras(id: string): boolean
 {
   return !S.extrasShown && pathIndex().extras.has(id) && !S.outliner.shownExtraFolders.has(id);
@@ -145,7 +142,6 @@ export function colorFor(layer: string): string
 const SUBSYSTEM_PALETTE = ["#58a6ff", "#3fb950", "#c297ff", "#ffa657", "#56d4dd", "#e3b341", "#f778ba", "#ff7b72"];
 const subsystemColors = new Map<string, string>();
 
-/** The colour for one subsystem, or a neutral grey for a file with none. */
 export function colorForSubsystem(subsystem: string): string
 {
   if (subsystem === "") return QuietHex;
@@ -157,13 +153,11 @@ export function colorForSubsystem(subsystem: string): string
   return subsystemColors.get(subsystem)!;
 }
 
-/** The label for a subsystem in the outliner; an unassigned file gets a readable placeholder. */
 export function subsystemLabel(subsystem: string): string
 {
   return subsystem === "" ? "unassigned" : subsystem;
 }
 
-/** The colour of one tag, or a neutral grey for anything unfamiliar. */
 function colorForTag(tag: string): string
 {
   return TAG_COLORS[tag as Tag] ?? "#8b949e";
@@ -183,8 +177,6 @@ function sizeColor(lines: number): string
   return mixHex("#24476b", "#f0b03e", Math.min(1, Math.sqrt(Math.max(0, lines) / 500)));
 }
 
-/** The share of the change ramp one file earns: 1 once its changed lines are worth noticing, 0
- * with no change since HEAD. The change colouring and the light the Changes tab gives it share it. */
 export function changeWeight(path: string): number
 {
   return Math.min(1, Math.sqrt(Math.max(0, S.FILE_CHANGES.get(path) || 0) / 60));
@@ -198,9 +190,6 @@ function changeColor(path: string): string
   return mixHex("#e3b341", "#f85149", weight);
 }
 
-/** How recently the commit the scrubber stands at touched a file: 1 for that commit, fading to 0
- * over the heat window, and 0 when no scrubber is open. The mark lights the file the way a live
- * edit does; it never changes the colour its mode gives it. */
 export function historyMark(path: string): number
 {
   if (S.history === null) return 0;
@@ -302,7 +291,6 @@ export function frameFile(rec: FileRecord): void
   });
 }
 
-/** Glides the camera to the chosen block's floor, so one sliver of a tall stack can be read. */
 export function frameBlock(rec: FileRecord): boolean
 {
   const anchors = S.floorAnchors;
@@ -327,7 +315,6 @@ export function frameFolder(n: GraphNode, currentRadius: number): void
   glideTo({ target: new V3(n.cx, n.topY!, n.cz!), radius: Math.max(8, Math.min(currentRadius, reach * 0.9 + 6)) });
 }
 
-/** Whether any filter is active, from the tag filter or the filter strip. */
 export function hasFilters(): boolean
 {
   return S.isolatedFiles !== null || S.tagFilter !== null || S.outliner.subsystems.size > 0 || S.outliner.layers.size > 0;
@@ -392,7 +379,6 @@ export function render(): void { S.dirty = true; }
 // A change that moves the strands' endpoints or their colours: a choice, filter, trace, or layout.
 export function renderEdges(): void { S.dirty = true; S.edgesDirty = true; }
 
-/** Lights up files that were just edited, the way a chosen file is lit, and lets them fade. */
 export function flashFiles(paths: readonly string[]): void
 {
   for (const path of paths) S.flashes.set(path, 1);
@@ -432,7 +418,6 @@ export function filePath(nodeIndex: number, fileIndex: number): string
   return n.id ? n.id + "/" + file : file;
 }
 
-/** Where every file and folder sits, rebuilt only when the node list itself is replaced. */
 interface PathIndex
 {
   nodes: GraphNode[];
@@ -443,7 +428,6 @@ interface PathIndex
 }
 let pathIndexCache: PathIndex | null = null;
 
-/** The cached path index for the current node list, so a lookup never scans the whole graph. */
 export function pathIndex(): PathIndex
 {
   if (pathIndexCache === null || pathIndexCache.nodes !== S.NODES)
@@ -466,7 +450,6 @@ export function pathIndex(): PathIndex
   return pathIndexCache;
 }
 
-/** One file's [folder, file] indices, or [-1, -1] when no folder holds that path. */
 export function fileIndex(path: string): [number, number]
 {
   return pathIndex().files.get(path) ?? [-1, -1];

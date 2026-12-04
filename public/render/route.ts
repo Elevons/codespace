@@ -1,7 +1,6 @@
 import { S, V3 } from "../core/state.js";
 import type { FileRecord, GraphNode, Trace } from "../core/types.js";
 
-/** One run of consecutive steps on a shown route that come from the same folder. */
 interface RouteRun
 {
   node: number;

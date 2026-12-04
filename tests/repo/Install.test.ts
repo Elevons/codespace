@@ -6,7 +6,6 @@ import { makeTemp, removeTemp } from '../support.ts'
 import { InstallAsync } from '../../src/repo/describe/Install.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 
-/** Reads a repository file's text. */
 const read = (root: string, path: string): Promise<string> => readFile(join(root, path), 'utf8')
 
 test('A repository with no instruction file gets an AGENTS.md with the note, and the rules beside the architecture file', async () =>

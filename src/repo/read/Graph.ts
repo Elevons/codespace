@@ -2,38 +2,22 @@ import { dirname, posix } from 'node:path'
 import { TS_JS_FILE } from '../../../public/core/symbols.ts'
 import type { Repo } from './Repo.ts'
 
-/** The files whose imports are read as C#, by namespace. */
 const CSharpFile = /\.cs$/
 
-/** The largest file read for its imports, in characters. */
 const MaxImportScanChars = 400_000
 
-/** The import graph between a repository's code files. */
 export class Graph
 {
-    /** For each file, the files it imports. */
     private readonly imports: ReadonlyMap<string, readonly string[]>
 
-    /** For each file, the names it imports from each file it imports, so a wire can meet the block. */
     private readonly importNames: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>
 
-    /**
-     * Holds one graph.
-     * @param imports for each file, the files it imports
-     * @param importNames for each file, the names it takes from each imported file
-     */
     private constructor(imports: ReadonlyMap<string, readonly string[]>, importNames: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>)
     {
         this.imports = imports
         this.importNames = importNames
     }
 
-    /**
-     * Reads the repository's code files and links the imports between them.
-     * @param repo the repository to read
-     * @param files the repository's files, when the caller has already listed them
-     * @param read how to read one file, when the caller has already read them
-     */
     public static async BuildAsync(
         repo: Repo,
         files?: readonly string[],
@@ -88,19 +72,11 @@ export class Graph
         return new Graph(imports, importNames)
     }
 
-    /**
-     * Lists what one file imports, among the repository's files.
-     * @param path the importing file
-     */
     public ImportsOf(path: string): string[]
     {
         return [...(this.imports.get(path) ?? [])]
     }
 
-    /**
-     * Lists every import between two files.
-     * @returns each import as the importing file and the imported one
-     */
     public Edges(): Array<[string, string]>
     {
         const edges: Array<[string, string]> = []
@@ -108,11 +84,6 @@ export class Graph
         return edges
     }
 
-    /**
-     * Lists the names each file takes from each file it imports, keyed by importing file and then
-     * imported file, so a wire into an open file can meet the block that declares the used name.
-     * A namespace import is `*`, and a default import is `default`.
-     */
     public ImportNames(): Record<string, Record<string, string[]>>
     {
         const out: Record<string, Record<string, string[]>> = {}
@@ -120,11 +91,6 @@ export class Graph
         return out
     }
 
-    /**
-     * Narrows a list of imports to the ones that touch a folder.
-     * @param edges each import, as the importing file and the imported one
-     * @param folder when given, only imports where either file is under this folder
-     */
     public static EdgesUnder(edges: ReadonlyArray<[string, string]>, folder = ''): Array<[string, string]>
     {
         if (folder === '') return [...edges]
@@ -132,21 +98,12 @@ export class Graph
         return edges.filter(([from, to]) => from.startsWith(prefix) || to.startsWith(prefix))
     }
 
-    /**
-     * Reads the namespace a C# file declares, or null when it declares none.
-     * @param text the source text
-     */
     private static CSharpNamespace(text: string): string | null
     {
         const match = /\bnamespace\s+([A-Za-z_][\w.]*)/.exec(text)
         return match === null ? null : match[1]!
     }
 
-    /**
-     * Reads every namespace a C# file names in a `using` directive: plain, `static`, `global`,
-     * or an alias, where the right-hand namespace is the one that matters.
-     * @param text the source text
-     */
     private static CSharpUses(text: string): string[]
     {
         const uses = new Set<string>()
@@ -155,11 +112,6 @@ export class Graph
         return [...uses]
     }
 
-    /**
-     * Reads every relative module specifier a source file names, from `import ... from`,
-     * `export ... from`, and bare `import '...'` lines.
-     * @param text the source text
-     */
     private static ParseImports(text: string): Array<{ specifier: string, names: string[] }>
     {
         const found = new Map<string, string[]>()
@@ -183,7 +135,6 @@ export class Graph
         return [...found].map(([specifier, names]) => ({ specifier, names }))
     }
 
-    /** The names a file takes from one import clause: named, default, or a namespace. */
     private static NamesOfImport(clause: string): string[]
     {
         let text = clause.trim()
@@ -205,24 +156,12 @@ export class Graph
         return names
     }
 
-    /**
-     * Finds the file a specifier names: as written, or with the extension or index file it leaves off.
-     * @param resolved the specifier joined onto the importing file's folder
-     * @param known every file in the repository
-     */
-    /**
-     * Resolves one import specifier, written in a file, to the file it names, when the repository holds it.
-     * @param fromPath the importing file
-     * @param specifier the specifier as written, such as './Helper.ts'
-     * @param known the repository's file paths
-     */
     public static ResolveImport(fromPath: string, specifier: string, known: ReadonlySet<string>): string | null
     {
         const folder = dirname(fromPath) === '.' ? '' : dirname(fromPath)
         return Graph.Resolve(posix.join(folder, specifier), known)
     }
 
-    /** Resolves one path against the repository's files, trying the usual source extensions. */
     private static Resolve(resolved: string, known: ReadonlySet<string>): string | null
     {
         const base = posix.normalize(resolved)

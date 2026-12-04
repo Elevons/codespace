@@ -3,12 +3,6 @@ import { Batch, PairedBatch, batchOf } from "./batch.js";
 import type { FileRecord } from "../core/types.js";
 import { rayBox } from "../core/rules.js";
 
-/**
- * Every file box on the map. The crowd is drawn as two batches, one bright and one faded, so
- * a repository of thousands of files costs two draws; only the few files that need a look of
- * their own (chosen, hovered, on a shown route) borrow a real mesh from a small pool, which
- * carries their glow and outline.
- */
 let pair: PairedBatch | null = null;
 let covered: ReadonlySet<string> = new Set();
 let only: ReadonlySet<string> | null = null;

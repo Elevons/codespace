@@ -35,13 +35,11 @@ function crumbsHtml(path: string, file: boolean): string
   return '<nav class="crumbs">' + rows.join("") + "</nav>";
 }
 
-/** The path of the chosen file, whose blocks are open, or null when a folder or nothing is chosen. */
 function chosenFilePath(): string | null
 {
   return S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : null;
 }
 
-/** Every chosen file, the one whose blocks are open first. */
 function selectionPaths(): string[]
 {
   const primary = chosenFilePath();
@@ -74,7 +72,6 @@ function removeExtraFile(path: string): void
   render();
 }
 
-/** Chooses a set of files, as a tool asks: the first one opens, and the rest are added to it. */
 export function setSelection(paths: readonly string[]): void
 {
   const found: Array<[number, number]> = [];
@@ -379,7 +376,6 @@ document.getElementById("info")!.addEventListener("click", (event) =>
   if (target.closest(".repo-path") && S.repoRoot !== "") void copyRepoPath();
 });
 
-/** Copies the repository's path, so a person can paste it to their agent. */
 async function copyRepoPath(): Promise<void>
 {
   await copyText(S.repoRoot);
@@ -484,7 +480,6 @@ function outlineFiles(): FileSpot[]
   return pathIndex().ordered;
 }
 
-/** The name a group row or filter chip shows for one value on an axis. */
 function groupLabel(axis: GroupAxis, value: string): string
 {
   if (axis === "subsystem") return subsystemLabel(value);
@@ -492,7 +487,6 @@ function groupLabel(axis: GroupAxis, value: string): string
   return value === "" ? "(root)" : value + "/";
 }
 
-/** The colour swatch a group row or filter chip shows. */
 function groupColor(axis: GroupAxis, value: string): string
 {
   if (axis === "subsystem") return colorForSubsystem(value);
@@ -514,7 +508,6 @@ function hasLayers(): boolean
   return S.LAYERS.length > 0;
 }
 
-/** The values on one axis, in the repository's declared order with unassigned last. */
 function groupKeys(axis: GroupAxis, present: string[]): string[]
 {
   const known = axis === "subsystem" ? S.SUBSYSTEMS : axis === "layer" ? S.LAYERS : [...present].sort();
@@ -523,7 +516,6 @@ function groupKeys(axis: GroupAxis, present: string[]): string[]
   return ordered.filter((value, index) => ordered.indexOf(value) === index);
 }
 
-/** The set a filter chip switches: the subsystems or layers the strip has selected. */
 export function sliceSet(axis: GroupAxis): Set<string>
 {
   return axis === "subsystem" ? S.outliner.subsystems : S.outliner.layers;
@@ -538,13 +530,11 @@ function passesSlices(path: string, skip: GroupAxis | null, eyes = true, crossed
   return passesSlice(path, skip) && matchesTagFilter(path);
 }
 
-/** Whether a search names this file: each word appears in its path or in one of its symbols. */
 function matchesQuery(item: FileSpot, terms: string[]): boolean
 {
   return matchesQueryTerms(item.path, S.FILE_SYMBOLS.get(item.path) ?? [], terms);
 }
 
-/** The files the outliner shows: those that pass every filter and, if asked, the search. */
 function shownFiles(terms: string[]): FileSpot[]
 {
   return outlineFiles().filter((item) => matchesFilters(item.path) && matchesQuery(item, terms));
@@ -569,7 +559,6 @@ function markQuery(text: string, terms: string[]): string
 const ICON_EYE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8z"/><circle cx="8" cy="8" r="2"/></svg>';
 const ICON_EYE_OFF = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2.5 5.5C4 4.2 5.8 3.5 8 3.5c4.1 0 6.5 4.5 6.5 4.5s-.7 1.3-2 2.6M10 12.2c-.6.2-1.3.3-2 .3-4.1 0-6.5-4.5-6.5-4.5s.5-.9 1.4-1.9"/><path d="M2 2l12 12"/></svg>';
 
-/** How much of a row is drawn in the scene: all of it, some of it, or none. */
 type Seen = "all" | "some" | "none";
 
 // The eye that hides a row in the scene: it shows on hover, and stays put while the row is hidden
@@ -706,7 +695,6 @@ function fileRow(item: FileSpot, depth: number, terms: string[]): string
   return html;
 }
 
-/** One folder in the nested folder tree: the files directly in it, and the folders beneath it. */
 interface FolderNode { path: string; files: FileSpot[]; children: Map<string, FolderNode>; total: number }
 
 // Builds the folder tree the files sit in, so each folder row holds its own files and sub-folders.
@@ -980,7 +968,6 @@ let revealedPath: string | null = null;
 // The row the keyboard sits on, kept by key so it survives the tree being redrawn.
 let focusKey: string | null = null;
 
-/** Which row the tree's keyboard focus rests on, by its data-key; the next render restores it. */
 function setOutlinerFocus(key: string | null): void
 {
   focusKey = key;
@@ -1060,7 +1047,6 @@ function setOutlinerHidden(hidden: boolean): void
   catch { /* storage can be off, and the panel still collapses for this visit */ }
 }
 
-/** Brings the outliner back, for a shortcut that needs its search box. */
 export function revealOutliner(): void
 {
   if (document.body.classList.contains("outliner-hidden")) setOutlinerHidden(false);

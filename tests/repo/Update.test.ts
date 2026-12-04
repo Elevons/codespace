@@ -10,7 +10,6 @@ import { Ledger } from '../../src/repo/describe/Ledger.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 import { SyncAsync } from '../../src/repo/describe/Sync.ts'
 
-/** A described repository: two files, fully described and recorded the way `apply` does. */
 async function described(): Promise<{ root: string, repo: Repo }>
 {
     const root = await makeRepo({ 'src/a.ts': 'export const a = 1\n', 'src/b.ts': 'export const b = 2\n' }, 'codespace-update-')
@@ -24,7 +23,6 @@ async function described(): Promise<{ root: string, repo: Repo }>
     return { root, repo }
 }
 
-/** What `next` and `status` say about the repository now. */
 async function look(repo: Repo)
 {
     const known = await repo.ListFilesAsync()

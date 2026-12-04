@@ -3,22 +3,13 @@ import { DescribeGuide } from '../repo/describe/DescribeGuide.ts'
 import { RefineGuide } from '../repo/describe/RefineGuide.ts'
 import { MapTools } from '../server/Tools.ts'
 
-/** Where the chat's agent finds the map and its tools. */
 export interface IInstructionPlaces
 {
-    /** The absolute path of the repository being mapped. */
     root: string
-    /** The map server's address, such as http://localhost:5190. */
     mapUrl: string
-    /** The absolute path of the describe CLI. */
     cli: string
 }
 
-/**
- * What the chat's agent is told about Codespace, added to its system prompt: who it is talking to,
- * how to draw on the map, and how to describe the repository.
- * @param places where the repository, the map, and the tools are
- */
 export function Instructions(places: IInstructionPlaces): string
 {
     const { root, mapUrl, cli } = places
@@ -76,11 +67,6 @@ ${DesignGuide(cli, root)}`
 }
 
 
-/**
- * Lists every map tool as the endpoint the chat's agent calls with curl, its arguments, and what it is for,
- * so the chat learns of a new tool the moment it is added to MapTools.
- * @param mapUrl the map server's address
- */
 function ToolReference(mapUrl: string): string
 {
     return MapTools.map((tool) =>

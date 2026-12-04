@@ -1,12 +1,9 @@
 import { Architecture, SubsystemOf, type IArchitecture } from './Architecture.ts'
 
-/** The most items of each kind a report lists unless asked for more. */
 export const DefaultRefineSize = 12
 
-/** How many example imports each group of layer breaks lists. */
 const ExamplesPerGroup = 3
 
-/** One file, as the report names it: its place now and a sentence on what it is for. */
 interface IRefineFile
 {
     path: string
@@ -15,74 +12,43 @@ interface IRefineFile
     summary: string
 }
 
-/** The layer breaks between one pair of layers: a lower layer using a higher one. */
 interface IBreakGroup
 {
-    /** The lower layer, the one doing the importing. */
     from: string
-    /** The higher layer, the one being imported. */
     to: string
-    /** How many imports go this way, which is how many are wrong. */
     count: number
-    /** How many imports between the same two layers point the right way, for scale. */
     ordinary: number
-    /** A few of the imports, with what each file is for. */
     examples: Array<{ from: IRefineFile, to: IRefineFile }>
 }
 
-/** A file that would sit in fewer breaks on another layer. */
 interface IMove
 {
     file: IRefineFile
-    /** The layer it would sit in fewer breaks on. */
     suggestLayer: string
-    /** The breaks it is part of where it is. */
     breaksNow: number
-    /** The breaks it would be part of there, counting only its own imports and importers. */
     breaksIfMoved: number
 }
 
-/** How one subsystem sits in the layers and among the other subsystems. */
 interface ISubsystemProfile
 {
     summary: string
-    /** The folders it owns. */
     folders: string[]
     files: number
-    /** How many of its files are in each layer. */
     layers: Record<string, number>
-    /** How many of its imports go into each other subsystem. */
     uses: Record<string, number>
 }
 
-/** What `refine` answers: how well the layers and subsystems fit the imports, and where to look first. */
 interface IRefineReport
 {
-    /** The layer order, bottom first, as it stands. */
     layers: string[]
-    /** Every subsystem, with its place in the layers and its imports into the others. */
     subsystems: Record<string, ISubsystemProfile>
-    /** Imports from a lower layer into a higher one, by pair of layers, most first. */
     breaks: IBreakGroup[]
-    /** All the layer breaks, including those not listed. */
     breakCount: number
-    /** Files that would sit in fewer breaks on another layer, best gain first. */
     moves: IMove[]
-    /** Problems with the layers and subsystems as a whole, each a sentence. */
     issues: string[]
-    /** Items still worth a look: the breaks and the issues. */
     remaining: number
 }
 
-/**
- * Looks over the layers and subsystems a repository was given against the imports between its files:
- * which imports point up the layers, which files would sit better on another layer, and which layers
- * or subsystems look wrong as a whole. Nothing here decides; it
- * points at what an agent should read and judge.
- * @param architecture what the architecture file says
- * @param edges every import, as the importing file and the imported one
- * @param size the most items of each kind to list
- */
 export function Refine(architecture: IArchitecture, edges: ReadonlyArray<readonly [string, string]>, size = DefaultRefineSize): IRefineReport
 {
     const { layers, files } = architecture

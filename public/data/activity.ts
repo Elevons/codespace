@@ -15,7 +15,6 @@ export interface IActivity
 {
     agent: string
     kind: ActivityKind
-    /** Repository-relative files; a folder the agent searched or listed is kept too, with a trailing slash (`src/server/`). */
     paths: string[]
     text: string
     at: number

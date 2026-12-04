@@ -4,10 +4,6 @@ import type { IArchitecture } from '../../src/repo/describe/Architecture.ts'
 import { Refine } from '../../src/repo/describe/Refine.ts'
 import { RefineGuide } from '../../src/repo/describe/RefineGuide.ts'
 
-/**
- * An architecture with the given layers and files. Each subsystem owns the folders it is given, and each
- * file is `layer` and optional tags; a file sits in the folder named by its path.
- */
 function architecture(layers: string[], subsystems: Record<string, string[]>, files: Record<string, { layer: string, tags?: string[] }>): IArchitecture
 {
     return {

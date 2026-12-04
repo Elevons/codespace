@@ -93,7 +93,6 @@ export function folderTree(files: readonly string[], folderOf: (path: string) =>
   return tops;
 }
 
-/** Every folder in a tree, at every level: what a fresh view opens, so all of an operation's files show. */
 function everyFolder(tops: readonly IFolderNode[]): string[]
 {
   const all: string[] = [];
@@ -250,11 +249,6 @@ export function drillLayout(input: IDrillInput): IDrillLayout
   return { slots, rows, home, hidden, returns, bounds: { minX, maxX, minZ, maxZ, maxY } };
 }
 
-/**
- * Sets the operations on trays: each stands on the tray of its principal subsystem, and an operation
- * with no subsystem stands alone.
- * @param subsystemOf the subsystem an operation stands on, or null when its files sit in none
- */
 export function trayOperations(names: readonly string[], subsystemOf: (name: string) => string | null): { subsystem: string | null; names: string[] }[]
 {
   const result: { subsystem: string | null; names: string[] }[] = [];

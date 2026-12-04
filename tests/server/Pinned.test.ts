@@ -2,7 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { makePublicRoot, makeRepo, removeTemp, request, send, startServer, waitFor, watchStream } from '../support.ts'
 
-/** Two repositories and a public folder: the server's own, one a page asks for with ?repo=, and the page. */
 async function setup(): Promise<{ main: string, other: string, publicRoot: string }>
 {
     const main = await makeRepo({ 'main.ts': 'export const main = 1\n' }, 'codespace-pinned-main-')
@@ -11,7 +10,6 @@ async function setup(): Promise<{ main: string, other: string, publicRoot: strin
     return { main, other, publicRoot }
 }
 
-/** Collects what one page's event stream is sent, until it is stopped. */
 function watch(port: number, path: string): { messages: string[], stop: () => void }
 {
     const messages: string[] = []

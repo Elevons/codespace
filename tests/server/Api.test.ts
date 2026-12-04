@@ -8,7 +8,6 @@ import { Repo } from '../../src/repo/read/Repo.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../../src/repo/ShowLimits.ts'
 import { makeRepo, makeTemp, removeTemp, request, send, startApi, waitFor, watchStream, ChatSettings, ChatStateKeys } from '../support.ts'
 
-/** A small repository with two files, an architecture file, and one folder. */
 function repo(): Promise<string>
 {
     return makeRepo({

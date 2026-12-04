@@ -1,8 +1,3 @@
-/**
- * Reads `--name value` or `--name=value` from the command line.
- * @param args the command-line arguments
- * @param name the option name, with its dashes
- */
 export function ReadOption(args: readonly string[], name: string): string | undefined
 {
     const withEquals = args.find((arg) => arg.startsWith(name + '='))

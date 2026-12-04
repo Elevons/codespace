@@ -17,7 +17,6 @@ function request(id: string, name: string, code: string): IBlockRequest
     return { id, kind: 'function', name, line: 4, endLine: 12, code }
 }
 
-/** A sender that answers with the given reply text and remembers what it was asked. */
 function sender(reply: string): { post: PostJson, calls: Array<{ url: string, body: any, headers: Record<string, string> }> }
 {
     const calls: Array<{ url: string, body: any, headers: Record<string, string> }> = []

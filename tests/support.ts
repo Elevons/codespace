@@ -10,19 +10,16 @@ import { Api } from '../src/server/Api.ts'
 import { Server as CodespaceServer } from '../src/server/Server.ts'
 import { Workspace, Workspaces } from '../src/server/Workspace.ts'
 
-/** Makes an empty temporary repository folder, named with the given prefix. */
 export function makeTemp(prefix: string): Promise<string>
 {
     return mkdtemp(join(tmpdir(), prefix))
 }
 
-/** Removes one or more temporary folders, and everything under them. */
 export async function removeTemp(...roots: string[]): Promise<void>
 {
     await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })))
 }
 
-/** Makes a temporary public folder holding just an index page. */
 export async function makePublicRoot(prefix: string, html = '<!doctype html><title>Map</title>'): Promise<string>
 {
     const root = await makeTemp(prefix)
@@ -32,27 +29,19 @@ export async function makePublicRoot(prefix: string, html = '<!doctype html><tit
 
 const Run = promisify(execFile)
 
-/** The environment git runs in, so a machine's own settings and hooks cannot change the result. */
 const GitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' }
 
-/** Runs one git command in a repository, without signing, user config, or hooks. */
 export async function git(root: string, ...args: string[]): Promise<void>
 {
     await Run('git', ['-c', 'commit.gpgsign=false', '-c', `core.hooksPath=${join(root, '.git', 'no-hooks')}`, '-c', 'user.email=test@example.com', '-c', 'user.name=Test', '-C', root, ...args], { env: GitEnv })
 }
 
-/** Whether git is installed, so a test can skip instead of failing. */
 export async function hasGit(): Promise<boolean>
 {
     try { await Run('git', ['--version'], { env: GitEnv }); return true }
     catch { return false }
 }
 
-/**
- * Makes a temporary repository holding the given files.
- * @param files each repository-relative path and its text
- * @param prefix the temporary folder's prefix
- */
 export async function makeRepo(files: Record<string, string>, prefix = 'codespace-repo-'): Promise<string>
 {
     const root = await makeTemp(prefix)
@@ -64,7 +53,6 @@ export async function makeRepo(files: Record<string, string>, prefix = 'codespac
     return root
 }
 
-/** A running API over one repository, and how to call and stop it. */
 export interface IApiHandle
 {
     port: number
@@ -73,11 +61,6 @@ export interface IApiHandle
     stop: () => Promise<void>
 }
 
-/**
- * Starts the endpoints over a repository on an ephemeral local port.
- * @param root the repository folder
- * @param options the write rule, the CLI path the prompt names, and the chat to expose
- */
 export async function startApi(root: string, options: { allowWrites?: boolean, cli?: string, chat?: Chat | null } = {}): Promise<IApiHandle>
 {
     const workspace = await Workspace.OpenAsync(root)
@@ -97,7 +80,6 @@ export async function startApi(root: string, options: { allowWrites?: boolean, c
     return { port, workspace, api, stop: () => new Promise((done) => { server.closeAllConnections(); server.close(() => done()); workspaces.Close() }) }
 }
 
-/** A running full server over one repository and one public folder, and how to call and stop it. */
 export interface IServerHandle
 {
     port: number
@@ -105,12 +87,6 @@ export interface IServerHandle
     stop: () => Promise<void>
 }
 
-/**
- * Starts the full map server on an ephemeral local port.
- * @param repoRoot the repository folder
- * @param publicRoot the folder holding the page and its assets
- * @param options the write rule, the address the chat's agent reaches the server at, and whether it runs the chat (off unless asked, and then it keeps its files in a temporary folder)
- */
 export async function startServer(repoRoot: string, publicRoot: string, options: { allowWrites?: boolean, mapUrl?: string, withChat?: boolean } = {}): Promise<IServerHandle>
 {
     const workspace = await Workspace.OpenAsync(repoRoot)
@@ -121,7 +97,6 @@ export async function startServer(repoRoot: string, publicRoot: string, options:
     return { port, workspace, stop: () => new Promise((done) => { http.closeAllConnections(); http.close(() => { (agentDir === undefined ? Promise.resolve() : removeTemp(agentDir)).then(() => done()) }); workspace.Close() }) }
 }
 
-/** One HTTP answer: the status, the headers, the parsed JSON body (or null), and the raw text. */
 export interface IResponse
 {
     status: number
@@ -130,14 +105,6 @@ export interface IResponse
     text: string
 }
 
-/**
- * Sends one request, with an optional JSON body, and returns the status, headers, text, and body.
- * @param port the port the API listens on
- * @param method the HTTP method
- * @param path the request path and query
- * @param body a value to send as JSON, or undefined for none
- * @param headers headers to add, which override the JSON content type
- */
 export function request(port: number, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<IResponse>
 {
     return new Promise((done, fail) =>
@@ -159,13 +126,11 @@ export function request(port: number, method: string, path: string, body?: unkno
     })
 }
 
-/** Sends one GET request, returning the status, headers, text, and parsed JSON body. */
 export function send(port: number, path: string, headers: Record<string, string> = {}): Promise<IResponse>
 {
     return request(port, 'GET', path, undefined, headers)
 }
 
-/** Sends one GET request and returns the status, headers, and raw body, without decoding it. */
 export function raw(port: number, path: string, headers: Record<string, string> = {}): Promise<{ status: number, headers: Record<string, string | string[] | undefined>, body: Buffer }>
 {
     return new Promise((done, fail) =>
@@ -181,7 +146,6 @@ export function raw(port: number, path: string, headers: Record<string, string> 
     })
 }
 
-/** Opens a page's view event stream, collecting every message into `messages`, for a test to await. */
 export function watchStream(port: number, path: string, messages: string[]): ClientRequest
 {
     const req = httpRequest({ host: '127.0.0.1', port, path }, (res) => res.on('data', (chunk) => messages.push(String(chunk))))
@@ -189,13 +153,10 @@ export function watchStream(port: number, path: string, messages: string[]): Cli
     return req
 }
 
-/** The model settings a test supplies, so nothing is read from the environment. */
 export const ChatSettings = { baseUrl: 'http://model.test', model: 'test', apiKey: 'key', keySource: 'test', contextWindow: 1000, maxTokens: 100 }
 
-/** The fields a chat's state has, sorted. */
 export const ChatStateKeys = ['busy', 'chats', 'current', 'lines', 'model', 'problem']
 
-/** Waits until a predicate holds, so a stream test does not depend on a fixed sleep. */
 export async function waitFor(check: () => boolean, timeoutMs = 3000): Promise<void>
 {
     const start = Date.now()

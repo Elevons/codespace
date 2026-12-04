@@ -22,11 +22,6 @@ export function colorOf(hex: string): BABYLON.Color3
   return color;
 }
 
-/**
- * Many copies of one shape drawn in a single call: a Babylon mesh with thin instances, one
- * slot per copy, each slot with its own spot, size, and colour. A thousand file boxes cost one
- * draw this way instead of a thousand. A slot is hidden by giving it no size.
- */
 // The colour a copy wears until it is given one of its own: the quiet grey a file box takes when it is
 // stepped back, so a copy that slips past the highlight pass reads as part of the map, never as a print
 // of the batch's plain white box.
@@ -121,11 +116,6 @@ export class Batch
   }
 }
 
-/**
- * Two batches of one shape, a bright one and a faded one, sharing a slot per file: a file is
- * placed in whichever it fits and hidden in the other, so drawing the whole map costs two draws
- * and choosing a file costs no extra one.
- */
 export class PairedBatch
 {
   private readonly bright: Batch;
@@ -137,21 +127,18 @@ export class PairedBatch
     this.faint = faint;
   }
 
-  /** Makes room for exactly `count` slots in both batches. */
   resize(count: number): void
   {
     this.bright.resize(count);
     this.faint.resize(count);
   }
 
-  /** Hides one slot in both batches. */
   hide(slot: number): void
   {
     this.bright.hide(slot);
     this.faint.hide(slot);
   }
 
-  /** Places a slot in the bright or faded batch, and hides it in the other. */
   place(slot: number, lit: boolean, x: number, y: number, z: number, sx: number, sy: number, sz: number): void
   {
     const into = lit ? this.bright : this.faint;
@@ -159,14 +146,12 @@ export class PairedBatch
     into.place(slot, x, y, z, sx, sy, sz);
   }
 
-  /** Tints one slot in both batches, so it keeps its colour whichever one draws it. */
   paint(slot: number, color: BABYLON.Color3): void
   {
     this.bright.paint(slot, color.r, color.g, color.b);
     this.faint.paint(slot, color.r, color.g, color.b);
   }
 
-  /** Sends what changed this frame to the GPU, once per batch. */
   flush(): void
   {
     this.bright.flush();

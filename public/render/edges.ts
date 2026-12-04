@@ -2,24 +2,19 @@ import { S, V3, scene, glowMaterial, materialFor, filePath, matchesFilters, hasF
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import type { FileRecord } from "../core/types.js";
 
-/** The width of a folder's bus, the corridor its traces to one other folder share. */
 const STRIP_WIDTH = 1.25;
 
-/** One import on screen: its two ends, its trace when it has one, and how it should look. */
 interface Edge
 {
   user: BABYLON.Vector3;
   used: BABYLON.Vector3;
-  /** A circuit-board trace: straight runs from end to end, used in place of a curve when set. */
   trace?: BABYLON.Vector3[];
   broken: boolean;
   state: string;
-  /** A wire that belongs to a block other than the chosen one, drawn faint so the chosen one reads. */
   dim?: boolean;
   bow?: number;
 }
 
-/** One strand from a lifted file down to its folder's floor. */
 interface Tether
 {
   points: BABYLON.Vector3[];
@@ -34,7 +29,6 @@ let tetherLines: BABYLON.Mesh | null = null;
 let edgeShapes: BABYLON.Mesh[] = [];
 let tetherShapes: BABYLON.Mesh[] = [];
 
-/** One solid strand that carries a travelling dot, so the direction of an import reads at a glance. */
 interface Flow { edge: Edge; bow: number; hex: string }
 let flowEdges: Flow[] = [];
 const flowDots: BABYLON.Mesh[] = [];
@@ -86,11 +80,6 @@ function polylinePoint(points: BABYLON.Vector3[], t: number): BABYLON.Vector3
 // runs at its own small height, so buses that cross pass over one another instead of merging.
 const TRACE_LIFT = 0.3, TRACE_LAYER = 0.06, TRACE_GAP = 0.1, TRACE_CHAMFER = 0.3;
 
-/**
- * Lays out circuit traces for a set of edges, one bus per group.
- * @param edges the edges to route, each given its trace
- * @param groups the group each edge belongs to, by index into edges
- */
 function routeTraces(edges: Edge[], groups: string[]): void
 {
   const buses = new Map<string, number[]>();
@@ -123,15 +112,6 @@ function routeTraces(edges: Edge[], groups: string[]): void
   }
 }
 
-/**
- * One trace: up from a pad, along to the corridor, down the corridor, across to the other pad, and
- * down onto it, with the level corners cut at forty-five degrees.
- * @param from the imported file's pad
- * @param to the using file's pad
- * @param height the routing level
- * @param corridor where the bus runs, across its length
- * @param alongX whether the bus runs along x
- */
 function traceThrough(from: BABYLON.Vector3, to: BABYLON.Vector3, height: number, corridor: number, alongX: boolean): BABYLON.Vector3[]
 {
   const corners = alongX
@@ -300,7 +280,6 @@ function WireEnd(rec: FileRecord, role: "user" | "used", otherPath?: string): BA
   return rec.shape.position;
 }
 
-/** One file import that points up the layers, from the user's tether foot to the used file's. */
 interface Break { user: BABYLON.Vector3; used: BABYLON.Vector3; lit: boolean; from: number; to: number }
 
 // Where a file's tether meets its folder's plate: the spot under its box, on the floor.

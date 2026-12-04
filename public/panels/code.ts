@@ -5,7 +5,6 @@
 
 const HTML_ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 
-/** Escapes the characters that would otherwise break a panel's HTML. */
 export function escapeHtml(text: string): string
 {
   return String(text).replace(/[&<>"']/g, (c) => HTML_ENTITIES[c]);

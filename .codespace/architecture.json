@@ -117,12 +117,40 @@
     "public/chat/chat.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The chat panel: the prompt box, the conversation, and the reply as it streams in."
+      "summary": "The chat panel: the prompt box, the conversation, and the reply as it streams in.",
+      "notes": {
+        "STARTERS": "Questions worth asking first, offered while a chat is empty.",
+        "visible": "Whether the chat is on screen: its panel on a computer, its sheet on a phone.",
+        "mapAction": "What a map request in a command does, or \"\" when the command does not change the map.",
+        "stepText": "A command or path as it reads in a step: the curl that draws on the map becomes a plain phrase.",
+        "knownPath": "A file the map knows, from a path the model wrote, with any `:line` taken off; or \"\".",
+        "renderText": "A little Markdown, escaped first: code blocks, `code`, **bold**, headings, and bullets.",
+        "setOpen": "Opens or closes the chat panel on a computer."
+      }
     },
     "public/chat/chatwire.ts": {
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shapes of the chat's state and its event stream, shared by the server and the page."
+      "summary": "The shapes of the chat's state and its event stream, shared by the server and the page.",
+      "notes": {
+        "#file": "The shapes the chat's event stream and state use, shared by the server that sends them and the page that shows them, so a field rename cannot drift across the wire. Pure types, no DOM.",
+        "IChatLine": "One line of a chat, as the page shows it.",
+        "IChatLine.role": "Who it is from: the person, the model, a tool the model ran, or a failure.",
+        "IChatLine.text": "What it says. For a tool, a short account of what it was asked.",
+        "IChatLine.tool": "The tool's name, for a tool line.",
+        "IChatSummary": "One past chat in the list.",
+        "IChatSummary.id": "The chat's id, for reopening it.",
+        "IChatSummary.title": "Its first message, shortened.",
+        "IChatSummary.updated": "When it last changed, as an ISO date.",
+        "ChatEvent": "Something the page is told while a reply is under way.",
+        "IChatState": "What the page shows of the chat.",
+        "IChatState.model": "The model, as `model at endpoint`.",
+        "IChatState.problem": "Why the chat cannot run, or empty when it can.",
+        "IChatState.busy": "Whether a reply is under way.",
+        "IChatState.current": "The open chat's id, or empty before the first message.",
+        "IChatState.lines": "The open chat, line by line.",
+        "IChatState.chats": "The repository's past chats, newest first."
+      }
     },
     "public/codespace/circuit.ts": {
       "layer": "panels",
@@ -144,13 +172,20 @@
       "tags": ["ui"],
       "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into with the camera framing that opens onto it, the drill path between them, the lenses that swap the view, what a tool asks it to open, and what an agent's pointers and follower need from it.",
       "notes": {
-        "agentDrawn": "What the campus draws for an agent's pointer: the city's folder and file rules plus the campus's own operation, subsystem, and header fields."
+        "agentDrawn": "What the campus draws for an agent's pointer: the city's folder and file rules plus the campus's own operation, subsystem, and header fields.",
+        "Tray.blocker": "An invisible wall over the tray, as tall as its buildings: it takes the tap while its subsystem is closed.",
+        "pendingOpen": "What a tool asked to open, held until the campus exists.",
+        "clearHint": "Hides the hint now, so a view's hint never outlives the view it describes."
       }
     },
     "public/codespace/drill.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "Lays out an opened operation: its numbered step slots, its folder strips, and every file lifted to its place, with all folders open at first."
+      "summary": "Lays out an opened operation: its numbered step slots, its folder strips, and every file lifted to its place, with all folders open at first.",
+      "notes": {
+        "everyFolder": "Every folder in a tree, at every level: what a fresh view opens, so all of an operation's files show.",
+        "trayOperations": "Sets the operations on trays: each stands on the tray of its principal subsystem, and an operation with no subsystem stands alone.\nsubsystemOf: the subsystem an operation stands on, or null when its files sit in none"
+      }
     },
     "public/codespace/projection.ts": {
       "layer": "panels",
@@ -164,7 +199,42 @@
     "public/core/blocks.ts": {
       "layer": "model",
       "tags": ["core"],
-      "summary": "The block kinds, their colours, and the rule that stacks a file's blocks into floors."
+      "summary": "The block kinds, their colours, and the rule that stacks a file's blocks into floors.",
+      "notes": {
+        "#file": "The blocks a source file is made of, and the rules that turn them into floors. A block is one part of a file in reading order: a group of declarations, a whole function, or a whole class. The words are defined in docs/GLOSSARY.md. Kept dependency-free so the server, the browser, and the tests share one vocabulary.",
+        "BlockKind": "What a block is: the role it plays in the file, which is what the rail and the floors colour by.",
+        "BLOCK_COLORS": "The colours blocks are drawn in, by kind. The rail and the 3D floors use the same ones.",
+        "BlockInfo": "One block: a declaration or a group of them.",
+        "BlockInfo.name": "What the block is called: a declaration's name or a group's count.",
+        "BlockInfo.kind": "The role the block plays, which sets its colour.",
+        "BlockInfo.line": "The line the block starts on, counting from 1.",
+        "BlockInfo.endLine": "The line the block ends on, counting from 1 and included.",
+        "BlockInfo.summary": "What the block is for: its own comment when it has one, else a plain mechanical line.",
+        "BlockInfo.fromComment": "Whether the summary was written in the source, rather than made up from the block's shape.",
+        "BlockInfo.fromModel": "Whether the model wrote the summary, when the source gave the block no comment.",
+        "BlockInfo.fromNotes": "Whether the summary is the block's note in the architecture file, rather than a comment in the code.",
+        "BlockInfo.details": "The architecture file's notes on what the block holds: its members, as \"member\", and its steps, as \":1\", \":2\", or \"member:1\" for a member's steps, each with its note, in the order the file keeps them.",
+        "BlockInfo.members": "The names the block declares, when it groups several declarations.",
+        "BlockInfo.refs": "The names of the file's other blocks this one mentions.",
+        "BlockInfo.imports": "The files this block imports or re-exports, when its text mentions their names.",
+        "BlockInfo.exported": "Whether the block is exported, so another file can use its names.",
+        "IBlocksReport": "One file's blocks, as the map API answers them.",
+        "IBlocksReport.path": "The file's repository-relative path.",
+        "IBlocksReport.lines": "The file's line count.",
+        "IBlocksReport.blocks": "The blocks in reading order.",
+        "IFloor": "One block's slab in a stack: how thick it is and where its centre sits above the base.",
+        "IFloor.thickness": "The slab's thickness in the stack, from the floor weights below.",
+        "IFloor.center": "The slab's centre, measured up from the foot of the stack.",
+        "STACK_SCALE": "How much taller the block stack is than the file box it stands on, so small blocks stay readable.",
+        "MaxFloorLines": "The longest span, in lines, that still gets its own thickness; longer blocks stop growing.",
+        "floorWeight": "How much of a stack's height one block takes: its line span. The span is square-rooted, so a small block still gets a floor thick enough to see and click.",
+        "stackLayout": "Splits a stack's height among its blocks, a slab per block, bottom to top in reverse reading order so the file's first block sits highest, under the label like a page. Thickness grows with the square root of a block's line span, so small blocks stay visible without hiding the large.\nblocks: the file's blocks in reading order\nheight: the total height the stack should take",
+        "blockColor": "A block's colour, by its kind.",
+        "shortSummary": "Cuts a summary to one line of the given length, at a word boundary where it can.\ntext: the text to cut\nlength: the most characters to keep",
+        "IPreviewSlab": "One slab of a file's preview: where it starts above the foot, how thick it is, and what it is.",
+        "PreviewGap": "The space left between two preview slabs, as a share of the stack height, so they read as separate.",
+        "previewSlabs": "A file's blocks as a few separated slabs, bottom to top in the stack's order. The thinnest neighbours are merged until at most `maxSlabs` remain; a merged slab takes the kind of the thicker one.\nblocks: the file's blocks in reading order\nheight: the total height of the stack\nmaxSlabs: the most slabs to draw"
+      }
     },
     "public/core/declutter.ts": {
       "layer": "model",
@@ -174,7 +244,16 @@
     "public/core/filter.ts": {
       "layer": "model",
       "tags": ["core"],
-      "summary": "The pure rules behind the map's filters, its search, and its grouping."
+      "summary": "The pure rules behind the map's filters, its search, and its grouping.",
+      "notes": {
+        "#file": "The pure rules behind the map's filters and search, kept away from the scene and the DOM so they can be tested under node. The state and the outliner both call these, so the scene and the chip counts cannot disagree.",
+        "GroupAxis": "One axis a filter or group row can name: a subsystem, a layer, or a folder.",
+        "passesSliceValues": "Whether a file passes the selected subsystems and layers. An empty set means every value, and `skip` ignores one axis so that axis can count its own values.\nfileSubsystem: the file's subsystem, or undefined\nfileLayer: the file's layer, or undefined\nsubsystems: the selected subsystems\nlayers: the selected layers\nskip: the axis to ignore, or null for both",
+        "queryTerms": "The words of a search, lowercased; every one must match for a file to be listed.",
+        "matchesQueryTerms": "Whether a search names a file: each word appears in its path or in one of its symbols.\npath: the file's repository-relative path\nsymbols: the names the file declares\nterms: the lowercased search words",
+        "ancestorFolders": "Every folder above a path, nearest first, or none for a top-level path.",
+        "foldersToKeepOpen": "The folders that must stay open so a hidden file or folder stays listed: every folder above each one. A hidden folder keeps its own parent open, not itself, so its row remains reachable.\nhiddenFiles: paths a file's eye hid\nhiddenFolders: folder ids a folder's eye hid"
+      }
     },
     "public/core/follow.ts": {
       "layer": "model",
@@ -217,31 +296,120 @@
       "tags": ["core", "data"],
       "summary": "The page's mutable world: the live graph, the scene handles, the chosen file, and the render pass.",
       "notes": {
-        "S": "Also holds the agent's trail (path to weight and kind), its cursor, who it is, what it is doing, its latest and pinned sentences, and whether the view follows it."
+        "S": "Also holds the agent's trail (path to weight and kind), its cursor, who it is, what it is doing, its latest and pinned sentences, and whether the view follows it.",
+        "EXTRA_FOLDER": "Folders the Extras toggle hides by default: tests, docs, scripts, assets, and library code.",
+        "isExtraFolder": "Whether a folder counts as an extra: tests, docs, scripts, assets, or library code.",
+        "hiddenByExtras": "Whether the Extras toggle hides this folder: it is an extra, the extras are off, and no one re-showed it.",
+        "colorForSubsystem": "The colour for one subsystem, or a neutral grey for a file with none.",
+        "subsystemLabel": "The label for a subsystem in the outliner; an unassigned file gets a readable placeholder.",
+        "colorForTag": "The colour of one tag, or a neutral grey for anything unfamiliar.",
+        "changeWeight": "The share of the change ramp one file earns: 1 once its changed lines are worth noticing, 0 with no change since HEAD. The change colouring and the light the Changes tab gives it share it.",
+        "historyMark": "How recently the commit the scrubber stands at touched a file: 1 for that commit, fading to 0 over the heat window, and 0 when no scrubber is open. The mark lights the file the way a live edit does; it never changes the colour its mode gives it.",
+        "frameBlock": "Glides the camera to the chosen block's floor, so one sliver of a tall stack can be read.",
+        "hasFilters": "Whether any filter is active, from the tag filter or the filter strip.",
+        "flashFiles": "Lights up files that were just edited, the way a chosen file is lit, and lets them fade.",
+        "PathIndex": "Where every file and folder sits, rebuilt only when the node list itself is replaced.",
+        "pathIndex": "The cached path index for the current node list, so a lookup never scans the whole graph.",
+        "fileIndex": "One file's [folder, file] indices, or [-1, -1] when no folder holds that path."
       }
     },
     "public/core/subsystems.ts": {
       "layer": "model",
       "tags": ["core"],
-      "summary": "Places a path in its subsystem by the longest folder prefix, and measures how a subsystem spreads over the layers."
+      "summary": "Places a path in its subsystem by the longest folder prefix, and measures how a subsystem spreads over the layers.",
+      "notes": {
+        "ISubsystemFolders": "What a subsystem needs for a file to be placed in it: the folders it owns.",
+        "insideFolder": "Whether a path is a folder or inside it, by whole path segments rather than characters.",
+        "subsystemOfPath": "The subsystem a path belongs to: the one whose folder is the longest prefix of the path.\nsubsystems: the declared subsystems, by name\npath: a repository-relative file or folder path\nReturns the subsystem's name, or undefined when no subsystem owns the path",
+        "ISubsystemSpread": "Where an operation stands: the subsystem that owns most of its files, and the others it touches.",
+        "ISubsystemSpread.principal": "The subsystem owning the most of the files; ties go to the name first in the alphabet. Undefined when none owns a file.",
+        "ISubsystemSpread.others": "The other subsystems owning at least one file, in alphabetical order.",
+        "ISubsystemSpread.counts": "How many files each touched subsystem owns.",
+        "spreadOfFiles": "Works out which subsystems an operation's files fall in.\nsubsystems: the declared subsystems, by name\nfiles: the repository-relative paths the operation's steps name"
+      }
     },
     "public/core/symbols.ts": {
       "layer": "model",
       "tags": ["core"],
-      "summary": "Reads the declaration names a source file lists, from its text."
+      "summary": "Reads the declaration names a source file lists, from its text.",
+      "notes": {
+        "#file": "The declarations a source file lists, read from its text. Kept dependency-free so it can be tested under node, away from the browser's scene and DOM.",
+        "CODE_FILE": "The files read for their line count and declarations; every other type is shown, not scanned.",
+        "TS_JS_FILE": "The code files whose imports are read as TypeScript or JavaScript, by relative specifier.",
+        "SymbolInfo": "One declaration a source file lists: its name, the line it starts on, and the source it spans."
+      }
     },
     "public/core/tags.ts": {
       "layer": "model",
       "tags": ["core", "config"],
       "summary": "The one ordered tag vocabulary and its colours, shared by the browser and the server.",
       "notes": {
-        "QuietHex": "The one quiet grey of anything stepped back, filtered out, or without a colour."
+        "QuietHex": "The one quiet grey of anything stepped back, filtered out, or without a colour.",
+        "TAG_VOCABULARY": "The one ordered tag vocabulary, shared by the browser and the server. The describe guide lists these in order; the map colours by the first tag and falls back to grey for anything else.",
+        "Tag": "One tag in the vocabulary.",
+        "TAG_COLORS": "The colour for each tag, keyed by the vocabulary so a missing or extra tag fails to compile."
       }
     },
     "public/core/types.ts": {
       "layer": "model",
       "tags": ["core"],
-      "summary": "The shapes the page shares between its modules: the folder tree, each file's record, and what a tool asks to show."
+      "summary": "The shapes the page shares between its modules: the folder tree, each file's record, and what a tool asks to show.",
+      "notes": {
+        "#file": "The shapes the page shares between its modules: the folder tree, each file's live record, and what a tool asks the map to show. Kept in one dependency-light module so the folder layout, the meshes, and the panels agree on one owner per field.",
+        "GraphNode": "One folder node in the live graph, keyed by its repository-relative path.",
+        "GraphNode.id": "The folder's repository-relative path; the repository root is \"\".",
+        "GraphNode.layer": "The folder's band: its top path segment, or \"root\".",
+        "GraphNode.rank": "How deep the folder is, capped, which sets how high its band sits.",
+        "GraphNode.files": "The names of the files the folder holds directly.",
+        "GraphNode.children": "The subfolders of this folder, as a tree.",
+        "GraphNode.name": "The folder's name below the nearest drawn folder above it, set when chains fold.",
+        "GraphNode.index": "The folder's index in `S.NODES`.",
+        "GraphNode.parent": "The folder this one sits under, set when the tree is linked.",
+        "GraphNode.hidden": "Whether the folder, or a folder above it, is hidden.",
+        "GraphNode.weight": "The floor the folder asks for: one unit per file, plus its subfolders and margin.",
+        "GraphNode.entries": "What the folder holds in the treemap: its visible subfolders and its files.",
+        "GraphNode.level": "The nesting level, which sets the tile's thin step height.",
+        "GraphNode.cx": "The floor centre of the folder's tile.",
+        "GraphNode.tileW": "The width and depth of the folder's tile.",
+        "GraphNode.baseY": "The tile's base and top heights, one step per level.",
+        "Entry": "One child of a folder in the treemap: a subfolder or a file, with its share of the floor.",
+        "Entry.dir": "The subfolder this entry places, when it is a folder.",
+        "Entry.fileIndex": "The file's index within its folder, when it is a file.",
+        "Entry.path": "The file's repository-relative path, when it is a file.",
+        "Entry.weight": "The entry's share of the floor.",
+        "Entry.x": "The entry's cell within its folder's rectangle.",
+        "Box": "One visible file's resting spot: where its box sits and how big it starts.",
+        "FileSpot": "One file's place in the node list.",
+        "Shape": "Where one file's box stands and how big it is this frame.",
+        "FileRecord": "One file's live record: its box and where it is gliding to.",
+        "FileRecord.shape": "The box as it stands this frame; drawn by its batch slot, or by `accent` when it has one.",
+        "FileRecord.slot": "The file's copy in the batched boxes.",
+        "FileRecord.lit": "Whether the file is drawn bright, or faded behind the current choice.",
+        "FileRecord.accent": "A mesh of its own, lent while the file is chosen, hovered, or on a shown route.",
+        "FileRecord.terrace": "Where the file rests on its terrace.",
+        "FileRecord.target": "Where the file is gliding to this frame.",
+        "FileRecord.targetSize": "The size the file is gliding to this frame.",
+        "FileRecord.delay": "Seconds left before the box starts growing in, so a fresh map builds itself in.",
+        "ColorBy": "What the map colours files by: their role, layer, subsystem, folder, size, or recent changes.",
+        "OutlinerState": "The outliner's view state: what it filters to, how it lists files, and what the scene hides.",
+        "OutlinerState.query": "The text the outliner's search box holds.",
+        "OutlinerState.subsystems": "The subsystems switched on in the filter strip; empty means every subsystem.",
+        "OutlinerState.layers": "The layers switched on in the filter strip; empty means every layer.",
+        "OutlinerState.group": "How the tree lists files.",
+        "OutlinerState.hiddenFiles": "Files hidden from the 3D scene by an eye in the outliner.",
+        "OutlinerState.shownFiles": "Files shown in the 3D scene even when an eye hides their folder.",
+        "OutlinerState.shownExtraFolders": "Extras folders the person re-showed while the Extras toggle is off.",
+        "OutlinerState.collapsed": "Which group rows are folded shut, keyed by \"axis:value\".",
+        "Trace": "What the map is asked to show: the files, their notes, and whether it is a numbered route.",
+        "Trace.notes": "Each step's note, in the same order as paths, so a file met twice keeps both.",
+        "CamGoal": "Where the camera is gliding to, or null once it is there.",
+        "Graph": "The graph read from the server: nodes, edges, and the architecture's tags and layers.",
+        "Graph.fingerprint": "The repository's change stamp this was read at.",
+        "Graph.subsystems": "Each file's subsystem, worked out from the folders the subsystems own.",
+        "Graph.subsystemDefs": "The declared subsystems, by name.",
+        "SubsystemDef": "A declared subsystem: what it is for and the folders it owns.",
+        "Design": "What the software does and what it moves: the operations and the data they read and write."
+      }
     },
     "public/data/activity.ts": {
       "layer": "model",
@@ -251,18 +419,68 @@
         "ActivityVerbs": "The one verb table for what an agent did to a file: `now` while it works, `past` once done; the map, the pointers, and the replay all read it.",
         "NowVerb": "The `now` verb for a kind of touch, or \"touching\" for a kind not in the table.",
         "FileActivityKind": "The kinds of activity that touch files, the keys of the verb table.",
-        "TouchesFiles": "Whether a kind of activity names files, and narrows the kind to those with a verb."
+        "TouchesFiles": "Whether a kind of activity names files, and narrows the kind to those with a verb.",
+        "IActivity.paths": "Repository-relative files; a folder the agent searched or listed is kept too, with a trailing slash (`src/server/`)."
       }
     },
     "public/data/flows.ts": {
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shape and the limits of a saved flow, shared by the server and the page: the files it draws and the design view it opens."
+      "summary": "The shape and the limits of a saved flow, shared by the server and the page: the files it draws and the design view it opens.",
+      "notes": {
+        "#file": "A saved view of the map, shared by the server that keeps it and the page that draws it, so a field rename cannot drift across the wire. Pure types and limits, no I/O.",
+        "MaxFlows": "The most flows one repository may save.",
+        "MaxFlowName": "The longest name a flow may have, in characters.",
+        "IFlowStep": "One step of a flow: a file, and what happens there.",
+        "IFlowStep.path": "The repository-relative path.",
+        "IFlowStep.note": "What happens at this step, or empty.",
+        "IFlowView": "The design view a flow restores, so a saved view of the campus survives a reload.",
+        "IFlowView.lens": "The map to draw: the campus of operations, the city of folders, or the churn tinting.",
+        "IFlowView.open": "The one thing to open on the campus, or root for the whole of it.",
+        "IFlowView.filter": "The subsystems and the layers to keep, when the flow narrows the map.",
+        "IFlow": "A saved view of the map: files in an order, with notes, shown again on demand.",
+        "IFlow.name": "The name the flow is saved under, and the name a tool uses to show it.",
+        "IFlow.title": "The heading the map shows above the steps.",
+        "IFlow.note": "One or two sentences on the whole flow.",
+        "IFlow.trace": "Whether the steps are a numbered route, rather than a set of highlighted files.",
+        "IFlow.files": "The steps, in order. A file may appear more than once, each time with its own note.",
+        "IFlow.view": "The design view the flow opens, when it keeps one; a flow may name this instead of files."
+      }
     },
     "public/data/health.ts": {
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shape of the health report, shared by the server and the page."
+      "summary": "The shape of the health report, shared by the server and the page.",
+      "notes": {
+        "#file": "The health check's answer, shared by the server that builds it and the page that shows it, so a field rename cannot drift across the wire. Pure types, no I/O.",
+        "IBreakGroup": "One layer break as the report names it: how many imports go up, and a pair to look at.",
+        "IBreakGroup.from": "The lower layer, the one doing the importing.",
+        "IBreakGroup.to": "The higher layer, the one being imported.",
+        "IBreakGroup.count": "How many imports go this way.",
+        "IBreakGroup.ordinary": "How many imports between the same two layers point the right way, for scale.",
+        "IBreakGroup.examples": "Files that show the break: the importing file and the imported one, as one step each.",
+        "IOversized": "One file past the size worth noticing, with its line count.",
+        "ISecretFinding": "One value that looks like a key, found in a file that can reach a browser.",
+        "ISecretFinding.line": "The line it sits on, counting from 1.",
+        "ISecretFinding.key": "The name it is given, such as `analyticsKey`.",
+        "ISecretFinding.hint": "The value, cut short: enough to recognise it, never enough to use it.",
+        "IHealthReport": "What the map's health check finds, before the browser-readable files are scanned for keys.",
+        "IHealthReport.files": "Every file the map knows.",
+        "IHealthReport.codeFiles": "The files it reads as code.",
+        "IHealthReport.lines": "Their lines together.",
+        "IHealthReport.imports": "Every import between two files.",
+        "IHealthReport.described": "Files with a summary in the architecture file.",
+        "IHealthReport.undescribed": "Files still without one, not counting generated or vendored files.",
+        "IHealthReport.undescribedPaths": "A few of those files, so the report can point at them.",
+        "IHealthReport.layerBreaks": "Imports that go up the layers.",
+        "IHealthReport.breakGroups": "The worst of those breaks, by pair of layers.",
+        "IHealthReport.oversized": "The largest files, most lines first.",
+        "IHealthReport.issues": "Problems with the layers and subsystems as a whole, each a sentence.",
+        "IHealthReport.notes": "What the numbers do and do not prove, in a sentence each.",
+        "IHealthAnswer": "What `GET /api/health` answers: the report, plus the scan of files a browser can read.",
+        "IHealthAnswer.secrets": "Values that look like keys in files a browser can read.",
+        "IHealthAnswer.scanned": "How many source files the scan read before it stopped."
+      }
     },
     "public/data/history.ts": {
       "layer": "model",
@@ -272,17 +490,43 @@
     "public/data/ingest.ts": {
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shape of the ingest status the server answers, shared by the server and the page."
+      "summary": "The shape of the ingest status the server answers, shared by the server and the page.",
+      "notes": {
+        "IIngestStatus": "What the server answers for the ingest status: the counts, the second pass, and the copied prompt.",
+        "IIngestStatus.files": "Files that still need a summary.",
+        "IIngestStatus.incomplete": "Files whose entry is missing a layer or tags.",
+        "IIngestStatus.folders": "Folders that still need a summary.",
+        "IIngestStatus.remaining": "All of them together.",
+        "IIngestStatus.changed": "Described files whose text has changed since their entry was written.",
+        "IIngestStatus.stale": "Entries for files and folders that are gone.",
+        "IIngestStatus.described": "How many files already have a description, so the button can say whether this is a first ingest or an update.",
+        "IIngestStatus.refine": "What the second pass still finds: layer breaks and anything else worth a look.",
+        "IIngestStatus.design": "The design pass: whether operations are written at all, and what still lacks steps, inputs and outputs, or the layer a data entry is held on.",
+        "IIngestStatus.prompt": "The prompt handed to an agent, as the server words it."
+      }
     },
     "public/data/neighbourhood.ts": {
       "layer": "data",
       "tags": ["data", "io"],
-      "summary": "Narrows the map to one file and its neighbours, and opens that file."
+      "summary": "Narrows the map to one file and its neighbours, and opens that file.",
+      "notes": {
+        "showNeighbourhood": "Narrows the map to one file and its neighbours, and chooses the file so its blocks open.\npath: the file to stand at, as the map names it"
+      }
     },
     "public/data/neighbours.ts": {
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shape and the depth rules of a neighbourhood, shared by the server and the page."
+      "summary": "The shape and the depth rules of a neighbourhood, shared by the server and the page.",
+      "notes": {
+        "#file": "The files around one file, shared by the server that walks the import graph and the page that asks for a neighbourhood, so the depth rule cannot drift. Pure types and rules, no I/O.",
+        "MaxNeighbourDepth": "The most steps out a caller may ask for, from the chosen file.",
+        "DefaultNeighbourDepth": "The depth a caller gets when it does not ask for one.",
+        "MaxNeighbourhood": "The most files one neighbourhood may name, so a hub file cannot return the whole repository.",
+        "INeighbour": "One file at its distance from the chosen file, as the neighbourhood answers it.",
+        "INeighbour.path": "The repository-relative path.",
+        "INeighbour.depth": "How many imports away it is; the chosen file itself is 0.",
+        "ClampNeighbourDepth": "The depth a request may ask for, as a whole number between 1 and `MaxNeighbourDepth`.\nasked: what the caller sent: a number, a numeric string, or anything else"
+      }
     },
     "public/data/repo.ts": {
       "layer": "data",
@@ -292,7 +536,18 @@
     "public/data/shown.ts": {
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shape of what a tool asks the map to show, shared by the server and the page."
+      "summary": "The shape of what a tool asks the map to show, shared by the server and the page.",
+      "notes": {
+        "#file": "The shape a tool asks the map to show, shared by the server that streams it and the page that draws it, so a field rename cannot drift across the wire. Pure types, no scene and no DOM.",
+        "IShownFile": "One file the map is showing, with what to say about it.",
+        "IShownFile.path": "The repository-relative path.",
+        "IShownFile.note": "What to say about this file, or empty.",
+        "IShown": "What a tool has asked the map to show.",
+        "IShown.files": "The files, in order.",
+        "IShown.trace": "Whether to draw a route through them in that order, as a code path.",
+        "IShown.title": "A heading for what is shown, or empty.",
+        "IShown.note": "A short explanation of what is shown, or empty."
+      }
     },
     "public/index.html": {
       "layer": "shell",
@@ -313,17 +568,31 @@
     "public/net/endpoint.ts": {
       "layer": "data",
       "tags": ["io"],
-      "summary": "Builds every API address the page uses, relative to the page and carrying its own ?repo=."
+      "summary": "Builds every API address the page uses, relative to the page and carrying its own ?repo=.",
+      "notes": {
+        "pinnedRepo": "The repository this page reads, from ?repo= in its own address, or null for the server's own.",
+        "api": "The address of one endpoint, relative to the page.\npath: the endpoint under api/, such as \"bootstrap\" or \"view/events\"\nquery: the query values to send, besides the page's ?repo="
+      }
     },
     "public/net/viewcall.ts": {
       "layer": "data",
       "tags": ["io"],
-      "summary": "Makes the page's own view changes, through the server or, when it is read only, in this page alone: what to show, isolate, select, or clear, and what the design view should open, which lens to draw, and which filter to keep."
+      "summary": "Makes the page's own view changes, through the server or, when it is read only, in this page alone: what to show, isolate, select, or clear, and what the design view should open, which lens to draw, and which filter to keep.",
+      "notes": {
+        "ViewChange": "A change to the view, in the shape the view stream sends it.",
+        "LocalViewEvent": "The event the view listens for to make a change in this page only.",
+        "readOnly": "Whether the server refused a view write, so later calls go straight to this page.",
+        "body": "The request body the server's view endpoint takes for a change.",
+        "changeView": "Changes the view for every page through the server, or for this page alone when the server refuses the write.\nchange: what to show, isolate, select, or clear"
+      }
     },
     "public/panels/code.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The shared HTML escaper and the coloured, line-numbered code view."
+      "summary": "The shared HTML escaper and the coloured, line-numbered code view.",
+      "notes": {
+        "escapeHtml": "Escapes the characters that would otherwise break a panel's HTML."
+      }
     },
     "public/panels/controls.ts": {
       "layer": "panels",
@@ -349,17 +618,60 @@
     "public/panels/mobile.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The phone layout: one sheet per tab, and the phone's own spacing and density."
+      "summary": "The phone layout: one sheet per tab, and the phone's own spacing and density.",
+      "notes": {
+        "Pane": "The tabs that open a sheet; Map closes it.",
+        "homes": "Where each moved element came from, so it can be put back exactly; restored last-moved first.",
+        "setPane": "Opens one sheet, or closes the sheet with null (the Map tab)."
+      }
     },
     "public/panels/panels.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The Outliner and the details panel: the file tree, the block rail, and the code view."
+      "summary": "The Outliner and the details panel: the file tree, the block rail, and the code view.",
+      "notes": {
+        "chosenFilePath": "The path of the chosen file, whose blocks are open, or null when a folder or nothing is chosen.",
+        "selectionPaths": "Every chosen file, the one whose blocks are open first.",
+        "setSelection": "Chooses a set of files, as a tool asks: the first one opens, and the rest are added to it.",
+        "copyRepoPath": "Copies the repository's path, so a person can paste it to their agent.",
+        "groupLabel": "The name a group row or filter chip shows for one value on an axis.",
+        "groupColor": "The colour swatch a group row or filter chip shows.",
+        "groupKeys": "The values on one axis, in the repository's declared order with unassigned last.",
+        "sliceSet": "The set a filter chip switches: the subsystems or layers the strip has selected.",
+        "matchesQuery": "Whether a search names this file: each word appears in its path or in one of its symbols.",
+        "shownFiles": "The files the outliner shows: those that pass every filter and, if asked, the search.",
+        "Seen": "How much of a row is drawn in the scene: all of it, some of it, or none.",
+        "FolderNode": "One folder in the nested folder tree: the files directly in it, and the folders beneath it.",
+        "setOutlinerFocus": "Which row the tree's keyboard focus rests on, by its data-key; the next render restores it.",
+        "revealOutliner": "Brings the outliner back, for a shortcut that needs its search box."
+      }
     },
     "public/panels/repo-switch.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The repository switcher: points the map at another folder and says how much is still undescribed."
+      "summary": "The repository switcher: points the map at another folder and says how much is still undescribed.",
+      "notes": {
+        "IRepoInfo": "What the server says about the repository it reads, and the recent ones.",
+        "IRepoInfo.pinned": "Whether the page was opened on this repository with ?repo=, so it cannot switch.",
+        "IRepoInfo.chat": "Whether the built-in chat is there for this page.",
+        "IBrowseEntry": "One folder the picker can walk into.",
+        "IBrowse": "What the server lists for one folder on the machine it runs on.",
+        "ingestPrompt": "The prompt handed to an agent, as the server words it, naming the CLI commands.",
+        "info": "What the server said last, so a recent entry can be opened by its root.",
+        "statusTimer": "The timer that keeps the status fresh while the panel is open, or null.",
+        "browsing": "The folder the picker is showing, or null for the repository being read.",
+        "browsingParent": "The folder above the one being shown, or null at the filesystem root.",
+        "byId": "Finds an element the page must have.",
+        "refreshStatus": "Says what is left to describe, or that everything is.",
+        "browse": "Shows the folders inside one folder of the machine running Codespace, so a repository can be walked to rather than typed from memory. An empty path is the repository being read.\npath: the folder to show",
+        "renderRecent": "Lists the recent repositories, newest first, each opening on a click.",
+        "refreshInfo": "Reads what the server is reading, and updates the button and list.",
+        "open": "Points the map at a folder, and reloads the page onto it.\npath: the folder to open",
+        "deleteArchitecture": "Deletes the repository's .codespace folder, so its layers, subsystems, and summaries are gone and an agent can describe the codebase again from nothing. The map reloads onto the now-bare repository.",
+        "showPanel": "Shows the panel over the map, ready to take a path.",
+        "hidePanel": "Hides the panel.",
+        "askDelete": "Swaps the delete button for an in-panel question, or back. A native confirm box is not used, since embedded previews may never show it and the click would silently do nothing.\nasking: whether to show the question"
+      }
     },
     "public/panels/topbar.ts": {
       "layer": "panels",
@@ -385,12 +697,24 @@
     "public/render/batch.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "How a batch draws many copies in one call: one slot per copy, each with its own spot, size, and colour, so a slot is never seen as the batch's plain white prototype and a resize never blanks a colour already chosen."
+      "summary": "How a batch draws many copies in one call: one slot per copy, each with its own spot, size, and colour, so a slot is never seen as the batch's plain white prototype and a resize never blanks a colour already chosen.",
+      "notes": {
+        "Quiet": "Many copies of one shape drawn in a single call: a Babylon mesh with thin instances, one slot per copy, each slot with its own spot, size, and colour. A thousand file boxes cost one draw this way instead of a thousand. A slot is hidden by giving it no size.",
+        "PairedBatch": "Two batches of one shape, a bright one and a faded one, sharing a slot per file: a file is placed in whichever it fits and hidden in the other, so drawing the whole map costs two draws and choosing a file costs no extra one.",
+        "PairedBatch.resize": "Makes room for exactly `count` slots in both batches.",
+        "PairedBatch.hide": "Hides one slot in both batches.",
+        "PairedBatch.place": "Places a slot in the bright or faded batch, and hides it in the other.",
+        "PairedBatch.paint": "Tints one slot in both batches, so it keeps its colour whichever one draws it.",
+        "PairedBatch.flush": "Sends what changed this frame to the GPU, once per batch."
+      }
     },
     "public/render/boxes.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Draws every file box in two batches, with a small pool of real meshes for the few that stand out."
+      "summary": "Draws every file box in two batches, with a small pool of real meshes for the few that stand out.",
+      "notes": {
+        "pair": "Every file box on the map. The crowd is drawn as two batches, one bright and one faded, so a repository of thousands of files costs two draws; only the few files that need a look of their own (chosen, hovered, on a shown route) borrow a real mesh from a small pool, which carries their glow and outline."
+      }
     },
     "public/render/city.ts": {
       "layer": "render",
@@ -400,12 +724,44 @@
     "public/render/edges.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Draws the import wires between files as circuit-board traces."
+      "summary": "Draws the import wires between files as circuit-board traces.",
+      "notes": {
+        "STRIP_WIDTH": "The width of a folder's bus, the corridor its traces to one other folder share.",
+        "Edge": "One import on screen: its two ends, its trace when it has one, and how it should look.",
+        "Edge.trace": "A circuit-board trace: straight runs from end to end, used in place of a curve when set.",
+        "Edge.dim": "A wire that belongs to a block other than the chosen one, drawn faint so the chosen one reads.",
+        "Tether": "One strand from a lifted file down to its folder's floor.",
+        "Flow": "One solid strand that carries a travelling dot, so the direction of an import reads at a glance.",
+        "routeTraces": "Lays out circuit traces for a set of edges, one bus per group.\nedges: the edges to route, each given its trace\ngroups: the group each edge belongs to, by index into edges",
+        "traceThrough": "One trace: up from a pad, along to the corridor, down the corridor, across to the other pad, and down onto it, with the level corners cut at forty-five degrees.\nfrom: the imported file's pad\nto: the using file's pad\nheight: the routing level\ncorridor: where the bus runs, across its length\nalongX: whether the bus runs along x",
+        "Break": "One file import that points up the layers, from the user's tether foot to the used file's."
+      }
     },
     "public/render/floors.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Opens a chosen file into its block stack, one floor for each block."
+      "summary": "Opens a chosen file into its block stack, one floor for each block.",
+      "notes": {
+        "#file": "A chosen file opened into floors. The file's cube shrinks to the height of its lowest block and becomes it, then the rest of the blocks grow upward from the cube's top, one per block, to a stack taller than the cube so small blocks stay readable. A click on a slab picks its block.",
+        "Slab": "One block's slab on screen.",
+        "Slab.index": "The block's place in the report's reading order.",
+        "openKey": "The stack currently built, by the file and the blocks it holds, so a re-choice rebuilds it.",
+        "openReport": "The report the slabs were built from, so a re-read report with new block objects rebuilds them.",
+        "hiddenPath": "The path whose cube is hidden behind the stack, so its accent can come back when it closes.",
+        "opened": "Seconds since the cube started opening, which drives the two stages below.",
+        "lastChosenBlock": "Which block the wires were last built for, so a new choice rebuilds them with its own anchor.",
+        "ShrinkTime": "How long the cube takes to shrink into its lowest block, in seconds.",
+        "GrowTime": "How long the rest of the blocks then take to grow from the cube's top, in seconds.",
+        "SlabFill": "The share of a floor's slot filled by the slab; the rest is the gap between blocks.",
+        "floorsByBlock": "The floors of the last frame, by block, so a block can be found by the one it draws.",
+        "syncFloors": "The chosen file's blocks as floors, rebuilt when the choice changes and opened in two stages.",
+        "Ease": "The share of an open animation's time that has passed, eased out so a block settles gently.",
+        "AnchorOf": "The fallback point a wire joins: the top of the stack for what the file imports, the top of its first exported block (else its first block) for what imports it. A named import is placed on its exact block by `WireEnd`, from the importing file's own names.",
+        "pickFloor": "Which block's slab sits under a screen point, or null. Only once the cube has opened. The whole cube answers, not each slab on its own, so a tap in the hairline gap between two floors still picks one; the point where the ray enters the cube sets which.",
+        "build": "Builds one slab per block, in the block's kind colour, and gives the chosen one an outline.",
+        "RestoreCube": "Puts a file's cube back to its full size, after the open animation left it short.",
+        "closeFloors": "Takes the floors down and gives the file its cube back."
+      }
     },
     "public/render/highlight.ts": {
       "layer": "render",
@@ -420,7 +776,9 @@
       "tags": ["ui"],
       "summary": "Places the names, tags, and steps the page wants on screen each frame, and says how much of the screen the panels and bars leave free.",
       "notes": {
-        "updateLabels": "Also places the agent's caption above its cursor file."
+        "updateLabels": "Also places the agent's caption above its cursor file.",
+        "LabelItem": "One name, tag, or step the page wants on screen this frame.",
+        "onPhone": "Whether the page is in its phone layout (mobile.ts)."
       }
     },
     "public/render/meshes.ts": {
@@ -451,7 +809,10 @@
     "public/render/route.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Spreads a shown route's files along a clear lane in front of the map, in order."
+      "summary": "Spreads a shown route's files along a clear lane in front of the map, in order.",
+      "notes": {
+        "RouteRun": "One run of consecutive steps on a shown route that come from the same folder."
+      }
     },
     "public/render/slabs.ts": {
       "layer": "render",
@@ -474,7 +835,30 @@
     "src/agent/BlockSummaries.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "Asks the model for one sentence for each block the source leaves without a comment."
+      "summary": "Asks the model for one sentence for each block the source leaves without a comment.",
+      "notes": {
+        "#file": "Writes one sentence for each block that the source leaves without a comment. The map's own comments come first and are never replaced; this only fills the blocks that would otherwise show a plain description of their shape. Answers are kept in memory for the session, keyed by the block's text, so opening a file again costs nothing.",
+        "MaxBlocks": "The most blocks summarized in one request.",
+        "MaxCodeChars": "The most characters of one block sent to the model.",
+        "MaxSummaryChars": "The longest summary kept, in characters.",
+        "Timeout": "How long one request may take, in milliseconds.",
+        "IBlockRequest": "One block to summarize, as the source gives it.",
+        "IBlockRequest.id": "The id the answer uses for this block.",
+        "IBlockRequest.kind": "What the block is: a constant, a type, a function, or a class.",
+        "IBlockRequest.name": "What the block is called.",
+        "IBlockRequest.line": "The line the block starts on.",
+        "IBlockRequest.endLine": "The line the block ends on.",
+        "IBlockRequest.code": "The block's own source.",
+        "PostJson": "Sends one JSON body to the model and resolves with its text, or throws.",
+        "Cache": "The summaries written so far, by the block's text, so a file opened twice is summarized once.",
+        "MaxCached": "The most answers the session keeps, so a long run cannot grow without bound.",
+        "Prompt": "The system prompt: what the model writes, and the shape it answers in.",
+        "SummarizeBlocksAsync": "Writes a sentence for each block that has no comment of its own.\nrequests: the blocks to summarize, each with an id the answer names\nsettings: the model to ask; a key is required\npost: sends the request, replaced in a test\nReturns each id and its summary, leaving out any block the model did not answer",
+        "CacheKey": "The key a block's answer is cached under: its name, its kind, and its own text.",
+        "Remember": "Keeps one answer, letting the oldest go once the session holds too many.",
+        "ExtractObject": "The JSON object a reply holds, with any prose or code fence around it left out.",
+        "PostJsonAsync": "Sends one request to an OpenAI-compatible endpoint and resolves with the reply's text."
+      }
     },
     "src/agent/Chat.ts": {
       "layer": "api",
@@ -532,48 +916,159 @@
       "tags": ["config"],
       "summary": "What the built-in chat's agent is told about Codespace, its map, and its tools.",
       "notes": {
-        "Instructions": "Also tells the chat's agent that GET /api/activity lists every agent and takes ?agent=."
+        "Instructions": "What the chat's agent is told about Codespace, added to its system prompt: who it is talking to, how to draw on the map, and how to describe the repository.\nplaces: where the repository, the map, and the tools are",
+        "IInstructionPlaces": "Where the chat's agent finds the map and its tools.",
+        "IInstructionPlaces.root": "The absolute path of the repository being mapped.",
+        "IInstructionPlaces.mapUrl": "The map server's address, such as http://localhost:5190.",
+        "IInstructionPlaces.cli": "The absolute path of the describe CLI.",
+        "ToolReference": "Lists every map tool as the endpoint the chat's agent calls with curl, its arguments, and what it is for, so the chat learns of a new tool the moment it is added to MapTools.\nmapUrl: the map server's address"
       }
     },
     "src/agent/ModelSettings.ts": {
       "layer": "config",
       "tags": ["config"],
-      "summary": "Reads the chat's model endpoint, model name, and key from the environment."
+      "summary": "Reads the chat's model endpoint, model name, and key from the environment.",
+      "notes": {
+        "DefaultBaseUrl": "The endpoint used when none is set: OpenRouter, which speaks the OpenAI chat API.",
+        "DefaultModel": "The model used when none is set.",
+        "DefaultKeyName": "The variable read from a key file when none is named.",
+        "IModelSettings": "The model the chat talks to, and how to reach it.",
+        "IModelSettings.baseUrl": "The OpenAI-compatible endpoint, up to but not including `/chat/completions`.",
+        "IModelSettings.model": "The model id the endpoint knows it by.",
+        "IModelSettings.apiKey": "The key sent with each request, or undefined when none was found.",
+        "IModelSettings.keySource": "Where the key came from, for the page to say, without the key itself.",
+        "IModelSettings.contextWindow": "How many tokens the model can read at once.",
+        "IModelSettings.maxTokens": "The most tokens one reply may use.",
+        "ReadModelSettings": "Reads the chat's model from the environment. The key is either given directly, or read by name from another program's env file, so one key can serve both without being copied.\n\nCODESPACE_MODEL_BASE_URL     the endpoint (default OpenRouter) CODESPACE_MODEL              the model id CODESPACE_MODEL_API_KEY      the key itself CODESPACE_MODEL_KEY_FILE     or an env file holding it CODESPACE_MODEL_KEY_NAME     the variable to read from that file (default MODEL_API_KEY) CODESPACE_MODEL_CONTEXT      the context window, in tokens CODESPACE_MODEL_MAX_TOKENS   the longest reply, in tokens\nenv: the environment to read\nreadText: reads a file, so a test need not touch the disk",
+        "Trimmed": "A value with its spaces trimmed, or undefined when nothing is left.",
+        "PositiveNumber": "A whole number above zero, or undefined."
+      }
     },
     "src/cli/Cli.ts": {
       "layer": "entry",
       "tags": ["entry"],
-      "summary": "The shell commands an agent runs to describe a repository and write its architecture file, with no server."
+      "summary": "The shell commands an agent runs to describe a repository and write its architecture file, with no server.",
+      "notes": {
+        "#file": "The ingest commands an agent runs from a shell, with no server: they read the repository's files, write `.codespace/architecture.json`, and the map picks the change up.\n\nnode src/cli/Cli.ts next [--size N]      the next files or folders without a complete entry node src/cli/Cli.ts apply --file <json>  write layers, subsystems, tags, summaries, operations, and data back; - reads stdin node src/cli/Cli.ts design [--size N] [--page N]    what design work remains: the whole codebase overview (paged), missing steps/reads/writes/layers, and a review check node src/cli/Cli.ts refine [--size N]    the second pass: layer breaks, files that fit elsewhere, and layering problems node src/cli/Cli.ts sync                 carry entries along with moved files and drop those for files that are gone node src/cli/Cli.ts install              leave the upkeep rules in the repository, so its architecture file is kept true node src/cli/Cli.ts lift-notes           move JSDoc and //> step comments out of the scripts into the architecture file's notes node src/cli/Cli.ts status               how much is left to describe node src/cli/Cli.ts repo                 which repository it reads, and where\n\nEach takes `--repo <folder>`, which defaults to CODESPACE_REPO or the current folder.",
+        "Usage": "The usage, printed by --help and by a command that is missing.",
+        "RunAsync": "Runs one command.\nargs: the command line, without node and the script",
+        "ReadStdinAsync": "Reads everything on standard input."
+      }
     },
     "src/cli/Options.ts": {
       "layer": "api",
       "tags": ["core"],
-      "summary": "Reads --name value and --name=value from a command line."
+      "summary": "Reads --name value and --name=value from a command line.",
+      "notes": {
+        "ReadOption": "Reads `--name value` or `--name=value` from the command line.\nargs: the command-line arguments\nname: the option name, with its dashes"
+      }
     },
     "src/repo/JsonStore.ts": {
       "layer": "repo",
       "tags": ["io"],
-      "summary": "Reads and writes the JSON records Codespace keeps beside a repository, refusing any path that leads outside it."
+      "summary": "Reads and writes the JSON records Codespace keeps beside a repository, refusing any path that leads outside it.",
+      "notes": {
+        "CodespaceFolder": "The folder Codespace writes its own files into, relative to the repository root.",
+        "ArchitecturePath": "Where a repository's architecture file lives, relative to its root.",
+        "LedgerPath": "Where the record of what each description was based on lives, relative to the repository root.",
+        "GuidePath": "The full upkeep rules `install` leaves beside the architecture file.",
+        "GitignorePath": "The ignore file `install` leaves, so a machine's own ledger is not committed.",
+        "LockFile": "The file a change holds while it reads and writes, so another process waits its turn.",
+        "LockTries": "How many times a change waits for another process's lock before giving up.",
+        "LockDelay": "How long a change waits between tries, in milliseconds.",
+        "IsInside": "Whether an absolute path stays inside the repository root, the root itself included.",
+        "IsProcessAlive": "Whether a process with this id is still running on this machine.",
+        "JsonStore": "Reads and writes the files Codespace keeps beside a repository: its JSON records, the guide it leaves, and the ignore file beside them. One rule lives in one place: a path never leaves the repository. A link out of it is refused for reading, and a `.codespace` folder that is itself a link is refused for writing, so a change cannot land outside the repository.",
+        "JsonStore.queue": "Changes wait their turn, so two writers cannot read the same file and overwrite each other.",
+        "JsonStore.ReadAsync": "Reads a file inside the repository, refusing a link that leads out of it.\nroot: the repository's real path\nrelativePath: the file's repository-relative path\nReturns its text, or null when it is not there",
+        "JsonStore.RunAsync": "Runs one change alone against every other change, in this process or another, so a read that then writes cannot interleave. The other process is made to wait on a lock file in the repository.\nroot: the repository's real path\nwork: the change to run",
+        "JsonStore.WriteAsync": "Writes one file whole: to a temporary file beside it, then moved into place, so a reader never sees half of it. Call it inside RunAsync, so it cannot interleave with another change.\nroot: the repository's real path\nrelativePath: the file's repository-relative path\ntext: what to write",
+        "JsonStore.WriteTextAsync": "Writes one text file whole: to a temporary file beside its real path, then moved into place, so a reader never sees half of it. A link that leads out of the repository is refused.\nroot: the repository's real path\nrelativePath: the file's repository-relative path\ntext: what to write",
+        "JsonStore.AssertFolderAsync": "Makes sure the `.codespace` folder exists and is a real folder, not a link that could lead out.\nroot: the repository's real path",
+        "JsonStore.LockAsync": "Takes the repository's write lock, waiting for another process to release it.\nroot: the repository's real path\nReturns a function that releases the lock"
+      }
     },
     "src/repo/ShowLimits.ts": {
       "layer": "model",
       "tags": ["core"],
-      "summary": "The limits on one show request: the most files, and the longest file note, title, and overall note."
+      "summary": "The limits on one show request: the most files, and the longest file note, title, and overall note.",
+      "notes": {
+        "MaxShown": "The most files one show request may name.",
+        "MaxFileNote": "The longest note on a file, a title, and an overall note, in characters."
+      }
     },
     "src/repo/describe/Architecture.ts": {
       "layer": "repo",
       "tags": ["core", "data"],
-      "summary": "Reads, validates, and writes the architecture file, and places a file in the subsystem that owns its folder."
+      "summary": "Reads, validates, and writes the architecture file, and places a file in the subsystem that owns its folder.",
+      "notes": {
+        "MaxSummary": "The longest summary or note kept, in characters.",
+        "MaxNoteKey": "The longest name a note may be kept under, in characters.",
+        "IsObject": "Whether a value is a plain JSON object, not null and not a list.",
+        "IFileEntry": "What the architecture file says about one file.",
+        "IFileEntry.layer": "The layer the file belongs to.",
+        "IFileEntry.tags": "The role tags it carries, primary first.",
+        "IFileEntry.summary": "What it is for, in a sentence.",
+        "IFileEntry.notes": "What the file's declarations are for, kept here rather than as comments in the code. Each is keyed by the declaration's name, with a class's members as \"Class.member\", and the steps of a function as \"Function:1\", \"Function:2\", in order.",
+        "ISubsystemEntry": "What the architecture file says about one subsystem: a named bundle of folders.",
+        "ISubsystemEntry.summary": "What the subsystem is for, in a sentence.",
+        "ISubsystemEntry.folders": "The folders it owns. A file belongs to the subsystem whose folder is the longest prefix of its path.",
+        "IArchitecture": "A repository's architecture, as the map reads it.",
+        "IArchitecture.layers": "The layer names, bottom plane first.",
+        "IArchitecture.subsystems": "The subsystems, by name. Each is a bundle of folders; a file's subsystem is derived from its path.",
+        "IArchitecture.files": "What is known about each file, by repository-relative path.",
+        "IArchitecture.folders": "What each folder is for, in a sentence, by repository-relative path.",
+        "IArchitecture.operations": "What the software does, by name: ordered steps over files that read and write data.",
+        "IArchitecture.data": "What operations keep or pass between steps, by name.",
+        "IArchitecture.warnings": "Problems worth fixing in the file that did not stop it being read.",
+        "IArchitecture.error": "Why the file could not be read at all, or empty.",
+        "IArchitecturePatch": "A change to the architecture file. Nothing in it is required.",
+        "IArchitecturePatch.layers": "The new layer order, replacing the old one.",
+        "IArchitecturePatch.subsystems": "Subsystems to add, change, or remove, merged by name. Null removes one.",
+        "IArchitecturePatch.files": "Changes to individual files by path. A field set to null is removed.",
+        "IArchitecturePatch.folders": "Changes to folder summaries by path. Null removes one.",
+        "IArchitecturePatch.operations": "Operations to add, change, or remove, merged by name. Null removes one; a field set to null is removed.",
+        "IArchitecturePatch.data": "Data to add, change, or remove, merged by name. Null removes one; a field set to null is removed.",
+        "IArchitecturePatch.renames": "Entries to move to a new path, for a file that was moved or renamed. Applied first.",
+        "IArchitecturePatch.forget": "Entries to delete for files and folders that are gone. A path that still exists is refused.",
+        "IUpdated": "The result of a change that was made.",
+        "IUpdated.architecture": "The architecture as it now reads.",
+        "IUpdated.notes": "Notes worth knowing about the change that did not stop it.",
+        "RetiredKeys": "Keys an older architecture file used: ignored on read, dropped on the next write, and refused in a change.",
+        "FileFields": "The top-level keys a change may carry.",
+        "CleanFolder": "A folder path as it is kept: no trailing slash and no leading \"./\".",
+        "SubsystemOf": "The subsystem a file belongs to: the declared subsystem whose folder is the longest prefix of its path, by whole path segments.\narchitecture: what the architecture file says\npath: the file's repository-relative path\nReturns the subsystem's name, or undefined when no subsystem owns the file",
+        "Architecture": "Reads the one file that says how a repository is laid out: its layers, tags, and summaries.",
+        "Architecture.ReadAsync": "Reads a repository's architecture file. A repository without one simply has none.\nroot: the repository's real path\nknown: every file in the repository, so entries for files that are gone can be reported",
+        "Architecture.UnownedFolders": "The topmost folders no subsystem owns. A folder is owned when a declared folder is it or one of its parents; a folder that only holds owned folders, and no files of its own, needs no owner.\nsubsystems: the declared subsystems\nknown: every file in the repository",
+        "Architecture.UpdateAsync": "Changes the architecture file, all or nothing: if any part of the change is wrong, nothing is written.\nroot: the repository's real path\nknown: every file in the repository\npatch: the change to make\nReturns the architecture as it now reads",
+        "Architecture.StaleAsync": "Lists the entries the file keeps for files and folders that are gone: read from the raw file, since reading it for the map drops them.\nroot: the repository's real path\nknown: every file in the repository",
+        "Architecture.DeleteAsync": "Deletes a repository's architecture folder, so the map draws it with no layers, subsystems, or summaries, as a repository that was never described. This removes the whole `.codespace` folder, including the upkeep rules and ledger kept there, and nothing else in the repository.\nroot: the repository's real path",
+        "Architecture.ApplyAsync": "Makes one change to the file.\nroot: the repository's real path\nknown: every file in the repository\npatch: the change to make",
+        "Architecture.Serialize": "Writes the file the way it is kept by hand: one entry per file, tags on one line.\nlayers: the layer order\nsubsystems: each subsystem's entry, in the order they were declared\nfiles: each file's entry, by path\nfolders: each folder's entry, by path\noperations: each operation's entry, in the order they were written\ndata: each data entry, in the order they were written\nothers: any other top-level fields the file had, which are kept",
+        "Architecture.ShapeProblems": "Checks that a change has the shape it claims, before any of it is applied.\npatch: the change to make\nReturns a sentence for each field whose type or shape is wrong",
+        "Architecture.Folders": "Lists every folder that holds a file, at any depth. The repository root is not one.\nknown: every file in the repository",
+        "Architecture.Block": "Writes an object of notes with one note per line, in the order they were given.\nnotes: the notes, by name",
+        "Architecture.Inline": "Writes a value on one line, with a space after each comma in a list.\nvalue: the value to write",
+        "Architecture.Lacks": "What one file's entry still lacks: \"summary\", \"layer\", or \"tags\". A layer the architecture does not declare counts as missing, since the map cannot place the file on it.\narchitecture: what the architecture file says\npath: the file's repository-relative path",
+        "Architecture.ReadEntry": "Keeps the well-formed fields of one file's entry.\npath: the file's path, for messages\nraw: the entry as written\nresult: the architecture being built, which collects warnings and knows the layers"
+      }
     },
     "src/repo/describe/DescribeGuide.ts": {
       "layer": "repo",
       "tags": ["config"],
-      "summary": "The describe instructions for an agent, shared by the CLI prompt and the built-in chat."
+      "summary": "The describe instructions for an agent, shared by the CLI prompt and the built-in chat.",
+      "notes": {
+        "DescribeGuide": "The first pass of describing a repository, as instructions for an agent: the commands, the batch shape, and the rules for folders, subsystems, and layers. Shared by the prompt a person copies to an outside agent and by what the built-in chat is told, so the two cannot drift apart.\ncli: the CLI script's absolute path\nroot: the repository's absolute path"
+      }
     },
     "src/repo/describe/Design.ts": {
       "layer": "repo",
       "tags": ["orchestrate"],
-      "summary": "The design pass: the paged overview, the operations and data still to write, and the blocking review."
+      "summary": "The design pass: the paged overview, the operations and data still to write, and the blocking review.",
+      "notes": {
+        "DataUsage": "Which operations read and write each datum, and the layers those operations' files sit on."
+      }
     },
     "src/repo/describe/DesignGuide.ts": {
       "layer": "repo",
@@ -583,72 +1078,309 @@
     "src/repo/describe/Ingest.ts": {
       "layer": "repo",
       "tags": ["orchestrate"],
-      "summary": "The describe loop's shared pieces: the status counts, the batch shape, and the generated files it settles."
+      "summary": "The describe loop's shared pieces: the status counts, the batch shape, and the generated files it settles.",
+      "notes": {
+        "DefaultBatch": "The most items one batch holds unless asked for more.",
+        "MaxBatchSize": "The most files, folders, or report items one batch or report hands back.",
+        "ClampSize": "Reads a requested batch size, kept between 1 and MaxBatchSize.\nrequested: the size as given, such as a flag or a query value\nfallback: the size when none is given",
+        "MaxBatchFileChars": "The largest file read for a batch, in characters.",
+        "Skipped": "Files whose text is generated, with the summary each gets instead of being read.",
+        "SkippedFolders": "The folders whose files are someone else's code or built output, not written by hand.",
+        "IIngestFile": "One file in a batch: what it is, and enough of it to write its summary.",
+        "IIngestFile.path": "Its repository-relative path.",
+        "IIngestFile.reason": "Why it is here: new to the map, changed since its entry was written, or an entry still missing a field.",
+        "IIngestFile.current": "What its entry says now, so a changed file is judged against it. Empty for a new file.",
+        "IIngestFile.missing": "What its entry still lacks: \"summary\", \"layer\", or \"tags\".",
+        "IIngestFile.source": "Its text, cut to a readable length.",
+        "IIngestFile.truncated": "Whether the source was cut.",
+        "IIngestFile.imports": "What it imports, among the repository's files.",
+        "IIngestFile.usedBy": "What imports it.",
+        "IIngestFolder": "One folder in a batch: its files and folders, each with the summary it has so far.",
+        "IIngestFolder.path": "Its repository-relative path.",
+        "IIngestFolder.children": "The file and folder names directly inside it, each with its current summary.",
+        "IIngestCounts": "The counts the status reports, before the HTTP response adds the describe prompt and the second pass.",
+        "IIngestBatch": "What `next` answers.",
+        "IIngestBatch.files": "Files that still need a summary, for the agent to read.",
+        "IIngestBatch.folders": "Folders whose contents are all summarized, once no files are left.",
+        "IIngestBatch.skipped": "Generated files that were summarized here, so the agent need not read them.",
+        "IIngestBatch.layers": "The layer names declared in the architecture file; empty means none are declared yet.",
+        "IIngestBatch.subsystems": "The subsystems declared in the architecture file, each with the folders it owns; empty means none are declared yet.",
+        "IIngestBatch.remaining": "Files and folders still to describe, including those this batch hands out.",
+        "SkippedSummary": "The fixed summary a generated or vendored file gets, or null for a file worth reading.\npath: the file's repository-relative path",
+        "IPlan": "What is left to describe, and which files are generated, worked out from the file list alone.",
+        "PlanAsync": "Works out what still needs a summary: files without one, and folders without one.\nrepo: the repository being mapped\narchitecture: what the architecture file says",
+        "StatusAsync": "Counts what still has no summary, for the page's ingest status.\nrepo: the repository being mapped\narchitecture: what the architecture file says",
+        "RemainingOf": "How much is still to describe: undescribed, incomplete, and changed files, and the folders left.",
+        "NextBatchAsync": "Chooses what the agent reads next: files without a summary, then folders whose files are all done.\nrepo: the repository being mapped\narchitecture: what the architecture file says\ngraph: the imports between code files\nsize: the most files or folders to hand out",
+        "NextBatchAsync.missing": "What one file's entry still lacks."
+      }
     },
     "src/repo/describe/Install.ts": {
       "layer": "repo",
       "tags": ["io"],
-      "summary": "Leaves the upkeep rules in the repository: a marked note in its AGENTS.md and the full rules in .codespace/README.md."
+      "summary": "Leaves the upkeep rules in the repository: a marked note in its AGENTS.md and the full rules in .codespace/README.md.",
+      "notes": {
+        "BlockStart": "The lines that mark the block Codespace owns in an agent instructions file.",
+        "InstructionFiles": "The instruction files an agent reads on arrival, in the order one is chosen.",
+        "Block": "The short note left in the repository's instruction file, which points to the full rules.",
+        "Guide": "The full upkeep rules, kept in the repository beside the file they are about.",
+        "IInstalled": "What `install` did.",
+        "IInstalled.instructions": "The instruction file the note went in, relative to the repository.",
+        "IInstalled.note": "Whether that file was created, had the note added, had it updated, or already had it.",
+        "IInstalled.guide": "The full rules file, relative to the repository.",
+        "InstallAsync": "Leaves the upkeep rules in a repository, so whoever changes it later keeps its architecture file true: a short note in its agent instructions file (AGENTS.md, or CLAUDE.md when that is the one it has), and the full rules in `.codespace/README.md`. Running it again changes nothing that is already current, and touches nothing outside the marked block of the instructions file.\nroot: the repository's real path",
+        "Exists": "Whether something is at a path, without following a link at the end of it."
+      }
     },
     "src/repo/describe/Ledger.ts": {
       "layer": "repo",
       "tags": ["data", "io"],
-      "summary": "Records what each file's text was when its description was written, so a later pass can tell what went stale."
+      "summary": "Records what each file's text was when its description was written, so a later pass can tell what went stale.",
+      "notes": {
+        "IStamp": "What a file looked like when its entry was last written or confirmed.",
+        "IStamp.hash": "A hash of its text, which is all the record needs to tell a rewrite from an edit.",
+        "IDesignStamps": "Which file texts a design entry was written from: a file path to its hash, for each operation and each data entry.",
+        "Ledger": "The record of what each file looked like when its entry was written, so a later pass can tell which descriptions have gone stale because the file changed, and which entries belong to a file that was only moved. It sits beside the architecture file and holds nothing the map draws.",
+        "Ledger.ReadAsync": "Reads the record. A repository that was never ingested has none.\nroot: the repository's real path",
+        "Ledger.ReadDesignAsync": "Reads what each operation and data entry was written from. An entry with no record was written before the record existed, and counts as current.\nroot: the repository's real path",
+        "Ledger.RecordDesignAsync": "Stamps the files each design entry names, as they are now, because the entry was just written.\nrepo: the repository\nentries: the operations and data entries written, with the files each names",
+        "Ledger.ForgetDesignAsync": "Drops the records of design entries that were removed.\nroot: the repository's real path\nkind: which kind of entry\nnames: the removed entries",
+        "Ledger.HashesAsync": "The hash of each file as it is now; files that cannot be read are left out.\nrepo: the repository\npaths: the files to hash",
+        "Ledger.RecordAsync": "Stamps files as they are now, because an entry was just written for them or confirmed.\nrepo: the repository\npaths: the files to stamp; any that cannot be read are skipped",
+        "Ledger.ForgetAsync": "Moves or removes records, for files that were renamed or are gone.\nroot: the repository's real path\nmoves: records to carry to a new path\nforget: records to drop",
+        "Ledger.ChangedAsync": "Finds the described files whose text is no longer what their entry was written from. Each file's text is read and hashed, and a file whose hash has not moved is unchanged.\nrepo: the repository\nrecord: what each file looked like when it was described\npaths: the files to check",
+        "Ledger.StampAsync": "A file's hash as it is now, or null when it cannot be read.\nrepo: the repository\npath: the repository-relative path",
+        "Ledger.ChangeAsync": "Reads the record, lets a change edit it, and writes it back whole, one change at a time."
+      }
     },
     "src/repo/describe/Next.ts": {
       "layer": "repo",
       "tags": ["orchestrate"],
-      "summary": "Hands out the next files or folders to describe, after carrying entries along with moved files and settling generated ones."
+      "summary": "Hands out the next files or folders to describe, after carrying entries along with moved files and settling generated ones.",
+      "notes": {
+        "TakeNextAsync": "Hands out the next files or folders to describe, the same way for the CLI and the map API: entries follow moved files and leave deleted ones first, and generated files in the batch are settled on the spot.\nrepo: the repository being described\nsize: the most files or folders to hand out"
+      }
     },
     "src/repo/describe/Refine.ts": {
       "layer": "repo",
       "tags": ["orchestrate"],
-      "summary": "The second pass: the imports that point up the layers, the files that would sit better elsewhere, and the layering problems."
+      "summary": "The second pass: the imports that point up the layers, the files that would sit better elsewhere, and the layering problems.",
+      "notes": {
+        "DefaultRefineSize": "The most items of each kind a report lists unless asked for more.",
+        "ExamplesPerGroup": "How many example imports each group of layer breaks lists.",
+        "IRefineFile": "One file, as the report names it: its place now and a sentence on what it is for.",
+        "IBreakGroup": "The layer breaks between one pair of layers: a lower layer using a higher one.",
+        "IBreakGroup.from": "The lower layer, the one doing the importing.",
+        "IBreakGroup.to": "The higher layer, the one being imported.",
+        "IBreakGroup.count": "How many imports go this way, which is how many are wrong.",
+        "IBreakGroup.ordinary": "How many imports between the same two layers point the right way, for scale.",
+        "IBreakGroup.examples": "A few of the imports, with what each file is for.",
+        "IMove": "A file that would sit in fewer breaks on another layer.",
+        "IMove.suggestLayer": "The layer it would sit in fewer breaks on.",
+        "IMove.breaksNow": "The breaks it is part of where it is.",
+        "IMove.breaksIfMoved": "The breaks it would be part of there, counting only its own imports and importers.",
+        "ISubsystemProfile": "How one subsystem sits in the layers and among the other subsystems.",
+        "ISubsystemProfile.folders": "The folders it owns.",
+        "ISubsystemProfile.layers": "How many of its files are in each layer.",
+        "ISubsystemProfile.uses": "How many of its imports go into each other subsystem.",
+        "IRefineReport": "What `refine` answers: how well the layers and subsystems fit the imports, and where to look first.",
+        "IRefineReport.layers": "The layer order, bottom first, as it stands.",
+        "IRefineReport.subsystems": "Every subsystem, with its place in the layers and its imports into the others.",
+        "IRefineReport.breaks": "Imports from a lower layer into a higher one, by pair of layers, most first.",
+        "IRefineReport.breakCount": "All the layer breaks, including those not listed.",
+        "IRefineReport.moves": "Files that would sit in fewer breaks on another layer, best gain first.",
+        "IRefineReport.issues": "Problems with the layers and subsystems as a whole, each a sentence.",
+        "IRefineReport.remaining": "Items still worth a look: the breaks and the issues.",
+        "Refine": "Looks over the layers and subsystems a repository was given against the imports between its files: which imports point up the layers, which files would sit better on another layer, and which layers or subsystems look wrong as a whole. Nothing here decides; it points at what an agent should read and judge.\narchitecture: what the architecture file says\nedges: every import, as the importing file and the imported one\nsize: the most items of each kind to list"
+      }
     },
     "src/repo/describe/RefineGuide.ts": {
       "layer": "repo",
       "tags": ["config"],
-      "summary": "The refine instructions for an agent, shared by the CLI prompt and the built-in chat."
+      "summary": "The refine instructions for an agent, shared by the CLI prompt and the built-in chat.",
+      "notes": {
+        "RefineGuide": "The second pass of describing a repository, as instructions for an agent: how to run `refine`, read what it prints, and change the layers and subsystems with `apply`. Shared by the prompt a person copies to an outside agent and by what the built-in chat is told, so the two cannot drift apart.\ncli: the CLI script's absolute path\nroot: the repository's absolute path"
+      }
     },
     "src/repo/describe/Sync.ts": {
       "layer": "repo",
       "tags": ["orchestrate"],
-      "summary": "Carries entries along with moved files and drops the entries of files and folders that are gone."
+      "summary": "Carries entries along with moved files and drops the entries of files and folders that are gone.",
+      "notes": {
+        "ISynced": "What a sync changed.",
+        "ISynced.renamed": "Entries carried to a new path, because the file was moved and its text is the same.",
+        "ISynced.forgotten": "Entries dropped, for files and folders that are gone.",
+        "ISynced.stamped": "Described files stamped for the first time, which are taken as up to date as they stand.",
+        "SyncAsync": "The housekeeping that needs no judgment, done before an update reads anything: an entry for a file that was moved follows it (found by matching text), an entry for a file that is gone is dropped, and a file that was described before the record existed is stamped as it stands. Run again, it changes nothing.\nrepo: the repository"
+      }
     },
     "src/repo/read/Blocks.ts": {
       "layer": "repo",
       "tags": ["core"],
-      "summary": "Reads one file's blocks: its imports, its groups of constants and types, and each function and class."
+      "summary": "Reads one file's blocks: its imports, its groups of constants and types, and each function and class.",
+      "notes": {
+        "MaxRefs": "The most references one block lists to the file's other blocks.",
+        "GenericName": "A generic name a grouped block gets, such as \"6 types\", rather than one declaration's name.",
+        "Blocks": "Reads the blocks a file is made of: its imports, its groups of constants and types, and each function and class. Every function and class stays one block, however long it is. TypeScript and JavaScript are read with the TypeScript parser, so braces in strings and comments cannot fool it; every other language falls back to a line scan of its top-level declarations.",
+        "Blocks.Read": "Reads one file's blocks.\npath: the file's repository-relative path, which picks the parser\ntext: the file's text\nresolve: finds the file an import specifier names\nnotes: the file's notes in the architecture file, which come before its comments",
+        "HasExport": "Whether a declaration carries the `export` keyword.",
+        "LineOf": "A line as a reader counts it, starting at 1.",
+        "EndLineOf": "The line a node ends on, counting the last character it holds rather than the one after it.",
+        "Family": "Why a run of statements is grouped into one block, or null when it is not grouped.",
+        "NamesOf": "The names a statement declares, for the block that groups it.",
+        "ScriptBlocks": "The blocks of a TypeScript or JavaScript file.",
+        "IImportBindings": "The local names a file's imports bind, each to its module specifier, and every specifier it names.",
+        "IImportBindings.local": "Each local name an import binds, mapped to the module specifier it came from.",
+        "IImportBindings.all": "Every module specifier the file names, including side-effect imports and re-exports.",
+        "ImportBindings": "Reads the imports of a TypeScript or JavaScript file, for attributing them to the blocks that use them.",
+        "AddImports": "Gives each block the imported files its text uses, so a selected block can show its own wires.",
+        "GroupBlock": "One block for a run of statements that declare the same kind of thing.",
+        "FallbackSummary": "A block's summary when the source gives it no comment: a plain description of its shape.",
+        "CommentAbove": "The comment lines that lead into the line, and the summary they make.",
+        "IsComment": "Whether a trimmed line is a comment, in the shapes the map reads.",
+        "CleanComment": "The prose a comment holds, without its markers, its tags, or its line breaks.",
+        "LineDeclaration": "What a line scan can see of a declaration in a language TypeScript does not parse.",
+        "LineBlocks": "The blocks of any other text file, read from the declarations its top level starts.",
+        "AddNotes": "Puts the architecture file's notes on the blocks they name. A block's own note becomes its summary, in place of any comment; its members' and steps' notes become its details.",
+        "AddReferences": "Fills in which of the file's other blocks each block mentions."
+      }
     },
     "src/repo/read/Graph.ts": {
       "layer": "repo",
       "tags": ["core"],
-      "summary": "Builds the import graph between a repository's TypeScript, JavaScript, and C# files."
+      "summary": "Builds the import graph between a repository's TypeScript, JavaScript, and C# files.",
+      "notes": {
+        "CSharpFile": "The files whose imports are read as C#, by namespace.",
+        "MaxImportScanChars": "The largest file read for its imports, in characters.",
+        "Graph": "The import graph between a repository's code files.",
+        "Graph.imports": "For each file, the files it imports.",
+        "Graph.importNames": "For each file, the names it imports from each file it imports, so a wire can meet the block.",
+        "Graph.constructor": "Holds one graph.\nimports: for each file, the files it imports\nimportNames: for each file, the names it takes from each imported file",
+        "Graph.BuildAsync": "Reads the repository's code files and links the imports between them.\nrepo: the repository to read\nfiles: the repository's files, when the caller has already listed them\nread: how to read one file, when the caller has already read them",
+        "Graph.ImportsOf": "Lists what one file imports, among the repository's files.\npath: the importing file",
+        "Graph.Edges": "Lists every import between two files.\nReturns each import as the importing file and the imported one",
+        "Graph.ImportNames": "Lists the names each file takes from each file it imports, keyed by importing file and then imported file, so a wire into an open file can meet the block that declares the used name. A namespace import is `*`, and a default import is `default`.",
+        "Graph.EdgesUnder": "Narrows a list of imports to the ones that touch a folder.\nedges: each import, as the importing file and the imported one\nfolder: when given, only imports where either file is under this folder",
+        "Graph.CSharpNamespace": "Reads the namespace a C# file declares, or null when it declares none.\ntext: the source text",
+        "Graph.CSharpUses": "Reads every namespace a C# file names in a `using` directive: plain, `static`, `global`, or an alias, where the right-hand namespace is the one that matters.\ntext: the source text",
+        "Graph.ParseImports": "Reads every relative module specifier a source file names, from `import ... from`, `export ... from`, and bare `import '...'` lines.\ntext: the source text",
+        "Graph.NamesOfImport": "The names a file takes from one import clause: named, default, or a namespace.",
+        "Graph.ResolveImport": "Resolves one import specifier, written in a file, to the file it names, when the repository holds it.\nfromPath: the importing file\nspecifier: the specifier as written, such as './Helper.ts'\nknown: the repository's file paths",
+        "Graph.Resolve": "Resolves one path against the repository's files, trying the usual source extensions.",
+        "Graph:1": "Finds the file a specifier names: as written, or with the extension or index file it leaves off.\nresolved: the specifier joined onto the importing file's folder\nknown: every file in the repository"
+      }
     },
     "src/repo/read/LiftNotes.ts": {
       "layer": "repo",
       "tags": ["io"],
-      "summary": "Moves JSDoc and step comments out of a repository's code and into its architecture file's notes."
+      "summary": "Moves JSDoc and step comments out of a repository's code and into its architecture file's notes.",
+      "notes": {
+        "ILifted": "What lifting one file's comments found and left.",
+        "ILifted.text": "The file's text with those comments taken out.",
+        "ILifted.notes": "The notes, by name: \"Name\", \"Class.member\", and each function's steps as \"Name:1\", \"Name:2\".",
+        "ILifted.stepped": "The names whose steps were lifted, so steps kept before for them are replaced, not added to.",
+        "ILifted.count": "How many comments were taken out.",
+        "ILiftReport": "What lifting a whole repository did.",
+        "ILiftReport.files": "The files whose comments were moved.",
+        "ILiftReport.comments": "The comments moved, in all.",
+        "ILiftReport.notes": "The notes written to the architecture file.",
+        "ILiftReport.cut": "Notes cut to the longest kept, by file and name.",
+        "ILiftReport.written": "Whether anything was written; false for a dry run.",
+        "NameOf": "The name a declaration is known by in a note, or null for one that is not named.",
+        "CleanDoc": "A JSDoc comment's prose: no markers, each tag as a plain line (\"name: meaning\" for a parameter).",
+        "CleanSteps": "A run of `//>` lines as one step's prose.",
+        "LiftNotes": "Takes a script's plain-English comments out of it, as notes for the architecture file: every JSDoc comment (`/** … *\\/`) and every step comment (`//>`). A JSDoc comment on a declaration becomes that declaration's note; anything else becomes the next step of the declaration it sits in. Other comments, the short reasons code is the way it is, stay where they are.\npath: the file's path, which picks how it is parsed\ntext: the file's text",
+        "LiftNotesAsync": "Moves the plain-English comments of every script in a repository into its architecture file, as notes, and takes them out of the code. A note already kept is replaced by one lifted for the same name, and a function's lifted steps replace the steps kept for it; other notes are kept. Files whose description was up to date are stamped again, so taking comments out does not mark them changed.\nrepo: the repository\ndryRun: when true, only reports what it would do"
+      }
     },
     "src/repo/read/Repo.ts": {
       "layer": "repo",
       "tags": ["io", "core"],
-      "summary": "Opens a folder as a repository: lists its readable files, applies its ignore rules, and reads source safely."
+      "summary": "Opens a folder as a repository: lists its readable files, applies its ignore rules, and reads source safely.",
+      "notes": {
+        "VcsSegments": "VCS folders a code map never walks, whatever the repository says.",
+        "DefaultExcluded": "The folders skipped when the repository has no .gitignore of its own.",
+        "MachineLocalPaths": "Paths Codespace writes for this machine alone, hidden whatever the repository's rules say.",
+        "TextExtensions": "The file types the map can read and show.",
+        "IIgnoreRule": "One line of a .gitignore, compiled to a matcher.",
+        "IIgnoreRule.pattern": "The pattern as a regular expression, anchored to a full name or path.",
+        "IIgnoreRule.byPath": "Whether the pattern names a path (it has a slash) or a bare name.",
+        "IIgnoreRule.negated": "Whether the rule re-includes what it matches.",
+        "globToRegExp": "Turns a gitignore glob into an anchored regular expression.",
+        "parseGitignore": "Reads the rules of one .gitignore file.",
+        "Repo": "One repository that the map reads from.",
+        "Repo.Root": "The repository's real, absolute path.",
+        "Repo.Name": "The repository's display name, its folder name.",
+        "Repo.ignoreRules": "The repository's own ignore rules, or empty when it keeps none.",
+        "Repo.constructor": "Opens one repository.\nroot: the folder to read\nignoreRules: the repository's own ignore rules",
+        "Repo.OpenAsync": "Resolves a folder to a repository.\nroot: the folder to read",
+        "Repo.ListFilesAsync": "Lists every readable text file in the repository, relative to its root.",
+        "Repo.StampAsync": "Lists the files and stamps them in one walk, so a caller that needs both does not list twice.\nReturns the sorted file list and the change stamp over it",
+        "Repo.ReadFileAsync": "Reads one file inside the repository.\nrelativePath: the repository-relative path",
+        "Repo.IsAllowed": "Reports whether a repository-relative path is a readable text file inside the repository.\nrelativePath: the repository-relative path",
+        "Repo.IsIgnored": "Reports whether the repository's own rules, or the built-in defaults, hide one path.\nrelativePath: the repository-relative path, with forward slashes",
+        "Repo.CollectAsync": "Adds every readable file under one folder, and its subfolders, to a list.\nabsoluteDir: the folder's real path\nrelativeDir: the folder's path relative to the repository\nfiles: the list to fill"
+      }
     },
     "src/repo/read/Snapshot.ts": {
       "layer": "repo",
       "tags": ["data", "io"],
-      "summary": "Reads a repository once for the page, its files, imports, line counts, and declarations, and reuses the read until its files change."
+      "summary": "Reads a repository once for the page, its files, imports, line counts, and declarations, and reuses the read until its files change.",
+      "notes": {
+        "ReadLimit": "The most files read at once, so a large repository does not open every file together.",
+        "MaxScanChars": "The longest text scanned for declarations, in characters; the line count still covers the whole file.",
+        "ISnapshot": "Everything the page needs to draw a repository, read in one pass.",
+        "ISnapshot.fingerprint": "The change stamp the rest was read at.",
+        "ISnapshot.stamps": "Each file's size and modified time, so the page can tell which files were edited.",
+        "ISnapshot.files": "Every file the map can show, sorted.",
+        "ISnapshot.edges": "Each import, as the importing file and the imported one.",
+        "ISnapshot.lines": "The line count of each scanned file.",
+        "ISnapshot.symbols": "The names each scanned file declares, for search; files that declare none are left out.",
+        "ISnapshot.importNames": "The names each file takes from each file it imports, so a wire can meet the right block.",
+        "Cache": "What was last read for each repository, kept until its files change.",
+        "Snapshot": "Reads a repository once for the page, and again only when its files change.",
+        "Snapshot.ReadAsync": "Reads the repository's files, imports, line counts, and declarations. A repository whose change stamp has not moved answers from the last read, so a polling page costs a stat per file.\nrepo: the repository to read",
+        "Snapshot.BuildAsync": "Reads every scanned file once, and shares that text between the line counts, the declarations, and the import graph.\nrepo: the repository to read\nfiles: the repository's files\nstamps: each file's own change stamp\nfingerprint: the change stamp over those files"
+      }
     },
     "src/repo/report/Flows.ts": {
       "layer": "repo",
       "tags": ["data", "io"],
-      "summary": "Reads, checks, writes, and drafts the saved views the repository keeps at .codespace/flows.json, each a route of files or a design view."
+      "summary": "Reads, checks, writes, and drafts the saved views the repository keeps at .codespace/flows.json, each a route of files or a design view.",
+      "notes": {
+        "FlowsPath": "Where a repository's saved flows live, relative to its root.",
+        "MaxTourSteps": "The most steps a drafted start-here tour takes.",
+        "text": "A string cut to a length and trimmed, or empty for anything that is not a string.",
+        "validName": "Whether a name can be saved: it is not empty, and it has nothing that would make it unreadable.",
+        "names": "The short strings of a list, with anything else left out.",
+        "viewOf": "The design view a flow keeps, checked field by field, or undefined when it keeps none.",
+        "NormaliseFlow": "Checks one flow as a caller sent it, and returns the flow the repository will keep: every string trimmed and cut to its limit, and every file a real file when a set is given.\ninput: the flow, as sent\nknown: every file path in the repository, or undefined to accept any path",
+        "ReadFlowsAsync": "Reads the flows a repository has saved, oldest first. A repository with none answers with an empty list; a file that cannot be read as flows names the problem rather than hiding it.\nroot: the repository's real path",
+        "WriteFlowsAsync": "Writes the flows a repository keeps. Call it inside `JsonStore.RunAsync`, so a read and the write that follows it cannot interleave with another change.\nroot: the repository's real path\nflows: every flow to keep, in order",
+        "DraftTour": "Drafts a tour to start with, from what the architecture file already says: it begins at the files tagged `entry` (or, failing that, at the files nothing imports), then follows their imports out, taking one step per file until the tour is long enough. Notes are the files' own summaries, so a tour is no better than the descriptions it is built from.\narchitecture: what the architecture file says\nedges: every import, as the importing file and the imported one\nrepoName: the repository's name, for the tour's note"
+      }
     },
     "src/repo/report/Health.ts": {
       "layer": "repo",
       "tags": ["orchestrate", "data"],
-      "summary": "Builds the health report: the size of the codebase, its layer breaks, its largest files, its undescribed files, and values that look like keys."
+      "summary": "Builds the health report: the size of the codebase, its layer breaks, its largest files, its undescribed files, and values that look like keys.",
+      "notes": {
+        "OversizedLines": "The line count past which a file is worth a second look, if only for the agent that must read it.",
+        "MaxFindings": "The most oversized files, undescribed files, or secret-shaped values a report lists.",
+        "MaxScannedFiles": "The most source files a secret scan reads, and the most of each file it reads.",
+        "ScanLimit": "How many files the secret scan reads at once.",
+        "ShippedFolder": "The folder names whose files reach a browser, where a value is public however it was meant.",
+        "ShippedFile": "The file types whose text can reach a browser.",
+        "Placeholder": "Values that are named like a key but plainly are not one.",
+        "SecretShape": "A name that suggests a key, assigned a quoted value of some length.",
+        "EndedKey": "A name that ends in \"key\", for the keys no word above names, such as an analytics key.",
+        "StructuralKey": "Names that end in \"key\" but hold a choice, not a secret, such as a key code or a sort key.",
+        "HasVariety": "A value with a digit or a symbol in it, unlike a word or a key name.",
+        "ShippedPath": "Whether a file's text can reach a browser, and so a value in it is public.",
+        "SecretsIn": "Looks for values that are named and written like a key in the text of one file.\npath: the file's repository-relative path\ntext: its text",
+        "ScanSecretsAsync": "Reads the files that can reach a browser and collects the values that look like keys. The scan is bounded in files and in characters, so a large repository answers in a moment.\nfiles: every file the map knows\nread: reads one file's text, refusing what must not be read",
+        "Survey": "Describes the shape of a codebase and points at what is worth a look: its size, the files nobody has described, the imports that go up the layers, the largest files, and any layering problems. It reads nothing and decides nothing; the answer is a checklist, and a person judges each item.\narchitecture: what the architecture file says\nedges: every import, as the importing file and the imported one\nlines: each code file's line count\nfiles: every file the map knows"
+      }
     },
     "src/repo/report/History.ts": {
       "layer": "repo",
@@ -658,7 +1390,10 @@
     "src/repo/report/Neighbours.ts": {
       "layer": "repo",
       "tags": ["core"],
-      "summary": "Walks the import graph outward from one file to the files it touches, by one or two steps."
+      "summary": "Walks the import graph outward from one file to the files it touches, by one or two steps.",
+      "notes": {
+        "Neighbours": "The files around one file: the chosen file first, then the files it imports and the files that import it, outward by one step each time. An import is followed in both directions, so a neighbourhood answers \"what does this part of the code touch\" rather than only \"what does it use\".\nedges: every import, as the importing file and the imported one\npath: the file to stand at\ndepth: how many steps out to walk, from 1 to `MaxNeighbourDepth`"
+      }
     },
     "src/server/Api.ts": {
       "layer": "api",
@@ -666,20 +1401,79 @@
       "summary": "The endpoints the page and the tools use to read the repository and the architecture, change what the map draws, open a thing on its design view, and save one operation, data entry, or subsystem.",
       "notes": {
         "Api.AddActivityAsync": "POST /api/activity: validates the activity against the repository's files, adds it to the view, and answers with the files kept, the paths left out, and dropped when it was noise.",
-        "Api.HandleAsync": "GET /api/activity takes ?agent= and, like the chat, is answered only to this machine."
+        "Api.HandleAsync": "Answers one request if it is for these endpoints.\nrequest: the incoming request\nresponse: the response to write\nurl: the request's URL\nworkspace: the repository the request reads, its own ?repo= or the server's\nReturns whether the request was one of these endpoints, and so has been answered",
+        "Api": "The endpoints tools and the page use to read the architecture and change what the map shows.",
+        "Api.allowWrites": "Whether changes are accepted from any machine, as started with --allow-writes.",
+        "Api.cli": "Where the ingest CLI lives, so the page can copy commands that work.",
+        "Api.chat": "The chat built into the map, or null when this server has none.",
+        "Api.constructor": "Prepares the endpoints.\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes\ncli: the absolute path of the ingest CLI\nchat: the chat built into the map, if any",
+        "Api.HasChat": "Whether this server runs the built-in chat.",
+        "Api.UpdateArchitectureAsync": "Changes the architecture file, and tells the pages to read it again.\nresponse: the response to write\nbody: the change, as sent\nworkspace: the repository it changes",
+        "Api.SendNextAsync": "Hands out the next files or folders to describe, as the CLI's next does. It is a POST because it can write: moved entries follow their files and generated files are settled.\nresponse: the response to write\nbody: the request, as sent, with an optional size\nworkspace: the repository to describe",
+        "Api.ChangeFlowsAsync": "Saves, deletes, or shows one saved flow. Showing a flow lights its files the way a tool's show does, so every open page follows it.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose flows it changes",
+        "Api.WithDesign": "The flow as sent, with the map's own design view added when the flow gives none.",
+        "Api.ApplyDesign": "Opens a flow's design view, so a saved view of the campus comes back the way it was left.",
+        "Api.ChangeChatAsync": "Sends a message to the chat, stops its reply, starts a new chat (plain, or one that describes or refines the repository), or reopens a past one.\nchat: the chat\nbody: the request, as sent",
+        "Api.KnownRequests": "The paths a view request names, capped, and kept apart into the repository's files and the rest.",
+        "Api.ChangeViewAsync": "Shows files, isolates files, focuses one, or clears what is shown.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose map it changes",
+        "Api.PickNames": "Keeps the names a change asks for that the architecture declares, and lists the rest.\nvalue: what the change asked for, as sent\nallowed: the names the architecture declares\nReturns the names to keep, and the ones it does not declare",
+        "Api.ChangeDesignAsync": "Creates or changes one operation, data entry, or subsystem and saves it in the architecture file, so what an agent invents is a real thing the map draws and the person can ask for again.\nresponse: the response to write\nbody: the entry, as sent: its kind, its name, and the fields to set\nworkspace: the repository to change",
+        "Api.EntryList": "The strings a saved entry names, refusing anything that is not a non-empty string.",
+        "Api.EntryPaths": "The file paths a saved entry names, refusing any the repository does not hold.",
+        "Api.EntryText": "One sentence a saved entry gives, or undefined when it gives none.",
+        "Api.OperationEntry": "The fields of one operation to save, checked against the architecture and the repository.\nbody: the entry, as sent\narchitecture: the architecture as it reads now\nfiles: every file the repository holds\nReturns the fields to write",
+        "Api.DataEntry": "The fields of one data entry to save, checked against the architecture and the repository.\nbody: the entry, as sent\narchitecture: the architecture as it reads now\nfiles: every file the repository holds\nReturns the fields to write",
+        "Api.SubsystemEntry": "The fields of one subsystem to save: its folders must exist and belong to no other subsystem.\nbody: the entry, as sent\narchitecture: the architecture as it reads now\nfiles: every file the repository holds\nReturns the fields to write",
+        "Api.EntryListRaw": "A list as sent, refusing anything that is not a list, with its items left as they came."
       }
     },
     "src/server/Guard.ts": {
       "layer": "api",
       "tags": ["io"],
-      "summary": "Decides whether a request may write: from this machine and as JSON only, unless writes are allowed from anywhere."
+      "summary": "Decides whether a request may write: from this machine and as JSON only, unless writes are allowed from anywhere.",
+      "notes": {
+        "MaxBody": "The largest request body accepted, in bytes.",
+        "LoopbackAddresses": "The addresses a same-machine request comes from.",
+        "LocalHosts": "The host names a page or tool uses to reach this machine's own server.",
+        "RefuseWrite": "Says why a request may not change anything, or null when it may. Reading is open, as it is for the map itself; changing the view or the architecture file is for a tool or page on this machine only, unless the server was started to allow changes from anywhere. The server listens on the network, and a proxy may forward from this machine, so the host name has to be local as well as the address.\nrequest: the incoming request\nanywhere: whether changes from any machine are allowed, as started with --allow-writes",
+        "RefuseOutside": "Says why a request is not from this machine (or, with --allow-writes, from a page of this site), or null when it is. Writes need this and a JSON body; the chat, which runs commands in the repository, needs it even to be read or followed.\nrequest: the incoming request\nanywhere: whether any machine is allowed, as started with --allow-writes",
+        "RefuseRemoteRead": "Says why a request may not browse the machine's folders, or null when it may. The picker lists folders outside the repository, so it stays on this machine even when writes are allowed from anywhere.\nrequest: the incoming request",
+        "MinCompressed": "The smallest JSON body worth compressing, in bytes.",
+        "SendJson": "Writes one JSON response.\nresponse: the response to write\nstatus: the HTTP status\nbody: the value to send as JSON\nrequest: when given, a body the caller accepts compressed is sent gzipped",
+        "ReadJsonAsync": "Reads a JSON object from a request body.\nrequest: the incoming request"
+      }
     },
     "src/server/Server.ts": {
       "layer": "entry",
       "tags": ["entry", "io"],
       "summary": "Serves the page, its assets, Babylon, and the API over HTTP, and starts the built-in chat.",
       "notes": {
-        "Server.CreateAsync": "Hands the chat the view's activity method and the repository's file list, so the agent's work reaches the map."
+        "Server.CreateAsync": "Builds a server without starting it, so a test can listen on its own port and stop it.\nworkspace: the repository to read\npublicRoot: the folder holding the page and index\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes\nmapUrl: the address the chat's agent reaches this server at\nwithChat: whether the server runs its built-in chat, which a host with its own agent turns off\nagentDir: where the chat keeps its settings and chats; defaults to ~/.codespace/agent",
+        "Run": "Runs a command without a shell and resolves with its standard output.",
+        "BabylonRoot": "The installed Babylon package, which the page loads from here instead of a CDN.",
+        "Compressible": "The static types worth compressing; images and fonts are already compact.",
+        "ContentTypes": "The content type sent for each static file type.",
+        "Server": "Serves the map page and the small JSON API that feeds it.",
+        "Server.workspaces": "The server's own repository, which a page can switch, and those asked for with ?repo=.",
+        "Server.publicRoot": "The folder holding the map page and its index.",
+        "Server.api": "The endpoints tools use to read the architecture and change what the map shows.",
+        "Server.allowWrites": "Whether changes are accepted from any machine, as started with --allow-writes.",
+        "Server.compressed": "The compressed copy of each static file last sent, kept until the file changes.",
+        "Server.constructor": "Prepares one server.\nworkspaces: the repositories to read\npublicRoot: the folder holding the page and index\napi: the endpoints for tools\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes",
+        "Server.StartAsync": "Starts the map server.\nrepoPath: the repository to read\npublicRoot: the folder holding the page and index\nport: the port to listen on\nhost: the address to bind\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes\nwithChat: whether to run the built-in chat",
+        "Server.HandleAsync": "Answers one request.\nrequest: the incoming request\nresponse: the response to write",
+        "Server.SendBootstrapAsync": "Sends everything the page needs to draw the repository in one response: its name, files, architecture, imports, line counts, declarations, and changes. A page that already holds the current version gets only the stamp back, so polling costs a stat per file and no more.\nrequest: the incoming request\nresponse: the response to write\nsince: the change stamp the page already holds, if any\nworkspace: the repository to send",
+        "Server.InfoOf": "What a page is told about the repository it reads: its name, root, recent ones, whether it is pinned by ?repo=, and whether the chat is there for it.\nworkspace: the repository the page reads",
+        "Server.SwitchRepoAsync": "Points the map at another repository, which every open page then reloads to show.\nrequest: the incoming request\nresponse: the response to write\nworkspace: the workspace to switch, which must not be pinned",
+        "Server.SendBrowseAsync": "Lists the folders inside one folder of the machine running Codespace, so the page can walk to a repository instead of the person typing its path from memory.\nresponse: the response to write\npath: the folder to list, or empty for the repository being read\nworkspace: the repository being read",
+        "Server.BuildStampAsync": "The change stamp of the page's own files: the newest write under the public folder. A page keeps the stamp it loaded with, so pressing Refresh can tell the code changed under it and reload, instead of re-reading the repository into a page that is still running the old code.\npublicRoot: the folder holding the page and its compiled scripts",
+        "Server.SendSourceAsync": "Sends the text of one repository file.\nresponse: the response to write\npath: the requested repository-relative path\nworkspace: the repository to read it from",
+        "Server.NotesOfAsync": "The architecture file's notes on one file, or undefined when it has none.",
+        "Server.SendBlocksAsync": "Sends the blocks one file is made of: its declarations and its groups of declarations. Every function and class stays one block, however long it is. The page reads them when a file is opened, so a repository that nobody opens costs nothing.\nresponse: the response to write\npath: the file's repository-relative path\nworkspace: the repository to read",
+        "Server.SendBlockSummariesAsync": "Writes a sentence for each block of one file that the source leaves without a comment. The page asks for this after it shows a file, so a file nobody opens costs no model call; the answers are cached by the block's text for the rest of the session. The file's own comments are never replaced.\nrequest: the incoming request, whose JSON body names the file\nresponse: the response to write\nworkspace: the repository to read",
+        "Server.SendStaticAsync": "Sends one file from the public folder, or the installed Babylon build.\nrequest: the incoming request\nresponse: the response to write\npathname: the requested path",
+        "Server.SendFileAsync": "Sends one file, compressed when the browser accepts it, and with a validator so an unchanged file costs a 304 instead of the whole body.\nrequest: the incoming request\nresponse: the response to write\nfilePath: the file's absolute path\ncacheControl: the caching rule to send with it",
+        "Server.ReadChangesAsync": "Counts the lines each file has changed since HEAD, for the map's changes colouring. The paths are relative to the root, so a repository that is a folder inside a larger git checkout lists only its own files, by the paths the map uses. A repository that is not under git, or a machine without git, reports no changes.\nroot: the repository's root folder"
       }
     },
     "src/server/Tools.ts": {
@@ -687,20 +1481,102 @@
       "tags": ["config"],
       "summary": "The one list of map actions an agent can call, each with its method, its path, and a schema: reading a repository, showing and opening things on the map, and saving the design.",
       "notes": {
-        "MapTools": "The activity tool takes an optional agent and returns every agent's row; narrate pins a sentence."
+        "MapTools": "Every tool the map offers, in the order an agent would usually want them: reading first, then drawing, then describing. The built-in chat's instructions and `GET /api/tools` are both made from this.",
+        "IToolParameters": "A JSON Schema for one tool's arguments.",
+        "IMapTool": "One action an agent can do with the map, as one HTTP call. A host turns each into a tool of its own that forwards the call: a GET sends the arguments as query values, a POST sends them as the JSON body along with `fixed`. Either may add `?repo=<absolute path>` to choose the repository. The answer is the endpoint's JSON, as is. Descriptions are written in ASD-STE100 style, as a host such as Bartleby checks.",
+        "IMapTool.name": "The tool's name: lower case, words joined by underscores. A host may add its own prefix.",
+        "IMapTool.description": "What it is for and what it answers, written for the agent that calls it.",
+        "IMapTool.method": "The HTTP method.",
+        "IMapTool.path": "The endpoint's path on the map server.",
+        "IMapTool.fixed": "Fields always sent in a POST body, such as the view action.",
+        "IMapTool.parameters": "The arguments: query values for a GET, the JSON body for a POST.",
+        "IMapTool.writes": "Whether it changes what the map shows, the repository it reads, or the architecture file.",
+        "IToolList": "The shape of `GET /api/tools`: the version of this list's format, how to choose a repository, and the tools.",
+        "IToolList.repoQuery": "The query value every call may carry to read one repository, whatever the server's own is.",
+        "RepoQueryDescription": "What `?repo=` does, for a host to tell its agent or to fill in itself.",
+        "NoArguments": "Arguments for a tool that takes none.",
+        "PathArgument": "A repository-relative path argument.",
+        "SizeArgument": "A batch size argument.",
+        "SummaryEntry": "A summary entry, for a folder. Null removes it.",
+        "SubsystemEntry": "A subsystem entry: a summary and the folders it owns. Null removes it.",
+        "FileEntry": "One file's entry, as `apply` takes it. A field set to null is removed."
       }
     },
     "src/server/View.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "Holds what the map is showing now, what the design view should open, its lens, and its filter, and each agent's activity; streams every view change to the open pages, and tells a page that connects late what it holds."
+      "summary": "Holds what the map is showing now, what the design view should open, its lens, and its filter, and each agent's activity; streams every view change to the open pages, and tells a page that connects late what it holds.",
+      "notes": {
+        "KeepAliveInterval": "How often an idle event stream is nudged, so a proxy does not close it, in milliseconds.",
+        "MapLens": "Which map the design view draws.",
+        "OpenKind": "What a design-view open names.",
+        "ViewEvent": "One event sent to every page that is watching.",
+        "View": "What the map is currently being asked to show, and the pages watching it.",
+        "View.shown": "What is shown now, or null. A page that connects later is told it first.",
+        "View.isolated": "The files an ad-hoc filter isolates, or null when the map draws every file.",
+        "View.selected": "The files a tool selected together, or null when the map selects one file itself.",
+        "View.open": "What a design-view open last named, or null when no tool has opened anything.",
+        "View.lens": "The map the design view was last asked to draw, or null when nothing chose one.",
+        "View.filter": "The subsystems and layers the map was last narrowed to, or null when it draws everything.",
+        "View.clients": "The pages watching, each with whether it is on this machine and so may follow the chat.",
+        "View.Shown": "What the map is showing now.",
+        "View.Isolated": "The files the map isolates now, or null when it draws every file.",
+        "View.Selected": "The files a tool selected, or null when the page chooses its own.",
+        "View.Design": "The design view a saved flow keeps: what is open, the lens, and the filter, or null when none is set.",
+        "View.ResetDesign": "Forgets the design view, for a map that now reads another repository.",
+        "View.Show": "Asks the map to show files.\nshown: what to show",
+        "View.Clear": "Asks the map to stop showing files.",
+        "View.Isolate": "Asks the map to draw only these files, or every file again.\nfiles: the repository-relative paths to isolate, or null to remove the isolation",
+        "View.Select": "Asks the map to select several files at once, as shift-clicking them would.\nfiles: the repository-relative paths, the first one opening; null clears the selection",
+        "View.Focus": "Asks the map to select a file or folder and bring it into view.\npath: the repository-relative path; empty is the repository root",
+        "View.RepoChanged": "Tells the pages the map now reads another repository, so they start again.",
+        "View.Open": "Asks the map to open an operation, a subsystem, or a data entry, or to go back to the whole campus.\nkind: what to open; root goes back to the campus\nname: the operation, subsystem, or data entry, empty for root",
+        "View.Lens": "Asks the map to draw one of its views.\nlens: the design campus, the city of folders, or the churn tinting",
+        "View.Filter": "Asks the map to narrow itself to some subsystems and layers, as the filter strip does.\nsubsystems: the subsystems to keep, or empty for all\nlayers: the layers to keep, or empty for all",
+        "View.Chat": "Tells the pages on this machine how the chat's reply is going.\nchat: what happened",
+        "View.ArchitectureChanged": "Tells the pages the architecture file changed, so they read it again.",
+        "View.Subscribe": "Starts an event stream to one page.\nresponse: the page's response, held open\nlocal: whether the page is on this machine, and so is sent the chat",
+        "View.Broadcast": "Sends an event to every page.\nevent: what to send\nlocalOnly: whether only the pages on this machine are sent it"
+      }
     },
     "src/server/Workspace.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
       "summary": "The repository being read, the recent ones it can switch between, the ones opened with ?repo=, its short-lived file list, and the watcher that announces a change.",
       "notes": {
-        "Workspace.KnownFiles": "The repository's files as a set, read at most once every two seconds, shared by the activity endpoint and the chat's relay."
+        "Workspace.KnownFiles": "The repository's files as a set, read at most once every two seconds, shared by the activity endpoint and the chat's relay.",
+        "IRecentRepo": "One repository the map has been pointed at, as the page lists it.",
+        "IRecentRepo.name": "Its folder name.",
+        "IRecentRepo.root": "Its absolute path.",
+        "IWorkspaceInfo": "What the page needs to know about the repository being read.",
+        "IWorkspaceInfo.recent": "The repositories opened before this one, newest first.",
+        "IWorkspaceInfo.pinned": "Whether this is a repository a page asked for with ?repo=, which cannot be switched.",
+        "MaxRecent": "The most repositories kept in the recent list.",
+        "WatchQuiet": "How long a burst of writes to the architecture file is gathered before the pages are told, in milliseconds.",
+        "Workspace": "The repository the map is reading, and the ones it read before, which it can switch between.",
+        "Workspace.repo": "The repository being read now.",
+        "Workspace.view": "What the map is showing, and the pages watching it. Kept across a switch.",
+        "Workspace.pinned": "Whether this repository was asked for with ?repo=, and so always reads the same one.",
+        "Workspace.recent": "The repositories opened so far, newest first.",
+        "Workspace.watcher": "The watch on the repository's architecture file, or null when it has none.",
+        "Workspace.watchTimer": "The pending burst of writes gathered into one notice, or null.",
+        "Workspace.constructor": "Holds one repository.\nrepo: the repository being read\npinned: whether it was asked for with ?repo= and cannot be switched",
+        "Workspace.OpenAsync": "Opens the repository a page or the command line named.\npath: a folder, absolute or relative to where the server was started; `~/` is home\npinned: whether it was asked for with ?repo= and cannot be switched",
+        "Workspace.Info": "What the page shows about the repository being read, and the recent ones.",
+        "Workspace.SwitchAsync": "Points the map at another repository, dropping whatever was shown on the last one.\npath: a folder, absolute or relative to where the server was started; `~/` is home",
+        "Workspace.Close": "Stops watching the repository, for a workspace that is let go.",
+        "Workspace.Watch": "Watches the repository's architecture file, so a page reads it again the moment it changes. The folder is watched rather than the file, because an editor that saves by renaming replaces the file itself and a watch on the old one would end.",
+        "Workspace.Changed": "Gathers a burst of writes into one notice, so one save does not set several reads going.",
+        "Workspace.ResolvePath": "Turns what was typed into a folder path: `~/` is the home of the machine running Codespace, and anything relative is resolved against the folder the server was started in.\npath: the typed path",
+        "Workspace.Remember": "Notes a repository in the recent list, newest first and once each.\nrepo: the repository opened",
+        "MaxPinned": "The most repositories held open for ?repo= at once; the one used longest ago is let go first.",
+        "Workspaces": "The repositories one server reads: its own, which a page can switch, and any a page or tool asks for by absolute path with ?repo=, each with its own view and watching pages, so several can be open at once.",
+        "Workspaces.main": "The server's own repository, from --repo, which a page can switch.",
+        "Workspaces.pinned": "The repositories asked for with ?repo=, by root, the one used most recently last.",
+        "Workspaces.constructor": "Holds the server's own repository.\nmain: the repository from --repo",
+        "Workspaces.IsOpen": "Whether a root is already held open for ?repo=, so reading it opens nothing new.",
+        "Workspaces.Close": "Stops watching every repository this server holds, for a server that is shutting down.",
+        "Workspaces.ForAsync": "The workspace a request reads: the one its ?repo= names, opened the first time it is asked for, or the server's own when it names none or names the server's own root.\nrepo: the ?repo= value, if any"
       }
     },
     "tests/browser/Activity.test.ts": {
@@ -746,7 +1622,11 @@
     "tests/browser/Rules.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the map's pure layout, colour, visibility, and picking rules."
+      "summary": "Tests the map's pure layout, colour, visibility, and picking rules.",
+      "notes": {
+        "v": "A point or direction, as the ray rules read it.",
+        "unit": "A unit box centred on the origin."
+      }
     },
     "tests/browser/Subsystems.test.ts": {
       "layer": "tests",
@@ -761,7 +1641,11 @@
     "tests/repo/Architecture.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests reading, validating, trimming, and writing the architecture file."
+      "summary": "Tests reading, validating, trimming, and writing the architecture file.",
+      "notes": {
+        "makeArchRepo": "Makes a repository holding the given architecture text, or none.",
+        "makeFolders": "A repository with folders under src, public, and docs, for the tests of subsystems."
+      }
     },
     "tests/repo/Blocks.test.ts": {
       "layer": "tests",
@@ -771,7 +1655,10 @@
     "tests/repo/Cli.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the CLI's commands."
+      "summary": "Tests the CLI's commands.",
+      "notes": {
+        "run": "Runs one command, capturing what it writes to the console."
+      }
     },
     "tests/repo/Design.test.ts": {
       "layer": "tests",
@@ -801,12 +1688,18 @@
     "tests/repo/Ingest.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the describe loop's status and batches."
+      "summary": "Tests the describe loop's status and batches.",
+      "notes": {
+        "makeSmallRepo": "Makes a repository with a small tree, a lockfile, and a vendored folder."
+      }
     },
     "tests/repo/Install.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests leaving the upkeep rules in a repository."
+      "summary": "Tests leaving the upkeep rules in a repository.",
+      "notes": {
+        "read": "Reads a repository file's text."
+      }
     },
     "tests/repo/JsonStore.test.ts": {
       "layer": "tests",
@@ -826,7 +1719,10 @@
     "tests/repo/Refine.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the refine report."
+      "summary": "Tests the refine report.",
+      "notes": {
+        "architecture": "An architecture with the given layers and files. Each subsystem owns the folders it is given, and each file is `layer` and optional tags; a file sits in the folder named by its path."
+      }
     },
     "tests/repo/Repo.test.ts": {
       "layer": "tests",
@@ -841,7 +1737,11 @@
     "tests/repo/Update.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the update loop: moved, changed, and deleted files."
+      "summary": "Tests the update loop: moved, changed, and deleted files.",
+      "notes": {
+        "described": "A described repository: two files, fully described and recorded the way `apply` does.",
+        "look": "What `next` and `status` say about the repository now."
+      }
     },
     "tests/server/Activity.test.ts": {
       "layer": "tests",
@@ -854,27 +1754,45 @@
     "tests/server/Api.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the API endpoints."
+      "summary": "Tests the API endpoints.",
+      "notes": {
+        "repo": "A small repository with two files, an architecture file, and one folder."
+      }
     },
     "tests/server/BlockSummaries.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the model-backed block summaries."
+      "summary": "Tests the model-backed block summaries.",
+      "notes": {
+        "sender": "A sender that answers with the given reply text and remembers what it was asked."
+      }
     },
     "tests/server/Chat.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the chat's model settings and state."
+      "summary": "Tests the chat's model settings and state.",
+      "notes": {
+        "fakeSession": "A stand-in pi session, so a test never contacts a model or writes a chat.",
+        "chatWith": "A chat over a temporary home, with the session factory stubbed."
+      }
     },
     "tests/server/Guard.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the write guard."
+      "summary": "Tests the write guard.",
+      "notes": {
+        "request": "A request as the guard sees it, from this machine over localhost unless overridden.",
+        "bodyRequest": "A request body as the JSON reader sees it."
+      }
     },
     "tests/server/Pinned.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests a page pinned to one repository with ?repo=."
+      "summary": "Tests a page pinned to one repository with ?repo=.",
+      "notes": {
+        "setup": "Two repositories and a public folder: the server's own, one a page asks for with ?repo=, and the page.",
+        "watch": "Collects what one page's event stream is sent, until it is stopped."
+      }
     },
     "tests/server/Server.test.ts": {
       "layer": "tests",
@@ -884,7 +1802,12 @@
     "tests/server/Tools.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Calls every listed tool through the real server, and checks that what the design tools save is kept in the architecture file."
+      "summary": "Calls every listed tool through the real server, and checks that what the design tools save is kept in the architecture file.",
+      "notes": {
+        "repo": "A small repository with an import, a generated file, a declared layer and subsystem, and a design.",
+        "argumentsFor": "The arguments each tool is called with in the test, enough for it to succeed.",
+        "call": "Calls one tool the way a host would: query values for a GET, the JSON body with its fixed fields for a POST."
+      }
     },
     "tests/server/Workspace.test.ts": {
       "layer": "tests",
@@ -896,9 +1819,25 @@
       "tags": ["test"],
       "summary": "The shared test helpers: temporary repositories and public folders, git commands, a started server, and HTTP requests.",
       "notes": {
-        "makePublicRoot": "A temporary public folder holding an index page, for starting a server.",
-        "git": "Runs one git command in a repository without signing, user config, or hooks.",
-        "hasGit": "Whether git is installed, so a test can skip."
+        "makePublicRoot": "Makes a temporary public folder holding just an index page.",
+        "git": "Runs one git command in a repository, without signing, user config, or hooks.",
+        "hasGit": "Whether git is installed, so a test can skip instead of failing.",
+        "makeTemp": "Makes an empty temporary repository folder, named with the given prefix.",
+        "removeTemp": "Removes one or more temporary folders, and everything under them.",
+        "GitEnv": "The environment git runs in, so a machine's own settings and hooks cannot change the result.",
+        "makeRepo": "Makes a temporary repository holding the given files.\nfiles: each repository-relative path and its text\nprefix: the temporary folder's prefix",
+        "IApiHandle": "A running API over one repository, and how to call and stop it.",
+        "startApi": "Starts the endpoints over a repository on an ephemeral local port.\nroot: the repository folder\noptions: the write rule, the CLI path the prompt names, and the chat to expose",
+        "IServerHandle": "A running full server over one repository and one public folder, and how to call and stop it.",
+        "startServer": "Starts the full map server on an ephemeral local port.\nrepoRoot: the repository folder\npublicRoot: the folder holding the page and its assets\noptions: the write rule, the address the chat's agent reaches the server at, and whether it runs the chat (off unless asked, and then it keeps its files in a temporary folder)",
+        "IResponse": "One HTTP answer: the status, the headers, the parsed JSON body (or null), and the raw text.",
+        "request": "Sends one request, with an optional JSON body, and returns the status, headers, text, and body.\nport: the port the API listens on\nmethod: the HTTP method\npath: the request path and query\nbody: a value to send as JSON, or undefined for none\nheaders: headers to add, which override the JSON content type",
+        "send": "Sends one GET request, returning the status, headers, text, and parsed JSON body.",
+        "raw": "Sends one GET request and returns the status, headers, and raw body, without decoding it.",
+        "watchStream": "Opens a page's view event stream, collecting every message into `messages`, for a test to await.",
+        "ChatSettings": "The model settings a test supplies, so nothing is read from the environment.",
+        "ChatStateKeys": "The fields a chat's state has, sorted.",
+        "waitFor": "Waits until a predicate holds, so a stream test does not depend on a fixed sleep."
       }
     },
     "tsconfig.json": {

@@ -1,19 +1,3 @@
-/**
- * The ingest commands an agent runs from a shell, with no server: they read the
- * repository's files, write `.codespace/architecture.json`, and the map picks the change up.
- *
- *   node src/cli/Cli.ts next [--size N]      the next files or folders without a complete entry
- *   node src/cli/Cli.ts apply --file <json>  write layers, subsystems, tags, summaries, operations, and data back; - reads stdin
- *   node src/cli/Cli.ts design [--size N] [--page N]    what design work remains: the whole codebase overview (paged), missing steps/reads/writes/layers, and a review check
- *   node src/cli/Cli.ts refine [--size N]    the second pass: layer breaks, files that fit elsewhere, and layering problems
- *   node src/cli/Cli.ts sync                 carry entries along with moved files and drop those for files that are gone
- *   node src/cli/Cli.ts install              leave the upkeep rules in the repository, so its architecture file is kept true
- *   node src/cli/Cli.ts lift-notes           move JSDoc and //> step comments out of the scripts into the architecture file's notes
- *   node src/cli/Cli.ts status               how much is left to describe
- *   node src/cli/Cli.ts repo                 which repository it reads, and where
- *
- * Each takes `--repo <folder>`, which defaults to CODESPACE_REPO or the current folder.
- */
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -29,7 +13,6 @@ import { SyncAsync } from '../repo/describe/Sync.ts'
 import { Repo } from '../repo/read/Repo.ts'
 import { ReadOption } from './Options.ts'
 
-/** The usage, printed by --help and by a command that is missing. */
 const Usage = `Usage: node src/cli/Cli.ts <command> [--repo <folder>]
 
   repo                       which repository it reads, and where
@@ -51,10 +34,6 @@ Options:
   --size <n>                 how many files, folders, or report items next, refine, and design hand back, at most ${MaxBatchSize}
   --file <path>              the JSON change for apply`
 
-/**
- * Runs one command.
- * @param args the command line, without node and the script
- */
 export async function RunAsync(args: readonly string[]): Promise<number>
 {
     const [command, ...rest] = args
@@ -149,7 +128,6 @@ export async function RunAsync(args: readonly string[]): Promise<number>
     }
 }
 
-/** Reads everything on standard input. */
 async function ReadStdinAsync(): Promise<string>
 {
     const chunks: Buffer[] = []

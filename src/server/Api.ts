@@ -26,24 +26,14 @@ import { IsFolderPath } from '../../public/data/activity.ts'
 import { ClampNeighbourDepth } from '../../public/data/neighbours.ts'
 import type { IIngestStatus } from '../../public/data/ingest.ts'
 
-/** The endpoints tools and the page use to read the architecture and change what the map shows. */
 export class Api
 {
-    /** Whether changes are accepted from any machine, as started with --allow-writes. */
     private readonly allowWrites: boolean
 
-    /** Where the ingest CLI lives, so the page can copy commands that work. */
     private readonly cli: string
 
-    /** The chat built into the map, or null when this server has none. */
     private readonly chat: Chat | null
 
-    /**
-     * Prepares the endpoints.
-     * @param allowWrites whether changes are accepted from any machine, as started with --allow-writes
-     * @param cli the absolute path of the ingest CLI
-     * @param chat the chat built into the map, if any
-     */
     public constructor(allowWrites = false, cli = 'src/cli/Cli.ts', chat: Chat | null = null)
     {
         this.chat = chat
@@ -51,20 +41,11 @@ export class Api
         this.cli = cli
     }
 
-    /** Whether this server runs the built-in chat. */
     public get HasChat(): boolean
     {
         return this.chat !== null
     }
 
-    /**
-     * Answers one request if it is for these endpoints.
-     * @param request the incoming request
-     * @param response the response to write
-     * @param url the request's URL
-     * @param workspace the repository the request reads, its own ?repo= or the server's
-     * @returns whether the request was one of these endpoints, and so has been answered
-     */
     public async HandleAsync(request: IncomingMessage, response: ServerResponse, url: URL, workspace: Workspace): Promise<boolean>
     {
         const path = url.pathname
@@ -208,12 +189,6 @@ export class Api
         return true
     }
 
-    /**
-     * Changes the architecture file, and tells the pages to read it again.
-     * @param response the response to write
-     * @param body the change, as sent
-     * @param workspace the repository it changes
-     */
     private async UpdateArchitectureAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
@@ -223,13 +198,6 @@ export class Api
         SendJson(response, 200, updated)
     }
 
-    /**
-     * Hands out the next files or folders to describe, as the CLI's next does. It is a POST because it
-     * can write: moved entries follow their files and generated files are settled.
-     * @param response the response to write
-     * @param body the request, as sent, with an optional size
-     * @param workspace the repository to describe
-     */
     private async SendNextAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
@@ -246,13 +214,6 @@ export class Api
         SendJson(response, 200, { ok: true, kind: skip === undefined ? activity.kind : null, paths: activity.paths.length, folders: activity.paths.filter(IsFolderPath).length, unknown, ...(kept ? {} : { dropped: true }) })
     }
 
-    /**
-     * Saves, deletes, or shows one saved flow. Showing a flow lights its files the way a tool's show
-     * does, so every open page follows it.
-     * @param response the response to write
-     * @param body the request, as sent
-     * @param workspace the repository whose flows it changes
-     */
     private async ChangeFlowsAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
@@ -297,14 +258,12 @@ export class Api
         else throw new Error('action must be "save", "delete", or "show".')
     }
 
-    /** The flow as sent, with the map's own design view added when the flow gives none. */
     private static WithDesign(flow: unknown, design: IFlowView | null): unknown
     {
         if (design === null || typeof flow !== 'object' || flow === null) return flow
         return (flow as { view?: unknown }).view === undefined ? { ...(flow as Record<string, unknown>), view: design } : flow
     }
 
-    /** Opens a flow's design view, so a saved view of the campus comes back the way it was left. */
     private static ApplyDesign(workspace: Workspace, design: IFlowView | undefined): void
     {
         if (design === undefined) return
@@ -313,12 +272,6 @@ export class Api
         if (design.filter !== undefined) workspace.view.Filter(design.filter.subsystems, design.filter.layers)
     }
 
-    /**
-     * Sends a message to the chat, stops its reply, starts a new chat (plain, or one that describes or
-     * refines the repository), or reopens a past one.
-     * @param chat the chat
-     * @param body the request, as sent
-     */
     private async ChangeChatAsync(chat: Chat, body: Record<string, unknown>): Promise<void>
     {
         if (body.action === 'send') await chat.SendAsync(typeof body.text === 'string' ? body.text : '')
@@ -330,7 +283,6 @@ export class Api
         else throw new Error('action must be "send", "stop", "new", "describe", "refine", or "open".')
     }
 
-    /** The paths a view request names, capped, and kept apart into the repository's files and the rest. */
     private static KnownRequests(value: unknown, known: ReadonlySet<string>): { files: string[], unknown: string[] }
     {
         const listed = Array.isArray(value) ? value.slice(0, MaxShown) : []
@@ -341,12 +293,6 @@ export class Api
         return { files, unknown }
     }
 
-    /**
-     * Shows files, isolates files, focuses one, or clears what is shown.
-     * @param response the response to write
-     * @param body the request, as sent
-     * @param workspace the repository whose map it changes
-     */
     private async ChangeViewAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const view = workspace.view
@@ -443,12 +389,6 @@ export class Api
         else throw new Error('action must be "show", "isolate", "select", "focus", "open", "lens", "filter", or "clear".')
     }
 
-    /**
-     * Keeps the names a change asks for that the architecture declares, and lists the rest.
-     * @param value what the change asked for, as sent
-     * @param allowed the names the architecture declares
-     * @returns the names to keep, and the ones it does not declare
-     */
     private static PickNames(value: unknown, allowed: string[]): { keep: string[], unknown: string[] }
     {
         const keep: string[] = []
@@ -462,13 +402,6 @@ export class Api
         return { keep, unknown }
     }
 
-    /**
-     * Creates or changes one operation, data entry, or subsystem and saves it in the architecture file,
-     * so what an agent invents is a real thing the map draws and the person can ask for again.
-     * @param response the response to write
-     * @param body the entry, as sent: its kind, its name, and the fields to set
-     * @param workspace the repository to change
-     */
     private async ChangeDesignAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
@@ -498,7 +431,6 @@ export class Api
         SendJson(response, 200, { ok: true, kind, name, removed: body.remove === true || undefined, entry: entry ?? null, notes: updated.notes })
     }
 
-    /** The strings a saved entry names, refusing anything that is not a non-empty string. */
     private static EntryList(value: unknown, what: string): string[]
     {
         if (value === undefined || value === null) return []
@@ -510,7 +442,6 @@ export class Api
         })
     }
 
-    /** The file paths a saved entry names, refusing any the repository does not hold. */
     private static EntryPaths(value: unknown, what: string, files: string[]): string[]
     {
         const known = new Set(files)
@@ -519,7 +450,6 @@ export class Api
         return named
     }
 
-    /** One sentence a saved entry gives, or undefined when it gives none. */
     private static EntryText(value: unknown, what: string): string | undefined
     {
         if (value === undefined || value === null) return undefined
@@ -527,13 +457,6 @@ export class Api
         return value.trim()
     }
 
-    /**
-     * The fields of one operation to save, checked against the architecture and the repository.
-     * @param body the entry, as sent
-     * @param architecture the architecture as it reads now
-     * @param files every file the repository holds
-     * @returns the fields to write
-     */
     private static OperationEntry(body: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
     {
         const reads = Api.EntryList(body.reads, 'reads')
@@ -553,13 +476,6 @@ export class Api
         }
     }
 
-    /**
-     * The fields of one data entry to save, checked against the architecture and the repository.
-     * @param body the entry, as sent
-     * @param architecture the architecture as it reads now
-     * @param files every file the repository holds
-     * @returns the fields to write
-     */
     private static DataEntry(body: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
     {
         const layer = Api.EntryText(body.layer, 'layer')
@@ -571,13 +487,6 @@ export class Api
         }
     }
 
-    /**
-     * The fields of one subsystem to save: its folders must exist and belong to no other subsystem.
-     * @param body the entry, as sent
-     * @param architecture the architecture as it reads now
-     * @param files every file the repository holds
-     * @returns the fields to write
-     */
     private static SubsystemEntry(body: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
     {
         const name = typeof body.name === 'string' ? body.name.trim() : ''
@@ -593,7 +502,6 @@ export class Api
         return { summary: Api.EntryText(body.summary, 'summary'), folders }
     }
 
-    /** A list as sent, refusing anything that is not a list, with its items left as they came. */
     private static EntryListRaw(value: unknown): unknown[]
     {
         if (!Array.isArray(value)) throw new Error('steps must be a list.')

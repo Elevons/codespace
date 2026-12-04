@@ -22,19 +22,15 @@ import { Workspace, Workspaces, type IWorkspaceInfo } from './Workspace.ts'
 
 const BlockOutlineLimit = 64
 
-/** Runs a command without a shell and resolves with its standard output. */
 const Run = promisify(execFile)
 
 const BrotliAsync = promisify(brotliCompress)
 const GzipAsync = promisify(gzip)
 
-/** The installed Babylon package, which the page loads from here instead of a CDN. */
 const BabylonRoot = join(import.meta.dirname, '..', '..', 'node_modules', 'babylonjs')
 
-/** The static types worth compressing; images and fonts are already compact. */
 const Compressible = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg'])
 
-/** The content type sent for each static file type. */
 const ContentTypes: Readonly<Record<string, string>> = {
     '.html': 'text/html; charset=utf-8',
     '.js': 'text/javascript; charset=utf-8',
@@ -47,31 +43,18 @@ const ContentTypes: Readonly<Record<string, string>> = {
     '.woff2': 'font/woff2',
 }
 
-/** Serves the map page and the small JSON API that feeds it. */
 export class Server
 {
-    /** The server's own repository, which a page can switch, and those asked for with ?repo=. */
     private readonly workspaces: Workspaces
 
-    /** The folder holding the map page and its index. */
     private readonly publicRoot: string
 
-    /** The endpoints tools use to read the architecture and change what the map shows. */
     private readonly api: Api
 
-    /** Whether changes are accepted from any machine, as started with --allow-writes. */
     private readonly allowWrites: boolean
 
-    /** The compressed copy of each static file last sent, kept until the file changes. */
     private readonly compressed = new Map<string, { etag: string, body: Buffer }>()
 
-    /**
-     * Prepares one server.
-     * @param workspaces the repositories to read
-     * @param publicRoot the folder holding the page and index
-     * @param api the endpoints for tools
-     * @param allowWrites whether changes are accepted from any machine, as started with --allow-writes
-     */
     private constructor(workspaces: Workspaces, publicRoot: string, api: Api, allowWrites: boolean)
     {
         this.workspaces = workspaces
@@ -80,15 +63,6 @@ export class Server
         this.allowWrites = allowWrites
     }
 
-    /**
-     * Builds a server without starting it, so a test can listen on its own port and stop it.
-     * @param workspace the repository to read
-     * @param publicRoot the folder holding the page and index
-     * @param allowWrites whether changes are accepted from any machine, as started with --allow-writes
-     * @param mapUrl the address the chat's agent reaches this server at
-     * @param withChat whether the server runs its built-in chat, which a host with its own agent turns off
-     * @param agentDir where the chat keeps its settings and chats; defaults to ~/.codespace/agent
-     */
     public static async CreateAsync(workspace: Workspace, publicRoot: string, allowWrites = false, mapUrl = 'http://localhost:5190', withChat = true, agentDir?: string): Promise<{ server: Server, http: HttpServer }>
     {
         const cli = resolve(publicRoot, '..', 'src', 'cli', 'Cli.ts')
@@ -105,15 +79,6 @@ export class Server
         return { server, http }
     }
 
-    /**
-     * Starts the map server.
-     * @param repoPath the repository to read
-     * @param publicRoot the folder holding the page and index
-     * @param port the port to listen on
-     * @param host the address to bind
-     * @param allowWrites whether changes are accepted from any machine, as started with --allow-writes
-     * @param withChat whether to run the built-in chat
-     */
     public static async StartAsync(repoPath: string, publicRoot: string, port: number, host: string, allowWrites = false, withChat = true): Promise<void>
     {
         const workspace = await Workspace.OpenAsync(repoPath)
@@ -126,11 +91,6 @@ export class Server
         if (!withChat) console.log('The built-in chat is off (--no-chat).')
     }
 
-    /**
-     * Answers one request.
-     * @param request the incoming request
-     * @param response the response to write
-     */
     private async HandleAsync(request: IncomingMessage, response: ServerResponse): Promise<void>
     {
         const url = new URL(request.url ?? '/', 'http://localhost')
@@ -222,15 +182,6 @@ export class Server
         SendJson(response, 404, { error: 'Not found' })
     }
 
-    /**
-     * Sends everything the page needs to draw the repository in one response: its name, files,
-     * architecture, imports, line counts, declarations, and changes. A page that already holds the
-     * current version gets only the stamp back, so polling costs a stat per file and no more.
-     * @param request the incoming request
-     * @param response the response to write
-     * @param since the change stamp the page already holds, if any
-     * @param workspace the repository to send
-     */
     private async SendBootstrapAsync(request: IncomingMessage, response: ServerResponse, since: string | null, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
@@ -260,22 +211,11 @@ export class Server
         }, request)
     }
 
-    /**
-     * What a page is told about the repository it reads: its name, root, recent ones, whether it is pinned
-     * by ?repo=, and whether the chat is there for it.
-     * @param workspace the repository the page reads
-     */
     private InfoOf(workspace: Workspace): IWorkspaceInfo & { chat: boolean }
     {
         return { ...workspace.Info, chat: this.api.HasChat && !workspace.pinned }
     }
 
-    /**
-     * Points the map at another repository, which every open page then reloads to show.
-     * @param request the incoming request
-     * @param response the response to write
-     * @param workspace the workspace to switch, which must not be pinned
-     */
     private async SwitchRepoAsync(request: IncomingMessage, response: ServerResponse, workspace: Workspace): Promise<void>
     {
         const refusal = RefuseWrite(request, this.allowWrites)
@@ -298,13 +238,6 @@ export class Server
         catch (error) { SendJson(response, 400, { error: `${body.path.trim()} could not be opened: ${(error as Error).message}` }) }
     }
 
-    /**
-     * Lists the folders inside one folder of the machine running Codespace, so the page can walk
-     * to a repository instead of the person typing its path from memory.
-     * @param response the response to write
-     * @param path the folder to list, or empty for the repository being read
-     * @param workspace the repository being read
-     */
     private async SendBrowseAsync(response: ServerResponse, path: string | null, workspace: Workspace): Promise<void>
     {
         const target = Workspace.ResolvePath(path === null || path.trim() === '' ? workspace.repo.Root : path)
@@ -327,12 +260,6 @@ export class Server
         }
     }
 
-    /**
-     * The change stamp of the page's own files: the newest write under the public folder. A page keeps
-     * the stamp it loaded with, so pressing Refresh can tell the code changed under it and reload,
-     * instead of re-reading the repository into a page that is still running the old code.
-     * @param publicRoot the folder holding the page and its compiled scripts
-     */
     private static async BuildStampAsync(publicRoot: string): Promise<string>
     {
         const names = await readdir(publicRoot, { recursive: true })
@@ -352,12 +279,6 @@ export class Server
         return newest.toString(36)
     }
 
-    /**
-     * Sends the text of one repository file.
-     * @param response the response to write
-     * @param path the requested repository-relative path
-     * @param workspace the repository to read it from
-     */
     private async SendSourceAsync(response: ServerResponse, path: string | null, workspace: Workspace): Promise<void>
     {
         if (path === null)
@@ -379,20 +300,11 @@ export class Server
         }
     }
 
-    /** The architecture file's notes on one file, or undefined when it has none. */
     private static async NotesOfAsync(workspace: Workspace, path: string, files: readonly string[]): Promise<Record<string, string> | undefined>
     {
         return (await Architecture.ReadAsync(workspace.repo.Root, files)).files[path]?.notes
     }
 
-    /**
-     * Sends the blocks one file is made of: its declarations and its groups of declarations. Every
-     * function and class stays one block, however long it is. The page reads them when a file is
-     * opened, so a repository that nobody opens costs nothing.
-     * @param response the response to write
-     * @param path the file's repository-relative path
-     * @param workspace the repository to read
-     */
     private async SendBlocksAsync(response: ServerResponse, path: string | null, workspace: Workspace): Promise<void>
     {
         if (path === null || path.trim() === '')
@@ -439,15 +351,6 @@ export class Server
         SendJson(response, 200, outline)
     }
 
-    /**
-     * Writes a sentence for each block of one file that the source leaves without a comment. The
-     * page asks for this after it shows a file, so a file nobody opens costs no model call; the
-     * answers are cached by the block's text for the rest of the session. The file's own comments
-     * are never replaced.
-     * @param request the incoming request, whose JSON body names the file
-     * @param response the response to write
-     * @param workspace the repository to read
-     */
     private async SendBlockSummariesAsync(request: IncomingMessage, response: ServerResponse, workspace: Workspace): Promise<void>
     {
         const refusal = RefuseWrite(request, this.allowWrites)
@@ -499,12 +402,6 @@ export class Server
         catch (error) { SendJson(response, 502, { error: (error as Error).message }) }
     }
 
-    /**
-     * Sends one file from the public folder, or the installed Babylon build.
-     * @param request the incoming request
-     * @param response the response to write
-     * @param pathname the requested path
-     */
     private async SendStaticAsync(request: IncomingMessage, response: ServerResponse, pathname: string): Promise<void>
     {
         // Babylon is served from the installed package at one fixed address. Its ETag makes an unchanged
@@ -530,14 +427,6 @@ export class Server
         await this.SendFileAsync(request, response, filePath, 'no-store')
     }
 
-    /**
-     * Sends one file, compressed when the browser accepts it, and with a validator so an
-     * unchanged file costs a 304 instead of the whole body.
-     * @param request the incoming request
-     * @param response the response to write
-     * @param filePath the file's absolute path
-     * @param cacheControl the caching rule to send with it
-     */
     private async SendFileAsync(request: IncomingMessage, response: ServerResponse, filePath: string, cacheControl: string): Promise<void>
     {
         try
@@ -585,13 +474,6 @@ export class Server
         }
     }
 
-    /**
-     * Counts the lines each file has changed since HEAD, for the map's changes colouring. The paths
-     * are relative to the root, so a repository that is a folder inside a larger git checkout lists
-     * only its own files, by the paths the map uses.
-     * A repository that is not under git, or a machine without git, reports no changes.
-     * @param root the repository's root folder
-     */
     private static async ReadChangesAsync(root: string): Promise<{ files: Record<string, number> }>
     {
         try

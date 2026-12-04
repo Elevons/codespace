@@ -29,7 +29,6 @@ const form = byId<HTMLFormElement>("chat-form");
 const input = byId<HTMLTextAreaElement>("chat-input");
 const sendButton = byId<HTMLButtonElement>("chat-send");
 
-/** Questions worth asking first, offered while a chat is empty. */
 const STARTERS = [
   "Give me a short tour of this repository on the map",
   "Trace how the main entry point starts up",
@@ -44,7 +43,6 @@ let doing = "";
 let startedAt = 0;
 let clock = 0;
 
-/** Whether the chat is on screen: its panel on a computer, its sheet on a phone. */
 function visible(): boolean
 {
   return document.body.classList.contains("phone") ? !sheet.hidden && sheet.dataset.pane === "chat" : !panel.hidden;
@@ -55,7 +53,6 @@ function visible(): boolean
 const DONE: Record<string, string> = { read: "Read", bash: "Ran", grep: "Searched for", find: "Looked for", ls: "Listed", edit: "Edited", write: "Wrote" };
 const DOING: Record<string, string> = { read: "Reading", bash: "Running", grep: "Searching for", find: "Looking for", ls: "Listing", edit: "Editing", write: "Writing" };
 
-/** What a map request in a command does, or "" when the command does not change the map. */
 function mapAction(line: ChatLine): string
 {
   if (line.tool !== "bash" || !/\/api\/view\b/.test(line.text)) return "";
@@ -64,7 +61,6 @@ function mapAction(line: ChatLine): string
   return "Drew on the map";
 }
 
-/** A command or path as it reads in a step: the curl that draws on the map becomes a plain phrase. */
 function stepText(line: ChatLine, words: Record<string, string>): string
 {
   const action = mapAction(line);
@@ -74,14 +70,12 @@ function stepText(line: ChatLine, words: Record<string, string>): string
 
 /* ------------------------------------------------------------- text ---- */
 
-/** A file the map knows, from a path the model wrote, with any `:line` taken off; or "". */
 function knownPath(text: string): string
 {
   const path = text.trim().replace(/^\.\//, "").replace(/:\d+(:\d+)?$/, "");
   return S.fileRecords.has(path) ? path : "";
 }
 
-/** A little Markdown, escaped first: code blocks, `code`, **bold**, headings, and bullets. */
 function renderText(text: string): string
 {
   return text.split(/```[^\n]*\n?([\s\S]*?)(?:```|$)/g).map((part, index) =>
@@ -318,7 +312,6 @@ log.addEventListener("click", (event) =>
 newButton.addEventListener("click", () => { post({ action: "new" }); input.focus(); });
 history.addEventListener("change", () => { if (history.value) post({ action: "open", id: history.value }); });
 
-/** Opens or closes the chat panel on a computer. */
 function setOpen(open: boolean): void
 {
   panel.hidden = !open;

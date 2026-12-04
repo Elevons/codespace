@@ -6,7 +6,6 @@ import { Instructions } from '../../src/agent/Instructions.ts'
 import { MapTools, type IMapTool } from '../../src/server/Tools.ts'
 import { makePublicRoot, makeRepo, makeTemp, removeTemp, request, send, startServer } from '../support.ts'
 
-/** A small repository with an import, a generated file, a declared layer and subsystem, and a design. */
 function repo(): Promise<string>
 {
     return makeRepo({
@@ -31,7 +30,6 @@ function repo(): Promise<string>
     }, 'codespace-tools-repo-')
 }
 
-/** The arguments each tool is called with in the test, enough for it to succeed. */
 function argumentsFor(tool: IMapTool, other: string): Record<string, unknown>
 {
     switch (tool.name)
@@ -62,7 +60,6 @@ function argumentsFor(tool: IMapTool, other: string): Record<string, unknown>
     }
 }
 
-/** Calls one tool the way a host would: query values for a GET, the JSON body with its fixed fields for a POST. */
 function call(port: number, tool: IMapTool, args: Record<string, unknown>)
 {
     if (tool.method === 'GET')

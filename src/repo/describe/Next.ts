@@ -4,12 +4,6 @@ import { NextBatchAsync, type IIngestBatch } from './Ingest.ts'
 import type { Repo } from '../read/Repo.ts'
 import { SyncAsync } from './Sync.ts'
 
-/**
- * Hands out the next files or folders to describe, the same way for the CLI and the map API: entries
- * follow moved files and leave deleted ones first, and generated files in the batch are settled on the spot.
- * @param repo the repository being described
- * @param size the most files or folders to hand out
- */
 export async function TakeNextAsync(repo: Repo, size: number): Promise<IIngestBatch>
 {
     // Entries follow moved files and leave deleted ones first, so neither is described again from nothing.

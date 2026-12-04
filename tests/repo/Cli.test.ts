@@ -5,7 +5,6 @@ import { join } from 'node:path'
 import { RunAsync } from '../../src/cli/Cli.ts'
 import { makeRepo, makeTemp, removeTemp } from '../support.ts'
 
-/** Runs one command, capturing what it writes to the console. */
 async function run(args: string[]): Promise<{ code: number, out: string, err: string }>
 {
     const out: string[] = [], err: string[] = []

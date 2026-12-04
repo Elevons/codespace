@@ -8,7 +8,6 @@ import { Graph } from '../../src/repo/read/Graph.ts'
 import { NextBatchAsync, SkippedSummary, StatusAsync } from '../../src/repo/describe/Ingest.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 
-/** Makes a repository with a small tree, a lockfile, and a vendored folder. */
 function makeSmallRepo(): Promise<string>
 {
     return makeRepo({

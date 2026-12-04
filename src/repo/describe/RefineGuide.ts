@@ -1,10 +1,3 @@
-/**
- * The second pass of describing a repository, as instructions for an agent: how to run `refine`, read
- * what it prints, and change the layers and subsystems with `apply`. Shared by the prompt a person copies
- * to an outside agent and by what the built-in chat is told, so the two cannot drift apart.
- * @param cli the CLI script's absolute path
- * @param root the repository's absolute path
- */
 export function RefineGuide(cli: string, root: string): string
 {
     return `Second pass: refine the layers and subsystems. Once "status" reports "remaining": 0, check what you wrote against the repository's imports:

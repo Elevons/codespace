@@ -6,10 +6,6 @@ import { api } from "../net/endpoint.js";
 import { DefaultNeighbourDepth } from "./neighbours.js";
 import { changeView } from "../net/viewcall.js";
 
-/**
- * Narrows the map to one file and its neighbours, and chooses the file so its blocks open.
- * @param path the file to stand at, as the map names it
- */
 export async function showNeighbourhood(path: string): Promise<void>
 {
   try
