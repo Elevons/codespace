@@ -183,12 +183,11 @@ the two trees cannot drift.
   second and a half, so a save is visible without hunting for the file. The flash uses each file's
   own size and modified time, sent with the graph, so it works outside git too.
 - The map shows what an agent is doing as it works. The built-in chat's tool calls (read, edit and write, grep, find and
-  ls, bash) and its sentences become activities (`public/data/activity.ts`), and so do the tool calls of an agent outside
-  the page: `src/cli/Cli.ts hook` turns a Claude Code `PreToolUse` payload into one and posts it to `POST /api/activity`,
-  which any agent may also call to pin a one-sentence `narrate` on the files it is about to work on. A search's result
-  is read too, so the files it found light up. The server keeps the current turn (`GET /api/activity`) and streams each
+  ls, bash) and its sentences become activities (`public/data/activity.ts`), and so do the tool calls of a host's agent
+  (Bartleby posts them): `POST /api/activity`, which any agent may also call to pin a one-sentence `narrate` on the files it is about to work on, or to report a raw tool event (`{tool, args, result?, cwd?}` or the ACP form `{tool, paths, text, cwd?}`) that `MapToolCall` maps to a kind, files, and text, so a host forwards its events and keeps no mapping of its own; a running `say` text keeps only its latest finished sentence. A search's or listing's result
+  is read too, so the files it found light up (for a run tool, when its command starts with grep, rg, find, ls, fd, or git grep). A folder an agent searched or listed is kept in `paths` with a trailing slash (`src/server/`) and drawn as a pointer on its folder tile, its projection header, or its subsystem's tray, never lit or replayed as a file. The server keeps the current turn (`GET /api/activity`) and streams each
   activity to pages on this machine, which drop noise first: a read, search, edit, or run with no file and no words, and
-  an exact repeat (same agent, kind, and files, the text equal or one a tail of the other) within two seconds; a leading
+  an exact repeat (same agent, kind, and files, the text equal or one a tail of the other) within two seconds, or a say whose sentence equals that agent's last kept say since its last end; a leading
   `cd <dir> &&` is taken off a command's text, and a file named by only its basename or a tail of its path matches the
   one known file ending in it. The files touched light like a live edit (cyan for reads, amber for edits, dimmer for
   searches) and fade over twenty seconds, and the newest is the cursor. Because the default lenses draw no file boxes
@@ -199,33 +198,18 @@ the two trees cannot drift.
   folded folder; otherwise the operation building that names it (the open subsystem's first), else the tray of the
   subsystem that owns it. A ghosted or filtered-out anchor has no pointer. Up to three are drawn, the cursor's at full
   strength and the two previous places fading over twenty seconds; files on one anchor share a pointer ("2 files");
-  the anchor glows in the agent's colour; a callout keeps inside the free screen, clear of the bottom line, the lens bar,
-  and the phone's tabs, and an anchor off the screen shows an arrow at the edge. The line at the bottom reads
-  `claude-code · reading agent.ts in Show an agent's work on the map`. **Follow agent** (a chat panel toggle, on by
+  the anchor glows in the agent's colour; a callout keeps inside the free screen, clear of the top line, the lens bar,
+  and the phone's tabs, and an anchor off the screen shows an arrow at the edge. The line at the top of the map, under the top bar, reads
+  `chat · reading agent.ts in Show an agent's work on the map`. **Follow agent** (the Follow box in the View tab's Agent row; on by
   default) drills this page, and only this page, to where the agent works with the map's own open functions: after two
   file touches in a row in one operation, or one edit, that operation's projection opens (its subsystem when the file is
   in no operation), and a move to another operation needs the same dwell (`followStep` in `public/core/follow.ts`).
   Any pointer, wheel, or key press on the map, and any click in the Outliner, pauses it for twenty seconds ("Follow
-  paused · resume" in the bottom line); it never leaves a file the person has open, and stays where it is when the turn
-  ends. The Folders city is not drilled. After a turn the chat panel can replay the files touched as a route or
-  save it as a flow; its "Show agent on map" toggle turns all of this off. The Insights panel's **Agents** tab lists every
-  agent seen, one row each (live dot, latest verb and file, latest sentence; the server keeps one trail per agent, and
+  paused · resume" in the top line); it never leaves a file the person has open, and stays where it is when the turn
+  ends. The Folders city is not drilled. The View tab's "Show on map" box (it works with `--no-chat`) turns all of this off. The Insights panel's **Agents** tab lists every
+  agent seen, one row each (live dot, latest verb and file, latest sentence; live means no `end` and activity within twenty seconds, here and in `GET /api/activity`; the server keeps one trail per agent, and
   `GET /api/activity?agent=` returns one), and works with `--no-chat`. Clicking a row focuses its cursor file on this page,
   and Replay and Save as flow act on that agent's trail.
-- Agents find the server without knowing its port. Every running server records `{url, pid, root, repos, started}` in
-  `~/.codespace/servers.json` (`CODESPACE_HOME` overrides the folder; `src/server/Registry.ts`), updating it as `?repo=`
-  workspaces open and close and removing it on exit; readers drop dead pids, and writes are locked and atomic.
-  `FindServer` prefers the newest live server with the repository open. The address a command uses is `--server`,
-  `CODESPACE_SERVER`, the registry, then `http://localhost:5190` (`src/cli/Address.ts`). `Cli.ts activity` posts one
-  activity (`narrate` by default); `Cli.ts install-hook [--scope user|project]` merges the Claude Code `PreToolUse` hook
-  (`Read|Edit|Write|MultiEdit|Grep|Glob|Bash`, command `node --experimental-transform-types <checkout>/src/cli/Cli.ts hook || exit 0`,
-  timeout 5) into `~/.claude/settings.json` or the repository's `.claude/settings.json`, keeping everything else.
-- `Cli.ts mcp` (`src/mcp/`) is an optional stdio MCP server over the same tool list: it finds the server through the
-  registry, reads `GET /api/tools`, offers each tool with its schema, and forwards a call (a GET's arguments as query values,
-  a POST's as the JSON body with `fixed` merged in, `?repo=` always set). `MapTools` and the HTTP API stay the source;
-  with no server it answers with the `npm start` command to run. For Claude Code or Claude Desktop add
-  `{"mcpServers": {"codespace": {"command": "node", "args": ["--experimental-transform-types", "/path/to/Codespace/src/cli/Cli.ts", "mcp", "--repo", "/path/to/repo"]}}}`;
-  for Codex add a `[mcp_servers.codespace]` table with the same `command` and `args` to `~/.codex/config.toml`.
 - The info panel shows the chosen file's summary, or each file's when a folder is chosen, and
   lists problems found in the architecture file: invalid JSON, entries for files that are gone,
   and layers a file names that the file does not declare, subsystem folders that are gone, and folders no subsystem owns.

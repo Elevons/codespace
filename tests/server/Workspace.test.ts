@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { Workspace, Workspaces } from '../../src/server/Workspace.ts'
+import { Workspace } from '../../src/server/Workspace.ts'
 import { makeRepo, makeTemp, removeTemp, waitFor } from '../support.ts'
 
 test('A workspace opens one repository, switches to another, and keeps them recent', async () =>
@@ -72,33 +72,14 @@ test('A workspace tells its pages when the architecture file changes, and watche
 
         // A change elsewhere in the folder is not the architecture file, and is not announced.
         await writeFile(join(second, '.codespace', 'ingested.json'), '{}\n')
-        await new Promise((done) => setTimeout(done, 300))
-        assert.deepEqual(told, [first, second])
+        // The architecture file written after it is announced in order, so the count shows nothing came between.
+        await writeFile(join(second, '.codespace', 'architecture.json'), '{"layers": ["docs"]}\n')
+        await waitFor(() => told.length >= 3)
+        assert.deepEqual(told, [first, second, second])
     }
     finally
     {
         workspace.Close()
         await removeTemp(first, second)
     }
-})
-
-test('The open repositories are listed, and a listener is told when a ?repo= one opens', async () =>
-{
-    const main = await makeTemp('codespace-roots-main-')
-    const other = await makeTemp('codespace-roots-other-')
-    try
-    {
-        const workspaces = new Workspaces(await Workspace.OpenAsync(main))
-        let told = 0
-        workspaces.onChange = () => { told++ }
-        assert.deepEqual(workspaces.Roots(), [workspaces.main.repo.Root])
-        await workspaces.ForAsync(other)
-        await workspaces.ForAsync(other)
-        assert.equal(told, 1, 'opening it again opens nothing')
-        assert.equal(workspaces.Roots().length, 2)
-        workspaces.Changed()
-        assert.equal(told, 2)
-        workspaces.Close()
-    }
-    finally { await removeTemp(main, other) }
 })

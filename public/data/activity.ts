@@ -15,6 +15,7 @@ export interface IActivity
 {
     agent: string
     kind: ActivityKind
+    /** Repository-relative files; a folder the agent searched or listed is kept too, with a trailing slash (`src/server/`). */
     paths: string[]
     text: string
     at: number
@@ -43,11 +44,27 @@ export interface ITrailStep
     note: string
 }
 
-export const ActivityVerb: Record<ActivityKind, string> = {
-    read: 'Read', search: 'Searched', edit: 'Edited', run: 'Ran a command on', say: '', narrate: '', end: '',
+export type FileActivityKind = 'read' | 'search' | 'edit' | 'run'
+
+// The one verb table: `now` while the agent works, `past` once it is done.
+export const ActivityVerbs: Record<FileActivityKind, { now: string, past: string }> = {
+    read: { now: 'reading', past: 'Read' },
+    search: { now: 'searching', past: 'Searched' },
+    edit: { now: 'editing', past: 'Edited' },
+    run: { now: 'running a command on', past: 'Ran a command on' },
 }
 
-export function TouchesFiles(kind: ActivityKind): boolean
+export function NowVerb(kind: string): string
+{
+    return kind in ActivityVerbs ? ActivityVerbs[kind as FileActivityKind].now : 'touching'
+}
+
+export function IsFolderPath(path: string): boolean
+{
+    return path.endsWith('/')
+}
+
+export function TouchesFiles(kind: ActivityKind): kind is FileActivityKind
 {
     return kind === 'read' || kind === 'search' || kind === 'edit' || kind === 'run'
 }
@@ -67,9 +84,10 @@ export function TrailSteps(activities: readonly IActivity[], limit = MaxTrail): 
         if (!TouchesFiles(activity.kind)) continue
         for (const path of activity.paths)
         {
+            if (IsFolderPath(path)) continue
             if (previous !== null && previous.path === path && previous.kind === activity.kind) continue
             if (steps.length >= limit) return steps
-            const verb = ActivityVerb[activity.kind]
+            const verb = ActivityVerbs[activity.kind].past
             steps.push({ path, note: caption !== '' ? caption : verb })
             caption = ''
             previous = { path, kind: activity.kind }

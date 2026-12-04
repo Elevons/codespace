@@ -18,7 +18,6 @@ import { Graph } from '../repo/read/Graph.ts'
 import { ReadHistoryAsync } from '../repo/report/History.ts'
 import { CodespaceFolder } from '../repo/JsonStore.ts'
 import { Snapshot } from '../repo/read/Snapshot.ts'
-import { ForgetServer, RecordServer } from './Registry.ts'
 import { Workspace, Workspaces, type IWorkspaceInfo } from './Workspace.ts'
 
 const BlockOutlineLimit = 64
@@ -88,11 +87,12 @@ export class Server
      * @param allowWrites whether changes are accepted from any machine, as started with --allow-writes
      * @param mapUrl the address the chat's agent reaches this server at
      * @param withChat whether the server runs its built-in chat, which a host with its own agent turns off
+     * @param agentDir where the chat keeps its settings and chats; defaults to ~/.codespace/agent
      */
-    public static async CreateAsync(workspace: Workspace, publicRoot: string, allowWrites = false, mapUrl = 'http://localhost:5190', withChat = true): Promise<{ server: Server, http: HttpServer }>
+    public static async CreateAsync(workspace: Workspace, publicRoot: string, allowWrites = false, mapUrl = 'http://localhost:5190', withChat = true, agentDir?: string): Promise<{ server: Server, http: HttpServer }>
     {
         const cli = resolve(publicRoot, '..', 'src', 'cli', 'Cli.ts')
-        const chat = withChat ? new Chat(() => workspace.repo.Root, { mapUrl, cli }, (event) => workspace.view.Chat(event), undefined, { activity: (activity) => workspace.view.Activity(activity), files: () => workspace.repo.ListFilesAsync() }) : null
+        const chat = withChat ? new Chat(() => workspace.repo.Root, { mapUrl, cli }, (event) => workspace.view.Chat(event), undefined, { activity: (activity) => workspace.view.Activity(activity), files: () => workspace.KnownFiles(), agentDir }) : null
         const server = new Server(new Workspaces(workspace), publicRoot, new Api(allowWrites, cli, chat), allowWrites)
         const http = createServer((request, response) =>
         {
@@ -117,33 +117,13 @@ export class Server
     public static async StartAsync(repoPath: string, publicRoot: string, port: number, host: string, allowWrites = false, withChat = true): Promise<void>
     {
         const workspace = await Workspace.OpenAsync(repoPath)
-        const { server, http } = await Server.CreateAsync(workspace, publicRoot, allowWrites, `http://localhost:${port}`, withChat)
+        const { http } = await Server.CreateAsync(workspace, publicRoot, allowWrites, `http://localhost:${port}`, withChat)
         await new Promise<void>((done) => http.listen(port, host, done))
-        server.Register(`http://localhost:${port}`)
         console.log(`Codespace reading ${workspace.repo.Name} at ${workspace.repo.Root}`)
         console.log(`Open http://localhost:${port}`)
         if (host === '0.0.0.0') console.log(`On the LAN, open http://<this machine>:${port}`)
         if (allowWrites) console.log('Changes are accepted from any machine that can reach it (--allow-writes).')
         if (!withChat) console.log('The built-in chat is off (--no-chat).')
-    }
-
-    /**
-     * Records this server in the registry so an agent can find it without a port, keeps that entry true as repositories open and close, and removes it on exit.
-     * @param url the address agents reach this server at
-     */
-    public Register(url: string): void
-    {
-        const started = new Date().toISOString()
-        const record = (): void =>
-        {
-            try { RecordServer({ url, pid: process.pid, root: this.workspaces.main.repo.Root, repos: this.workspaces.Roots(), started }) }
-            catch (error) { console.error(`Could not write the server registry: ${(error as Error).message}`) }
-        }
-        record()
-        this.workspaces.onChange = record
-        const forget = (): void => { try { ForgetServer(process.pid) } catch { /* nothing left to do on the way out */ } }
-        process.on('exit', forget)
-        for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => { forget(); process.exit(0) })
     }
 
     /**
@@ -312,7 +292,6 @@ export class Server
         {
             if (workspace.pinned) { SendJson(response, 409, { error: 'This page reads the repository it was opened with (?repo=), so it cannot switch.' }); return }
             const info = await workspace.SwitchAsync(body.path)
-            this.workspaces.Changed()
             console.log(`Codespace now reading ${info.name} at ${info.root}`)
             SendJson(response, 200, info)
         }

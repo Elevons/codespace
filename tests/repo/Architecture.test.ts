@@ -1,16 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises'
-import { makeRepo as makeFiles, makeTemp, removeTemp } from '../support.ts'
+import { makeRepo, makeTemp, removeTemp } from '../support.ts'
 import { join } from 'node:path'
 import { Architecture, SubsystemOf } from '../../src/repo/describe/Architecture.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 import { TAG_COLORS, TAG_VOCABULARY } from '../../public/core/tags.ts'
 
 /** Makes a repository holding the given architecture text, or none. */
-function makeRepo(architecture: string | null): Promise<string>
+function makeArchRepo(architecture: string | null): Promise<string>
 {
-    return makeFiles({
+    return makeRepo({
         'src/a.ts': 'export const a = 1\n',
         'src/b.ts': 'export const b = 1\n',
         ...(architecture === null ? {} : { '.codespace/architecture.json': architecture }),
@@ -19,7 +19,7 @@ function makeRepo(architecture: string | null): Promise<string>
 
 test('Architecture reads layers, tags, and summaries, and trims what it keeps', async () =>
 {
-    const root = await makeRepo(JSON.stringify({
+    const root = await makeArchRepo(JSON.stringify({
         layers: ['base', 'ui', 'base', ' '],
         files: {
             'src/a.ts': { layer: 'base', tags: ['core', ' io ', 3], summary: '  Does a.  ' },
@@ -43,7 +43,7 @@ test('Architecture reads layers, tags, and summaries, and trims what it keeps', 
 
 test('Architecture reports problems without failing: stale paths, unknown layers, bad shapes', async () =>
 {
-    const root = await makeRepo(JSON.stringify({
+    const root = await makeArchRepo(JSON.stringify({
         layers: ['base'],
         files: { 'src/gone.ts': { layer: 'base' }, 'src/a.ts': { layer: 'viz', tags: 'core' }, 'src/b.ts': 'nope' },
     }))
@@ -62,9 +62,9 @@ test('Architecture reports problems without failing: stale paths, unknown layers
 
 test('Architecture is empty without a file, and says so for a broken one', async () =>
 {
-    const none = await makeRepo(null)
-    const broken = await makeRepo('{ not json')
-    const wrongShape = await makeRepo('[1, 2]')
+    const none = await makeArchRepo(null)
+    const broken = await makeArchRepo('{ not json')
+    const wrongShape = await makeArchRepo('[1, 2]')
     try
     {
         const absent = await Architecture.ReadAsync(none, ['src/a.ts'])
@@ -80,7 +80,7 @@ test('Architecture is empty without a file, and says so for a broken one', async
 
 test('Architecture refuses a file that is a link out of the repository', async () =>
 {
-    const root = await makeRepo(null)
+    const root = await makeArchRepo(null)
     const outside = await makeTemp('codespace-out-')
     try
     {
@@ -101,7 +101,7 @@ test('Architecture refuses a file that is a link out of the repository', async (
 
 test('Architecture refuses to write through a symlinked .codespace folder', async () =>
 {
-    const root = await makeRepo(null)
+    const root = await makeArchRepo(null)
     const outside = await makeTemp('codespace-out-')
     try
     {
@@ -118,7 +118,7 @@ test('Architecture refuses to write through a symlinked .codespace folder', asyn
 
 test('Architecture reads folder summaries, and reports folders that are not there', async () =>
 {
-    const root = await makeRepo(JSON.stringify({ layers: [], files: {}, folders: { src: { summary: '  The source.  ' }, 'src/gone': { summary: 'Nowhere.' }, lib: {} } }))
+    const root = await makeArchRepo(JSON.stringify({ layers: [], files: {}, folders: { src: { summary: '  The source.  ' }, 'src/gone': { summary: 'Nowhere.' }, lib: {} } }))
     const known = ['src/a.ts', 'src/b.ts', 'lib/x.ts']
     try
     {
@@ -132,7 +132,7 @@ test('Architecture reads folder summaries, and reports folders that are not ther
 
 test('UpdateAsync writes folder summaries, and clearing one removes it', async () =>
 {
-    const root = await makeRepo(JSON.stringify({ layers: [], files: { 'src/a.ts': { summary: 'Does a.' } } }))
+    const root = await makeArchRepo(JSON.stringify({ layers: [], files: { 'src/a.ts': { summary: 'Does a.' } } }))
     const known = ['src/a.ts', 'src/b.ts']
     try
     {
@@ -150,7 +150,7 @@ test('UpdateAsync writes folder summaries, and clearing one removes it', async (
 
 test('UpdateAsync moves a file to a layer, edits fields, and writes the file in a stable format', async () =>
 {
-    const root = await makeRepo(JSON.stringify({ layers: ['base', 'ui'], files: { 'src/a.ts': { layer: 'base', tags: ['core'], summary: 'Does a.' } }, notes: { keep: 'me' } }))
+    const root = await makeArchRepo(JSON.stringify({ layers: ['base', 'ui'], files: { 'src/a.ts': { layer: 'base', tags: ['core'], summary: 'Does a.' } }, notes: { keep: 'me' } }))
     const known = ['src/a.ts', 'src/b.ts']
     try
     {
@@ -178,7 +178,7 @@ test('UpdateAsync moves a file to a layer, edits fields, and writes the file in 
 
 test('UpdateAsync is all or nothing, and reports every problem', async () =>
 {
-    const root = await makeRepo(JSON.stringify({ layers: ['base'], files: { 'src/a.ts': { layer: 'base' } } }))
+    const root = await makeArchRepo(JSON.stringify({ layers: ['base'], files: { 'src/a.ts': { layer: 'base' } } }))
     const known = ['src/a.ts', 'src/b.ts']
     const before = await readFile(join(root, '.codespace', 'architecture.json'), 'utf8')
     try
@@ -200,7 +200,7 @@ test('UpdateAsync is all or nothing, and reports every problem', async () =>
 
 test('UpdateAsync refuses a change whose fields have the wrong type, and writes nothing', async () =>
 {
-    const root = await makeRepo(JSON.stringify({ layers: ['base'], systems: {}, files: { 'src/a.ts': { layer: 'base' } } }))
+    const root = await makeArchRepo(JSON.stringify({ layers: ['base'], systems: {}, files: { 'src/a.ts': { layer: 'base' } } }))
     const known = ['src/a.ts', 'src/b.ts']
     const before = await readFile(join(root, '.codespace', 'architecture.json'), 'utf8')
     try
@@ -216,7 +216,7 @@ test('UpdateAsync refuses a change whose fields have the wrong type, and writes 
 
 test('UpdateAsync renames an entry to follow a moved file, and creates the file when there is none', async () =>
 {
-    const root = await makeRepo(JSON.stringify({ layers: ['base'], files: { 'src/old.ts': { layer: 'base', summary: 'Moved.' }, 'src/a.ts': { layer: 'base' } } }))
+    const root = await makeArchRepo(JSON.stringify({ layers: ['base'], files: { 'src/old.ts': { layer: 'base', summary: 'Moved.' }, 'src/a.ts': { layer: 'base' } } }))
     const known = ['src/a.ts', 'src/b.ts']
     try
     {
@@ -230,7 +230,7 @@ test('UpdateAsync renames an entry to follow a moved file, and creates the file 
     finally { await removeTemp(root) }
 
     // With no file at all, the first update makes it.
-    const bare = await makeRepo(null)
+    const bare = await makeArchRepo(null)
     try
     {
         await Architecture.UpdateAsync(bare, ['src/a.ts'], { layers: ['base'], files: { 'src/a.ts': { layer: 'base' } } })
@@ -241,7 +241,7 @@ test('UpdateAsync renames an entry to follow a moved file, and creates the file 
 
 test('UpdateAsync keeps simultaneous changes from overwriting each other', async () =>
 {
-    const root = await makeRepo(JSON.stringify({ layers: ['base'], files: {} }))
+    const root = await makeArchRepo(JSON.stringify({ layers: ['base'], files: {} }))
     const known = ['src/a.ts', 'src/b.ts']
     try
     {
@@ -257,7 +257,7 @@ test('UpdateAsync keeps simultaneous changes from overwriting each other', async
 /** A repository with folders under src, public, and docs, for the tests of subsystems. */
 function makeFolders(architecture: object): Promise<string>
 {
-    return makeFiles({
+    return makeRepo({
         'src/repo/a.ts': 'export const a = 1\n',
         'src/repo/deep/b.ts': 'export const b = 1\n',
         'src/server/c.ts': 'export const c = 1\n',
@@ -395,7 +395,7 @@ test('The server vocabulary and the browser colours are one ordered set', () =>
 
 test('Operations and data are top-level keys, are merged by name, and an operation has no group', async () =>
 {
-    const root = await makeRepo(JSON.stringify({
+    const root = await makeArchRepo(JSON.stringify({
         layers: ['base'],
         files: {},
         data: { Store: { summary: 'The store.', layer: 'base', files: ['src/b.ts'] } },

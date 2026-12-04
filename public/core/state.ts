@@ -4,7 +4,7 @@ import { historyHeat, type ITimeline } from "../data/history.js";
 import type { ActivityKind } from "../data/activity.js";
 import { passesSliceValues } from "./filter.js";
 import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, nodeMatchesFilters as nodeMatches } from "./rules.js";
-import { TAG_COLORS, type Tag } from "./tags.js";
+import { QuietHex, TAG_COLORS, type Tag } from "./tags.js";
 import type { Box, CamGoal, ColorBy, Design, FileRecord, FileSpot, GraphNode, GroupAxis, OutlinerState, SubsystemDef, Trace } from "./types.js";
 
 // ---- constants ----
@@ -33,7 +33,7 @@ export const S = {
   FILE_STAMPS: new Map<string, string>(),      // path -> its size and modified time, to tell an edited file
   FILE_IMPORT_NAMES: new Map<string, Map<string, string[]>>(), // importer -> imported -> names it takes
   flashes: new Map<string, number>(),          // path -> how much of its edit flash is left, from 1 to 0
-  agentOn: true,                               // whether the map draws what an agent is doing (the chat panel's toggle)
+  agentOn: true,                               // whether the map draws what an agent is doing (the View tab's Agent row)
   agentTrail: new Map<string, { weight: number; kind: ActivityKind }>(), // path -> how lit the agent's touch still is, from 1 to 0
   agentCursor: null as string | null,          // the file the agent touched last, the brightest
   agentWho: "",                                // which agent is acting, for the line at the bottom
@@ -43,7 +43,7 @@ export const S = {
   agentNarrateLeft: 0,                         // seconds the pinned sentence still wins
   agentIdle: 0,                                // seconds since the agent last did anything
   agentEnded: false,                           // whether its turn is over
-  agentFollow: true,                           // whether the view drills to where the agent is working (the chat panel's toggle)
+  agentFollow: true,                           // whether the view drills to where the agent is working (the View tab's Agent row)
   BLOCKS: new Map<string, IBlocksReport>(),    // path -> the blocks its text is made of, read when the file is opened
   selectedBlock: -1,                           // which block of the opened file the rail picked, or -1
   floorAnchors: null as {
@@ -148,7 +148,7 @@ const subsystemColors = new Map<string, string>();
 /** The colour for one subsystem, or a neutral grey for a file with none. */
 export function colorForSubsystem(subsystem: string): string
 {
-  if (subsystem === "") return "#6e7681";
+  if (subsystem === "") return QuietHex;
   if (!subsystemColors.has(subsystem))
   {
     const index = S.SUBSYSTEMS.indexOf(subsystem);
@@ -270,7 +270,7 @@ export function isLitRecord(rec: FileRecord): boolean
 
 // Moves the camera to follow a choice, unless the person has turned that off. Explicit commands
 // (Reset, frame the choice) still set the goal directly, so a command always answers.
-export function glideTo(goal: CamGoal): void
+function glideTo(goal: CamGoal): void
 {
   if (S.followCamera) S.camGoal = goal;
 }
@@ -538,13 +538,12 @@ sky.groundColor = new BABYLON.Color3(0.22, 0.25, 0.3);
 const materials = new Map<string, BABYLON.StandardMaterial>();
 // The quiet grey a box wears when its entry gives it no colour at all: a file with no entry, or a colour
 // that never arrived. White is never a colour the map means to draw, so it is never used as a fallback.
-const NoColour = "#6e7681";
 export function materialFor(hex: string, alpha: number, glow: number): BABYLON.StandardMaterial
 {
   const key = hex + "|" + alpha.toFixed(2) + "|" + glow.toFixed(2);
   let material = materials.get(key);
   if (material) return material;
-  const color = BABYLON.Color3.FromHexString(hex === "" ? NoColour : hex);
+  const color = BABYLON.Color3.FromHexString(hex === "" ? QuietHex : hex);
   material = new BABYLON.StandardMaterial("m" + materials.size, scene);
   material.diffuseColor = color;
   material.emissiveColor = color.scale(glow);

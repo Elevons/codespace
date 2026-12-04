@@ -9,7 +9,7 @@
 export type BlockKind = "import" | "constant" | "type" | "function" | "class" | "section" | "declaration";
 
 /** The colours blocks are drawn in, by kind. The rail and the 3D floors use the same ones. */
-export const BLOCK_COLORS: Record<BlockKind, string> = {
+const BLOCK_COLORS: Record<BlockKind, string> = {
   import: "#5fa8d3",
   constant: "#d7a747",
   type: "#8f7ce0",

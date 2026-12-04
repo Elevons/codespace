@@ -1,5 +1,5 @@
 /**
- * The ingest commands an agent runs from a shell, with no server and no MCP: they read the
+ * The ingest commands an agent runs from a shell, with no server: they read the
  * repository's files, write `.codespace/architecture.json`, and the map picks the change up.
  *
  *   node src/cli/Cli.ts next [--size N]      the next files or folders without a complete entry
@@ -11,10 +11,6 @@
  *   node src/cli/Cli.ts lift-notes           move JSDoc and //> step comments out of the scripts into the architecture file's notes
  *   node src/cli/Cli.ts status               how much is left to describe
  *   node src/cli/Cli.ts repo                 which repository it reads, and where
- *   node src/cli/Cli.ts hook                 a Claude Code hook: read its JSON from stdin and show the tool on the map
- *   node src/cli/Cli.ts activity             draw what an agent is doing, or pin a sentence on files, on a running map
- *   node src/cli/Cli.ts install-hook         add the hook to Claude Code's settings, for the user or one project
- *   node src/cli/Cli.ts mcp                  an MCP server on stdin and stdout that offers the map's tools to any MCP client
  *
  * Each takes `--repo <folder>`, which defaults to CODESPACE_REPO or the current folder.
  */
@@ -31,9 +27,6 @@ import { TakeNextAsync } from '../repo/describe/Next.ts'
 import { DefaultRefineSize, Refine } from '../repo/describe/Refine.ts'
 import { SyncAsync } from '../repo/describe/Sync.ts'
 import { Repo } from '../repo/read/Repo.ts'
-import { RunActivityAsync } from './Activity.ts'
-import { RunHookAsync } from './Hook.ts'
-import { InstallHook } from './InstallHook.ts'
 import { ReadOption } from './Options.ts'
 
 /** The usage, printed by --help and by a command that is missing. */
@@ -51,13 +44,6 @@ const Usage = `Usage: node src/cli/Cli.ts <command> [--repo <folder>]
                              so whoever changes the code later keeps its architecture file true
   lift-notes [--dry-run]     move every script's JSDoc (/** */) and step (//>) comments into the architecture file's
                              notes, and take them out of the code; --dry-run only counts them
-  hook [--server <url>]      for a Claude Code PreToolUse hook: read the hook's JSON on stdin and show the file or command
-                             on a running map (default http://localhost:5190); it never fails and says nothing
-  activity [--kind narrate] [--text <sentence>] [--paths a.ts,b.ts] [--agent <name>] [--server <url>]
-                             draw an agent's activity on a running map, found from the server registry when no --server is given
-  install-hook [--scope user|project]
-                             merge the PreToolUse hook into ~/.claude/settings.json (user) or <repo>/.claude/settings.json (project)
-  mcp [--server <url>]       an MCP server on stdio that offers every map tool (GET /api/tools) to an MCP client
   apply --file <json>        write {"layers": [...], "subsystems": {...}, "files": {...}, "folders": {...}, "operations": {...}, "data": {...}} back; - reads stdin
 
 Options:
@@ -77,31 +63,6 @@ export async function RunAsync(args: readonly string[]): Promise<number>
     {
         console.log(Usage)
         return command === undefined ? 1 : 0
-    }
-
-    if (command === 'hook') return await RunHookAsync(rest, await ReadStdinAsync())
-
-    if (command === 'activity') return await RunActivityAsync(rest)
-
-    if (command === 'install-hook')
-    {
-        try
-        {
-            const result = InstallHook(rest, process.env, process.cwd(), fileURLToPath(import.meta.url))
-            console.log(JSON.stringify({ ok: true, ...result }))
-            return 0
-        }
-        catch (error)
-        {
-            console.error((error as Error).message)
-            return 1
-        }
-    }
-
-    if (command === 'mcp')
-    {
-        const { RunMcpAsync } = await import('../mcp/Mcp.ts')
-        return await RunMcpAsync(rest)
     }
 
     try

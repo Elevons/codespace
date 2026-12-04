@@ -1,4 +1,5 @@
 import { scene } from "../core/state.js";
+import { QuietHex } from "../core/tags.js";
 
 // A batch's shared look: white copies tinted per slot, with a quiet glow and the one alpha.
 export function batchOf(mesh: BABYLON.Mesh, emissive: number, alpha: number): Batch
@@ -29,10 +30,7 @@ export function colorOf(hex: string): BABYLON.Color3
 // The colour a copy wears until it is given one of its own: the quiet grey a file box takes when it is
 // stepped back, so a copy that slips past the highlight pass reads as part of the map, never as a print
 // of the batch's plain white box.
-const Quiet = { r: 0.43, g: 0.46, b: 0.51 };
-
-/** The quiet grey, for the places that need the same colour from outside a batch. */
-export const QuietHex = "#6e7681";
+const Quiet = { r: parseInt(QuietHex.slice(1, 3), 16) / 255, g: parseInt(QuietHex.slice(3, 5), 16) / 255, b: parseInt(QuietHex.slice(5, 7), 16) / 255 };
 
 export class Batch
 {

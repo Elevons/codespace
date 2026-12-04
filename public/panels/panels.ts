@@ -1,3 +1,4 @@
+import { QuietHex } from "../core/tags.js";
 import { S, camera, colorFor, colorForSubsystem, copyText, frameFile, frameFolder, hasFilters, inScene as isInScene, isFileVisible, matchesFilters, matchesTagFilter, passesSlice, sliceValue, subsystemLabel, filePath, pathIndex, render, renderEdges } from "../core/state.js";
 import { folderColor, folderOf, labelFor } from "../core/rules.js";
 import { ancestorFolders, foldersToKeepOpen, matchesQueryTerms, queryTerms } from "../core/filter.js";
@@ -41,7 +42,7 @@ function chosenFilePath(): string | null
 }
 
 /** Every chosen file, the one whose blocks are open first. */
-export function selectionPaths(): string[]
+function selectionPaths(): string[]
 {
   const primary = chosenFilePath();
   return primary === null ? [] : [primary, ...S.extraFiles];
@@ -495,7 +496,7 @@ function groupLabel(axis: GroupAxis, value: string): string
 function groupColor(axis: GroupAxis, value: string): string
 {
   if (axis === "subsystem") return colorForSubsystem(value);
-  if (axis === "layer") return value === "" ? "#6e7681" : colorFor(value);
+  if (axis === "layer") return value === "" ? QuietHex : colorFor(value);
   return folderColor(value === "" ? "" : value + "/x");
 }
 

@@ -1,3 +1,5 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { createServer, request as httpRequest, type ClientRequest, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
@@ -18,6 +20,32 @@ export function makeTemp(prefix: string): Promise<string>
 export async function removeTemp(...roots: string[]): Promise<void>
 {
     await Promise.all(roots.map((root) => rm(root, { recursive: true, force: true })))
+}
+
+/** Makes a temporary public folder holding just an index page. */
+export async function makePublicRoot(prefix: string, html = '<!doctype html><title>Map</title>'): Promise<string>
+{
+    const root = await makeTemp(prefix)
+    await writeFile(join(root, 'index.html'), html)
+    return root
+}
+
+const Run = promisify(execFile)
+
+/** The environment git runs in, so a machine's own settings and hooks cannot change the result. */
+const GitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' }
+
+/** Runs one git command in a repository, without signing, user config, or hooks. */
+export async function git(root: string, ...args: string[]): Promise<void>
+{
+    await Run('git', ['-c', 'commit.gpgsign=false', '-c', `core.hooksPath=${join(root, '.git', 'no-hooks')}`, '-c', 'user.email=test@example.com', '-c', 'user.name=Test', '-C', root, ...args], { env: GitEnv })
+}
+
+/** Whether git is installed, so a test can skip instead of failing. */
+export async function hasGit(): Promise<boolean>
+{
+    try { await Run('git', ['--version'], { env: GitEnv }); return true }
+    catch { return false }
 }
 
 /**
@@ -81,15 +109,16 @@ export interface IServerHandle
  * Starts the full map server on an ephemeral local port.
  * @param repoRoot the repository folder
  * @param publicRoot the folder holding the page and its assets
- * @param options the write rule, the address the chat's agent reaches the server at, and whether it runs the chat
+ * @param options the write rule, the address the chat's agent reaches the server at, and whether it runs the chat (off unless asked, and then it keeps its files in a temporary folder)
  */
 export async function startServer(repoRoot: string, publicRoot: string, options: { allowWrites?: boolean, mapUrl?: string, withChat?: boolean } = {}): Promise<IServerHandle>
 {
     const workspace = await Workspace.OpenAsync(repoRoot)
-    const { http } = await CodespaceServer.CreateAsync(workspace, publicRoot, options.allowWrites ?? false, options.mapUrl ?? 'http://localhost:5190', options.withChat ?? true)
+    const agentDir = options.withChat === true ? await makeTemp('codespace-agent-') : undefined
+    const { http } = await CodespaceServer.CreateAsync(workspace, publicRoot, options.allowWrites ?? false, options.mapUrl ?? 'http://localhost:5190', options.withChat ?? false, agentDir)
     await new Promise<void>((done) => http.listen(0, '127.0.0.1', done))
     const port = (http.address() as AddressInfo).port
-    return { port, workspace, stop: () => new Promise((done) => { http.closeAllConnections(); http.close(() => done()); workspace.Close() }) }
+    return { port, workspace, stop: () => new Promise((done) => { http.closeAllConnections(); http.close(() => { (agentDir === undefined ? Promise.resolve() : removeTemp(agentDir)).then(() => done()) }); workspace.Close() }) }
 }
 
 /** One HTTP answer: the status, the headers, the parsed JSON body (or null), and the raw text. */

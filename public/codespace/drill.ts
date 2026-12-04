@@ -33,7 +33,7 @@ export interface IDrillStrip
   depth: number;
 }
 
-export type DrillRow = IDrillBand | IDrillStrip;
+type DrillRow = IDrillBand | IDrillStrip;
 
 export interface IDrillLayout
 {

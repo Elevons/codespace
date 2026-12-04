@@ -2,17 +2,17 @@ import type { ServerResponse } from 'node:http'
 import type { ChatEvent } from '../agent/Chat.ts'
 import type { IShown } from '../../public/data/shown.ts'
 import type { IFlowView } from '../../public/data/flows.ts'
-import { IsDuplicate, IsEmptyActivity } from '../agent/Activity.ts'
-import { MaxTrail, NoteAgentRow, SortedAgentRows, type IActivity, type IActivityAnswer, type IAgentRow } from '../../public/data/activity.ts'
+import { DuplicateWindow, IsDuplicate, IsEmptyActivity } from '../agent/Activity.ts'
+import { AgentIsLive, MaxTrail, NoteAgentRow, SortedAgentRows, type IActivity, type IActivityAnswer, type IAgentRow } from '../../public/data/activity.ts'
 
 /** How often an idle event stream is nudged, so a proxy does not close it, in milliseconds. */
 const KeepAliveInterval = 25_000
 
 /** Which map the design view draws. */
-export type MapLens = 'design' | 'folders' | 'churn'
+type MapLens = 'design' | 'folders' | 'churn'
 
 /** What a design-view open names. */
-export type OpenKind = 'operation' | 'subsystem' | 'datum' | 'root'
+type OpenKind = 'operation' | 'subsystem' | 'datum' | 'root'
 
 /** One event sent to every page that is watching. */
 type ViewEvent =
@@ -28,9 +28,6 @@ type ViewEvent =
     | { type: 'repo' }
     | { type: 'chat', chat: ChatEvent }
     | { type: 'activity', activity: IActivity }
-
-/** How long after its last activity an agent still counts as working, for one that never says it is done, in milliseconds. */
-const LiveWindow = 60_000
 
 /** What the map is currently being asked to show, and the pages watching it. */
 export class View
@@ -56,6 +53,8 @@ export class View
     private trail: IActivity[] = []
 
     private readonly agents = new Map<string, IAgentRow>()
+
+    private readonly lastSay = new Map<string, string>()
 
     /** The pages watching, each with whether it is on this machine and so may follow the chat. */
     private readonly clients = new Map<ServerResponse, boolean>()
@@ -147,6 +146,7 @@ export class View
     {
         this.trail = []
         this.agents.clear()
+        this.lastSay.clear()
         this.Broadcast({ type: 'repo' })
     }
 
@@ -194,7 +194,13 @@ export class View
     public Activity(activity: IActivity): boolean
     {
         if (IsEmptyActivity(activity)) return false
-        for (let index = this.trail.length - 1; index >= 0 && activity.at - this.trail[index]!.at <= 2000; index--)
+        if (activity.kind === 'say')
+        {
+            if (this.lastSay.get(activity.agent) === activity.text) return false
+            this.lastSay.set(activity.agent, activity.text)
+        }
+        else if (activity.kind === 'end') this.lastSay.delete(activity.agent)
+        for (let index = this.trail.length - 1; index >= 0 && activity.at - this.trail[index]!.at <= DuplicateWindow; index--)
             if (IsDuplicate(this.trail[index]!, activity)) return false
         if (this.agents.get(activity.agent)?.ended === true && activity.kind !== 'end') this.trail = this.trail.filter((one) => one.agent !== activity.agent)
         NoteAgentRow(this.agents, activity)
@@ -210,7 +216,7 @@ export class View
         const mine = rows.filter((row) => agent === null || row.agent === agent)
         return {
             trail: this.trail.filter((one) => agent === null || one.agent === agent),
-            live: mine.some((row) => !row.ended && now - row.at < LiveWindow),
+            live: mine.some((row) => AgentIsLive(row, now)),
             agents: rows,
         }
     }

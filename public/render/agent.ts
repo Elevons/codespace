@@ -1,6 +1,6 @@
 import { S, inScene, render } from "../core/state.js";
-import { ActivityFade, TouchesFiles, type ActivityKind, type IActivity } from "../data/activity.js";
-import { baseName, groupPointers, resolveAnchor, verbOf, type IAnchor, type IDrawn, type IPointerGroup } from "../core/pointers.js";
+import { ActivityFade, ActivityVerbs, TouchesFiles, type ActivityKind, type IActivity } from "../data/activity.js";
+import { baseName, groupPointers, resolveAnchor, type IAnchor, type IDrawn, type IPointerGroup } from "../core/pointers.js";
 import { followStep, isPaused, newFollow, type IFollowGoal, type IFollowState, type FollowEvent } from "../core/follow.js";
 import { subsystemOfPath } from "../core/subsystems.js";
 
@@ -14,16 +14,12 @@ const STORE_KEY = "codespace.agent-on";
 const FOLLOW_KEY = "codespace.agent-follow";
 const RECENT_MAX = 30;
 
-/** What the design view lends the agent: what it draws, where things stand, and how to open them. */
 export interface IAgentHost
 {
   drawn(): IDrawn;
-  /** Where an anchor stands in the world this frame, or null when it is not on show. */
   world(anchor: IAnchor): BABYLON.Vector3 | null;
-  /** The operation or subsystem the file belongs to, as the follower would open it. */
   goalOf(path: string): IFollowGoal | null;
   open(goal: IFollowGoal): void;
-  /** The names of what the pointers sit on, for the design to glow them. */
   light(groups: readonly IPointerGroup[]): void;
 }
 
@@ -37,9 +33,9 @@ export function registerAgentHost(next: IAgentHost): void
 const NARRATE_SECONDS = 6, END_SECONDS = 4;
 // Dimmer for a search, which touches many files and says little about any.
 const KIND_WEIGHT: Partial<Record<ActivityKind, number>> = { search: 0.55 };
-const KIND_RANK: Partial<Record<ActivityKind, number>> = { search: 1, run: 2, read: 3, narrate: 3, edit: 4 };
+const KIND_RANK: Partial<Record<ActivityKind, number>> = { search: 1, run: 2, read: 3, edit: 4 };
 
-export const AGENT_COLORS: Record<string, string> = { read: "#4ad8ff", narrate: "#4ad8ff", search: "#7fb6d9", run: "#a4b6ff", edit: "#ffb02e" };
+export const AGENT_COLORS: Record<string, string> = { read: "#4ad8ff", search: "#7fb6d9", run: "#a4b6ff", edit: "#ffb02e" };
 
 try { S.agentOn = localStorage.getItem(STORE_KEY) !== "0"; } catch { S.agentOn = true; }
 try { S.agentFollow = localStorage.getItem(FOLLOW_KEY) !== "0"; } catch { S.agentFollow = true; }
@@ -48,11 +44,13 @@ let recent: { path: string; kind: ActivityKind }[] = [];
 let follow: IFollowState = newFollow();
 const clock = (): number => performance.now();
 
-const cityDrawn: IDrawn = {
+export const cityDrawn: IDrawn = {
   campus: false,
   operation: null,
   subsystem: null,
   fileBox: (path) => S.fileRecords.has(path) && inScene(path),
+  folderBox: (folder) => S.NODES.some((node) => node.id === folder && node.hidden !== true && node.cx !== undefined),
+  headerOfFolder: () => null,
   headerOf: () => null,
   operationsNaming: () => [],
   hasTray: () => false,
@@ -65,11 +63,11 @@ function drawnNow(): IDrawn
   return S.designZoom && host !== null ? host.drawn() : cityDrawn;
 }
 
-export function agentWhere(path: string): string
+function agentWhere(path: string): string
 {
   const goal = S.designZoom && host !== null ? host.goalOf(path) : null;
   if (goal !== null) return goal.name;
-  return subsystemOfPath(S.SUBSYSTEM_DEFS, path) ?? "";
+  return subsystemOfPath(S.SUBSYSTEM_DEFS, path.replace(/\/+$/, "")) ?? "";
 }
 
 function feed(event: FollowEvent): void
@@ -85,19 +83,18 @@ export function setAgentFollow(on: boolean): void
   S.agentFollow = on;
   try { localStorage.setItem(FOLLOW_KEY, on ? "1" : "0"); } catch { /* a private window keeps the choice for this page only */ }
   follow = { ...follow, pausedUntil: 0, opened: null };
-  window.dispatchEvent(new Event("codespace:agent-toggle"));
   if (on) feed({ type: "tick", now: clock() });
   render();
 }
 
-export function resumeFollow(): void
+function resumeFollow(): void
 {
   feed({ type: "resume", now: clock() });
   hudKey = "";
   render();
 }
 
-export function followPaused(): boolean
+function followPaused(): boolean
 {
   return S.agentFollow && S.agentOn && S.designZoom && isPaused(follow, clock());
 }
@@ -127,7 +124,6 @@ export function setAgentOn(on: boolean): void
   S.agentOn = on;
   try { localStorage.setItem(STORE_KEY, on ? "1" : "0"); } catch { /* a private window keeps the choice for this page only */ }
   if (!on) forgetAgent();
-  window.dispatchEvent(new Event("codespace:agent-toggle"));
   render();
 }
 
@@ -153,12 +149,12 @@ function verbFor(a: IActivity): string
     const where = agentWhere(path);
     return baseName(path) + extra + (where !== "" ? " in " + where : "");
   };
-  if (a.kind === "read") return last !== "" ? "reading " + at(last) : "reading";
-  if (a.kind === "edit") return last !== "" ? "editing " + at(last) : "editing";
+  if (!TouchesFiles(a.kind)) return "";
+  const now = ActivityVerbs[a.kind].now;
+  if (a.kind === "read" || a.kind === "edit") return last !== "" ? now + " " + at(last) : now;
   if (a.kind === "search")
-    return "searching" + (a.text !== "" ? " for " + a.text : "") + (first !== "" ? " \u2192 " + at(first, a.paths.length > 1 ? " +" + (a.paths.length - 1) : "") : "");
-  if (a.kind === "run") return last !== "" ? verbOf("run") + " " + at(last) : "running" + (a.text !== "" ? " " + a.text : "");
-  return "";
+    return now + (a.text !== "" ? " for " + a.text : "") + (first !== "" ? " \u2192 " + at(first, a.paths.length > 1 ? " +" + (a.paths.length - 1) : "") : "");
+  return last !== "" ? now + " " + at(last) : "running" + (a.text !== "" ? " " + a.text : "");
 }
 
 export function noteActivity(a: IActivity): void
@@ -293,7 +289,6 @@ function syncHud(visible: boolean): void
   }
 }
 
-/** The pointers to draw this frame: the cursor's, and the two latest other places the agent worked. */
 export function agentPointerGroups(): IPointerGroup[]
 {
   if (!agentVisible() || recent.length === 0) { host?.light([]); return []; }
@@ -312,9 +307,13 @@ export function agentPointerGroups(): IPointerGroup[]
   return groups;
 }
 
-/** Where the anchor stands in the world, for the pointer's leader line. */
 export function agentAnchorWorld(anchor: IAnchor): BABYLON.Vector3 | null
 {
+  if (anchor.kind === "folder")
+  {
+    const node = S.NODES.find((one) => one.id === anchor.name);
+    return node === undefined || node.cx === undefined || node.cz === undefined ? null : new BABYLON.Vector3(node.cx, (node.topY ?? 0) + 0.05, node.cz);
+  }
   if (anchor.kind === "file")
   {
     const rec = S.fileRecords.get(anchor.name);

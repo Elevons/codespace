@@ -29,6 +29,8 @@ const MaxRecent = 8
 /** How long a burst of writes to the architecture file is gathered before the pages are told, in milliseconds. */
 const WatchQuiet = 150
 
+const KnownFilesTtl = 2000
+
 /** The repository the map is reading, and the ones it read before, which it can switch between. */
 export class Workspace
 {
@@ -46,6 +48,9 @@ export class Workspace
 
     /** The watch on the repository's architecture file, or null when it has none. */
     private watcher: FSWatcher | null = null
+
+    // The file list, kept for a moment so a busy agent does not list the tree on every call.
+    private known: { root: string, at: number, files: Promise<ReadonlySet<string>> } | null = null
 
     /** The pending burst of writes gathered into one notice, or null. */
     private watchTimer: NodeJS.Timeout | null = null
@@ -73,6 +78,18 @@ export class Workspace
     public static async OpenAsync(path: string, pinned = false): Promise<Workspace>
     {
         return new Workspace(await Repo.OpenAsync(Workspace.ResolvePath(path)), pinned)
+    }
+
+    public KnownFiles(now: number = Date.now()): Promise<ReadonlySet<string>>
+    {
+        const root = this.repo.Root
+        if (this.known === null || this.known.root !== root || now - this.known.at > KnownFilesTtl)
+        {
+            const files = this.repo.ListFilesAsync().then((list) => new Set(list) as ReadonlySet<string>)
+            files.catch(() => { if (this.known?.files === files) this.known = null })
+            this.known = { root, at: now, files }
+        }
+        return this.known.files
     }
 
     /** What the page shows about the repository being read, and the recent ones. */
@@ -180,9 +197,6 @@ export class Workspaces
     /** The repositories asked for with ?repo=, by root, the one used most recently last. */
     private readonly pinned = new Map<string, Workspace>()
 
-    /** Told when the set of open repositories changes, so the server registry stays true. */
-    public onChange: (() => void) | null = null
-
     /**
      * Holds the server's own repository.
      * @param main the repository from --repo
@@ -197,18 +211,6 @@ export class Workspaces
     {
         const resolved = Workspace.ResolvePath(root)
         return resolved === this.main.repo.Root || this.pinned.has(resolved)
-    }
-
-    /** The roots of every repository held open: the server's own first. */
-    public Roots(): string[]
-    {
-        return [this.main.repo.Root, ...this.pinned.keys()]
-    }
-
-    /** Tells the listener the open repositories changed, after the server's own was switched. */
-    public Changed(): void
-    {
-        this.onChange?.()
     }
 
     /** Stops watching every repository this server holds, for a server that is shutting down. */
@@ -247,7 +249,6 @@ export class Workspaces
             this.pinned.get(oldest)?.Close()
             this.pinned.delete(oldest)
         }
-        this.onChange?.()
         return opened
     }
 }

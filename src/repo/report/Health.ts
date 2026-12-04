@@ -7,7 +7,7 @@ import type { IArchitecture } from '../describe/Architecture.ts'
 export const OversizedLines = 600
 
 /** The most oversized files, undescribed files, or secret-shaped values a report lists. */
-export const MaxFindings = 12
+const MaxFindings = 12
 
 /** The most source files a secret scan reads, and the most of each file it reads. */
 const MaxScannedFiles = 400

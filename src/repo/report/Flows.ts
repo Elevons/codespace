@@ -4,7 +4,7 @@ import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../ShowLimits.ts'
 import type { IArchitecture } from '../describe/Architecture.ts'
 
 /** Where a repository's saved flows live, relative to its root. */
-export const FlowsPath = `${CodespaceFolder}/flows.json`
+const FlowsPath = `${CodespaceFolder}/flows.json`
 
 /** The most steps a drafted start-here tour takes. */
 export const MaxTourSteps = 12

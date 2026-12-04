@@ -1,26 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import { ParseHistory, ReadHistoryAsync } from '../../src/repo/report/History.ts'
 import { HeatWindow, buildTimeline, historyHeat } from '../../public/data/history.ts'
-import { makeRepo, makeTemp, removeTemp, send, startServer } from '../support.ts'
-
-const Run = promisify(execFile)
-const GitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' }
-
-async function git(root: string, ...args: string[]): Promise<void>
-{
-    await Run('git', ['-c', 'commit.gpgsign=false', '-c', `core.hooksPath=${join(root, '.git', 'no-hooks')}`, '-c', 'user.email=test@example.com', '-c', 'user.name=Test', '-C', root, ...args], { env: GitEnv })
-}
-
-async function hasGit(): Promise<boolean>
-{
-    try { await Run('git', ['--version'], { env: GitEnv }); return true }
-    catch { return false }
-}
+import { git, hasGit, makeRepo, makeTemp, removeTemp, send, startServer } from '../support.ts'
 
 const record = (hash: string, date: string, subject: string, ...lines: string[]): string => `\x1e${hash}\x1f${date}\x1f${subject}\n\n${lines.join('\n')}\n`
 

@@ -54,7 +54,7 @@ The map follows your work by itself: each file you read, search, or edit lights 
 says what you are doing to it, with the latest sentence you wrote, on the file or on the building or subsystem it
 stands in; the view may also open the operation you are working in. You may also pin one short sentence on the files you are about to work on
 with the narrate tool (POST ${mapUrl}/api/activity {"kind": "narrate", "text": "...", "paths": [...]}) before a notable
-step. Do it sparingly, not before every call. GET ${mapUrl}/api/activity lists every agent working on the repository
+step. Do it sparingly, not before every call. Your own tool calls are reported for you. GET ${mapUrl}/api/activity lists every agent working on the repository
 (agents), and ?agent=name returns one agent's trail.
 
 Every endpoint, and what it takes (a GET takes its arguments as query values, a POST as the JSON body with

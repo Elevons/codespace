@@ -8,6 +8,8 @@ const drawn = (over: Partial<IDrawn> = {}): IDrawn => ({
     subsystem: null,
     fileBox: () => false,
     headerOf: () => null,
+    folderBox: () => false,
+    headerOfFolder: () => null,
     operationsNaming: () => [],
     hasTray: () => false,
     subsystemOf: () => null,
@@ -79,8 +81,8 @@ test('Pointers are the cursor and the two latest other places, and files on one 
 test('A pointer says who, what it is doing to which file, and the building or tray it stands on', () =>
 {
     const group = { anchor: { kind: 'building' as const, name: 'Read a repository', key: 'k' }, files: ['src/repo/read/Repo.ts'], kind: 'read', weight: 1, cursor: true }
-    assert.deepEqual(pointerTitle('claude-code', group), { who: 'claude-code', what: 'reading Repo.ts', where: 'Read a repository' })
-    assert.deepEqual(pointerTitle('chat', { ...group, files: ['a.ts', 'b.ts'], kind: 'edit', anchor: { kind: 'file', name: 'a.ts', key: 'f' } }), { who: 'chat', what: 'editing 2 files', where: '' })
+    assert.deepEqual(pointerTitle('claude-code', group, 'reading'), { who: 'claude-code', what: 'reading Repo.ts', where: 'Read a repository' })
+    assert.deepEqual(pointerTitle('chat', { ...group, files: ['a.ts', 'b.ts'], kind: 'edit', anchor: { kind: 'file', name: 'a.ts', key: 'f' } }, 'editing'), { who: 'chat', what: 'editing 2 files', where: '' })
 })
 
 const safe = { left: 0, top: 50, right: 1000, bottom: 600 }
@@ -115,4 +117,23 @@ test('An anchor off the screen, or behind the camera, gets an arrow at the edge 
     assert.ok(behind!.edge!.y > 325, 'a point behind and above the middle is towards the bottom')
     const edge = edgePoint(-500, 325, false, safe)
     assert.ok(Math.abs(edge.x - safe.left) < 0.01 && Math.abs(Math.abs(edge.angle) - 180) < 1)
+})
+
+test('A folder points at its tile on the city, its header on an open projection, else the tray of the subsystem owning it', () =>
+{
+    assert.deepEqual(resolveAnchor('src/server/', drawn({ campus: false, folderBox: (folder) => folder === 'src/server' })), { kind: 'folder', name: 'src/server', key: 'folder:src/server' })
+    assert.equal(resolveAnchor('src/server/', drawn({ campus: false })), null)
+    const open = { operation: 'Read', headerOfFolder: (folder: string) => folder === 'src/server' ? 'src/server' : null }
+    assert.deepEqual(resolveAnchor('src/server/', drawn(open)), { kind: 'header', name: 'src/server', key: 'header:src/server' })
+    const trayed = { subsystemOf: (path: string) => path.startsWith('src/server') ? 'server' : null, hasTray: () => true }
+    assert.equal(resolveAnchor('src/server/', drawn({ ...open, ...trayed, headerOfFolder: () => null }))?.key, 'tray:server', 'no header drawn for it')
+    assert.equal(resolveAnchor('src/server/', drawn(trayed))?.key, 'tray:server')
+    assert.equal(resolveAnchor('src/', drawn(trayed)), null, 'a folder above the subsystems owns no tray')
+    assert.equal(resolveAnchor('src/server/', drawn({ subsystemOf: () => 'server' })), null, 'no tray drawn')
+})
+
+test('A folder pointer says the folder, not its last segment alone', () =>
+{
+    const group = { anchor: { kind: 'tray' as const, name: 'server', key: 'tray:server' }, files: ['src/server/'], kind: 'search', weight: 1, cursor: true }
+    assert.deepEqual(pointerTitle('chat', group, 'searching'), { who: 'chat', what: 'searching src/server/', where: 'server' })
 })

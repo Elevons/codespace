@@ -7,18 +7,12 @@ export interface IFollowGoal { kind: FollowKind; name: string }
 
 export interface IFollowState
 {
-  /** What the agent's latest touches have been inside, as kind:name. */
   key: string | null;
   goal: IFollowGoal | null;
-  /** How many file touches in a row were in that place. */
   count: number;
-  /** An edit settles it at once. */
   edited: boolean;
-  /** What the follower opened last, so it is not opened again. */
   opened: string | null;
-  /** Milliseconds, on the page's clock: follow rests until then after the user acts. */
   pausedUntil: number;
-  /** The agent's turn is over; its next touch starts a fresh run. */
   ended: boolean;
 }
 
@@ -31,7 +25,6 @@ export type FollowEvent =
 
 export interface IFollowContext
 {
-  /** The user has a file open, which the follower never leaves from under them. */
   held: boolean;
 }
 

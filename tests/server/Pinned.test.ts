@@ -1,16 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { writeFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { makeRepo, makeTemp, removeTemp, request, send, startServer, waitFor, watchStream } from '../support.ts'
+import { makePublicRoot, makeRepo, removeTemp, request, send, startServer, waitFor, watchStream } from '../support.ts'
 
 /** Two repositories and a public folder: the server's own, one a page asks for with ?repo=, and the page. */
 async function setup(): Promise<{ main: string, other: string, publicRoot: string }>
 {
     const main = await makeRepo({ 'main.ts': 'export const main = 1\n' }, 'codespace-pinned-main-')
     const other = await makeRepo({ 'src/other.ts': 'export const other = 1\n' }, 'codespace-pinned-other-')
-    const publicRoot = await makeTemp('codespace-pinned-public-')
-    await writeFile(join(publicRoot, 'index.html'), '<!doctype html><title>Map</title>')
+    const publicRoot = await makePublicRoot('codespace-pinned-public-')
     return { main, other, publicRoot }
 }
 
@@ -26,7 +23,7 @@ function watch(port: number, path: string): { messages: string[], stop: () => vo
 test('?repo= reads another repository beside the server\'s own, each with its own map', async () =>
 {
     const { main, other, publicRoot } = await setup()
-    const { port, stop } = await startServer(main, publicRoot)
+    const { port, stop } = await startServer(main, publicRoot, { withChat: true })
     const repo = `repo=${encodeURIComponent(other)}`
     try
     {
@@ -77,7 +74,7 @@ test('Only this machine opens a repository with ?repo=, but a repository already
 test('A server started without the chat says so, and the page is told', async () =>
 {
     const { main, other, publicRoot } = await setup()
-    const { port, stop } = await startServer(main, publicRoot, { withChat: false })
+    const { port, stop } = await startServer(main, publicRoot)
     try
     {
         assert.equal((await send(port, '/api/repo')).body.chat, false)

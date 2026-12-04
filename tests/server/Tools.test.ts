@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Instructions } from '../../src/agent/Instructions.ts'
 import { MapTools, type IMapTool } from '../../src/server/Tools.ts'
-import { makeRepo, makeTemp, removeTemp, request, send, startServer } from '../support.ts'
+import { makePublicRoot, makeRepo, makeTemp, removeTemp, request, send, startServer } from '../support.ts'
 
 /** A small repository with an import, a generated file, a declared layer and subsystem, and a design. */
 function repo(): Promise<string>
@@ -92,8 +92,7 @@ test('The map serves its tool list, and every tool answers through the real serv
 {
     const root = await repo()
     const other = await makeRepo({ 'other.ts': 'export {}\n' }, 'codespace-tools-other-')
-    const publicRoot = await makeTemp('codespace-tools-public-')
-    await writeFile(join(publicRoot, 'index.html'), '<!doctype html><title>Map</title>')
+    const publicRoot = await makePublicRoot('codespace-tools-public-')
     const { port, stop } = await startServer(root, publicRoot)
     try
     {

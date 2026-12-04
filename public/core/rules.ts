@@ -143,7 +143,7 @@ const LANE_GAP = 0.25;
 const CORNER_RADIUS = 0.36;
 
 // Packs a column's files onto a centred grid so cubes line up cleanly inside their sleeve.
-export function gridPack(count: number): { offsets: { dx: number; dz: number }[]; radius: number }
+function gridPack(count: number): { offsets: { dx: number; dz: number }[]; radius: number }
 {
   if (count === 0) return { offsets: [], radius: 0.85 };
   const cols = Math.ceil(Math.sqrt(count));

@@ -1,5 +1,6 @@
 import { S, V3, scene, camera, canvas } from "../core/state.js";
 import { agentAnchorWorld, agentCaptionText, agentPointerGroups, AGENT_COLORS } from "./agent.js";
+import { NowVerb } from "../data/activity.js";
 import { layoutCallouts, pointerTitle, type ICalloutInput, type IPointerGroup, type ISafeArea } from "../core/pointers.js";
 import { bottomReserve, openSpan } from "./labels.js";
 
@@ -24,7 +25,7 @@ interface ISlot
 
 const SVG = "http://www.w3.org/2000/svg";
 const SLOTS = 3;
-const Avoid = ["agent-hud", "lens-bar", "design-lens", "dock-bottom", "mtabs", "mpeek"];
+const Avoid = ["lens-bar", "design-lens", "dock-bottom", "mtabs", "mpeek"];
 
 let layer: HTMLDivElement | null = null;
 let svg: SVGSVGElement | null = null;
@@ -78,7 +79,9 @@ function safeArea(width: number, height: number): ISafeArea
   if (key === safeFor && frames % 20 !== 0) return safe;
   safeFor = key;
   const [left, right] = openSpan(width);
-  const top = (visible(document.getElementById("topbar"))?.bottom ?? 0) + 8;
+  let top = (visible(document.getElementById("topbar"))?.bottom ?? 0) + 8;
+  const hud = visible(document.getElementById("agent-hud"));
+  if (hud !== null && hud.top < height * 0.4) top = Math.max(top, hud.bottom + 8);
   let bottom = height - bottomReserve();
   for (const id of Avoid)
   {
@@ -97,7 +100,7 @@ function safeArea(width: number, height: number): ISafeArea
 
 function describe(slot: ISlot, group: IPointerGroup, caption: string): void
 {
-  const title = pointerTitle(S.agentWho, group);
+  const title = pointerTitle(S.agentWho, group, NowVerb(group.kind));
   const key = [title.who, title.what, title.where, caption, S.agentNarrateLeft > 0 ? "n" : "", group.cursor ? "c" : ""].join("|");
   if (key === slot.key) return;
   slot.key = key;

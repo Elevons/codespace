@@ -51,7 +51,7 @@ export function showOnly(paths: ReadonlySet<string> | null): void
   S.dirty = true;
 }
 
-export function isDrawn(path: string): boolean
+function isDrawn(path: string): boolean
 {
   return only === null || only.has(path);
 }

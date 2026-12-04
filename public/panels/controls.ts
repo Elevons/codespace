@@ -7,6 +7,7 @@ import { escapeHtml } from "./code.js";
 import { buildChanged, loadGraph } from "../data/repo.js";
 import { lightLayerPlanes } from "../render/highlight.js";
 import { setLeftDock } from "./topbar.js";
+import { setAgentFollow, setAgentOn } from "../render/agent.js";
 import type { ColorBy, GroupAxis } from "../core/types.js";
 
 function setToggleText(button: HTMLButtonElement, label: string, state: string): void
@@ -1230,6 +1231,19 @@ followBox.addEventListener("change", () =>
   if (!followBox.checked) S.camGoal = null;
   try { localStorage.setItem("codespace.camera-follow", followBox.checked ? "1" : "0"); } catch { /* a private window keeps the choice for this page only */ }
 });
+
+const viewAgentOn = document.getElementById("view-agent-on") as HTMLInputElement;
+const viewAgentFollow = document.getElementById("view-agent-follow") as HTMLInputElement;
+function syncAgentRow(): void
+{
+  viewAgentFollow.disabled = !S.agentOn;
+  viewAgentFollow.parentElement!.style.opacity = S.agentOn ? "" : "0.5";
+}
+viewAgentOn.checked = S.agentOn;
+viewAgentFollow.checked = S.agentFollow;
+viewAgentOn.addEventListener("change", () => { setAgentOn(viewAgentOn.checked); syncAgentRow(); });
+viewAgentFollow.addEventListener("change", () => setAgentFollow(viewAgentFollow.checked));
+syncAgentRow();
 
 function setSpin(on: boolean): void
 {

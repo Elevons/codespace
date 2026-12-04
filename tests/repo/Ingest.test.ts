@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, writeFile } from 'node:fs/promises'
-import { makeRepo as makeFiles, removeTemp } from '../support.ts'
+import { makeRepo, removeTemp } from '../support.ts'
 import { join } from 'node:path'
 import { Architecture } from '../../src/repo/describe/Architecture.ts'
 import { Graph } from '../../src/repo/read/Graph.ts'
@@ -9,9 +9,9 @@ import { NextBatchAsync, SkippedSummary, StatusAsync } from '../../src/repo/desc
 import { Repo } from '../../src/repo/read/Repo.ts'
 
 /** Makes a repository with a small tree, a lockfile, and a vendored folder. */
-function makeRepo(): Promise<string>
+function makeSmallRepo(): Promise<string>
 {
-    return makeFiles({
+    return makeRepo({
         'src/a.ts': "import { b } from './b.ts'\nexport const a = b\n",
         'src/b.ts': 'export const b = 1\n',
         'src/deep/c.ts': 'export const c = 1\n',
@@ -30,7 +30,7 @@ test('SkippedSummary settles generated and vendored files, and leaves real code 
 
 test('The first batch is files, with their source and imports, and the generated files settled', async () =>
 {
-    const root = await makeRepo()
+    const root = await makeSmallRepo()
     try
     {
         const repo = await Repo.OpenAsync(root)
@@ -61,7 +61,7 @@ test('The first batch is files, with their source and imports, and the generated
 
 test('Once files are summarized, folders come deepest first with their contents described, then nothing', async () =>
 {
-    const root = await makeRepo()
+    const root = await makeSmallRepo()
     try
     {
         const repo = await Repo.OpenAsync(root)
@@ -124,7 +124,7 @@ test('Once files are summarized, folders come deepest first with their contents 
 
 test('A summarized file with no layer comes back as incomplete, and next reports the declared subsystems', async () =>
 {
-    const root = await makeRepo()
+    const root = await makeSmallRepo()
     try
     {
         const repo = await Repo.OpenAsync(root)
@@ -148,7 +148,7 @@ test('A summarized file with no layer comes back as incomplete, and next reports
 
 test('A file naming a layer the architecture does not declare counts as incomplete', async () =>
 {
-    const root = await makeRepo()
+    const root = await makeSmallRepo()
     try
     {
         const repo = await Repo.OpenAsync(root)
@@ -169,7 +169,7 @@ test('A file naming a layer the architecture does not declare counts as incomple
 
 test('A file longer than the read limit is cut short and marked truncated', async () =>
 {
-    const root = await makeFiles({ 'src/big.ts': 'x'.repeat(20_001) + '\n', 'src/small.ts': 'export const small = 1\n' }, 'codespace-ingest-big-')
+    const root = await makeRepo({ 'src/big.ts': 'x'.repeat(20_001) + '\n', 'src/small.ts': 'export const small = 1\n' }, 'codespace-ingest-big-')
     try
     {
         const repo = await Repo.OpenAsync(root)

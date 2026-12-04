@@ -15,11 +15,10 @@ import { buildTimeline, historyHeat, type IHistoryCommit } from "../data/history
 import type { IShownFile } from "../data/shown.js";
 import { changeView } from "../net/viewcall.js";
 import { pulseFile } from "../render/meshes.js";
-import { AgentIsLive, ActivityVerb, NoteAgentRow, SortedAgentRows, TrailSteps, type IActivity, type IActivityAnswer, type IAgentRow, type ITrailStep } from "../data/activity.js";
+import { AgentIsLive, ActivityVerbs, TouchesFiles, NoteAgentRow, SortedAgentRows, TrailSteps, type IActivity, type IActivityAnswer, type IAgentRow, type ITrailStep } from "../data/activity.js";
 import { baseName } from "../core/pointers.js";
 import { focusPath } from "./view.js";
 
-/** The tabs the panel holds. */
 type Tab = "recent" | "flows" | "history" | "health" | "agents";
 
 function byId<T extends HTMLElement>(id: string): T { return document.getElementById(id) as T; }
@@ -35,12 +34,10 @@ const sheet = byId<HTMLElement>("msheet");
 let tab: Tab = "recent";
 let flowName = "";
 let healthReport: IHealthAnswer | null = null;
-/** The flows the Flows tab last listed, so one is drawn from what the page already holds. */
 let listedFlows: IFlow[] = [];
 let commits: IHistoryCommit[] = [];
 let playTimer: number | null = null;
 
-/** The number of reads started, so a slow one cannot paint over a newer tab. */
 let wanted = 0;
 
 // ---- talking to the server ----
@@ -63,7 +60,6 @@ async function post(path: string, payload: unknown): Promise<any>
   return data;
 }
 
-/** Draws a set of files on the map, as a route when asked. */
 async function draw(title: string, files: IShownFile[], trace = false, note = ""): Promise<void>
 {
   const known = files.filter((file) => pathIndex().files.has(file.path));
@@ -71,13 +67,11 @@ async function draw(title: string, files: IShownFile[], trace = false, note = ""
   await changeView({ type: "show", shown: { title, note, trace, files: known } });
 }
 
-/** Narrows the map to a set of files, or clears the narrowing with an empty set. */
 async function only(files: string[]): Promise<void>
 {
   await changeView({ type: "isolate", files });
 }
 
-/** Chooses one file in the page, so its blocks open beside the map. */
 function choose(path: string): void
 {
   const spot = pathIndex().files.get(path);
@@ -86,8 +80,7 @@ function choose(path: string): void
 
 // ---- the panel ----
 
-/** Opens the panel on one tab, or on the last tab it showed. */
-export function openInsight(next: Tab = tab): void
+function openInsight(next: Tab = tab): void
 {
   panel.hidden = false;
   window.dispatchEvent(new CustomEvent("codespace:panel-open", { detail: "insight" }));
@@ -109,7 +102,6 @@ function close(): void
   window.dispatchEvent(new CustomEvent("codespace:panel-closed", { detail: "insight" }));
 }
 
-/** Marks the bottom bar's button for the open tab, so the bar says which one is showing. */
 function paintOpeners(): void
 {
   for (const opener of openers)
@@ -135,8 +127,6 @@ function paintLight(): void
   lightButton.title = S.insightLight ? "Light the map for these tabs" : "These tabs leave the map alone";
 }
 
-/** Whether the panel is on screen: on a phone its sheet must be the open pane, and on a computer it
- * must not be folded away. The light it casts follows, so it never outlives the tab that casts it. */
 function updateShown(): void
 {
   const before = S.insightShown;
@@ -174,7 +164,6 @@ function stat(value: number | string, label: string): string
   return '<div class="istat"><b>' + escapeHtml(String(value)) + "</b><span>" + escapeHtml(label) + "</span></div>";
 }
 
-/** A row that chooses a file, with a right-hand value. */
 function fileRow(path: string, value: string): string
 {
   return '<button type="button" class="irow" data-path="' + escapeHtml(path) + '">' +
@@ -187,7 +176,6 @@ function fileRow(path: string, value: string): string
 // server's list is read when the tab opens, so agents seen before this page loaded are there too.
 const agentRows = new Map<string, IAgentRow>();
 let agentChosen: string | null = null;
-let agentSteps: ITrailStep[] = [];
 let agentNote = "";
 let agentClock: number | null = null;
 
@@ -201,32 +189,57 @@ function agentsShown(): boolean
   return tab === "agents" && !panel.hidden;
 }
 
+function setHtml(element: HTMLElement, html: string): void
+{
+  if (element.dataset.h === html) return;
+  element.dataset.h = html;
+  element.innerHTML = html;
+}
+
+// Paints only what changed: a row keeps its button while its text is the same, so a click that is
+// pressed as an activity arrives still lands.
 function paintAgents(): void
 {
   if (!agentsShown()) return;
   const rows = SortedAgentRows(agentRows.values());
   if (rows.length === 0)
   {
-    body.innerHTML = '<p class="hint">No agent has touched this repository since the server started. An agent that runs <code>Cli.ts hook</code> or <code>Cli.ts activity</code>, or the built-in chat, shows up here.</p>';
+    body.innerHTML = '<p class="hint">No agent has touched this repository since the server started. An agent that posts to <code>/api/activity</code>, or the built-in chat, shows up here.</p>';
     return;
   }
+  let list = body.querySelector<HTMLElement>("#agent-list");
+  if (list === null)
+  {
+    body.innerHTML = '<div class="ilist" id="agent-list"></div><div id="agent-acts"></div><div id="agent-note"></div>';
+    list = body.querySelector<HTMLElement>("#agent-list")!;
+  }
   const now = Date.now();
-  const chosenRow = agentChosen === null ? undefined : agentRows.get(agentChosen);
-  body.innerHTML =
-    '<div class="ilist">' + rows.map((row) =>
+  const wanted = new Set(rows.map((row) => row.agent));
+  for (const old of [...list.children] as HTMLElement[]) if (!wanted.has(old.dataset.agent ?? "")) old.remove();
+  rows.forEach((row, index) =>
+  {
+    let button = [...list!.children].find((one) => (one as HTMLElement).dataset.agent === row.agent) as HTMLButtonElement | undefined;
+    if (button === undefined)
     {
-      const live = AgentIsLive(row, now);
-      const verb = row.kind === null ? "" : ActivityVerb[row.kind].replace(/ on$/, "");
-      const what = row.path === null ? (live ? "working" : "idle") : (verb === "" ? "" : verb + " ") + baseName(row.path);
-      return '<button type="button" class="irow arow' + (row.agent === agentChosen ? " on" : "") + '" data-agent="' + escapeHtml(row.agent) + '">' +
-        '<span class="adot' + (live ? " live" : "") + '" aria-label="' + (live ? "working" : "idle") + '"></span>' +
-        '<span class="iname">' + escapeHtml(row.agent) + '</span><span class="awhat">' + escapeHtml(what) + "</span>" +
-        (row.caption !== "" ? '<span class="acap">' + escapeHtml(row.caption) + "</span>" : "") + "</button>";
-    }).join("") + "</div>" +
-    (chosenRow === undefined ? '<p class="hint">Choose an agent to focus its file, replay its trail, or keep it as a flow.</p>' :
-      '<div class="iacts"><button type="button" class="iact" data-act="agent-replay"' + (agentSteps.length === 0 ? " disabled" : "") + '>Replay on map</button>' +
-      '<button type="button" class="iact" data-act="agent-save"' + (agentSteps.length === 0 ? " disabled" : "") + ">Save as flow</button></div>") +
-    (agentNote !== "" ? '<p class="hint">' + escapeHtml(agentNote) + "</p>" : "");
+      button = document.createElement("button");
+      button.type = "button";
+      button.dataset.agent = row.agent;
+    }
+    const live = AgentIsLive(row, now);
+    const verb = row.kind === null || !TouchesFiles(row.kind) ? "" : ActivityVerbs[row.kind].past.replace(/ on$/, "");
+    const what = row.path === null ? (live ? "working" : "idle") : (verb === "" ? "" : verb + " ") + baseName(row.path);
+    button.className = "irow arow" + (row.agent === agentChosen ? " on" : "");
+    setHtml(button,
+      '<span class="adot' + (live ? " live" : "") + '" aria-label="' + (live ? "working" : "idle") + '"></span>' +
+      '<span class="iname">' + escapeHtml(row.agent) + '</span><span class="awhat">' + escapeHtml(what) + "</span>" +
+      (row.caption !== "" ? '<span class="acap">' + escapeHtml(row.caption) + "</span>" : ""));
+    if (list!.children[index] !== button) list!.insertBefore(button, list!.children[index] ?? null);
+  });
+  const chosen = agentChosen !== null && agentRows.has(agentChosen);
+  setHtml(body.querySelector<HTMLElement>("#agent-acts")!, chosen
+    ? '<div class="iacts"><button type="button" class="iact" data-act="agent-replay">Replay on map</button><button type="button" class="iact" data-act="agent-save">Save as flow</button></div>'
+    : '<p class="hint">Choose an agent to focus its file, replay its trail, or keep it as a flow.</p>');
+  setHtml(body.querySelector<HTMLElement>("#agent-note")!, agentNote !== "" ? '<p class="hint">' + escapeHtml(agentNote) + "</p>" : "");
   if (agentClock === null) agentClock = window.setInterval(paintAgents, 2000);
 }
 
@@ -240,38 +253,48 @@ async function renderAgents(mine: number): Promise<void>
   paintAgents();
 }
 
-async function chooseAgent(name: string): Promise<void>
+function chooseAgent(name: string): void
 {
   agentChosen = name;
   agentNote = "";
-  agentSteps = [];
   paintAgents();
   const row = agentRows.get(name);
-  if (row?.path != null) focusPath(row.path);
+  if (row?.path != null) focusPath(row.path.replace(/\/+$/, ""));
+}
+
+// The trail is read when a button is pressed, so it holds what the agent did up to now, not up to the click on its row.
+async function agentTrail(): Promise<ITrailStep[] | null>
+{
+  const name = agentChosen;
+  if (name === null) return null;
   try
   {
     const answer = (await getJson("activity", { agent: name })) as IActivityAnswer;
-    if (agentChosen === name) agentSteps = TrailSteps(answer.trail);
+    return agentChosen === name ? TrailSteps(answer.trail) : null;
   }
-  catch (error) { agentNote = (error as Error).message; }
-  paintAgents();
+  catch (error) { agentNote = (error as Error).message; paintAgents(); return null; }
 }
 
 async function replayAgent(): Promise<void>
 {
-  const files = agentSteps.filter((step) => pathIndex().files.has(step.path));
+  const steps = await agentTrail();
+  if (steps === null) return;
+  const files = steps.filter((step) => pathIndex().files.has(step.path));
   if (files.length === 0) { agentNote = "None of those files are on the map."; paintAgents(); return; }
   await draw("What " + agentChosen + " did", files, true, "The files " + agentChosen + " touched in its turn, in the order it touched them.");
 }
 
 async function saveAgent(): Promise<void>
 {
+  const steps = await agentTrail();
+  if (steps === null) return;
+  if (steps.length === 0) { agentNote = "This agent has touched no files yet."; paintAgents(); return; }
   const now = new Date();
   const pad = (n: number): string => String(n).padStart(2, "0");
   const stamp = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "-" + pad(now.getHours()) + pad(now.getMinutes());
   const who = (agentChosen ?? "agent").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, MaxFlowName - 22);
   const name = "agent-" + (who === "" ? "" : who + "-") + stamp;
-  const flow = { name, title: "What " + agentChosen + " did", note: "The files " + agentChosen + " touched in one turn, in order.", trace: true, files: agentSteps };
+  const flow = { name, title: "What " + agentChosen + " did", note: "The files " + agentChosen + " touched in one turn, in order.", trace: true, files: steps };
   try { await post("flows", { action: "save", flow }); agentNote = "Saved as the flow " + name + "."; }
   catch (error) { agentNote = (error as Error).message; }
   paintAgents();
@@ -514,7 +537,6 @@ async function saveShowing(): Promise<void>
   catch (error) { message((error as Error).message); }
 }
 
-/** Opens a saved flow: its files as a route, and the design view it kept. */
 async function showSavedFlow(flow: IFlow): Promise<void>
 {
   try
@@ -529,7 +551,6 @@ async function showSavedFlow(flow: IFlow): Promise<void>
   catch (error) { message((error as Error).message); }
 }
 
-/** What a flow's row says under its name: its steps, or the design view it opens. */
 function subOf(flow: IFlow): string
 {
   if (flow.files.length > 0) return flow.files.length + (flow.trace ? " steps" : " files");
@@ -560,7 +581,7 @@ body.addEventListener("click", (event) =>
 {
   const target = event.target as HTMLElement;
   const agent = target.closest("[data-agent]") as HTMLElement | null;
-  if (agent) { void chooseAgent(agent.dataset.agent!); return; }
+  if (agent) { chooseAgent(agent.dataset.agent!); return; }
 
   const file = target.closest("[data-path]") as HTMLElement | null;
   if (file) { choose(file.dataset.path!); return; }
@@ -638,7 +659,6 @@ async function onlyChanges(): Promise<void>
   await only(changedPaths());
 }
 
-/** Copies the findings as plain text, so they can be pasted into any agent. */
 async function copyHealth(button: HTMLElement): Promise<void>
 {
   const health = healthReport;

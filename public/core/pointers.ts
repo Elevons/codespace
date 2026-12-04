@@ -1,44 +1,56 @@
 // Where an agent's pointer lands, and how the pointers sit on the screen. Pure: the map describes what it
 // draws as an IDrawn, and nothing here reads the scene, so the choices can be tested.
 
-export type AnchorKind = "file" | "header" | "building" | "tray";
+export type AnchorKind = "file" | "folder" | "header" | "building" | "tray";
 
 export interface IAnchor
 {
   kind: AnchorKind;
-  /** The file path, the folder, the operation, or the subsystem the anchor stands for. */
   name: string;
-  /** Two pointers with the same key land on the same thing and become one. */
   key: string;
 }
 
 export interface INamingOperation { name: string; subsystem: string | null; shown: boolean }
 
-/** What the map draws right now, as far as an agent's pointer cares. */
 export interface IDrawn
 {
-  /** The design campus (Design and Churn) rather than the city of folders (Folders). */
   campus: boolean;
-  /** The operation whose projection is open, if any. */
   operation: string | null;
-  /** The subsystem that is open, if any. */
   subsystem: string | null;
-  /** Whether a file box, slab, or floor tile is drawn for the file now. */
   fileBox(path: string): boolean;
-  /** The folded folder's header that holds the file on the open projection's floor, or null. */
+  folderBox(folder: string): boolean;
+  headerOfFolder(folder: string): string | null;
   headerOf(path: string): string | null;
-  /** The operations that name the file, in the map's order, each with whether the filters leave it drawn. */
   operationsNaming(path: string): readonly INamingOperation[];
-  /** Whether a tray is drawn for the subsystem. */
   hasTray(subsystem: string): boolean;
   subsystemOf(path: string): string | null;
-  /** Whether the filters and the eyes leave the file in the scene. */
   shown(path: string): boolean;
 }
 
-/** The most specific thing drawn for a file, or null when nothing drawn stands for it. */
+export function isFolderPath(path: string): boolean
+{
+  return path.endsWith("/");
+}
+
+// A folder points at its tile on the city, else its header on the open projection, else the tray of the subsystem
+// owning it; a folder above the subsystems, or spread over several, owns no tray and has no pointer.
+function resolveFolderAnchor(path: string, drawn: IDrawn): IAnchor | null
+{
+  const folder = path.replace(/\/+$/, "");
+  if (folder === "") return null;
+  if (!drawn.campus) return drawn.folderBox(folder) ? { kind: "folder", name: folder, key: "folder:" + folder } : null;
+  if (drawn.operation !== null)
+  {
+    const header = drawn.headerOfFolder(folder);
+    if (header !== null) return { kind: "header", name: header, key: "header:" + header };
+  }
+  const subsystem = drawn.subsystemOf(folder);
+  return subsystem !== null && drawn.hasTray(subsystem) ? { kind: "tray", name: subsystem, key: "tray:" + subsystem } : null;
+}
+
 export function resolveAnchor(path: string, drawn: IDrawn): IAnchor | null
 {
+  if (isFolderPath(path)) return resolveFolderAnchor(path, drawn);
   if (!drawn.campus) return drawn.fileBox(path) ? { kind: "file", name: path, key: "file:" + path } : null;
   if (drawn.operation !== null)
   {
@@ -65,21 +77,14 @@ export interface IRecent { path: string; weight: number; kind: string }
 export interface IPointerGroup
 {
   anchor: IAnchor;
-  /** The files that landed here, the newest first. */
   files: string[];
-  /** The newest file's kind, for its colour and its verb. */
   kind: string;
-  /** How strongly it is drawn, from 1 down to 0 as the touch fades; the cursor's group stays at 1. */
   weight: number;
   cursor: boolean;
 }
 
 export const MaxPointers = 3;
 
-/**
- * Turns the files an agent touched, newest first, into at most three pointers: the cursor's, then the two
- * latest other places. Files that land on one anchor share a pointer. A file with no anchor has none.
- */
 export function groupPointers(recent: readonly IRecent[], cursor: string | null, anchorOf: (path: string) => IAnchor | null, limit = MaxPointers): IPointerGroup[]
 {
   const groups: IPointerGroup[] = [];
@@ -105,23 +110,15 @@ export function groupPointers(recent: readonly IRecent[], cursor: string | null,
   return groups;
 }
 
-const Verbs: Record<string, string> = { read: "reading", narrate: "reading", edit: "editing", search: "searching", run: "running a command on" };
-
-export function verbOf(kind: string): string
-{
-  return Verbs[kind] ?? "touching";
-}
-
 export function baseName(path: string): string
 {
-  return path.split("/").pop() ?? path;
+  return isFolderPath(path) ? path : path.split("/").pop() ?? path;
 }
 
-/** The words on a pointer: who, what it is doing, to which file, and where that file stands when the anchor is bigger than the file. */
-export function pointerTitle(agent: string, group: IPointerGroup): { who: string; what: string; where: string }
+export function pointerTitle(agent: string, group: IPointerGroup, verb: string): { who: string; what: string; where: string }
 {
   const one = group.files.length === 1;
-  const what = verbOf(group.kind) + " " + (one ? baseName(group.files[0]) : group.files.length + " files");
+  const what = verb + " " + (one ? baseName(group.files[0]) : group.files.length + " files");
   const where = group.anchor.kind === "building" || group.anchor.kind === "tray" ? group.anchor.name : "";
   return { who: agent, what, where };
 }
@@ -131,7 +128,6 @@ export interface ISafeArea { left: number; top: number; right: number; bottom: n
 export interface ICalloutInput
 {
   id: string;
-  /** The anchor on the screen; behind is set when it is behind the camera. */
   x: number;
   y: number;
   behind: boolean;
@@ -142,12 +138,9 @@ export interface ICalloutInput
 export interface ICalloutPlace
 {
   id: string;
-  /** The callout's top-left corner. */
   x: number;
   y: number;
-  /** Whether the anchor is inside the safe area, so a leader line can run to it. */
   onScreen: boolean;
-  /** For an anchor off the screen: where to draw the arrow, on the safe area's edge, and the way it points in degrees. */
   edge: { x: number; y: number; angle: number } | null;
 }
 
@@ -161,7 +154,6 @@ function clampBox(x: number, y: number, w: number, h: number, safe: ISafeArea): 
   };
 }
 
-/** Where the line from the safe area's middle towards (x, y) leaves the safe area. */
 export function edgePoint(x: number, y: number, behind: boolean, safe: ISafeArea): { x: number; y: number; angle: number }
 {
   const cx = (safe.left + safe.right) / 2, cy = (safe.top + safe.bottom) / 2;
@@ -176,10 +168,6 @@ export function edgePoint(x: number, y: number, behind: boolean, safe: ISafeArea
 // Tried in order: up and to the right of the anchor, then the other corners, then further up.
 const Offsets: [number, number][] = [[18, -14], [-18, -14], [18, 14], [-18, 14], [18, -64], [-18, -64], [18, 64], [-18, 64]];
 
-/**
- * Seats each callout near its anchor, inside the safe area and clear of the ones seated before it. A callout
- * whose anchor is off the screen, or behind the camera, is seated at the edge towards it, with an arrow.
- */
 export function layoutCallouts(items: readonly ICalloutInput[], safe: ISafeArea): ICalloutPlace[]
 {
   const taken: ISafeArea[] = [];

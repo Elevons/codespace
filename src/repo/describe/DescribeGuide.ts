@@ -10,7 +10,7 @@ import { TAG_VOCABULARY } from '../../../public/core/tags.ts'
 export function DescribeGuide(cli: string, root: string): string
 {
     const tags = TAG_VOCABULARY.join('/')
-    return `Describe this repository for the Codespace map. Its CLI needs no server or MCP; run it from a shell:
+    return `Describe this repository for the Codespace map. Its CLI needs no server; run it from a shell:
   node --experimental-transform-types ${cli} status --repo ${root}
   node --experimental-transform-types ${cli} next --repo ${root}
 First, once, run this so that whoever changes the repository later keeps the map true. It adds a short marked

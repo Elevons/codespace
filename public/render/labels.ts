@@ -1,3 +1,4 @@
+import { QuietHex } from "../core/tags.js";
 import { S, V3, scene, camera, canvas, labelLayer, colorFor, filePath, matchesFilters, nodeMatchesFilters, renderEdges } from "../core/state.js";
 import { gaugeNames } from "../core/rules.js";
 import { labelOf, plateLabel } from "../data/repo.js";
@@ -39,7 +40,7 @@ function collectLabels(): LabelItem[]
     wanted.push({ key: "d" + i, text: plateLabel(n), pos, cls: i === S.selected ? "folder sel" : hue && !filtered ? "folder routed" : "folder",
       caption: "",
       priority: i === S.selected || (hue && !filtered) ? 2 : dim ? 5 : 3,
-      color: i === S.selected ? "" : filtered ? "#6e7681" : hue || colorFor(n.layer), opacity: dim ? 0.25 : 1 });
+      color: i === S.selected ? "" : filtered ? QuietHex : hue || colorFor(n.layer), opacity: dim ? 0.25 : 1 });
   });
 
   // Each floor strip under the route's lane is named for its folder at its leading end.

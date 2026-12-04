@@ -1,38 +1,16 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 import { gunzipSync } from 'node:zlib'
-import { makeRepo, makeTemp, raw, removeTemp, request, send, startServer, waitFor, watchStream } from '../support.ts'
-
-const Run = promisify(execFile)
-
-/** The environment git runs in, so a machine's own settings and hooks cannot change the result. */
-const GitEnv = { ...process.env, GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_GLOBAL: '/dev/null' }
-
-/** Runs one git command in a repository, without signing, user config, or hooks. */
-async function git(root: string, ...args: string[]): Promise<void>
-{
-    await Run('git', ['-c', 'commit.gpgsign=false', '-c', `core.hooksPath=${join(root, '.git', 'no-hooks')}`, '-c', 'user.email=test@example.com', '-c', 'user.name=Test', '-C', root, ...args], { env: GitEnv })
-}
-
-/** Whether git is installed, so the changes test can skip instead of failing. */
-async function hasGit(): Promise<boolean>
-{
-    try { await Run('git', ['--version'], { env: GitEnv }); return true }
-    catch { return false }
-}
+import { git, hasGit, makePublicRoot, makeRepo, makeTemp, raw, removeTemp, request, send, startServer, waitFor, watchStream } from '../support.ts'
 
 test('Server serves the page, files, source, and the folder picker, and refuses what leaves it', async () =>
 {
     const repoRoot = await makeRepo({ 'src/a.ts': 'export const a = 1\n' }, 'codespace-server-repo-')
-    const publicRoot = await makeTemp('codespace-server-public-')
+    const publicRoot = await makePublicRoot('codespace-server-public-')
     try
     {
-        await writeFile(join(publicRoot, 'index.html'), '<!doctype html><title>Map</title>')
-
         const { port, stop } = await startServer(repoRoot, publicRoot)
         try
         {
@@ -74,10 +52,9 @@ test('Server answers a whole page load from one bootstrap request, and only the 
     // Enough files that the answer is worth compressing.
     for (let i = 0; i < 40; i++) files[`src/extra-${i}.ts`] = `export const value${i} = ${i}\n`
     const repoRoot = await makeRepo(files, 'codespace-boot-repo-')
-    const publicRoot = await makeTemp('codespace-boot-public-')
+    const publicRoot = await makePublicRoot('codespace-boot-public-', '<!doctype html><title>Map</title>'.repeat(100))
     try
     {
-        await writeFile(join(publicRoot, 'index.html'), '<!doctype html><title>Map</title>'.repeat(100))
         await writeFile(join(publicRoot, 'main.js'), 'console.log(1)')
 
         const { port, stop } = await startServer(repoRoot, publicRoot)

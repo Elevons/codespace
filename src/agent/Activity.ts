@@ -3,25 +3,29 @@ import { ActivityKinds, MaxActivityPaths, MaxActivityText, type ActivityKind, ty
 
 const MaxToolText = 120
 
-const SayInterval = 700
-
 const MaxBuffer = 4000
 
-const KnownTtl = 2000
-
-export interface IToolActivity
-{
-    kind: ActivityKind
-    paths: string[]
-    text: string
-}
 
 const ToolKinds: Record<string, ActivityKind> = {
     read: 'read',
-    edit: 'edit', write: 'edit', multiedit: 'edit', notebookedit: 'edit',
-    grep: 'search', find: 'search', ls: 'search', glob: 'search',
-    bash: 'run',
+    edit: 'edit', write: 'edit', delete: 'edit', move: 'edit',
+    grep: 'search', find: 'search', ls: 'search', search: 'search',
+    bash: 'run', run_command: 'run', execute: 'run',
 }
+
+const ResultFileTools: ReadonlySet<string> = new Set(['grep', 'find', 'ls', 'search'])
+
+// A run tool whose command lists or searches files has files in its output too.
+const SearchCommand = /^\s*(?:\w+=\S+\s+)*(?:grep|egrep|fgrep|rg|find|ls|fd|fdfind|git\s+(?:-C\s+\S+\s+)?grep)(?:\s|$)/
+
+function IsSearchCommand(command: string): boolean
+{
+    return SearchCommand.test(StripCd(command))
+}
+
+// A raw payload may be large; only this much of a command or result is scanned.
+const MaxScan = 200_000
+const MaxCommandScan = 4000
 
 export function RelativePath(root: string, value: unknown, from: string = root): string | null
 {
@@ -35,7 +39,7 @@ export function RelativePath(root: string, value: unknown, from: string = root):
 
 const LeadingCd = /^\s*cd\s+("[^"]*"|'[^']*'|[^\s&;|]+)\s*&&\s*/
 
-export function SplitCd(command: string): { dir: string | null, rest: string }
+function SplitCd(command: string): { dir: string | null, rest: string }
 {
     const match = LeadingCd.exec(command)
     if (match === null) return { dir: null, rest: command }
@@ -69,9 +73,30 @@ export function MatchKnown(path: string, known: ReadonlySet<string>): string | n
     return found
 }
 
-export function PathsInCommand(command: string, root: string, known: ReadonlySet<string> | null, cwd: string = root): string[]
+const FolderSets = new WeakMap<ReadonlySet<string>, Set<string>>()
+
+// The folders the known files sit in, every level, without a trailing slash.
+function KnownFolders(known: ReadonlySet<string>): Set<string>
 {
-    const found = new Set<string>()
+    let folders = FolderSets.get(known)
+    if (folders === undefined)
+    {
+        folders = new Set<string>()
+        for (const file of known)
+            for (let slash = file.indexOf('/'); slash > 0; slash = file.indexOf('/', slash + 1)) folders.add(file.slice(0, slash))
+        FolderSets.set(known, folders)
+    }
+    return folders
+}
+
+// A known file, else a known folder as `folder/`, else null.
+function MatchKnownPath(path: string, known: ReadonlySet<string>): string | null
+{
+    return MatchKnown(path, known) ?? (KnownFolders(known).has(path.replace(/\/$/, '')) ? path.replace(/\/$/, '') + '/' : null)
+}
+
+function CommandDir(command: string, cwd: string): { from: string, rest: string }
+{
     let from = cwd
     let rest = command
     for (let times = 0; times < 3; times++)
@@ -81,6 +106,13 @@ export function PathsInCommand(command: string, root: string, known: ReadonlySet
         from = isAbsolute(split.dir) ? split.dir : resolve(from, split.dir)
         rest = split.rest
     }
+    return { from, rest }
+}
+
+export function PathsInCommand(command: string, root: string, known: ReadonlySet<string> | null, cwd: string = root): string[]
+{
+    const found = new Set<string>()
+    const { from, rest } = CommandDir(command, cwd)
     for (const word of rest.split(/[\s'"`=;|&<>()]+/))
     {
         if (word === '' || word.startsWith('-')) continue
@@ -90,7 +122,7 @@ export function PathsInCommand(command: string, root: string, known: ReadonlySet
         if (known === null) { if (/[./]/.test(bare)) found.add(path) }
         else
         {
-            const matched = MatchKnown(path, known)
+            const matched = MatchKnownPath(path, known)
             if (matched !== null) found.add(matched)
         }
         if (found.size >= MaxActivityPaths) break
@@ -98,42 +130,85 @@ export function PathsInCommand(command: string, root: string, known: ReadonlySet
     return [...found]
 }
 
-export function SearchResultPaths(text: string, root: string, known: ReadonlySet<string>): string[]
+export function SearchResultPaths(text: string, root: string, known: ReadonlySet<string>, from: string = root): string[]
 {
     const found = new Set<string>()
     for (const line of text.split('\n'))
     {
         const head = line.replace(/^\s+/, '')
-        const whole = RelativePath(root, head.trimEnd())
-        const before = RelativePath(root, head.replace(/:.*$/, ''))
-        const path = whole !== null && known.has(whole) ? whole : before !== null && known.has(before) ? before : null
+        const whole = RelativePath(root, head.trimEnd(), from)
+        const before = RelativePath(root, head.replace(/:.*$/, ''), from)
+        const path = whole !== null && known.has(whole) ? whole : before !== null && known.has(before) ? before : MatchKnown(before ?? '', known)
         if (path !== null) found.add(path)
         if (found.size >= MaxActivityPaths) break
     }
     return [...found]
 }
 
-export function ToolActivity(tool: string, args: unknown, root: string, known: ReadonlySet<string> | null, cwd: string = root): IToolActivity | null
+interface IToolCall
 {
-    const kind = ToolKinds[tool.toLowerCase()]
+    tool: unknown
+    args?: unknown
+    result?: unknown
+    paths?: unknown
+    text?: unknown
+    cwd?: string
+}
+
+interface IMappedTool
+{
+    kind: ActivityKind
+    paths: string[]
+    text: string
+    unknown: string[]
+}
+
+function AddPath(root: string, value: unknown, from: string, known: ReadonlySet<string> | null, paths: string[], unknown: string[]): void
+{
+    const resolved = RelativePath(root, value, from)
+    // The repository root is where everything is, so it points at nothing and is not an unknown path either.
+    if (resolved === null && typeof value === 'string' && value.trim() !== '' && resolve(from, value.trim()) === resolve(root)) return
+    const path = resolved === null ? null : known === null ? resolved : MatchKnownPath(resolved, known)
+    if (path !== null) { if (!paths.includes(path) && paths.length < MaxActivityPaths) paths.push(path) }
+    else if (typeof value === 'string' && value.trim() !== '' && !unknown.includes(value)) unknown.push(value)
+}
+
+// The one mapping from a tool call to an activity: raw args, an agent's own reported paths and text
+// (ACP form), and a search's result. Null for a tool the map does not draw.
+export function MapToolCall(call: IToolCall, root: string, known: ReadonlySet<string> | null, cwd: string = call.cwd ?? root): IMappedTool | null
+{
+    const kind = typeof call.tool === 'string' ? ToolKinds[call.tool] : undefined
     if (kind === undefined) return null
-    const given = (typeof args === 'object' && args !== null ? args : {}) as Record<string, unknown>
+    const given = (typeof call.args === 'object' && call.args !== null && !Array.isArray(call.args) ? call.args : {}) as Record<string, unknown>
     const paths: string[] = []
+    const unknown: string[] = []
+    const reported = Array.isArray(call.paths) ? call.paths : []
+    for (const value of reported.slice(0, MaxActivityPaths * 2)) AddPath(root, value, cwd, known, paths, unknown)
+    const command = typeof given.command === 'string' ? given.command : typeof call.text === 'string' && kind === 'run' ? call.text : undefined
     if (kind === 'run')
     {
-        if (typeof given.command === 'string') paths.push(...PathsInCommand(given.command, root, known, cwd))
+        if (paths.length === 0 && command !== undefined)
+            paths.push(...PathsInCommand(command.slice(0, MaxCommandScan), root, known, cwd))
     }
     else
     {
-        for (const value of [given.file_path, given.path, given.notebook_path])
-        {
-            const resolved = RelativePath(root, value, cwd)
-            const path = resolved === null ? null : known === null ? resolved : MatchKnown(resolved, known)
-            if (path !== null && !paths.includes(path)) paths.push(path)
-        }
+        if (given.path !== undefined) AddPath(root, given.path, cwd, known, paths, unknown)
     }
-    const said = kind === 'run' ? given.command : kind === 'search' ? given.pattern : undefined
-    return { kind, paths: paths.slice(0, MaxActivityPaths), text: typeof said === 'string' ? Clip(kind === 'run' ? StripCd(said) : said, MaxToolText) : '' }
+    const reads = IsSearchWithResult(call.tool) || (kind === 'run' && command !== undefined && IsSearchCommand(command.slice(0, MaxCommandScan)))
+    if (reads && known !== null && call.result !== undefined)
+    {
+        const from = kind === 'run' && command !== undefined ? CommandDir(command.slice(0, MaxCommandScan), cwd).from : given.path !== undefined && typeof call.tool === 'string' && call.tool === 'ls' ? resolve(cwd, String(given.path)) : cwd
+        for (const path of SearchResultPaths(ResultText(call.result).slice(0, MaxScan), root, known, from))
+            if (!paths.includes(path) && paths.length < MaxActivityPaths) paths.push(path)
+    }
+    const said = kind === 'run' ? command : kind === 'search' && typeof given.pattern === 'string' ? given.pattern : typeof call.text === 'string' ? call.text : undefined
+    const limit = typeof given.command === 'string' || typeof given.pattern === 'string' ? MaxToolText : MaxActivityText
+    return { kind, paths: paths.slice(0, MaxActivityPaths), text: said === undefined ? '' : Clip(kind === 'run' ? StripCd(said) : said, limit), unknown }
+}
+
+function IsSearchWithResult(tool: unknown): boolean
+{
+    return typeof tool === 'string' && ResultFileTools.has(tool)
 }
 
 export function ResultText(result: unknown): string
@@ -162,34 +237,38 @@ function Clip(text: string, length: number): string
     return flat.length > length ? flat.slice(0, length - 1) + '…' : flat
 }
 
-export function ParseActivity(body: Record<string, unknown>, root: string, known: ReadonlySet<string>, now: number): { activity: IActivity, unknown: string[] }
+export function ParseActivity(body: Record<string, unknown>, root: string, known: ReadonlySet<string>, now: number): { activity: IActivity, unknown: string[], skip?: true }
 {
-    const kind = body.kind
-    if (typeof kind !== 'string' || !(ActivityKinds as readonly string[]).includes(kind)) throw new Error(`kind must be one of ${ActivityKinds.join(', ')}.`)
     if (body.agent !== undefined && typeof body.agent !== 'string') throw new Error('agent must be a string.')
     if (body.text !== undefined && typeof body.text !== 'string') throw new Error('text must be a string.')
     if (body.paths !== undefined && !Array.isArray(body.paths)) throw new Error('paths must be a list of file paths.')
+    if (body.cwd !== undefined && typeof body.cwd !== 'string') throw new Error('cwd must be a string.')
+    const agent = Clip(String(body.agent ?? '').replace(/[\x00-\x1f]/g, ' '), 40) || 'agent'
+    if (body.tool !== undefined)
+    {
+        // A tool wins over a kind: the kind is what the tool maps to.
+        const mapped = MapToolCall(body as unknown as IToolCall, root, known, resolve(root, body.cwd ?? '.'))
+        if (mapped === null) return { activity: { agent, kind: 'run', paths: [], text: '', at: now }, unknown: [], skip: true }
+        return { activity: { agent, kind: mapped.kind, paths: mapped.paths, text: mapped.text, at: now }, unknown: mapped.unknown }
+    }
+    const kind = body.kind
+    if (typeof kind !== 'string' || !(ActivityKinds as readonly string[]).includes(kind)) throw new Error(`kind must be one of ${ActivityKinds.join(', ')}.`)
     const paths: string[] = []
     const unknown: string[] = []
-    for (const item of (body.paths ?? []) as unknown[])
-    {
-        const resolved = RelativePath(root, item)
-        const path = resolved === null ? null : MatchKnown(resolved, known)
-        if (path !== null) { if (!paths.includes(path) && paths.length < MaxActivityPaths) paths.push(path) }
-        else if (typeof item === 'string') unknown.push(item)
-    }
-    const agent = Clip(String(body.agent ?? '').replace(/[\x00-\x1f]/g, ' '), 40) || 'agent'
+    for (const item of (body.paths ?? []) as unknown[]) AddPath(root, item, root, known, paths, unknown)
     const said = String(body.text ?? '')
-    return { activity: { agent, kind: kind as ActivityKind, paths, text: Clip(kind === 'run' ? StripCd(said) : said, MaxActivityText), at: now }, unknown }
+    const text = kind === 'say' ? LatestSentence(said) : Clip(kind === 'run' ? StripCd(said) : said, MaxActivityText)
+    // An unfinished tail of a running message says nothing yet.
+    return { activity: { agent, kind: kind as ActivityKind, paths, text, at: now }, unknown, ...(kind === 'say' && text === '' ? { skip: true as const } : {}) }
 }
 
-const DuplicateWindow = 2000
+export const DuplicateWindow = 2000
 
 const FileKinds: readonly ActivityKind[] = ['read', 'search', 'edit', 'run']
 
 export function IsEmptyActivity(activity: IActivity): boolean
 {
-    return FileKinds.includes(activity.kind) && activity.paths.length === 0 && activity.text === ''
+    return (FileKinds.includes(activity.kind) && activity.paths.length === 0 && activity.text === '')
 }
 
 export function IsDuplicate(previous: IActivity, next: IActivity): boolean
@@ -204,7 +283,7 @@ export function IsDuplicate(previous: IActivity, next: IActivity): boolean
 export class ActivityRelay
 {
     private readonly root: () => string
-    private readonly files: () => Promise<readonly string[]>
+    private readonly files: () => Promise<ReadonlySet<string>>
     private readonly emit: (activity: IActivity) => void
     private readonly agent: string
     private readonly now: () => number
@@ -212,13 +291,12 @@ export class ActivityRelay
     private buffer = ''
 
     private said = ''
-    private saidAt = -Infinity
 
-    private known: { set: Set<string>, at: number, root: string } | null = null
+
 
     private queue: Promise<void> = Promise.resolve()
 
-    public constructor(root: () => string, files: () => Promise<readonly string[]>, emit: (activity: IActivity) => void, agent = 'chat', now: () => number = Date.now)
+    public constructor(root: () => string, files: () => Promise<ReadonlySet<string>>, emit: (activity: IActivity) => void, agent = 'chat', now: () => number = Date.now)
     {
         this.root = root
         this.files = files
@@ -246,17 +324,17 @@ export class ActivityRelay
             const root = this.root()
             this.Enqueue(async () =>
             {
-                const mapped = ToolActivity(tool, event.args, root, await this.Known())
+                const mapped = MapToolCall({ tool, args: event.args }, root, await this.files())
                 return mapped === null ? [] : [this.Make(mapped.kind, mapped.paths, mapped.text)]
             })
         }
-        else if (event.type === 'tool_execution_end' && ToolKinds[String(event.toolName).toLowerCase()] === 'search' && event.isError !== true)
+        else if (event.type === 'tool_execution_end' && IsSearchWithResult(event.toolName) && event.isError !== true)
         {
             const text = ResultText(event.result)
             const root = this.root()
             this.Enqueue(async () =>
             {
-                const paths = SearchResultPaths(text, root, await this.Known())
+                const paths = SearchResultPaths(text, root, await this.files())
                 return paths.length === 0 ? [] : [this.Make('search', paths, '')]
             })
         }
@@ -276,29 +354,19 @@ export class ActivityRelay
         this.Say(false)
     }
 
-    private Say(force: boolean): void
+    private Say(clear: boolean): void
     {
-        const at = this.now()
-        if (!force && at - this.saidAt < SayInterval) return
         const sentence = LatestSentence(this.buffer)
-        if (force) this.buffer = ''
+        if (clear) this.buffer = ''
         if (sentence === '' || sentence === this.said) return
         this.said = sentence
-        this.saidAt = at
+        const at = this.now()
         this.Enqueue(async () => [{ agent: this.agent, kind: 'say', paths: [], text: sentence, at }])
     }
 
     private Make(kind: ActivityKind, paths: string[], text: string): IActivity
     {
         return { agent: this.agent, kind, paths, text, at: this.now() }
-    }
-
-    private async Known(): Promise<Set<string>>
-    {
-        const root = this.root()
-        if (this.known === null || this.known.root !== root || this.now() - this.known.at > KnownTtl)
-            this.known = { set: new Set(await this.files()), at: this.now(), root }
-        return this.known.set
     }
 
     private Enqueue(work: () => Promise<IActivity[]>): void

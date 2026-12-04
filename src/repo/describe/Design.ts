@@ -176,7 +176,7 @@ function PlacedFiles(architecture: IArchitecture): Set<string>
     return placed
 }
 
-export function DataMissing(datum: { layer?: string, files?: string[] }): string[]
+function DataMissing(datum: { layer?: string, files?: string[] }): string[]
 {
     const missing: string[] = []
     if (datum.layer === undefined) missing.push('layer')
@@ -184,7 +184,7 @@ export function DataMissing(datum: { layer?: string, files?: string[] }): string
     return missing
 }
 
-export function OperationMissing(operation: { steps: Array<{ files: unknown[] }>, reads: unknown[], writes: unknown[] }): string[]
+function OperationMissing(operation: { steps: Array<{ files: unknown[] }>, reads: unknown[], writes: unknown[] }): string[]
 {
     const missing: string[] = []
     if (operation.steps.length === 0) missing.push('steps')

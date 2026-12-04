@@ -5,7 +5,7 @@ export interface ISubsystemFolders
 }
 
 /** Whether a path is a folder or inside it, by whole path segments rather than characters. */
-export function insideFolder(path: string, folder: string): boolean
+function insideFolder(path: string, folder: string): boolean
 {
     return path === folder || path.startsWith(`${folder}/`);
 }

@@ -487,9 +487,6 @@
   .empty-head .repo-path { margin: 0; min-width: 0; flex: 1 1 auto; }
   #info .note { margin: 4px 0 0; }
   #info.collapsed #info-body { display: none; }
-  .info-toggle { flex: none; align-self: center; margin-left: auto; background: #21262d; color: #e6edf3;
-    border: 1px solid #30363d; border-radius: 7px; padding: 2px 9px; font-size: 11px; cursor: pointer; }
-  .info-toggle:hover { background: #30363d; }
   .empty-title { margin: 0 0 2px; font-size: 15px; }
   .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin: 10px 0 8px; }
   .stat { display: flex; flex-direction: column; padding: 6px 8px; border: 1px solid #21262d; border-radius: 7px; background: #0d1117; }
@@ -766,7 +763,7 @@
     #search, #repo-form input, #repo-path { font-size: 16px; }
     #search { padding-right: 10px; }
     .bar button, #controls select { min-height: 36px; }
-    #showing-clear, #insight-close, #codeblock-close, #repo-up, .info-toggle { min-height: 32px; padding: 4px 12px; }
+    #showing-clear, #insight-close, #codeblock-close, #repo-up { min-height: 32px; padding: 4px 12px; }
     #info li.sym, #info .filelist li { padding: 6px 0; }
     #repo-browse-list button, #repo-recent button { padding: 8px 6px; }
     /* The outliner, sized for a finger: taller rows, wider icons, and dots with room around them. */
@@ -988,7 +985,6 @@
   #mpane-details #info .filelist .sum, #mpane-details #info .chosen-sum { font-size: 13.5px; }
   #mpane-details .crumbs { font-size: 13.5px; gap: 2px; }
   #mpane-details .crumb { padding: 6px 6px; }
-  #mpane-details .info-toggle { min-height: 36px; padding: 4px 14px; font-size: 13px; }
   #mpane-details .stats { grid-template-columns: repeat(2, 1fr); gap: 8px; }
   #mpane-details .stat { padding: 12px 14px; border-radius: 12px; align-items: flex-start; }
   #mpane-details .stat b { font-size: 22px; }
@@ -1145,10 +1141,8 @@ body:not(.design-zoom) #projection-labels { display: none; }
 body.phone #design-crumbs { top: calc(52px + env(safe-area-inset-top)); }
 #design-lens { position: fixed; z-index: 6; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock-bottom-h, 54px) + 26px); }
 body.phone #design-lens { display: none; }
-.lens-seg { display: inline-flex; border: 1px solid #30363d; border-radius: 8px; overflow: hidden; background: rgba(13,17,23,.9); }
 .lens-btn { padding: 4px 14px; border: 0; background: transparent; color: #8b98a8; font: 600 12px ui-sans-serif, system-ui, sans-serif; cursor: pointer; }
 .lens-btn[aria-pressed="true"] { background: rgba(31,111,235,.32); color: #e6edf3; }
-#design-list .cl-head .lens-seg { margin-left: auto; }
 #design-list .cl-head .lens-btn { border: 0; border-radius: 0; background: transparent; padding: 3px 10px; }
 #design-list .cl-head .lens-btn[aria-pressed="true"] { background: rgba(31,111,235,.32); }
 
@@ -1256,15 +1250,15 @@ body.phone #design-list .op-sheet .op-foot { display: none; }
   :root { --dock-right-w: min(var(--user-right-w, clamp(220px, 26vw, 284px)), 44vw); }
 }
 
-/* What an agent is doing: a line at the bottom of the map, and its latest sentence over the file in use. */
-#agent-hud { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock-bottom-h, 54px) + 22px);
-  max-width: min(760px, calc(100vw - 28px)); padding: 5px 12px; border-radius: 14px; pointer-events: none;
+/* What an agent is doing: a line at the top of the map, under the top bar, and its latest sentence over the file in use. */
+#agent-hud { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); top: 52px;
+  max-width: min(760px, calc(100vw - 2 * (var(--dock-left-w, 0px) + var(--dock-right-w, 0px) + 40px))); padding: 5px 12px; border-radius: 14px; pointer-events: none;
   background: rgba(13,17,23,.88); border: 1px solid rgba(74,216,255,.45); color: #c9d1d9;
   font: 12px ui-sans-serif, system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #agent-hud[hidden] { display: none; }
 #agent-hud b { color: #4ad8ff; font-weight: 600; }
 #agent-hud.pinned { border-color: rgba(255,176,46,.6); }
-body.phone #agent-hud { bottom: calc(var(--tabs-h, 67px) + 58px); max-width: calc(100vw - 16px); font-size: 11.5px; }
+body.phone #agent-hud { top: calc(48px + env(safe-area-inset-top)); max-width: calc(100vw - 16px); font-size: 11.5px; }
 /* A pointer: a callout joined by a leader line to the file, folder header, building, or tray the agent is working on. */
 #agent-pointers { position: fixed; inset: 0; z-index: 4; pointer-events: none; overflow: hidden; }
 #agent-pointers svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -1281,11 +1275,6 @@ body.phone #agent-hud { bottom: calc(var(--tabs-h, 67px) + 58px); max-width: cal
 .projection-folder.agent { color: #4ad8ff; text-shadow: 0 0 8px #4ad8ff; }
 #agent-hud .resume { pointer-events: auto; cursor: pointer; margin-left: 10px; padding: 1px 8px; border-radius: 10px; border: 1px solid rgba(255,176,46,.7);
   background: rgba(60,38,6,.9); color: #ffc65a; font: inherit; }
-#chat-agent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: #8b91ad; }
-#chat-agent label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
-#chat-agent .agent-act { font-size: 11.5px; padding: 2px 8px; }
-#chat-agent[hidden] { display: none; }
-#agent-note { flex-basis: 100%; }
 .op-step.agent .n { color: #4ad8ff; }
 .op-step.agent { box-shadow: inset 2px 0 0 #4ad8ff; }
 .projection-step.agent { color: #4ad8ff; text-shadow: 0 0 8px #4ad8ff; }

@@ -22,6 +22,7 @@ import type { Workspace } from './Workspace.ts'
 import { MaxFlows, type IFlowView } from '../../public/data/flows.ts'
 import type { IHealthAnswer } from '../../public/data/health.ts'
 import { ParseActivity } from '../agent/Activity.ts'
+import { IsFolderPath } from '../../public/data/activity.ts'
 import { ClampNeighbourDepth } from '../../public/data/neighbours.ts'
 import type { IIngestStatus } from '../../public/data/ingest.ts'
 
@@ -240,9 +241,9 @@ export class Api
     private async AddActivityAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
-        const { activity, unknown } = ParseActivity(body, repo.Root, new Set(await repo.ListFilesAsync()), Date.now())
-        const kept = workspace.view.Activity(activity)
-        SendJson(response, 200, { ok: true, paths: activity.paths.length, unknown, ...(kept ? {} : { dropped: true }) })
+        const { activity, unknown, skip } = ParseActivity(body, repo.Root, await workspace.KnownFiles(), Date.now())
+        const kept = skip === undefined && workspace.view.Activity(activity)
+        SendJson(response, 200, { ok: true, kind: skip === undefined ? activity.kind : null, paths: activity.paths.length, folders: activity.paths.filter(IsFolderPath).length, unknown, ...(kept ? {} : { dropped: true }) })
     }
 
     /**

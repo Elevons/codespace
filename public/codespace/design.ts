@@ -16,7 +16,7 @@ import { designTrace, designFilterView, designFraming, folderColor, folderOf, ty
 import { spreadOfFiles, subsystemOfPath, type ISubsystemSpread } from "../core/subsystems.js";
 import { api } from "../net/endpoint.js";
 import type { IHistoryAnswer } from "../data/history.js";
-import { agentVisible, registerAgentHost, AGENT_COLORS } from "../render/agent.js";
+import { agentVisible, registerAgentHost, AGENT_COLORS, cityDrawn } from "../render/agent.js";
 import type { IAnchor, IDrawn, IPointerGroup } from "../core/pointers.js";
 import type { IFollowGoal } from "../core/follow.js";
 import "./codespacestyle.js";
@@ -1797,15 +1797,16 @@ function operationsNaming(path: string): { name: string; subsystem: string | nul
 function agentDrawn(): IDrawn
 {
   return {
+    ...cityDrawn,
     campus: lens !== "folders",
     operation: trail.operation,
     subsystem: trail.subsystem,
     fileBox: (path) => trail.operation !== null && openHome !== null && openHome.has(path) && S.fileRecords.has(path) && inScene(path),
+    headerOfFolder: (folder) => trail.operation !== null && projectedView !== null && projectedView.drill.rows.some((row) => row.kind === "band" && row.folder === folder) ? folder : null,
     headerOf: (path) => trail.operation === null ? null : openHidden.get(path)?.band ?? null,
     operationsNaming,
     hasTray: (subsystem) => codespace?.trays.some((tray) => tray.subsystem === subsystem) ?? false,
     subsystemOf: (path) => subsystemOfPath(S.SUBSYSTEM_DEFS, path) ?? null,
-    shown: inScene,
   };
 }
 
@@ -1832,9 +1833,10 @@ function agentWorld(anchor: IAnchor): BABYLON.Vector3 | null
 }
 
 // The operation, or failing that the subsystem, that a file is in: what following the agent opens.
-function agentGoal(path: string): IFollowGoal | null
+function agentGoal(given: string): IFollowGoal | null
 {
   if (!codespace || lens === "folders") return null;
+  const path = given.replace(/\/+$/, "");
   const naming = operationsNaming(path).filter((one) => one.shown);
   const open = trail.operation === null ? undefined : naming.find((one) => one.name === trail.operation);
   const op = open ?? naming[0];
