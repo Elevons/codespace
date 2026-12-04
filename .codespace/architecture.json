@@ -170,12 +170,13 @@
     "public/codespace/design.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into with the camera framing that opens onto it, the drill path between them, the lenses that swap the view, what a tool asks it to open, and what an agent's pointers and follower need from it.",
+      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into with the camera framing that opens onto it, the drill path between them, the circuit traces from an operation's port to its data, the lenses that swap the view, what a tool asks it to open, and what an agent's pointers and follower need from it.",
       "notes": {
         "agentDrawn": "What the campus draws for an agent's pointer: the city's folder and file rules plus the campus's own operation, subsystem, and header fields.",
         "Tray.blocker": "An invisible wall over the tray, as tall as its buildings: it takes the tap while its subsystem is closed.",
         "pendingOpen": "What a tool asked to open, held until the campus exists.",
         "clearHint": "Hides the hint now, so a view's hint never outlives the view it describes.",
+        "boardPath": "One data link, as a circuit-board trace: it rises from the operation's port to a routing level just above the trays, runs in straight lines with cut corners, and drops onto the hexagon. It uses traceThrough from render/edges.ts, so a data path has the shape of the import wires. Links that share a port run side by side, a lane apart.",
         "pulseOperation": "A live edit's ring in the design view: it rises from the operation that owns the file and lights the whole building green, then settles back. It registers as the pulse host of render/meshes.ts. A live edit also moves a line count, so the campus often rebuilds in the same breath; the path is held and taken up on the campus that stands next, and a sunken operation is left alone.",
         "spotColors": "A building's resting colours, the Churn lens's tint included, so a pulse can settle back to them."
       }
@@ -735,7 +736,7 @@
         "Tether": "One strand from a lifted file down to its folder's floor.",
         "Flow": "One solid strand that carries a travelling dot, so the direction of an import reads at a glance.",
         "routeTraces": "Lays out circuit traces for a set of edges, one bus per group.\nedges: the edges to route, each given its trace\ngroups: the group each edge belongs to, by index into edges",
-        "traceThrough": "One trace: up from a pad, along to the corridor, down the corridor, across to the other pad, and down onto it, with the level corners cut at forty-five degrees.\nfrom: the imported file's pad\nto: the using file's pad\nheight: the routing level\ncorridor: where the bus runs, across its length\nalongX: whether the bus runs along x",
+        "traceThrough": "One trace: up from a pad, along to the corridor, down the corridor, across to the other pad, and down onto it, with the level corners cut at forty-five degrees. The design view draws its data paths with it too.\nfrom: the imported file's pad\nto: the using file's pad\nheight: the routing level\ncorridor: where the bus runs, across its length\nalongX: whether the bus runs along x",
         "Break": "One file import that points up the layers, from the user's tether foot to the used file's."
       }
     },

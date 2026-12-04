@@ -561,4 +561,4 @@ export function updateFlow(seconds: number): void
   for (let i = used; i < flowDots.length; i++) flowDots[i].isVisible = false;
 }
 
-export { rebuildEdges };
+export { rebuildEdges, traceThrough, TRACE_LIFT, TRACE_GAP };

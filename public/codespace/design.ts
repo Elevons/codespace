@@ -4,6 +4,7 @@ import { centerView, clearOfPanel, buildLayerPlanes, setDesignBounds, sceneryMes
 import { build } from "../render/city.js";
 import { pickFile, coverBoxes, showOnly } from "../render/boxes.js";
 import { buildSlabs, type ISlabs } from "../render/slabs.js";
+import { traceThrough, TRACE_LIFT, TRACE_GAP } from "../render/edges.js";
 import { revealOutliner, renderOutliner, select, selectFile } from "../panels/panels.js";
 import { pickFloor } from "../render/floors.js";
 import { drillLayout, drillCrumbs, trayOperations, defaultOpen, type DrillLevel, type IDrillLayout } from "./drill.js";
@@ -423,7 +424,7 @@ function buildCodespace(): Codespace | null
 
 function disposeCodespace(): void
 {
-  disposeArcs();
+  disposeBoard();
   clearOpPulses();
   if (!codespace) return;
   for (const mesh of codespace.meshes) mesh.dispose();
@@ -745,14 +746,15 @@ function applyActive(): void
     // A hexagon waits for a subsystem to be open before it takes a click, as a building does.
     datum.tag.classList.toggle("blocked", datumNamed && trail.subsystem === null && trail.operation === null);
   }
-  syncArcs();
+  syncBoards();
   document.querySelectorAll<HTMLElement>("#design-list .index-op[data-op]").forEach((row) =>
   {
     row.classList.toggle("hl", focus?.kind === "op" && row.dataset.op === focus.name);
   });
 }
 
-// The arcs: tall quadratic curves between a data hexagon and an operation's port.
+// The links between a data hexagon and an operation's port: circuit-board traces, flat runs with cut
+// corners just above the trays, rather than arcs over the campus.
 const GoldMaterials = new Map<number, BABYLON.StandardMaterial>();
 function goldMaterial(alpha: number): BABYLON.StandardMaterial
 {
@@ -771,18 +773,24 @@ function goldMaterial(alpha: number): BABYLON.StandardMaterial
   return material;
 }
 
-function arcPoints(a: BABYLON.Vector3, b: BABYLON.Vector3, samples = 28): BABYLON.Vector3[]
+// A board route: the trace rises from the port to a routing level just above the trays, runs in
+// straight lines with cut corners, and drops onto the hexagon — the shape the import wires use, so a
+// data path reads as a circuit-board trace rather than an arc over the campus. Links that share a
+// port run side by side, `lane` apart, like a bus.
+function boardPath(port: BABYLON.Vector3, top: BABYLON.Vector3, lane: number): BABYLON.Vector3[]
 {
-  const span = V3.Distance(a, b);
-  const top = Math.max(a.y, b.y) + 1.4 + span * 0.42;
-  const control = new V3((a.x + b.x) / 2, 2 * top - (a.y + b.y) / 2, (a.z + b.z) / 2);
-  const points: BABYLON.Vector3[] = [];
-  for (let i = 0; i <= samples; i++)
-  {
-    const t = i / samples, u = 1 - t;
-    points.push(new V3(u * u * a.x + 2 * u * t * control.x + t * t * b.x, u * u * a.y + 2 * u * t * control.y + t * t * b.y, u * u * a.z + 2 * u * t * control.z + t * t * b.z));
-  }
-  return points;
+  const alongX = Math.abs(top.x - port.x) >= Math.abs(top.z - port.z);
+  const height = Math.max(port.y, top.y) + TRACE_LIFT;
+  const corridor = (alongX ? (port.z + top.z) / 2 : (port.x + top.x) / 2) + lane * TRACE_GAP;
+  const points = traceThrough(port, top, height, corridor, alongX);
+  return trimPath(points);
+}
+
+// Takes out the points that repeat, so a short route never makes a tube with a zero-length step.
+function trimPath(points: BABYLON.Vector3[]): BABYLON.Vector3[]
+{
+  const kept = points.filter((point, index) => index === 0 || V3.DistanceSquared(points[index - 1], point) > 1e-6);
+  return kept.length >= 2 ? kept : [];
 }
 
 function arrowHead(tip: BABYLON.Vector3, from: BABYLON.Vector3): BABYLON.Mesh
@@ -798,10 +806,10 @@ function arrowHead(tip: BABYLON.Vector3, from: BABYLON.Vector3): BABYLON.Mesh
   return head;
 }
 
-function arcMesh(points: BABYLON.Vector3[], dashed: boolean): BABYLON.Mesh[]
+function boardMesh(points: BABYLON.Vector3[], dashed: boolean, radius = 0.05): BABYLON.Mesh[]
 {
   const pieces = dashed ? dashPolyline(points, 0.5, 0.34) : [points];
-  const tubes = pieces.filter((piece) => piece.length >= 2).map((piece) => BABYLON.MeshBuilder.CreateTube("codespace-arc", { path: piece, radius: 0.05, tessellation: 5 }, scene));
+  const tubes = pieces.filter((piece) => piece.length >= 2).map((piece) => BABYLON.MeshBuilder.CreateTube("codespace-board", { path: piece, radius, tessellation: 5 }, scene));
   if (tubes.length === 0) return [];
   const merged = tubes.length > 1 ? BABYLON.Mesh.MergeMeshes(tubes, true) : tubes[0];
   if (!merged) return [];
@@ -810,9 +818,9 @@ function arcMesh(points: BABYLON.Vector3[], dashed: boolean): BABYLON.Mesh[]
   return [merged];
 }
 
-let arcMeshes: BABYLON.Mesh[] = [];
-let arcPins: Pin[] = [];
-let arcKey = "";
+let boardMeshes: BABYLON.Mesh[] = [];
+let boardPins: Pin[] = [];
+let boardKey = "";
 let openBox: { minX: number; maxX: number; minZ: number } | null = null;
 let openHome: ReadonlyMap<string, { x: number; y: number; z: number }> | null = null;
 let openHidden: ReadonlyMap<string, { band: string; x: number; y: number; z: number }> = new Map();
@@ -838,7 +846,7 @@ function traceMeshes(port: BABYLON.Vector3, datum: Datum, kind: "reads" | "write
   for (const one of folded.values())
   {
     targets.push({ x: one.x, z: one.z });
-    if (one.count > 1) arcPins.push(pin(el("div", "\u00d7" + one.count, "cp-port"), () => new V3(one.x, TraceY, one.z), "12px,-50%"));
+    if (one.count > 1) boardPins.push(pin(el("div", "\u00d7" + one.count, "cp-port"), () => new V3(one.x, TraceY, one.z), "12px,-50%"));
   }
   const circuit = routeCircuit({ port: { x: port.x, z: port.z }, targets, lane });
   if (circuit.lines.length === 0) return [];
@@ -906,15 +914,15 @@ function subsystemLinks(spot: Spot): BABYLON.Mesh[]
   return made;
 }
 
-function disposeArcs(): void
+function disposeBoard(): void
 {
   for (const mesh of linkMeshes) mesh.dispose();
   linkMeshes = [];
-  for (const mesh of arcMeshes) mesh.dispose();
-  arcMeshes = [];
-  unpin(arcPins);
-  arcPins = [];
-  arcKey = "";
+  for (const mesh of boardMeshes) mesh.dispose();
+  boardMeshes = [];
+  unpin(boardPins);
+  boardPins = [];
+  boardKey = "";
 }
 
 // A port sits on the front face of a building, or on the front edge of its projection while it is open.
@@ -931,14 +939,14 @@ function dataTop(datum: Datum): BABYLON.Vector3
   return new V3(datum.goalX, 0.36, datum.goalZ);
 }
 
-function syncArcs(): void
+function syncBoards(): void
 {
   if (!codespace) return;
   const focus = active ?? hovered;
   const key = (focus ? focus.kind + ":" + focus.name : "") + "|" + codespace.version + "|" + (openBox ? [openBox.minX, openBox.maxX, openBox.minZ].map(pinned).join(",") : "") + "|" + homeVersion + "|" + (filterView ? "f" : "");
-  if (key === arcKey) return;
-  disposeArcs();
-  arcKey = key;
+  if (key === boardKey) return;
+  disposeBoard();
+  boardKey = key;
   if (!focus) return;
   const datumOf = new Map(codespace.data.map((datum) => [datum.name, datum]));
   const spotOf = new Map(codespace.spots.map((spot) => [spot.name, spot]));
@@ -971,28 +979,30 @@ function syncArcs(): void
   {
     const port = portAt(spot, kind);
     const top = dataTop(datum);
-    const from = kind === "reads" ? top : port, to = kind === "reads" ? port : top;
-    arcMeshes.push(...arcMesh(arcPoints(from, to), kind === "reads"));
-    const points = arcPoints(from, to);
-    const tip = points[points.length - 1];
-    arcMeshes.push(arrowHead(tip, points[points.length - 3]));
     const portKey = spot.name + kind;
-    if (trail.operation === spot.name && openBox !== null) quiet.push(...traceMeshes(port, datum, kind, lanes.get(portKey) ?? 0));
-    lanes.set(portKey, (lanes.get(portKey) ?? 0) + 1);
+    const lane = lanes.get(portKey) ?? 0;
+    // The route is built port-to-datum, then reversed for a read so its arrow still lands on the port.
+    const routed = boardPath(port, top, lane);
+    const points = kind === "reads" ? [...routed].reverse() : routed;
+    if (points.length < 2) continue;
+    boardMeshes.push(...boardMesh(points, kind === "reads", 0.04));
+    boardMeshes.push(arrowHead(points[points.length - 1], points[points.length - 2]));
+    if (trail.operation === spot.name && openBox !== null) quiet.push(...traceMeshes(port, datum, kind, lane));
+    lanes.set(portKey, lane + 1);
     if (ports.has(portKey)) continue;
     ports.add(portKey);
     const block = BABYLON.MeshBuilder.CreateBox("codespace-port", { width: 0.56, height: 0.3, depth: 0.14 }, scene);
     block.position.copyFrom(port);
     block.material = goldMaterial(1);
     block.isPickable = false;
-    arcMeshes.push(block);
+    boardMeshes.push(block);
     if (focus.kind === "op")
     {
       const label = el("div", kind === "reads" ? "READS" : "WRITES", "cp-port");
-      arcPins.push(pin(label, () => port, kind === "reads" ? "calc(-100% - 12px),-50%" : "12px,-50%"));
+      boardPins.push(pin(label, () => port, kind === "reads" ? "calc(-100% - 12px),-50%" : "12px,-50%"));
     }
   }
-  // The glowing arcs, arrows and ports are one draw, and the quiet traces another.
+  // The glowing board traces, arrows and ports are one draw, and the quiet traces another.
   const joined = (list: BABYLON.Mesh[]): BABYLON.Mesh[] =>
   {
     if (list.length < 2) return list;
@@ -1001,8 +1011,8 @@ function syncArcs(): void
   };
   const quietOne = joined(quiet);
   for (const mesh of quietOne) glow.addExcludedMesh(mesh);
-  arcMeshes = [...joined(arcMeshes), ...quietOne];
-  for (const mesh of arcMeshes) { mesh.material = goldMaterial(1); mesh.isPickable = false; mesh.doNotSyncBoundingInfo = true; mesh.freezeWorldMatrix(); }
+  boardMeshes = [...joined(boardMeshes), ...quietOne];
+  for (const mesh of boardMeshes) { mesh.material = goldMaterial(1); mesh.isPickable = false; mesh.doNotSyncBoundingInfo = true; mesh.freezeWorldMatrix(); }
 }
 
 // The Churn lens tints each building by how much change its files hold.
@@ -2118,7 +2128,7 @@ function syncProjection(view: ICurrentDrill | null): void
     if (projection) { projection.dispose(); projection = null; projectionKey = ""; }
     unpin(fileTags);
     fileTags = [];
-    if (openHome !== null) { openHome = null; openHidden = new Map(); homeVersion++; syncArcs(); }
+    if (openHome !== null) { openHome = null; openHidden = new Map(); homeVersion++; syncBoards(); }
     return;
   }
   const drill = view.drill, box = view.box;
@@ -2128,7 +2138,7 @@ function syncProjection(view: ICurrentDrill | null): void
   openHome = drill.home;
   openHidden = drill.hidden;
   homeVersion++;
-  syncArcs();
+  syncBoards();
   projection?.dispose();
   unpin(fileTags);
   fileTags = [];
