@@ -117,7 +117,12 @@
     "public/chat/chat.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The chat panel: the prompt box, the conversation, and the reply as it streams in."
+      "summary": "The chat panel: the prompt box, the conversation, the reply as it streams in, and the agent strip that switches the map's drawing of it on and off and replays or saves its last turn.",
+      "notes": {
+        "refreshTrail": "Reads the current turn from GET /api/activity and shows Replay on map and Save as flow when it has finished with files.",
+        "replayButton": "Draws the turn's files as a numbered route through the normal view call, so a read-only page does it locally.",
+        "saveButton": "Saves the turn as a flow named agent-YYYY-MM-DD-HHMM; a map that refuses writes says it cannot."
+      }
     },
     "public/chat/chatwire.ts": {
       "layer": "model",
@@ -142,7 +147,11 @@
     "public/codespace/design.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into with the camera framing that opens onto it, the drill path between them, the lenses that swap the view, and what a tool asks it to open."
+      "summary": "The design view: the campus of operations, the walls that gate each subsystem, the projection an operation opens into with the camera framing that opens onto it, the drill path between them, the lenses that swap the view, and what a tool asks it to open.",
+      "notes": {
+        "syncAgent": "Each frame on the campus: maps the cursor file to the operations whose files or steps name it (skipping ghosted ones), pulses those buildings' edges, hangs the caption over the first one, and marks the steps of an open operation that name the file.",
+        "agentTag": "The caption pinned over a building."
+      }
     },
     "public/codespace/drill.ts": {
       "layer": "panels",
@@ -152,7 +161,10 @@
     "public/codespace/projection.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "Builds the holographic box an operation opens into, with the folder strips and numbered slots on its floor."
+      "summary": "Builds the holographic box an operation opens into, with the folder strips and numbered slots on its floor.",
+      "notes": {
+        "IProjection.agent": "Marks the step tiles of the open operation that name the file the agent is on."
+      }
     },
     "public/core/blocks.ts": {
       "layer": "model",
@@ -177,7 +189,10 @@
     "public/core/state.ts": {
       "layer": "data",
       "tags": ["core", "data"],
-      "summary": "The page's mutable world: the live graph, the scene handles, the chosen file, and the render pass."
+      "summary": "The page's mutable world: the live graph, the scene handles, the chosen file, and the render pass.",
+      "notes": {
+        "S": "Also holds the agent's trail (path to weight and kind), its cursor, who it is, what it is doing, its latest and pinned sentences, and whether the design campus draws the caption."
+      }
     },
     "public/core/subsystems.ts": {
       "layer": "model",
@@ -198,6 +213,31 @@
       "layer": "model",
       "tags": ["core"],
       "summary": "The shapes the page shares between its modules: the folder tree, each file's record, and what a tool asks to show."
+    },
+    "public/data/activity.ts": {
+      "layer": "model",
+      "tags": ["data"],
+      "summary": "The shape and limits of what an agent does to the repository, shared by the server and the page, with the helper that turns a turn into the steps of a replay.",
+      "notes": {
+        "#file": "What an agent is doing to the repository, shared by the server that receives it and the page that draws it, so a field rename cannot drift across the wire. Pure types, limits, and the trail helper, no I/O.",
+        "MaxActivityText": "The longest caption an activity carries, in characters.",
+        "MaxActivityPaths": "The most files one activity names.",
+        "MaxTrail": "The most activities the server keeps for one turn, and the most steps a replay draws.",
+        "ActivityFade": "How long the page keeps a file lit after the agent touched it, in seconds.",
+        "ActivityKind": "What an agent did: looked at files, searched, changed files, ran a command, said or announced something, or finished.",
+        "ActivityKinds": "Every kind, for validation.",
+        "IActivity": "One thing an agent did, in the order it did it.",
+        "IActivity.agent": "Who did it, such as `chat` or `claude-code`.",
+        "IActivity.kind": "What kind of thing it was.",
+        "IActivity.paths": "The repository-relative files it touched; empty for a caption or an end.",
+        "IActivity.text": "A caption: what the agent said or announced, or a short account of the step. Empty when there is none.",
+        "IActivity.at": "When it happened, in milliseconds since the epoch.",
+        "IActivityAnswer": "What `GET /api/activity` answers: the current turn's activities and whether the agent is still working.",
+        "ITrailStep": "One step of a replay: a file and what happened there.",
+        "ActivityVerb": "The plain word for what each kind did to a file, used when no caption was said before it.",
+        "TouchesFiles": "Whether a kind touches files, as opposed to a caption or an end.",
+        "TrailSteps": "Turns what an agent did into the steps of a replay. Each file the agent touched is a step, in order; its note is the latest caption said or announced before it (used once), else a plain word for what was done. A file touched twice in a row the same way is one step.\nactivities: the turn's activities, oldest first\nlimit: the most steps to return, keeping the earliest"
+      }
     },
     "public/data/flows.ts": {
       "layer": "model",
@@ -242,12 +282,15 @@
     "public/index.html": {
       "layer": "shell",
       "tags": ["ui"],
-      "summary": "The page's shell: the top bar, the canvas, and the markup every panel is built into."
+      "summary": "The page's shell: the top bar, the canvas, the chat panel with its agent strip, and the markup every panel is built into."
     },
     "public/main.ts": {
       "layer": "shell",
       "tags": ["entry", "ui"],
-      "summary": "Boots the page: loads the repository, drives the render loop, and wires pointer, keyboard, and resize input."
+      "summary": "Boots the page: loads the repository, drives the render loop, and wires pointer, keyboard, and resize input.",
+      "notes": {
+        "engine.runRenderLoop": "Also fades the agent's trail each frame, beside the edit flashes."
+      }
     },
     "public/net/endpoint.ts": {
       "layer": "data",
@@ -297,7 +340,27 @@
     "public/panels/view.ts": {
       "layer": "panels",
       "tags": ["ui", "orchestrate"],
-      "summary": "The Showing panel: what is shown and the numbered list of a route's steps, and the page's view stream, which also hands the design view what a tool asks to open."
+      "summary": "The Showing panel: what is shown and the numbered list of a route's steps, and the page's view stream, which also hands the design view what a tool asks to open.",
+      "notes": {
+        "events.onmessage": "Also hands activity events to the agent drawing and to the chat panel."
+      }
+    },
+    "public/render/agent.ts": {
+      "layer": "render",
+      "tags": ["ui"],
+      "summary": "Draws what an agent is doing: keeps the files it touched lit and fading, the newest as a cursor, and shows its latest sentence over that file and in a line at the bottom.",
+      "notes": {
+        "setAgentOn": "Turns the agent's drawing on or off, and keeps the choice on this machine.",
+        "noteActivity": "Takes one activity from the view stream: a new turn after an end clears the old trail; a read, edit, search, or command lights its files and moves the cursor; a say sets the sentence; a narrate pins its sentence for six seconds so it wins over what was said.",
+        "agentLight": "How lit the agent's touch on a file still is, with the colour it takes; null when it is not lit.",
+        "agentLit": "Whether any file is lit by the agent, so the others step back.",
+        "agentCaptionText": "The sentence to show now: the pinned one while it wins, else the latest the agent said.",
+        "agentVisible": "Whether the line and the caption are showing.",
+        "tickAgent": "Called by the render loop each frame: fades every touched file over ActivityFade seconds, counts down the pinned sentence, hides the line when the agent has been idle for twenty seconds or four seconds after its turn ended, and says whether the map needs painting again.",
+        "placeAgentCaption": "Projects the cursor file to the screen and hangs the caption above it; it stays away when the design campus draws the caption over a building instead.",
+        "AGENT_COLORS": "The colour of an agent's touch by kind: cyan for a read, amber for an edit, dimmer blue for a search, violet for a command.",
+        "syncHud": "Rebuilds the bottom line (`chat · reading src/x.ts — caption`) only when its text changes."
+      }
     },
     "public/render/batch.ts": {
       "layer": "render",
@@ -327,12 +390,18 @@
     "public/render/highlight.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Paints every file for the current choice, lighting the few that matter and stepping the rest back."
+      "summary": "Paints every file for the current choice, lighting the few that matter and stepping the rest back.",
+      "notes": {
+        "applyHighlight": "Also lights the files an agent touched like a flash: cyan for reads, amber for edits, dimmer for searches, the cursor brightest, and the other files step back while any is lit."
+      }
     },
     "public/render/labels.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Places the names, tags, and steps the page wants on screen each frame."
+      "summary": "Places the names, tags, and steps the page wants on screen each frame.",
+      "notes": {
+        "updateLabels": "Also places the agent's caption above its cursor file."
+      }
     },
     "public/render/meshes.ts": {
       "layer": "render",
@@ -359,6 +428,40 @@
       "tags": ["ui"],
       "summary": "Every style the page uses, from the docks and panels to the phone layout and the map's labels."
     },
+    "src/agent/Activity.ts": {
+      "layer": "api",
+      "tags": ["core", "io"],
+      "summary": "Turns an agent's tool calls, search results, and sentences into the activities the map draws, and checks the ones an outside agent sends.",
+      "notes": {
+        "MaxToolText": "The longest tool detail kept as an activity's text, in characters.",
+        "SayInterval": "The fewest milliseconds between two things the agent said.",
+        "MaxBuffer": "The most assistant text kept while looking for its latest sentence, in characters.",
+        "KnownTtl": "How long a file list is reused before it is read again, in milliseconds.",
+        "IToolActivity": "What a tool call does to the repository, before its paths are checked against the files.",
+        "ToolKinds": "The tool names of pi and of Claude Code, lower-cased, and what each does.",
+        "RelativePath": "A path as the repository names it: relative to its root, with forward slashes.\nroot: the repository's absolute folder\nvalue: an absolute path, or one relative to the root\nReturns null when it is empty or outside the repository",
+        "PathsInCommand": "The files a shell command names: every word that is a path in the repository.\ncommand: the command line\nroot: the repository's absolute folder\nknown: the repository's files, or null to keep every word that looks like a path",
+        "SearchResultPaths": "The files a search printed: each line that is a path, or starts with `path:line`.\ntext: the tool's output\nroot: the repository's absolute folder\nknown: the repository's files",
+        "ToolActivity": "What a tool call does, from its name and arguments. Paths are relative to the repository; with a file list only real files are kept.\ntool: the tool's name, as pi or Claude Code spells it\nargs: what it was given\nroot: the repository's absolute folder\nknown: the repository's files, or null to keep paths unchecked\nReturns null for a tool that is not one of these",
+        "ResultText": "The text of a tool's result, which pi gives as a string or as a list of content parts.",
+        "LatestSentence": "The latest sentence the text has finished: one that ends in a full stop, question or exclamation mark, or a line break. A sentence still being written is left out.\ntext: the assistant's text so far",
+        "Clip": "The text on one line, cut to a length with an ellipsis.",
+        "ParseActivity": "Checks an activity an outside agent sent.\nbody: the JSON body of the request\nroot: the repository's absolute folder\nknown: the repository's files\nnow: the time to stamp it with\nReturns the activity, and the paths that are not files in the repository",
+        "ActivityRelay": "Turns pi's events into activities for the map: what each tool touches, the files a search found, what the agent says, and when it is done. Events are handled in order, and file lists are read when needed.",
+        "ActivityRelay.buffer": "The assistant's text since the last tool call.",
+        "ActivityRelay.said": "The last sentence sent, and when, so a sentence is said once and not too often.",
+        "ActivityRelay.known": "The repository's files, and when they were read.",
+        "ActivityRelay.queue": "The work still to do, so activities leave in the order the events came.",
+        "ActivityRelay.constructor": "root: reads the repository's absolute folder\nfiles: lists the repository's files\nemit: receives each activity\nagent: who is acting\nnow: the clock, in milliseconds",
+        "ActivityRelay.Idle": "Resolves when every event handled so far has been sent.",
+        "ActivityRelay.Handle": "Handles one of pi's events.\nevent: what pi reported",
+        "ActivityRelay.End": "Sends the last sentence if it is new, then the end of the turn.",
+        "ActivityRelay.Text": "Adds assistant text, and says its latest sentence when enough time has passed.",
+        "ActivityRelay.Say": "Sends the latest finished sentence when it is new.\nforce: whether to ignore the wait between sentences",
+        "ActivityRelay.Known": "The repository's files, reused for a moment.",
+        "ActivityRelay.Enqueue": "Runs work after the work before it, and sends what it makes; a failure drops only that work."
+      }
+    },
     "src/agent/BlockSummaries.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
@@ -367,12 +470,22 @@
     "src/agent/Chat.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "Runs the built-in pi agent in the repository being mapped and streams its replies to the page."
+      "summary": "Runs the built-in pi agent in the repository being mapped, streams its replies to the page, and relays what it reads, searches, edits, and says as activity.",
+      "notes": {
+        "IChatOptions.activity": "Where the agent's activities go; with this and files given, the chat makes an ActivityRelay.",
+        "IChatOptions.files": "Lists the repository's files so activity paths are checked against them.",
+        "Chat.activity": "Turns pi's events into activities and sends the end of a turn.",
+        "Chat.Relay": "Passes pi's events both to the chat panel (text, tool, tool-end) and to the activity relay.",
+        "Chat.Finish": "Marks the reply finished, tells the activity relay the turn ended, and tells the pages."
+      }
     },
     "src/agent/Instructions.ts": {
       "layer": "api",
       "tags": ["config"],
-      "summary": "What the built-in chat's agent is told about Codespace, its map, and its tools."
+      "summary": "What the built-in chat's agent is told about Codespace, its map, and its tools.",
+      "notes": {
+        "Instructions": "Tells the agent its tool calls are drawn automatically and that it may narrate a notable step."
+      }
     },
     "src/agent/ModelSettings.ts": {
       "layer": "config",
@@ -382,7 +495,22 @@
     "src/cli/Cli.ts": {
       "layer": "entry",
       "tags": ["entry"],
-      "summary": "The shell commands an agent runs to describe a repository and write its architecture file, with no server."
+      "summary": "The shell commands an agent runs to describe a repository and write its architecture file, with no server, and the hook command that reports a Claude Code tool call to a running map.",
+      "notes": {
+        "RunAsync": "Runs the hook command before opening any repository, so it can never fail."
+      }
+    },
+    "src/cli/Hook.ts": {
+      "layer": "entry",
+      "tags": ["entry", "io"],
+      "summary": "The hook command for Claude Code: turns one tool call from a hook payload into an activity and posts it to a running map, never failing the hook.",
+      "notes": {
+        "DefaultServer": "Where the map listens unless --server or CODESPACE_SERVER says otherwise.",
+        "HookTimeout": "The longest the hook waits for the map, in milliseconds, so a slow or absent server never slows the agent.",
+        "HookActivity": "Maps a hook payload (`tool_name`, `tool_input`) to an activity with the same rules as the built-in chat's tools; null for a tool the map does not draw.",
+        "HookRoot": "Chooses the repository the paths are relative to: --repo, then CODESPACE_REPO, then CLAUDE_PROJECT_DIR, then the payload's cwd, then the current folder.",
+        "RunHookAsync": "Posts the activity, as agent claude-code, to /api/activity of the chosen server with ?repo= set; every failure is swallowed and the exit code is always 0."
+      }
     },
     "src/cli/Options.ts": {
       "layer": "api",
@@ -502,7 +630,11 @@
     "src/server/Api.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "The endpoints the page and the tools use to read the repository and the architecture, change what the map draws, open a thing on its design view, and save one operation, data entry, or subsystem."
+      "summary": "The endpoints the page and the tools use to read the repository and the architecture, change what the map draws, open a thing on its design view, and save one operation, data entry, or subsystem.",
+      "notes": {
+        "Api.AddActivityAsync": "POST /api/activity: validates the activity against the repository's files, adds it to the view, and answers with how many paths were kept and which were unknown.",
+        "Api.HandleAsync": "Also answers GET /api/activity (this machine only, like the chat) and takes POST /api/activity through the write guard."
+      }
     },
     "src/server/Guard.ts": {
       "layer": "api",
@@ -512,22 +644,41 @@
     "src/server/Server.ts": {
       "layer": "entry",
       "tags": ["entry", "io"],
-      "summary": "Serves the page, its assets, Babylon, and the API over HTTP, and starts the built-in chat."
+      "summary": "Serves the page, its assets, Babylon, and the API over HTTP, and starts the built-in chat.",
+      "notes": {
+        "Server.CreateAsync": "Hands the chat the view's activity method and the repository's file list, so the agent's work reaches the map."
+      }
     },
     "src/server/Tools.ts": {
       "layer": "api",
       "tags": ["config"],
-      "summary": "The one list of map actions an agent can call, each with its method, its path, and a schema: reading a repository, showing and opening things on the map, and saving the design."
+      "summary": "The one list of map actions an agent can call, each with its method, its path, and a schema: reading a repository, showing and opening things on the map, and saving the design.",
+      "notes": {
+        "MapTools": "Includes activity (read the current turn) and narrate (pin one sentence on the files being worked on)."
+      }
     },
     "src/server/View.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "Holds what the map is showing now, what the design view should open, its lens, and its filter, streams every view change to the open pages, and tells a page that connects late what it holds."
+      "summary": "Holds what the map is showing now, what the design view should open, its lens, and its filter, and the current turn of the agent's activity; streams every view change to the open pages, and tells a page that connects late what it holds.",
+      "notes": {
+        "ViewEvent": "Gains an activity event, sent only to pages on this machine, like the chat.",
+        "LiveWindow": "How long an agent that never says it is done still counts as working, in milliseconds.",
+        "View.trail": "The current turn's activities, oldest first, at most MaxTrail; a finished turn stays until the next activity begins a new one.",
+        "View.Activity": "Adds one activity: a new one after an end starts a fresh trail, and every local page hears it.",
+        "View.Trail": "The current turn and whether the agent is live: the last activity is not an end and is less than a minute old.",
+        "View.RepoChanged": "Also forgets the trail, since the files it names belong to the old repository."
+      }
     },
     "src/server/Workspace.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
       "summary": "The repository being read, the recent ones it can switch between, and the watcher that announces a change."
+    },
+    "tests/browser/Activity.test.ts": {
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Tests how a turn's activities become the steps of a replay."
     },
     "tests/browser/Circuit.test.ts": {
       "layer": "tests",
@@ -653,6 +804,14 @@
       "layer": "tests",
       "tags": ["test"],
       "summary": "Tests the update loop: moved, changed, and deleted files."
+    },
+    "tests/server/Activity.test.ts": {
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Tests the agent's activity: path normalisation, tool mapping, search-result parsing, the said-sentence buffering and throttle, the outside-agent endpoint, and the hook's mapping.",
+      "notes": {
+        "relayWith": "A relay over a fixed clock and file list, collecting what it sends."
+      }
     },
     "tests/server/Api.test.ts": {
       "layer": "tests",
@@ -1050,12 +1209,12 @@
     "Run the tests": {
         "summary": "Runs the test suite, one file per piece, with node --test.",
         "reads": ["Repository files", "Architecture file", "Test suite"],
-        "files": ["tests/support.ts", "tests/browser/Circuit.test.ts", "tests/browser/Codespace.test.ts", "tests/browser/Declutter.test.ts", "tests/browser/Drill.test.ts", "tests/browser/Filter.test.ts", "tests/browser/Rules.test.ts", "tests/browser/Subsystems.test.ts", "tests/browser/Symbols.test.ts", "tests/repo/Architecture.test.ts", "tests/repo/Blocks.test.ts", "tests/repo/Cli.test.ts", "tests/repo/Design.test.ts", "tests/repo/Flows.test.ts", "tests/repo/Graph.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Install.test.ts", "tests/repo/JsonStore.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/Neighbours.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Repo.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Update.test.ts", "tests/server/Api.test.ts", "tests/server/BlockSummaries.test.ts", "tests/server/Chat.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Server.test.ts", "tests/server/Tools.test.ts", "tests/server/Workspace.test.ts"],
+        "files": ["tests/support.ts", "tests/browser/Circuit.test.ts", "tests/browser/Codespace.test.ts", "tests/browser/Declutter.test.ts", "tests/browser/Drill.test.ts", "tests/browser/Filter.test.ts", "tests/browser/Rules.test.ts", "tests/browser/Subsystems.test.ts", "tests/browser/Symbols.test.ts", "tests/repo/Architecture.test.ts", "tests/repo/Blocks.test.ts", "tests/repo/Cli.test.ts", "tests/repo/Design.test.ts", "tests/repo/Flows.test.ts", "tests/repo/Graph.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Install.test.ts", "tests/repo/JsonStore.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/Neighbours.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Repo.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Update.test.ts", "tests/server/Api.test.ts", "tests/server/BlockSummaries.test.ts", "tests/server/Chat.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Server.test.ts", "tests/server/Tools.test.ts", "tests/server/Workspace.test.ts", "tests/browser/Activity.test.ts", "tests/server/Activity.test.ts"],
         "steps": [
           { "text": "Make temporary repositories and a started server, and send requests.", "files": ["tests/support.ts"] },
-          { "text": "Run the browser helpers' tests.", "files": ["tests/browser/Circuit.test.ts", "tests/browser/Codespace.test.ts", "tests/browser/Declutter.test.ts", "tests/browser/Drill.test.ts", "tests/browser/Filter.test.ts", "tests/browser/Rules.test.ts", "tests/browser/Subsystems.test.ts", "tests/browser/Symbols.test.ts"] },
+          { "text": "Run the browser helpers' tests.", "files": ["tests/browser/Circuit.test.ts", "tests/browser/Codespace.test.ts", "tests/browser/Declutter.test.ts", "tests/browser/Drill.test.ts", "tests/browser/Filter.test.ts", "tests/browser/Rules.test.ts", "tests/browser/Subsystems.test.ts", "tests/browser/Symbols.test.ts", "tests/browser/Activity.test.ts"] },
           { "text": "Run the repository side's tests.", "files": ["tests/repo/Architecture.test.ts", "tests/repo/Blocks.test.ts", "tests/repo/Cli.test.ts", "tests/repo/Design.test.ts", "tests/repo/Flows.test.ts", "tests/repo/Graph.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Install.test.ts", "tests/repo/JsonStore.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/Neighbours.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Repo.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Update.test.ts"] },
-          { "text": "Run the server's tests.", "files": ["tests/server/Api.test.ts", "tests/server/BlockSummaries.test.ts", "tests/server/Chat.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Server.test.ts", "tests/server/Tools.test.ts", "tests/server/Workspace.test.ts"] }
+          { "text": "Run the server's tests.", "files": ["tests/server/Api.test.ts", "tests/server/BlockSummaries.test.ts", "tests/server/Chat.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Server.test.ts", "tests/server/Tools.test.ts", "tests/server/Workspace.test.ts", "tests/server/Activity.test.ts"] }
         ]
       },
     "Build and configure the toolchain": {
@@ -1098,6 +1257,38 @@
         ],
         "rules": [
           "A page reads the whole repository only when the change stamp has moved."
+        ]
+      },
+    "Report what an agent does": {
+        "summary": "Turns an agent's tool calls and sentences into activities and streams them to the map.",
+        "reads": ["Chat conversation"],
+        "writes": ["Agent activity"],
+        "files": ["src/agent/Activity.ts", "src/agent/Chat.ts", "src/cli/Hook.ts", "src/server/Api.ts", "src/server/Tools.ts", "src/server/View.ts", "public/data/activity.ts"],
+        "steps": [
+          { "text": "Turn each tool call the built-in agent makes, the files a search found, and the sentences it says into activities.", "files": ["src/agent/Activity.ts", "src/agent/Chat.ts"] },
+          { "text": "Take activities from an outside agent, whose hook posts each tool call, or from an agent pinning a sentence.", "files": ["src/cli/Hook.ts", "src/server/Api.ts", "src/server/Tools.ts"] },
+          { "text": "Keep the current turn's trail and stream each activity to the pages on this machine.", "files": ["src/server/View.ts", "public/data/activity.ts"] }
+        ],
+        "rules": [
+          "Paths are checked against the repository's files; unknown ones are dropped and listed.",
+          "A hook never fails the agent that runs it."
+        ]
+      },
+    "Show an agent's work on the map": {
+        "summary": "Lights the files an agent touches, with its latest sentence, and offers to replay or save the turn.",
+        "reads": ["Agent activity"],
+        "writes": ["Live map state"],
+        "files": ["public/render/agent.ts", "public/render/highlight.ts", "public/render/labels.ts", "public/panels/view.ts", "public/main.ts", "public/codespace/design.ts", "public/codespace/projection.ts", "public/chat/chat.ts"],
+        "steps": [
+          { "text": "Take each activity from the view stream and keep the files it touched, the newest as the cursor.", "files": ["public/panels/view.ts", "public/render/agent.ts"] },
+          { "text": "Fade the trail each frame and light its files by what was done, stepping the others back.", "files": ["public/main.ts", "public/render/highlight.ts"] },
+          { "text": "Show the latest sentence over the cursor file and in a line at the bottom.", "files": ["public/render/labels.ts", "public/render/agent.ts"] },
+          { "text": "On the design campus, pulse the buildings and steps that name the file and hang the sentence over the building.", "files": ["public/codespace/design.ts", "public/codespace/projection.ts"] },
+          { "text": "After a turn, replay its files as a route or save them as a flow.", "files": ["public/chat/chat.ts"] }
+        ],
+        "rules": [
+          "The chat panel's toggle turns all of it off and the choice is kept on this machine.",
+          "A file nothing touched for twenty seconds is back to how it sat."
         ]
       }
   },
@@ -1203,6 +1394,15 @@
         "summary": "The project's prose: what it is, its rules, and its plans.",
         "layer": "docs",
         "files": ["README.md", "AGENTS.md", "docs/architecture.md", "docs/GLOSSARY.md", "docs/review-rubric.md", "docs/FUTURE.md", "mockups/PLAN.md", "mockups/PLAN-2.md", "mockups/PLAN-3.md"]
+      },
+    "Agent activity": {
+        "summary": "What an agent did in its current turn: the files it read, searched, and edited, the commands it ran, and what it said.",
+        "layer": "model",
+        "files": ["public/data/activity.ts"],
+        "rules": [
+          "A turn's trail is kept until the next activity after its end begins a new one.",
+          "Activity is sent only to pages on this machine."
+        ]
       }
   }
 }

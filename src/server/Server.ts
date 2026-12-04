@@ -91,7 +91,7 @@ export class Server
     public static async CreateAsync(workspace: Workspace, publicRoot: string, allowWrites = false, mapUrl = 'http://localhost:5190', withChat = true): Promise<{ server: Server, http: HttpServer }>
     {
         const cli = resolve(publicRoot, '..', 'src', 'cli', 'Cli.ts')
-        const chat = withChat ? new Chat(() => workspace.repo.Root, { mapUrl, cli }, (event) => workspace.view.Chat(event)) : null
+        const chat = withChat ? new Chat(() => workspace.repo.Root, { mapUrl, cli }, (event) => workspace.view.Chat(event), undefined, { activity: (activity) => workspace.view.Activity(activity), files: () => workspace.repo.ListFilesAsync() }) : null
         const server = new Server(new Workspaces(workspace), publicRoot, new Api(allowWrites, cli, chat), allowWrites)
         const http = createServer((request, response) =>
         {

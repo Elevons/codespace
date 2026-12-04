@@ -48,6 +48,13 @@ Send JSON to the map with bash. Every open page updates at once.
 To leave only the files you highlighted on the map, send the same paths again with
 {"action": "isolate", "files": [...]}. An empty files list shows every file again.
 
+## Showing what you are doing
+
+The map follows your work by itself: each file you read, search, or edit lights up for a few seconds, with the
+latest sentence you wrote beside it. You may also pin one short sentence on the files you are about to work on
+with the narrate tool (POST ${mapUrl}/api/activity {"kind": "narrate", "text": "...", "paths": [...]}) before a notable
+step. Do it sparingly, not before every call.
+
 Every endpoint, and what it takes (a GET takes its arguments as query values, a POST as the JSON body with
 the fixed fields shown). Paths are relative to ${root}.
 

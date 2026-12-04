@@ -3,6 +3,7 @@ import { gaugeNames } from "../core/rules.js";
 import { labelOf, plateLabel } from "../data/repo.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import { lightLayerPlanes } from "./highlight.js";
+import { placeAgentCaption } from "./agent.js";
 import { boxesOverlap, type IScreenBox } from "../core/declutter.js";
 
 /** One name, tag, or step the page wants on screen this frame. */
@@ -385,6 +386,7 @@ function updateLabels(): void
   // The screen boxes already claimed this frame, so names never pile up; the step rail goes first.
   const taken = updateRail(width, height, transform, viewport);
   taken.push(...updateGauge(width, height));
+  placeAgentCaption(width, height, transform, viewport);
   for (const item of collectLabels())
   {
     const p = V3.Project(item.pos, BABYLON.Matrix.IdentityReadOnly, transform, viewport);

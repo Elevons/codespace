@@ -6,6 +6,7 @@ import { refreshGraph, setSpin } from "./controls.js";
 import { build } from "../render/city.js";
 import { recenterTarget } from "../render/meshes.js";
 import { routeTargets } from "../render/route.js";
+import { noteActivity } from "../render/agent.js";
 import type { FileRecord } from "../core/types.js";
 
 import type { IShown } from "../data/shown.js";
@@ -191,6 +192,7 @@ events.onmessage = (message) =>
   else if (event.type === "filter") window.dispatchEvent(new CustomEvent("codespace:design-filter", { detail: { subsystems: event.subsystems ?? [], layers: event.layers ?? [] } }));
   else if (event.type === "architecture") { S.graphSignature = ""; refreshGraph().then(renderShowing); window.dispatchEvent(new Event("codespace:architecture")); }
   else if (event.type === "repo") location.reload();
+  else if (event.type === "activity") { noteActivity(event.activity); window.dispatchEvent(new CustomEvent("codespace:activity", { detail: event.activity })); }
   else if (event.type === "chat") window.dispatchEvent(new CustomEvent("codespace:chat", { detail: event.chat }));
 };
 

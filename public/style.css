@@ -1248,3 +1248,26 @@ body.phone #design-list .op-sheet .op-foot { display: none; }
 {
   :root { --dock-right-w: min(var(--user-right-w, clamp(220px, 26vw, 284px)), 44vw); }
 }
+
+/* What an agent is doing: a line at the bottom of the map, and its latest sentence over the file in use. */
+#agent-hud { position: fixed; z-index: 5; left: 50%; transform: translateX(-50%); bottom: calc(var(--dock-bottom-h, 54px) + 22px);
+  max-width: min(760px, calc(100vw - 28px)); padding: 5px 12px; border-radius: 14px; pointer-events: none;
+  background: rgba(13,17,23,.88); border: 1px solid rgba(74,216,255,.45); color: #c9d1d9;
+  font: 12px ui-sans-serif, system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#agent-hud[hidden] { display: none; }
+#agent-hud b { color: #4ad8ff; font-weight: 600; }
+#agent-hud.pinned { border-color: rgba(255,176,46,.6); }
+body.phone #agent-hud { bottom: calc(var(--tabs-h, 67px) + 58px); max-width: calc(100vw - 16px); font-size: 11.5px; }
+#agent-caption { position: absolute; left: 0; top: 0; max-width: 260px; padding: 3px 8px; border-radius: 8px; pointer-events: none;
+  background: rgba(13,17,23,.9); border: 1px solid rgba(74,216,255,.55); color: #e6edf3; font: 11.5px/1.3 ui-sans-serif, system-ui, sans-serif; text-align: center; }
+#agent-caption.pinned { border-color: rgba(255,176,46,.7); }
+#chat-agent { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 11.5px; color: #8b91ad; }
+#chat-agent label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+#chat-agent .agent-act { font-size: 11.5px; padding: 2px 8px; }
+#chat-agent[hidden] { display: none; }
+#agent-note { flex-basis: 100%; }
+.cp-roof.agent, .op-step.agent .n { color: #4ad8ff; }
+.op-step.agent { box-shadow: inset 2px 0 0 #4ad8ff; }
+#design-agent { position: absolute; left: 0; top: 0; max-width: 240px; padding: 3px 8px; border-radius: 8px; pointer-events: none;
+  background: rgba(13,17,23,.92); border: 1px solid rgba(74,216,255,.6); color: #e6edf3; font: 11.5px/1.3 ui-sans-serif, system-ui, sans-serif; text-align: center; white-space: normal; }
+.projection-step.agent { color: #4ad8ff; text-shadow: 0 0 8px #4ad8ff; }

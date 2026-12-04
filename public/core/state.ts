@@ -1,6 +1,7 @@
 import { CODE_FILE } from "./symbols.js";
 import { STACK_SCALE, type IBlocksReport } from "./blocks.js";
 import { historyHeat, type ITimeline } from "../data/history.js";
+import type { ActivityKind } from "../data/activity.js";
 import { passesSliceValues } from "./filter.js";
 import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, nodeMatchesFilters as nodeMatches } from "./rules.js";
 import { TAG_COLORS, type Tag } from "./tags.js";
@@ -32,6 +33,17 @@ export const S = {
   FILE_STAMPS: new Map<string, string>(),      // path -> its size and modified time, to tell an edited file
   FILE_IMPORT_NAMES: new Map<string, Map<string, string[]>>(), // importer -> imported -> names it takes
   flashes: new Map<string, number>(),          // path -> how much of its edit flash is left, from 1 to 0
+  agentOn: true,                               // whether the map draws what an agent is doing (the chat panel's toggle)
+  agentTrail: new Map<string, { weight: number; kind: ActivityKind }>(), // path -> how lit the agent's touch still is, from 1 to 0
+  agentCursor: null as string | null,          // the file the agent touched last, the brightest
+  agentWho: "",                                // which agent is acting, for the line at the bottom
+  agentWhat: "",                               // what it is doing now, as a short phrase
+  agentSay: "",                                // the latest sentence it said
+  agentNarrate: "",                            // the sentence it pinned, which wins for a few seconds
+  agentNarrateLeft: 0,                         // seconds the pinned sentence still wins
+  agentIdle: 0,                                // seconds since the agent last did anything
+  agentEnded: false,                           // whether its turn is over
+  agentDesign: false,                          // whether the design campus draws the caption over a building instead of a file
   BLOCKS: new Map<string, IBlocksReport>(),    // path -> the blocks its text is made of, read when the file is opened
   selectedBlock: -1,                           // which block of the opened file the rail picked, or -1
   floorAnchors: null as {

@@ -16,6 +16,7 @@ import { designTrace, designFilterView, designFraming, folderColor, folderOf, ty
 import { spreadOfFiles, type ISubsystemSpread } from "../core/subsystems.js";
 import { api } from "../net/endpoint.js";
 import type { IHistoryAnswer } from "../data/history.js";
+import { agentCaptionText, agentVisible } from "../render/agent.js";
 import "./codespacestyle.js";
 
 const Box = 2.6;
@@ -429,6 +430,8 @@ function disposeCodespace(): void
   for (const spot of codespace.spots) spot.mesh.dispose();
   for (const datum of codespace.data) datum.mesh.dispose();
   overlay.replaceChildren();
+  agentTag = null;
+  agentShown = "";
   pins = [];
   fileTags = [];
   projectionKey = "";
@@ -1679,7 +1682,7 @@ function syncGaugeLayers(): void
 export function designTargets(): void
 {
   syncGaugeLayers();
-  if (!S.designZoom) return;
+  if (!S.designZoom) { S.agentDesign = false; return; }
   const key = S.graphSignature + "|" + S.fileRecords.size + "|" + filterSignature() + "|" + designSignature();
   const rebuilt = codespace === null || key !== layoutKey;
   if (rebuilt)
@@ -1731,6 +1734,7 @@ export function designTargets(): void
   syncProjection(view);
   syncSlabs(drill);
   syncCrumbs();
+  syncAgent();
   if (rebuilt || S.FILE_CHANGES !== changesRef)
   {
     changesRef = S.FILE_CHANGES;
@@ -1767,6 +1771,67 @@ export function designTargets(): void
     const wanted = pendingOpen;
     pendingOpen = null;
     applyOpen(wanted.kind, wanted.name);
+  }
+}
+
+// ---- the agent ----
+
+let agentTag: { pin: Pin; el: HTMLElement; spot: Spot | null } | null = null;
+let agentShown = "";
+let agentMemo: { path: string | null; at: Codespace; filter: IDesignFilterView | null; spots: Spot[] } | null = null;
+let agentStepKey = "";
+let agentProjection: IProjection | null = null;
+
+function syncAgent(): void
+{
+  const at = codespace;
+  if (!at) { S.agentDesign = false; return; }
+  const campus = lens !== "folders";
+  // With no operation open the files are tucked inside their buildings, so the caption hangs over a building.
+  S.agentDesign = campus && trail.operation === null;
+  const path = campus && agentVisible() ? S.agentCursor : null;
+  if (agentMemo === null || agentMemo.path !== path || agentMemo.at !== at || agentMemo.filter !== filterView)
+  {
+    const spots = path === null ? [] : at.spots.filter((spot) => opShown(spot.name) && spot.files.includes(path));
+    agentMemo = { path, at, filter: filterView, spots };
+  }
+  const spots = agentMemo.spots.filter((spot) => spot.sink < 0.3);
+  const key = spots.map((spot) => spot.name).join("|");
+  if (key !== agentShown) { agentShown = key; applyActive(); }
+  if (spots.length > 0)
+  {
+    const t = 0.5 + 0.5 * Math.sin(performance.now() / 260);
+    for (const spot of spots)
+    {
+      spot.mesh.edgesColor = new BABYLON.Color4(0.29, 0.85, 1, 0.6 + 0.4 * t);
+      spot.mesh.edgesWidth = 7 + 4 * t;
+    }
+  }
+  if (agentTag === null && S.agentDesign)
+  {
+    const el = document.createElement("div");
+    el.id = "design-agent";
+    const made = { pin: null as unknown as Pin, el, spot: null as Spot | null };
+    made.pin = pin(el, () => made.spot === null ? null : new V3(made.spot.x, 0.05 + made.spot.height * (1 - made.spot.sink) + 0.5, made.spot.z), "-50%,-100%");
+    agentTag = made;
+  }
+  if (agentTag !== null)
+  {
+    const first = S.agentDesign && spots.length > 0 ? spots[0] : null;
+    const text = first === null ? "" : agentCaptionText() || S.agentWhat;
+    agentTag.spot = first;
+    if (agentTag.el.textContent !== text) agentTag.el.textContent = text;
+  }
+  const op = trail.operation === null ? undefined : S.DESIGN.operations[trail.operation];
+  const stepIndexes = new Set<number>();
+  if (op !== undefined && path !== null) op.steps.forEach((step, index) => { if (step.files.includes(path)) stepIndexes.add(index); });
+  const stepKey = (trail.operation ?? "") + "|" + [...stepIndexes].join(",") + "|" + listBody.childElementCount;
+  if (stepKey !== agentStepKey || agentProjection !== projection)
+  {
+    agentStepKey = stepKey;
+    agentProjection = projection;
+    projection?.agent(stepIndexes);
+    listBody.querySelectorAll<HTMLElement>(".op-step").forEach((row, index) => row.classList.toggle("agent", stepIndexes.has(index)));
   }
 }
 

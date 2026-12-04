@@ -2,6 +2,7 @@ import type { ServerResponse } from 'node:http'
 import type { ChatEvent } from '../agent/Chat.ts'
 import type { IShown } from '../../public/data/shown.ts'
 import type { IFlowView } from '../../public/data/flows.ts'
+import { MaxTrail, type IActivity, type IActivityAnswer } from '../../public/data/activity.ts'
 
 /** How often an idle event stream is nudged, so a proxy does not close it, in milliseconds. */
 const KeepAliveInterval = 25_000
@@ -25,6 +26,10 @@ type ViewEvent =
     | { type: 'architecture' }
     | { type: 'repo' }
     | { type: 'chat', chat: ChatEvent }
+    | { type: 'activity', activity: IActivity }
+
+/** How long after its last activity an agent still counts as working, for one that never says it is done, in milliseconds. */
+const LiveWindow = 60_000
 
 /** What the map is currently being asked to show, and the pages watching it. */
 export class View
@@ -46,6 +51,8 @@ export class View
 
     /** The subsystems and layers the map was last narrowed to, or null when it draws everything. */
     private filter: { subsystems: string[], layers: string[] } | null = null
+
+    private trail: IActivity[] = []
 
     /** The pages watching, each with whether it is on this machine and so may follow the chat. */
     private readonly clients = new Map<ServerResponse, boolean>()
@@ -135,6 +142,7 @@ export class View
     /** Tells the pages the map now reads another repository, so they start again. */
     public RepoChanged(): void
     {
+        this.trail = []
         this.Broadcast({ type: 'repo' })
     }
 
@@ -177,6 +185,21 @@ export class View
     public Chat(chat: ChatEvent): void
     {
         this.Broadcast({ type: 'chat', chat }, true)
+    }
+
+    public Activity(activity: IActivity): void
+    {
+        const last = this.trail[this.trail.length - 1]
+        if (last?.kind === 'end' && activity.kind !== 'end') this.trail = []
+        this.trail.push(activity)
+        if (this.trail.length > MaxTrail) this.trail.splice(0, this.trail.length - MaxTrail)
+        this.Broadcast({ type: 'activity', activity }, true)
+    }
+
+    public Trail(now = Date.now()): IActivityAnswer
+    {
+        const last = this.trail[this.trail.length - 1]
+        return { trail: [...this.trail], live: last !== undefined && last.kind !== 'end' && now - last.at < LiveWindow }
     }
 
     /** Tells the pages the architecture file changed, so they read it again. */

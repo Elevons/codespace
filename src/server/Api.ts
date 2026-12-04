@@ -21,6 +21,7 @@ import type { IShownFile } from '../../public/data/shown.ts'
 import type { Workspace } from './Workspace.ts'
 import { MaxFlows, type IFlowView } from '../../public/data/flows.ts'
 import type { IHealthAnswer } from '../../public/data/health.ts'
+import { ParseActivity } from '../agent/Activity.ts'
 import { ClampNeighbourDepth } from '../../public/data/neighbours.ts'
 import type { IIngestStatus } from '../../public/data/ingest.ts'
 
@@ -151,6 +152,13 @@ export class Api
             catch (error) { SendJson(response, 400, { error: (error as Error).message }) }
         }
         else if (path === '/api/view' && reading) SendJson(response, 200, { shown: view.Shown, isolated: view.Isolated, selected: view.Selected })
+        else if (path === '/api/activity' && reading)
+        {
+            // What the agent says and reads can be private, so like the chat it is kept to this machine.
+            const refusal = RefuseOutside(request, this.allowWrites)
+            if (refusal !== null) { SendJson(response, 403, { error: refusal }); return true }
+            SendJson(response, 200, view.Trail())
+        }
         else if (path === '/api/view/events' && reading) view.Subscribe(response, RefuseOutside(request, this.allowWrites) === null)
         else if (path === '/api/chat' && (this.chat === null || workspace.pinned)) SendJson(response, 404, { error: this.chat === null ? 'This server was started without the chat.' : "The chat reads only the server's own repository, not one opened with ?repo=." })
         else if (path === '/api/chat')
@@ -164,7 +172,7 @@ export class Api
             try { await this.ChangeChatAsync(chat, await ReadJsonAsync(request)); SendJson(response, 200, { ok: true }) }
             catch (error) { SendJson(response, 400, { error: (error as Error).message }) }
         }
-        else if ((path === '/api/architecture' || path === '/api/view' || path === '/api/flows' || path === '/api/ingest/next' || path === '/api/design') && request.method === 'POST')
+        else if ((path === '/api/architecture' || path === '/api/view' || path === '/api/flows' || path === '/api/ingest/next' || path === '/api/design' || path === '/api/activity') && request.method === 'POST')
         {
             const refusal = RefuseWrite(request, this.allowWrites)
             if (refusal !== null) { SendJson(response, 403, { error: refusal }); return true }
@@ -177,6 +185,7 @@ export class Api
                 else if (path === '/api/flows') await this.ChangeFlowsAsync(response, body, workspace)
                 else if (path === '/api/ingest/next') await this.SendNextAsync(response, body, workspace)
                 else if (path === '/api/design') await this.ChangeDesignAsync(response, body, workspace)
+                else if (path === '/api/activity') await this.AddActivityAsync(response, body, workspace)
                 else await this.ChangeViewAsync(response, body, workspace)
             }
             catch (error) { SendJson(response, 400, { error: (error as Error).message }) }
@@ -226,6 +235,14 @@ export class Api
         const batch = await TakeNextAsync(repo, ClampSize(body.size, DefaultBatch))
         workspace.view.ArchitectureChanged()
         SendJson(response, 200, { name: repo.Name, root: repo.Root, ...batch })
+    }
+
+    private async AddActivityAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
+    {
+        const repo = workspace.repo
+        const { activity, unknown } = ParseActivity(body, repo.Root, new Set(await repo.ListFilesAsync()), Date.now())
+        workspace.view.Activity(activity)
+        SendJson(response, 200, { ok: true, paths: activity.paths.length, unknown })
     }
 
     /**

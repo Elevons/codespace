@@ -26,6 +26,7 @@ export interface IProjection
   dispose(): void;
   place(transform: BABYLON.Matrix, viewport: BABYLON.Viewport): void;
   highlight(slot: number | null): void;
+  agent(slots: ReadonlySet<number>): void;
 }
 
 const FadeShare = 0.25;
@@ -264,6 +265,10 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
         const text = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(" + (one.anchor === "left" ? "0" : one.anchor === "right" ? "-100%" : "-50%") + ", -50%)";
         if (text !== one.last) { one.element.style.transform = text; one.last = text; }
       }
+    },
+    agent(slots): void
+    {
+      for (const one of tags) if (one.slot !== null) one.element.classList.toggle("agent", slots.has(one.slot));
     },
     highlight(slot): void
     {

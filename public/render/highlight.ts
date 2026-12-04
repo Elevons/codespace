@@ -1,6 +1,7 @@
 import { S, isLitRecord, inSpotLayer, materialFor, fileColor, historyMark, changeWeight } from "../core/state.js";
 import { placeBox, paintBox, releaseAccents, accent, retireAccents } from "./boxes.js";
 import { colorOf } from "./batch.js";
+import { agentLight, agentLit } from "./agent.js";
 
 // Paints every file for the current choice. The crowd is tinted in its batch; the few files
 // that stand out (chosen, hovered, the start of a route, the files shown) get a mesh of their own.
@@ -13,7 +14,7 @@ function applyHighlight(): void
   // steps back while it does, so the change reads at a glance instead of being hunted for. The
   // panel's light button leaves the two insight tabs out of it; a live edit still flashes.
   const insight = S.insightLight && S.insightShown;
-  const spotlight = S.flashes.size > 0 || (insight && (S.history !== null || S.changesOn));
+  const spotlight = S.flashes.size > 0 || agentLit() || (insight && (S.history !== null || S.changesOn));
   for (const rec of S.fileRecords.values())
   {
     const chosen = (rec.node === S.selected && rec.file === S.selectedFile) || S.extraFiles.has(rec.path);
@@ -26,18 +27,20 @@ function applyHighlight(): void
     const flash = S.flashes.get(rec.path) ?? 0;
     const mark = insight ? historyMark(rec.path) : 0;
     const change = insight && S.changesOn ? changeWeight(rec.path) : 0;
-    const light = Math.max(flash, mark, change);
+    // The files an agent is working on light the same way, in a colour for what it did: cyan for a read, amber for an edit.
+    const agent = agentLight(rec.path);
+    const light = Math.max(flash, mark, change, agent?.weight ?? 0);
     // Nothing the user is on steps back: a file chosen, hovered, on a shown route, or at the start
     // of one keeps its colour and its brightness wherever the spotlight is.
     const stepped = spotlight && light === 0 && !chosen && !hovered && !shown && !emphasise;
     // A file off the layer picked from the legend goes grey as well as faint.
-    const hex = stepped || !inSpotLayer(rec.path) ? FADED_GREY : S.designZoom && (S.FILE_CHANGES.get(rec.path) ?? 0) > 0 ? CHANGED_AMBER : fileColor(rec.path);
+    const hex = agent !== null && agent.weight >= Math.max(flash, mark, change) ? agent.hex : stepped || !inSpotLayer(rec.path) ? FADED_GREY : S.designZoom && (S.FILE_CHANGES.get(rec.path) ?? 0) > 0 ? CHANGED_AMBER : fileColor(rec.path);
     rec.lit = lit && !stepped;
     if (chosen || emphasise || shown || hovered || light > 0)
     {
-      const glow = chosen ? 0.85 : emphasise ? 1 : light > 0 ? 0.4 + 0.6 * light : 0.55;
-      const alpha = flash > 0 && !chosen && !emphasise ? 1 : lit ? 1 : 0.12;
-      accent(rec, materialFor(hex, alpha, glow), chosen || emphasise || light > 0.6);
+      const glow = chosen ? 0.85 : emphasise || agent?.cursor ? 1 : light > 0 ? 0.4 + 0.6 * light : 0.55;
+      const alpha = (flash > 0 || agent !== null) && !chosen && !emphasise ? 1 : lit ? 1 : 0.12;
+      accent(rec, materialFor(hex, alpha, glow), chosen || emphasise || light > 0.6 || agent?.cursor === true);
     }
     else paintBox(rec, colorOf(hex));
     placeBox(rec);

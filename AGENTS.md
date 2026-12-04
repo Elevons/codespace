@@ -227,6 +227,42 @@ On the page, shift-click a file row in the Outliner, or a file box on the map, t
 selection or take it out. The file chosen first stays the one whose block stack is open; the rest
 are listed under it, with a cross to remove each one.
 
+### The agent on the map
+
+The map shows what an agent is doing as it works. Every tool call the built-in chat makes becomes an **activity**
+(`{agent, kind, paths, text, at}`, shape in `public/data/activity.ts`), and so does each sentence it says. `kind` is
+`read`, `search`, `edit`, `run`, `say` (the agent's latest finished sentence), `narrate` (a sentence the agent pinned on
+purpose), or `end` (its turn is over). Paths are repository-relative; the server drops any that are not files.
+
+- The view stream carries them as `activity` events, to pages on this machine only (the same rule as the chat).
+- `GET /api/activity` returns `{trail, live}`: the current turn's activities (at most 200, oldest first; a finished turn
+  stays until the next activity begins a new one) and whether the agent is still working.
+- `POST /api/activity` takes `{agent?, kind, paths?, text?}` (text at most 300 characters, at most 50 paths) and answers
+  `{ok, paths, unknown}`. It is a write, so it goes through the write guard like `POST /api/view`, and it respects `?repo=`.
+  It is the hook for agents outside the page, and the `narrate` tool: an agent may pin one sentence on the files it is
+  about to work on. Its own tool calls are drawn without it.
+- On the page, the files the agent touched light the way a live edit does and fade over twenty seconds (cyan for reads,
+  amber for edits, dimmer for searches); the newest is the cursor and stays brightest, and the other files step back
+  while any is lit. Its latest sentence hangs above the cursor file and in a line at the bottom of the map
+  (`chat · reading src/x.ts — caption`); a pinned sentence wins for six seconds. The line hides after twenty idle seconds
+  or a few seconds after the turn ends. On the design campus the cursor file maps to the operations whose files or steps
+  name it: their buildings pulse, the sentence hangs over the building, and an open operation marks its steps that name the
+  file. Ghosted operations stay ghosted.
+- The chat panel has a **Show agent on map** toggle (kept in localStorage; off draws none of the above), and after a turn
+  **Replay on map** (a `show` with `trace: true`, one step per file touched, noted by the sentence said before it) and
+  **Save as flow** (a flow named `agent-YYYY-MM-DD-HHMM`; a read-only page says it cannot).
+
+Outside agents: `src/cli/Cli.ts hook` reads one Claude Code hook payload on stdin (`tool_name`, `tool_input` with
+`file_path`, `path`, `pattern`, or `command`), maps it the same way, and posts it as agent `claude-code` to `--server`
+(default `http://localhost:5190`, or `CODESPACE_SERVER`) with `?repo=` set to `--repo`, `CODESPACE_REPO`,
+`CLAUDE_PROJECT_DIR`, the payload's `cwd`, or the current folder. It never fails the hook: it exits 0, prints nothing,
+and gives up after 1.5 seconds. Add it to a repository's `.claude/settings.json`:
+
+```json
+{"hooks": {"PreToolUse": [{"matcher": "Read|Edit|Write|MultiEdit|Grep|Glob|Bash",
+  "hooks": [{"type": "command", "command": "node --experimental-transform-types /path/to/Codespace/src/cli/Cli.ts hook"}]}]}}
+```
+
 ### Insights: recent work, flows, history, and a health check
 
 The left sidebar's **Insights** button opens one panel with four tabs (Changes, Flows — with Start here, which draws
@@ -295,6 +331,8 @@ Reading, for finding the right files and steps before you show them:
 | `GET /api/ingest/status` | how much is left to describe and to refine |
 | `POST /api/ingest/next` | `{"size": n}`: the CLI's `next` over HTTP (it can settle generated files, so it is a write) |
 | `GET /api/ingest/refine?size=n` | the CLI's `refine` over HTTP |
+| `GET /api/activity` | the agent's current turn: `{trail, live}` (this machine only) |
+| `POST /api/activity` | `{"agent"?, "kind", "paths"?, "text"?}`: draw what an agent is doing, or pin a sentence with kind `narrate` |
 | `POST /api/view` | `{"action": …}` — `show`, `isolate`, `select`, `focus`, `clear`, `open`, `lens`, or `filter`: what every open page draws |
 | `GET /api/design` | what the design pass still needs: the CLI's `design` over HTTP |
 | `POST /api/design` | one entry to save: `{"kind": "operation"|"data"|"subsystem", "name": …, …}` |
@@ -358,7 +396,7 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
 
 ## Layout worth knowing
 
-- `src/cli/` — the commands an agent runs to describe a repository, and `Options.ts` for reading their flags.
+- `src/cli/` — the commands an agent runs to describe a repository, `Hook.ts` (the Claude Code hook that reports a tool call to the map), and `Options.ts` for reading their flags.
 - `src/repo/` — the repository side: three subfolders, plus `JsonStore.ts` (repository-scoped JSON
   access) and `ShowLimits.ts` (the show limits). No HTTP in here.
   - `read/` — reading a repository and its parts: `Repo.ts` lists and reads files, `Graph.ts` the import
@@ -372,17 +410,17 @@ machine as `chat` events on the view stream. Chats and pi's settings live in `~/
     and the secret scan, `History.ts` the commit log, and `Neighbours.ts` the files around one file.
 - `src/server/` — the HTTP server, the endpoints, the tool list (`Tools.ts`), the view stream,
   the write guard, and the switchable workspace.
-- `src/agent/` — the built-in chat: its pi agent, what that agent is told, and which model it uses.
+- `src/agent/` — the built-in chat: its pi agent, what that agent is told, and which model it uses; `Activity.ts` turns its tool calls and sentences (and an outside agent's) into the activities the map draws.
 - `public/` — the browser side: seven subfolders, plus the entry and its assets.
   - `core/` — the rules and state the server imports too: `state.ts`, `types.ts`, `symbols.ts`, `tags.ts` (the
     one tag vocabulary), `blocks.ts` (block kinds, colours, and the stacking rule), `filter.ts`, `rules.ts`, `declutter.ts`.
-  - `render/` — the 3D city: `city.ts` lays it out, with `boxes.ts`, `meshes.ts`, `edges.ts` (the wires),
+  - `render/` — the 3D city: `agent.ts` draws what an agent is doing (the lit trail, cursor, and caption), `city.ts` lays it out, with `boxes.ts`, `meshes.ts`, `edges.ts` (the wires),
     `floors.ts` and `slabs.ts` (the blocks), `labels.ts`, `route.ts`, `pads.ts`, `batch.ts`, `highlight.ts`.
   - `codespace/` — the design view: `design.ts`, with `codespace.ts` (the layout), `codespacestyle.ts`, `projection.ts`, `circuit.ts`, `drill.ts`.
   - `panels/` — the screens: `panels.ts` (the Outliner and details), `insight.ts` (recent work, flows, history,
     health), `controls.ts`, `view.ts`, `mobile.ts` (the phone sheet), `topbar.ts`, `repo-switch.ts`.
   - `data/` — loading and holding answers: `repo.ts`, `ingest.ts`, and the shapes and limits the page and the
-    server share (`flows.ts`, `health.ts`, `history.ts`, `neighbours.ts`, `neighbourhood.ts`, `shown.ts`).
+    server share (`activity.ts`, `flows.ts`, `health.ts`, `history.ts`, `neighbours.ts`, `neighbourhood.ts`, `shown.ts`).
   - `net/` — `endpoint.ts` builds every API address, and `viewcall.ts` makes the page's own view changes.
   - `chat/` — `chat.ts` the chat panel, and `chatwire.ts` its shape.
   - `main.ts` boots the page; `index.html` and `style.css` are the shell; `babylon.d.ts` types the Babylon global.

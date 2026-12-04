@@ -8,6 +8,8 @@ import
 } from '@earendil-works/pi-coding-agent'
 import { Instructions, type IInstructionPlaces } from './Instructions.ts'
 import { ReadModelSettings, type IModelSettings } from './ModelSettings.ts'
+import { ActivityRelay } from './Activity.ts'
+import type { IActivity } from '../../public/data/activity.ts'
 import type { ChatEvent, IChatLine, IChatSummary, IChatState } from '../../public/chat/chatwire.ts'
 
 export type { ChatEvent, IChatLine, IChatSummary, IChatState }
@@ -34,6 +36,10 @@ interface IChatOptions
     agentDir?: string
     /** Opens a pi session for a saved or new chat; defaults to a real one under agentDir. */
     openSession?: (sessions: SessionManager) => Promise<AgentSession>
+    /** Receives what the agent does to the repository, for the map to draw; without it nothing is relayed. */
+    activity?: (activity: IActivity) => void
+    /** Lists the repository's files, so the paths the agent touched are checked against them. */
+    files?: () => Promise<readonly string[]>
 }
 
 /** What the chat is asked when the Repo panel's Ingest Codebase button is pressed. */
@@ -83,6 +89,8 @@ export class Chat
     /** Opens a pi session, or a stand-in a test supplies. */
     private readonly openSession: (sessions: SessionManager) => Promise<AgentSession>
 
+    private readonly activity: ActivityRelay | null
+
     /** The model runtime, made on first use. */
     private runtime: ModelRuntime | null = null
 
@@ -111,6 +119,7 @@ export class Chat
         this.readSettings = readSettings
         this.agentDir = options.agentDir ?? AgentDir
         this.openSession = options.openSession ?? ((sessions) => this.OpenAsync(sessions))
+        this.activity = options.activity === undefined || options.files === undefined ? null : new ActivityRelay(root, options.files, options.activity)
     }
 
     /** What the page shows: the model, the open chat, and the past ones. */
@@ -276,6 +285,7 @@ export class Chat
      */
     private Relay(event: AgentSessionEvent): void
     {
+        this.activity?.Handle(event)
         if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta') this.notify({ kind: 'text', delta: event.assistantMessageEvent.delta })
         else if (event.type === 'tool_execution_start') this.notify({ kind: 'tool', name: event.toolName, detail: ToolDetail(event.toolName, event.args) })
         else if (event.type === 'tool_execution_end') this.notify({ kind: 'tool-end', name: event.toolName, error: event.isError })
@@ -288,6 +298,7 @@ export class Chat
     private Finish(error: string | undefined): void
     {
         this.busy = false
+        this.activity?.End()
         this.notify(error ? { kind: 'end', error } : { kind: 'end' })
     }
 

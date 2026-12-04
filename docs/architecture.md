@@ -182,6 +182,18 @@ the two trees cannot drift.
 - Live notices a file edited on disk and flashes its box at full brightness, fading over about a
   second and a half, so a save is visible without hunting for the file. The flash uses each file's
   own size and modified time, sent with the graph, so it works outside git too.
+- The map shows what an agent is doing as it works. The built-in chat's tool calls (read, edit and write, grep, find and
+  ls, bash) and its sentences become activities (`public/data/activity.ts`), and so do the tool calls of an agent outside
+  the page: `src/cli/Cli.ts hook` turns a Claude Code `PreToolUse` payload into one and posts it to `POST /api/activity`,
+  which any agent may also call to pin a one-sentence `narrate` on the files it is about to work on. A search's result
+  is read too, so the files it found light up. The server keeps the current turn (`GET /api/activity`) and streams each
+  activity to pages on this machine. The files touched light like a live edit (cyan for reads, amber for edits, dimmer
+  for searches) and fade over twenty seconds, the newest is the cursor, a caption with the agent's latest sentence hangs
+  above it and in a line at the bottom of the map, and on the design campus the buildings whose files or steps name the
+  cursor file pulse with the caption over them. After a turn the chat panel can replay the files touched as a route or
+  save it as a flow; its "Show agent on map" toggle turns all of this off. The hook for Claude Code goes in
+  `.claude/settings.json`:
+  `{"hooks": {"PreToolUse": [{"matcher": "Read|Edit|Write|MultiEdit|Grep|Glob|Bash", "hooks": [{"type": "command", "command": "node --experimental-transform-types /path/to/Codespace/src/cli/Cli.ts hook"}]}]}}`.
 - The info panel shows the chosen file's summary, or each file's when a folder is chosen, and
   lists problems found in the architecture file: invalid JSON, entries for files that are gone,
   and layers a file names that the file does not declare, subsystem folders that are gone, and folders no subsystem owns.

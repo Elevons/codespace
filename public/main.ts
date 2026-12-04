@@ -3,6 +3,7 @@ import { settleCamera, updatePulses } from "./render/meshes.js";
 import { pickFile, placeBox, flushBoxes } from "./render/boxes.js";
 import { rayBox } from "./core/rules.js";
 import { applyHighlight } from "./render/highlight.js";
+import { tickAgent } from "./render/agent.js";
 import { pickFloor, syncFloors } from "./render/floors.js";
 import { rebuildEdges, updateFlow } from "./render/edges.js";
 import { updateLabels } from "./render/labels.js";
@@ -159,6 +160,8 @@ engine.runRenderLoop(() =>
     }
     S.dirty = true;
   }
+  // The files an agent touched fade over twenty seconds, and the highlight redraws as they do.
+  if (tickAgent(seconds)) S.dirty = true;
   if (S.dirty) applyHighlight();
   syncFloors(seconds);
   flushBoxes();

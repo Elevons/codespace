@@ -2,6 +2,7 @@ import { DefaultDesignSize } from '../repo/describe/Design.ts'
 import { DefaultBatch, MaxBatchSize } from '../repo/describe/Ingest.ts'
 import { DefaultRefineSize } from '../repo/describe/Refine.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
+import { MaxActivityPaths, MaxActivityText } from '../../public/data/activity.ts'
 import { MaxFlowName } from '../../public/data/flows.ts'
 import { MaxNeighbourDepth } from '../../public/data/neighbours.ts'
 import { TAG_VOCABULARY } from '../../public/core/tags.ts'
@@ -281,6 +282,26 @@ A new call replaces the last filter.`,
                 layers: { type: 'array', items: { type: 'string' }, description: 'The layers to keep, by name, or an empty list for all.' },
             },
             additionalProperties: false,
+        },
+    },
+    {
+        name: 'activity', method: 'GET', path: '/api/activity', writes: false, parameters: NoArguments,
+        description: `Returns what the agent did in its current turn, oldest first: the files it read, searched, and edited, the commands it ran, and what it said.
+live tells whether the agent is still working. The map draws the same activity as a cursor on the file in use.`,
+    },
+    {
+        name: 'narrate', method: 'POST', path: '/api/activity', fixed: { kind: 'narrate' }, writes: true,
+        description: `Pins one sentence on the map that tells what you are about to do. Name the files that you work on. The map shows the sentence over the file or over its operation for a few seconds.
+Call it before a notable step, and keep it short. Your tool calls are drawn on the map by themselves, so do not narrate each one.
+A path that is not a file in the repository is listed in unknown and is left out.`,
+        parameters: {
+            type: 'object',
+            properties: {
+                text: { type: 'string', maxLength: MaxActivityText, description: `One sentence of at most ${MaxActivityText} characters.` },
+                paths: { type: 'array', maxItems: MaxActivityPaths, items: { type: 'string' }, description: 'The repository-relative files that the sentence is about.' },
+                agent: { type: 'string', description: 'A short name for you, shown on the map. The default is agent.' },
+            },
+            required: ['text'], additionalProperties: false,
         },
     },
     {

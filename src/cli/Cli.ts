@@ -11,6 +11,7 @@
  *   node src/cli/Cli.ts lift-notes           move JSDoc and //> step comments out of the scripts into the architecture file's notes
  *   node src/cli/Cli.ts status               how much is left to describe
  *   node src/cli/Cli.ts repo                 which repository it reads, and where
+ *   node src/cli/Cli.ts hook                 a Claude Code hook: read its JSON from stdin and show the tool on the map
  *
  * Each takes `--repo <folder>`, which defaults to CODESPACE_REPO or the current folder.
  */
@@ -27,6 +28,7 @@ import { TakeNextAsync } from '../repo/describe/Next.ts'
 import { DefaultRefineSize, Refine } from '../repo/describe/Refine.ts'
 import { SyncAsync } from '../repo/describe/Sync.ts'
 import { Repo } from '../repo/read/Repo.ts'
+import { RunHookAsync } from './Hook.ts'
 import { ReadOption } from './Options.ts'
 
 /** The usage, printed by --help and by a command that is missing. */
@@ -44,6 +46,8 @@ const Usage = `Usage: node src/cli/Cli.ts <command> [--repo <folder>]
                              so whoever changes the code later keeps its architecture file true
   lift-notes [--dry-run]     move every script's JSDoc (/** */) and step (//>) comments into the architecture file's
                              notes, and take them out of the code; --dry-run only counts them
+  hook [--server <url>]      for a Claude Code PreToolUse hook: read the hook's JSON on stdin and show the file or command
+                             on a running map (default http://localhost:5190); it never fails and says nothing
   apply --file <json>        write {"layers": [...], "subsystems": {...}, "files": {...}, "folders": {...}, "operations": {...}, "data": {...}} back; - reads stdin
 
 Options:
@@ -64,6 +68,8 @@ export async function RunAsync(args: readonly string[]): Promise<number>
         console.log(Usage)
         return command === undefined ? 1 : 0
     }
+
+    if (command === 'hook') return await RunHookAsync(rest, await ReadStdinAsync())
 
     try
     {

@@ -50,6 +50,7 @@ function argumentsFor(tool: IMapTool, other: string): Record<string, unknown>
         case 'select': return { files: ['src/a.ts', 'src/b.ts'] }
         case 'focus': return { path: 'src' }
         case 'open': return { kind: 'operation', name: 'Share the value' }
+        case 'narrate': return { text: 'Reading the value.', paths: ['src/b.ts', 'src/nowhere.ts'] }
         case 'lens': return { lens: 'churn' }
         case 'filter': return { subsystems: ['core'], layers: ['base'] }
         case 'save_operation': return { name: 'Serves the file', summary: 'Answers with the value.', files: ['src/a.ts'], reads: ['The value'], steps: [{ text: 'Read the value.', files: ['src/b.ts'] }] }

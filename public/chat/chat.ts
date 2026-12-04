@@ -8,6 +8,9 @@ import { api } from "../net/endpoint.js";
 import { S } from "../core/state.js";
 import { escapeHtml } from "../panels/code.js";
 import { focusPath } from "../panels/view.js";
+import { changeView } from "../net/viewcall.js";
+import { setAgentOn } from "../render/agent.js";
+import { TrailSteps, type IActivity, type IActivityAnswer, type ITrailStep } from "../data/activity.js";
 
 import type { ChatEvent, IChatLine as ChatLine, IChatState as ChatState } from "./chatwire.js";
 
@@ -28,6 +31,10 @@ const log = byId<HTMLDivElement>("chat-log");
 const form = byId<HTMLFormElement>("chat-form");
 const input = byId<HTMLTextAreaElement>("chat-input");
 const sendButton = byId<HTMLButtonElement>("chat-send");
+const agentToggle = byId<HTMLInputElement>("agent-toggle");
+const replayButton = byId<HTMLButtonElement>("agent-replay");
+const saveButton = byId<HTMLButtonElement>("agent-save");
+const agentNote = byId<HTMLSpanElement>("agent-note");
 
 /** Questions worth asking first, offered while a chat is empty. */
 const STARTERS = [
@@ -345,3 +352,61 @@ window.addEventListener("codespace:pane", (event) =>
 
 // Knowing early whether a reply is under way lets the button say so before the panel is opened.
 load();
+
+/* ------------------------------------------------------ the agent's trail ---- */
+
+// The map draws what the agent does while it works (render/agent.ts). Here the person switches that on
+// or off, and after a turn can draw the files it touched as a route, or keep that route as a flow.
+let lastSteps: ITrailStep[] = [];
+
+agentToggle.checked = S.agentOn;
+agentToggle.addEventListener("change", () => setAgentOn(agentToggle.checked));
+window.addEventListener("codespace:agent-toggle", () => { agentToggle.checked = S.agentOn; });
+
+function say(text: string): void
+{
+  agentNote.textContent = text;
+  agentNote.hidden = text === "";
+}
+
+async function refreshTrail(): Promise<void>
+{
+  const response = await fetch(api("activity"), { cache: "no-store" }).catch(() => null);
+  if (!response || !response.ok) return;
+  const answer = (await response.json()) as IActivityAnswer;
+  lastSteps = answer.live ? [] : TrailSteps(answer.trail);
+  replayButton.hidden = saveButton.hidden = lastSteps.length === 0;
+  if (lastSteps.length === 0) say("");
+}
+
+window.addEventListener("codespace:activity", (event) =>
+{
+  const activity = (event as CustomEvent<IActivity>).detail;
+  if (activity.kind === "end") void refreshTrail();
+  else if (!replayButton.hidden) { lastSteps = []; replayButton.hidden = saveButton.hidden = true; say(""); }
+});
+
+replayButton.addEventListener("click", () =>
+{
+  say("");
+  const files = lastSteps.filter((step) => S.fileRecords.has(step.path));
+  if (files.length === 0) { say("None of those files are on the map."); return; }
+  void changeView({
+    type: "show",
+    shown: { title: "What the agent did", note: "The files the agent touched in its last turn, in the order it touched them.", trace: true, files },
+  });
+});
+
+saveButton.addEventListener("click", async () =>
+{
+  const now = new Date();
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  const name = "agent-" + now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "-" + pad(now.getHours()) + pad(now.getMinutes());
+  const flow = { name, title: "What the agent did", note: "The files the agent touched in one turn, in order.", trace: true, files: lastSteps };
+  const response = await fetch(api("flows"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "save", flow }) }).catch(() => null);
+  if (response && response.ok) say("Saved as the flow " + name + ".");
+  else if (response && (response.status === 403 || response.status === 404 || response.status === 405)) say("This map is read only here, so the flow cannot be saved.");
+  else say(response ? ((await response.json().catch(() => ({}))) as { error?: string }).error ?? "The flow could not be saved." : "The server could not be reached.");
+});
+
+void refreshTrail();
