@@ -125,8 +125,10 @@ declare namespace BABYLON
         doNotSyncBoundingInfo: boolean;
         freezeWorldMatrix(): Mesh;
         thinInstanceCount: number;
+        thinInstanceEnablePicking: boolean;
         thinInstanceSetBuffer(kind: string, buffer: Float32Array | null, stride?: number, staticBuffer?: boolean): void;
         thinInstanceBufferUpdated(kind: string): void;
+        thinInstanceRefreshBoundingInfo(force?: boolean): void;
     }
 
     class Material
@@ -211,7 +213,7 @@ declare namespace BABYLON
         pointerY: number;
         onPointerObservable: { add(callback: (info: PointerInfo) => void): void };
         static FOGMODE_EXP2: number;
-        pick(x: number, y: number, predicate?: (mesh: Mesh) => boolean): PickingInfo;
+        pick(x: number, y: number, predicate?: (mesh: Mesh, thinInstanceIndex: number) => boolean): PickingInfo;
         createPickingRay(x: number, y: number, world: Matrix, camera: Camera): Ray;
         render(): void;
         getTransformMatrix(): Matrix;
@@ -227,6 +229,7 @@ declare namespace BABYLON
     {
         hit: boolean;
         pickedMesh: Mesh;
+        thinInstanceIndex: number;
     }
 
     const PointerEventTypes: {
