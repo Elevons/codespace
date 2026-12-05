@@ -12,7 +12,7 @@ import { openBlockAt, select, selectFile, toggleFileSelection } from "./panels/p
 import { setSpin, refreshGraph } from "./panels/controls.js";
 import { loadRepo } from "./data/repo.js";
 import { routeTargets } from "./render/route.js";
-import { designHover, designResized, designTargets, designTap, placeDesignLabels } from "./codespace/design.js";
+import { designHover, designOverFolder, designResized, designTargets, designTap, placeDesignLabels } from "./codespace/design.js";
 import { syncPads } from "./render/pads.js";
 import "./panels/view.js";
 import "./panels/repo-switch.js";
@@ -137,7 +137,7 @@ engine.runRenderLoop(() =>
     designHover(scene.pointerX, scene.pointerY);
     const hit = pickFile(scene.pointerX, scene.pointerY);
     const path = hit ? hit.path : null;
-    canvas.style.cursor = path ? "pointer" : "";
+    canvas.style.cursor = path || designOverFolder() ? "pointer" : "";
     if (path !== S.hoveredPath)
     {
       S.hoveredPath = path;

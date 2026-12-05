@@ -114,6 +114,11 @@ export const MapTools: readonly IMapTool[] = [
         description: 'Returns each file that changed after the last commit, with the number of changed lines. Outside git, the list is empty.',
     },
     {
+        name: 'diff', method: 'GET', path: '/api/diff', writes: false,
+        description: 'Returns the text of the change since the last commit (git diff against HEAD) for up to 64 files, as files with a path, a diff, and a truncated flag (a diff over 200 KB is cut). A file with no change has an empty diff. Paths that are not files of the repository come back in unknown. Outside git every diff is empty.',
+        parameters: { type: 'object', properties: { path: PathArgument('One file path, relative to the repository root. May be repeated.'), paths: PathArgument('Several file paths, separated by commas, instead of path.') }, additionalProperties: false },
+    },
+    {
         name: 'history', method: 'GET', path: '/api/history', writes: false, parameters: NoArguments,
         description: `Returns the repository's git history, oldest commit first, up to the last 400 commits: each has a hash, a date,
 a subject, and the files it touched, named as they are today (a file that was renamed is credited to its current path).

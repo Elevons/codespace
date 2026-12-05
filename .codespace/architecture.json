@@ -179,7 +179,11 @@
         "boardPath": "One data link, as a circuit-board trace: it rises from the operation's port to a routing level just above the trays, runs in straight lines with cut corners, and drops onto the hexagon. It uses traceThrough from render/edges.ts, so a data path has the shape of the import wires. Links that share a port run side by side, a lane apart.",
         "pulseOperation": "A live edit's ring in the design view: it rises from the operation that owns the file and lights the whole building green, then settles back. It registers as the pulse host of render/meshes.ts. A live edit also moves a line count, so the campus often rebuilds in the same breath; the path is held and taken up on the campus that stands next, and a sunken operation is left alone.",
         "spotColors": "A building's resting colours, the Churn lens's tint included, so a pulse can settle back to them.",
-        "blockOf": "The footprint a file takes in an open operation's projection: its city size, capped to fit the shelf pitch so crowded blocks never overlap. Its height is left alone, so the layers still stack by a file's line count."
+        "blockOf": "The footprint a file takes in an open operation's projection: its city size, capped to fit the shelf pitch so crowded blocks never overlap. Its height is left alone, so the layers still stack by a file's line count.",
+        "designTap": "Taps that hit no file, building, or wall now toggle the folder whose strip is under the pointer before falling back to the tray or a step back.",
+        "designOverFolder": "True when the pointer is over a band strip of the open projection, so main shows a pointer cursor.",
+        "folderUnderPointer": "Intersects the pointer ray with the ground plane and asks the projection which folder strip is there.",
+        "renderOperation:diff": "A chosen step with changed files shows a Diff button, and each changed file pill a small diff button; the CHANGED tag on a projected file also opens that file's diff."
       }
     },
     "public/codespace/drill.ts": {
@@ -199,7 +203,9 @@
       "summary": "Builds the holographic box an operation opens into, with the folder strips and numbered slots on its floor.",
       "notes": {
         "IProjection.agent": "Marks the step tiles of the open operation that name the file the agent is on.",
-        "IProjection.agentFolders": "Marks the folded or open folder headers the agent's pointers stand on."
+        "IProjection.agentFolders": "Marks the folded or open folder headers the agent's pointers stand on.",
+        "IProjection.folderAt": "Answers which open band's strip lies under a ground point, so a click anywhere on the strip toggles its folder (strips are merged and cannot be picked).",
+        "buildProjection:flat": "A folder name is an HTML tag set with a matrix built each frame from the projected +X and +Z unit vectors, so it lies on the strip and turns with the camera; text is turned 180 degrees when the strip's +X faces left so it never reads upside down, and its size is clamped."
       }
     },
     "public/core/blocks.ts": {
@@ -606,6 +612,15 @@
       "summary": "The map's controls: the view options, the colour mode, the slicers, the map's buttons, and the legend card.",
       "notes": {
         "syncAgentRow": "Sets the View tab's Agent row from S.agentOn and S.agentFollow once at start and when Show on map changes; Follow is disabled while Show on map is off. Changing a box calls setAgentOn or setAgentFollow."
+      }
+    },
+    "public/panels/diff.ts": {
+      "layer": "panels",
+      "tags": ["ui", "io"],
+      "summary": "Fetches the change since the last commit of some files and shows it in the code panel with added and removed lines coloured.",
+      "notes": {
+        "openDiff": "Reads /api/diff for the paths and fills the code panel, closing the repo sheet first so the panel is reachable on a phone.",
+        "renderDiff": "Escapes each diff line and classes it as added, removed, hunk header, or file header."
       }
     },
     "public/panels/insight.ts": {
@@ -1483,7 +1498,8 @@
         "Server.SendBlockSummariesAsync": "Writes a sentence for each block of one file that the source leaves without a comment. The page asks for this after it shows a file, so a file nobody opens costs no model call; the answers are cached by the block's text for the rest of the session. The file's own comments are never replaced.\nrequest: the incoming request, whose JSON body names the file\nresponse: the response to write\nworkspace: the repository to read",
         "Server.SendStaticAsync": "Sends one file from the public folder, or the installed Babylon build.\nrequest: the incoming request\nresponse: the response to write\npathname: the requested path",
         "Server.SendFileAsync": "Sends one file, compressed when the browser accepts it, and with a validator so an unchanged file costs a 304 instead of the whole body.\nrequest: the incoming request\nresponse: the response to write\nfilePath: the file's absolute path\ncacheControl: the caching rule to send with it",
-        "Server.ReadChangesAsync": "Counts the lines each file has changed since HEAD, for the map's changes colouring. The paths are relative to the root, so a repository that is a folder inside a larger git checkout lists only its own files, by the paths the map uses. A repository that is not under git, or a machine without git, reports no changes.\nroot: the repository's root folder"
+        "Server.ReadChangesAsync": "Counts the lines each file has changed since HEAD, for the map's changes colouring. The paths are relative to the root, so a repository that is a folder inside a larger git checkout lists only its own files, by the paths the map uses. A repository that is not under git, or a machine without git, reports no changes.\nroot: the repository's root folder",
+        "Server.SendDiffAsync": "Answers /api/diff: git diff against HEAD for each known repository file asked for (path repeated or paths comma-separated), cut at 200 KB, empty outside git; unknown paths are listed."
       }
     },
     "src/server/Tools.ts": {
@@ -1509,7 +1525,8 @@
         "SizeArgument": "A batch size argument.",
         "SummaryEntry": "A summary entry, for a folder. Null removes it.",
         "SubsystemEntry": "A subsystem entry: a summary and the folders it owns. Null removes it.",
-        "FileEntry": "One file's entry, as `apply` takes it. A field set to null is removed."
+        "FileEntry": "One file's entry, as `apply` takes it. A field set to null is removed.",
+        "MapTools:diff": "The diff tool: the change since HEAD of up to 64 files."
       }
     },
     "src/server/View.ts": {
@@ -2171,9 +2188,9 @@
         "summary": "Shows recent changes, saved flows, commit history, the health check, and the agents at work beside the map.",
         "reads": ["Commit history", "Saved flows", "Health report", "Agent activity"],
         "writes": ["Live map state"],
-        "files": ["public/panels/insight.ts", "public/data/history.ts", "public/data/activity.ts"],
+        "files": ["public/panels/insight.ts", "public/data/history.ts", "public/data/activity.ts", "public/panels/diff.ts"],
         "steps": [
-          { "text": "List the files changed since the last commit.", "files": ["public/panels/insight.ts"] },
+          { "text": "List the files changed since the last commit, and open any one's diff in the code panel.", "files": ["public/panels/insight.ts", "public/panels/diff.ts"] },
           { "text": "Keep and show saved flows, and draft a tour.", "files": ["public/panels/insight.ts"] },
           { "text": "Scrub through the commits and light the files each touched.", "files": ["public/panels/insight.ts", "public/data/history.ts"] },
           { "text": "List the agents at work, focus the file one is on, and replay or keep its trail.", "files": ["public/panels/insight.ts", "public/data/activity.ts"] }

@@ -190,6 +190,15 @@ test('Changes counts the lines a git checkout has changed, and is empty outside 
             const changes = await send(port, '/api/changes')
             assert.equal(changes.status, 200)
             assert.equal(changes.body.files['a.ts'], 1)
+
+            const diff = await send(port, '/api/diff?path=a.ts&path=nope.ts')
+            assert.equal(diff.status, 200)
+            assert.equal(diff.body.files[0].path, 'a.ts')
+            assert.match(diff.body.files[0].diff, /^\+export const b = 2$/m)
+            assert.equal(diff.body.files[0].truncated, false)
+            assert.deepEqual(diff.body.unknown, ['nope.ts'])
+            assert.equal((await send(port, '/api/diff?paths=a.ts')).body.files.length, 1)
+            assert.equal((await send(port, '/api/diff')).status, 400)
         }
         finally { await stop() }
     }

@@ -36,6 +36,7 @@ function argumentsFor(tool: IMapTool, other: string): Record<string, unknown>
     {
         case 'switch_repo': return { path: other }
         case 'source': return { path: 'src/a.ts' }
+        case 'diff': return { path: 'src/a.ts' }
         case 'blocks': return { path: 'src/a.ts' }
         case 'block_outline': return { paths: 'src/a.ts,src/b.ts' }
         case 'graph': return { folder: 'src' }

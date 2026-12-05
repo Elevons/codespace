@@ -1009,7 +1009,7 @@
 
   /* View: the map's controls as a grid of big square buttons. */
   #mpane-view .bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 0; overflow: visible; }
-  #mpane-view .bar-sep, #mpane-view .tools-break, #mpane-view .insight-open { display: none; }
+  #mpane-view .bar-sep, #mpane-view .tools-break, #mpane-view .insight-open, #mpane-view #dock-left-hide { display: none; }
   #mpane-view #help-btn { order: 1; }
   #mpane-view #controls { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 16px; }
   #mpane-view .bar button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
@@ -1251,6 +1251,32 @@ body.phone #design-list .op-sheet .op-foot { display: none; }
 #design-list .op-sheet .file-pill { background: rgba(63,224,255,.08); border: 1px solid #3fe0ff; padding: 3px 14px 3px 8px; }
 #design-list .op-sheet .file-pill:hover { background: rgba(63,224,255,.18); color: #fff; }
 #design-list .cl-head:empty { display: none; }
+
+#design-list .op-sheet .op-step .text, #design-list .op-sheet .op-step .where { overflow-wrap: anywhere; }
+#design-list .op-sheet .op-step .where { min-width: 0; }
+#design-list .op-sheet .zone-chip { max-width: 100%; min-width: 0; }
+#design-list .op-sheet .zone-chip .dot { flex: none; }
+#design-list .op-sheet .zone-chip .zone-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#design-list .op-sheet .file-pill { max-width: 100%; min-width: 0; box-sizing: border-box; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#design-list .op-sheet .file-pill::before { flex: none; }
+#design-list .op-sheet .step-files { min-width: 0; max-width: 100%; }
+#design-list .op-sheet .io-chip { max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
+body.phone #design-list .op-sheet .op-step { grid-template-columns: auto minmax(0, 1fr); }
+body.phone #design-list .op-sheet .op-step .where { grid-column: 2 / -1; text-align: left; max-width: none; padding-right: 20px; margin-top: 2px; }
+#design-list .op-sheet .diff-btn { padding: 3px 10px; border: 1px solid #f0a020; border-radius: 999px; background: rgba(60,38,6,.7); color: #ffc65a;
+  font: 600 12px ui-sans-serif, system-ui, sans-serif; cursor: pointer; }
+#design-list .op-sheet .diff-btn:hover { background: rgba(120,76,12,.7); color: #fff; }
+#design-list .op-sheet .diff-btn.mini { margin-left: 6px; padding: 0 7px; font-size: 10.5px; }
+#design-labels > .cp-file span.chg { cursor: pointer; }
+#symbol-code .diff-wrap { min-width: max-content; padding: 8px 0 10px; }
+#symbol-code .diff-file { padding: 4px 12px; color: #e6edf3; font-weight: 600; border-bottom: 1px solid #21262d; margin-top: 6px; }
+#symbol-code .diff-line { padding: 0 12px; min-height: 1.5em; white-space: pre; }
+#symbol-code .diff-line.add { background: rgba(46,160,67,.18); color: #7ee787; }
+#symbol-code .diff-line.del { background: rgba(248,81,73,.18); color: #ffa198; }
+#symbol-code .diff-line.hunk { color: #6e7681; background: rgba(110,118,129,.1); }
+#symbol-code .diff-line.meta { color: #6e7681; }
+#info .chosen-name, #info .filelist .fileref, #info .crumbs, #info .filelist li, #info li.sym { min-width: 0; overflow-wrap: anywhere; }
+#info-body { overflow-x: hidden; }
 
 /* Narrow desktops: the centred view switcher and the right-hand controls share the bottom line, so
    below about 1040px the switcher moves to the left edge, where nothing else wants the room. */

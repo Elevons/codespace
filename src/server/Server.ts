@@ -21,6 +21,8 @@ import { Snapshot } from '../repo/read/Snapshot.ts'
 import { Workspace, Workspaces, type IWorkspaceInfo } from './Workspace.ts'
 
 const BlockOutlineLimit = 64
+const DiffPathLimit = 64
+const DiffByteLimit = 200 * 1024
 
 const Run = promisify(execFile)
 
@@ -146,6 +148,12 @@ export class Server
         if (url.pathname === '/api/changes')
         {
             SendJson(response, 200, await Server.ReadChangesAsync(workspace.repo.Root))
+            return
+        }
+
+        if (url.pathname === '/api/diff')
+        {
+            await this.SendDiffAsync(response, [...url.searchParams.getAll('path'), ...(url.searchParams.get('paths') ?? '').split(',')], workspace)
             return
         }
 
@@ -303,6 +311,32 @@ export class Server
     private static async NotesOfAsync(workspace: Workspace, path: string, files: readonly string[]): Promise<Record<string, string> | undefined>
     {
         return (await Architecture.ReadAsync(workspace.repo.Root, files)).files[path]?.notes
+    }
+
+    private async SendDiffAsync(response: ServerResponse, asked: string[], workspace: Workspace): Promise<void>
+    {
+        const wanted = [...new Set(asked.map((one) => one.trim()).filter((one) => one !== ''))]
+        if (wanted.length === 0 || wanted.length > DiffPathLimit)
+        {
+            SendJson(response, 400, { error: `path (repeated) or paths (comma-separated) takes 1 to ${DiffPathLimit} file paths` })
+            return
+        }
+        const known = new Set(await workspace.repo.ListFilesAsync())
+        const files: { path: string; diff: string; truncated: boolean }[] = []
+        const unknown: string[] = []
+        for (const path of wanted)
+        {
+            if (!known.has(path)) { unknown.push(path); continue }
+            let diff = ''
+            try
+            {
+                diff = (await Run('git', ['-C', workspace.repo.Root, 'diff', '--relative', 'HEAD', '--', path], { maxBuffer: 32 * 1024 * 1024 })).stdout
+            }
+            catch { /* outside git, or no HEAD yet: no diff */ }
+            const truncated = diff.length > DiffByteLimit
+            files.push({ path, diff: truncated ? diff.slice(0, DiffByteLimit) : diff, truncated })
+        }
+        SendJson(response, 200, { files, unknown })
     }
 
     private async SendBlocksAsync(response: ServerResponse, path: string | null, workspace: Workspace): Promise<void>

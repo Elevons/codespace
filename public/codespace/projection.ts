@@ -28,10 +28,14 @@ export interface IProjection
   highlight(slot: number | null): void;
   agent(slots: ReadonlySet<number>): void;
   agentFolders(folders: ReadonlySet<string>): void;
+  folderAt(x: number, z: number): string | null;
 }
 
 const FadeShare = 0.25;
 const Indent = 0.3;
+// How many label pixels span one world unit when a folder name lies on its strip at its natural size.
+const FlatPixelsPerUnit = 33;
+const FlatScale = { min: 0.6, max: 2.2 };
 export const RimCyan = new BABYLON.Color3(0.25, 0.88, 1);
 
 const labels = document.createElement("div");
@@ -114,7 +118,8 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
 {
   const meshes: BABYLON.Mesh[] = [];
   const materials: BABYLON.Material[] = [];
-  const tags: { element: HTMLElement; x: number; y: number; z: number; slot: number | null; anchor: "left" | "center" | "right"; folder?: string; last?: string }[] = [];
+  const tags: { element: HTMLElement; x: number; y: number; z: number; slot: number | null; anchor: "left" | "center" | "right"; folder?: string; flat?: boolean; last?: string }[] = [];
+  const bands: { folder: string; left: number; z: number; depth: number }[] = [];
   const tiles = new Map<number, BABYLON.Mesh>();
   const tileRest = flatMaterial(scene, "projection-tile", new BABYLON.Color3(0.05, 0.09, 0.14), 0.96);
   const tileOn = flatMaterial(scene, "projection-tile", new BABYLON.Color3(0.1, 0.5, 0.62), 0.96);
@@ -171,6 +176,9 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
         const element = tag(text, "projection-folder toggle", left + 0.1, 0.05, row.z);
         element.title = row.folder === "" ? "(root)" : row.folder + "/";
         tags[tags.length - 1].folder = row.folder;
+        tags[tags.length - 1].flat = true;
+        element.style.transformOrigin = "0 0";
+        bands.push({ folder: row.folder, left, z: row.z, depth: row.depth });
         element.addEventListener("click", (event) => { event.stopPropagation(); detail.toggle(row.folder); });
       }
       const rim = [new V3(left, 0.022, row.z + row.depth / 2), new V3(box.maxX, 0.022, row.z + row.depth / 2)];
@@ -264,9 +272,30 @@ export function buildProjection(scene: BABYLON.Scene, box: IProjectionBox, color
       for (const one of tags)
       {
         const p = V3.Project(new V3(one.x, one.y, one.z), BABYLON.Matrix.IdentityReadOnly, transform, viewport);
+        if (one.flat)
+        {
+          const px = V3.Project(new V3(one.x + 1, one.y, one.z), BABYLON.Matrix.IdentityReadOnly, transform, viewport);
+          const pz = V3.Project(new V3(one.x, one.y, one.z + 1), BABYLON.Matrix.IdentityReadOnly, transform, viewport);
+          const ax = px.x - p.x, ay = px.y - p.y;
+          // Text runs along the strip (+X) and its lines go toward -Z, which is down the page seen from the front.
+          const dx = p.x - pz.x, dy = p.y - pz.y;
+          const along = Math.hypot(ax, ay);
+          const natural = along / FlatPixelsPerUnit;
+          const factor = natural > 1e-4 ? Math.min(FlatScale.max, Math.max(FlatScale.min, natural)) / natural : 0;
+          const turned = ax < 0;
+          const k = (turned ? -1 : 1) * factor / FlatPixelsPerUnit;
+          const flat = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) matrix(" + [ax * k, ay * k, dx * k, dy * k].map((n) => n.toFixed(4)).join(",") + ",0,0) translate(" + (turned ? "-100%" : "0") + ",-50%)";
+          if (flat !== one.last) { one.element.style.transform = flat; one.last = flat; }
+          continue;
+        }
         const text = "translate(" + p.x.toFixed(1) + "px," + p.y.toFixed(1) + "px) translate(" + (one.anchor === "left" ? "0" : one.anchor === "right" ? "-100%" : "-50%") + ", -50%)";
         if (text !== one.last) { one.element.style.transform = text; one.last = text; }
       }
+    },
+    folderAt(x, z): string | null
+    {
+      for (const one of bands) if (x >= one.left && x <= box.maxX && Math.abs(z - one.z) <= one.depth / 2) return one.folder;
+      return null;
     },
     agent(slots): void
     {

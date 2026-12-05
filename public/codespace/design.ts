@@ -6,6 +6,7 @@ import { pickFile, coverBoxes, showOnly } from "../render/boxes.js";
 import { buildSlabs, type ISlabs } from "../render/slabs.js";
 import { traceThrough, TRACE_LIFT, TRACE_GAP } from "../render/edges.js";
 import { revealOutliner, renderOutliner, select, selectFile } from "../panels/panels.js";
+import { openDiff } from "../panels/diff.js";
 import { pickFloor } from "../render/floors.js";
 import { drillLayout, drillCrumbs, trayOperations, defaultOpen, FILE_BLOCK, type DrillLevel, type IDrillLayout } from "./drill.js";
 import { buildProjection, dashPolyline, RimCyan, type IProjection } from "./projection.js";
@@ -1481,7 +1482,8 @@ function renderOperation(spot: Spot): void
       const chip = el("span", "", "zone-chip");
       const dot = el("i", "", "dot");
       dot.style.setProperty("--c", folderColor(folder + "/x"));
-      chip.append(dot, document.createTextNode(folderLabel(folder)));
+      chip.title = folder;
+      chip.append(dot, el("span", folderLabel(folder), "zone-name"));
       zones.appendChild(chip);
     }
     sheet.appendChild(zones);
@@ -1499,7 +1501,10 @@ function renderOperation(spot: Spot): void
     row.appendChild(el("span", index + 1 + ".", "n"));
     row.appendChild(el("span", entry.text, "text"));
     const where = whereOf(entry.files);
-    row.appendChild(el("span", where + (changed.length > 0 ? " · " + changed.length + " changed" : ""), "where"));
+    const whereText = where + (changed.length > 0 ? " · " + changed.length + " changed" : "");
+    const whereEl = el("span", whereText, "where");
+    whereEl.title = whereText;
+    row.appendChild(whereEl);
     if (on)
     {
       const pills = el("div", "", "step-files");
@@ -1511,6 +1516,22 @@ function renderOperation(spot: Spot): void
         pill.addEventListener("click", (event) => { event.stopPropagation(); openFile(path); });
         pills.appendChild(pill);
         addLeader(pill, path, "#3fe0ff");
+        if (isChanged(path))
+        {
+          const mini = el("button", "diff", "diff-btn mini");
+          mini.type = "button";
+          mini.title = "Show the change in " + path;
+          mini.addEventListener("click", (event) => { event.stopPropagation(); openDiff([path]); });
+          pills.appendChild(mini);
+        }
+      }
+      if (changed.length > 0)
+      {
+        const diff = el("button", "Diff · " + changed.length + (changed.length === 1 ? " file" : " files"), "diff-btn");
+        diff.type = "button";
+        diff.title = "Show what changed in this step's files since the last commit";
+        diff.addEventListener("click", (event) => { event.stopPropagation(); openDiff(changed); });
+        pills.appendChild(diff);
       }
       row.appendChild(pills);
     }
@@ -1639,20 +1660,42 @@ export function designTap(): boolean
     setActive({ kind: "op", name: meta.op });
     return true;
   }
+  const folder = folderUnderPointer();
+  if (folder !== null) { toggleFolder(folder); return true; }
   const tray = trayAt();
   if (tray !== null && tray.subsystem !== null) { openSubsystem(tray.subsystem); return true; }
   stepBack();
   return true;
 }
 
-function trayAt(): Tray | null
+function groundUnderPointer(): { x: number; z: number } | null
 {
-  if (!codespace) return null;
   const ray = scene.createPickingRay(scene.pointerX, scene.pointerY, BABYLON.Matrix.IdentityReadOnly, camera);
   if (Math.abs(ray.direction.y) < 1e-6) return null;
   const t = -ray.origin.y / ray.direction.y;
   if (t < 0) return null;
-  const x = ray.origin.x + ray.direction.x * t, z = ray.origin.z + ray.direction.z * t;
+  return { x: ray.origin.x + ray.direction.x * t, z: ray.origin.z + ray.direction.z * t };
+}
+
+// The strips are merged meshes that cannot be picked, so the folder under the pointer is found on the ground plane.
+function folderUnderPointer(): string | null
+{
+  if (!projection || trail.operation === null) return null;
+  const at = groundUnderPointer();
+  return at === null ? null : projection.folderAt(at.x, at.z);
+}
+
+export function designOverFolder(): boolean
+{
+  return S.designZoom && folderUnderPointer() !== null;
+}
+
+function trayAt(): Tray | null
+{
+  if (!codespace) return null;
+  const at = groundUnderPointer();
+  if (at === null) return null;
+  const x = at.x, z = at.z;
   return codespace.trays.find((tray) => Math.abs(x - tray.goal.x) <= tray.goal.w / 2 && Math.abs(z - tray.goal.z) <= tray.goal.d / 2) ?? null;
 }
 
@@ -2173,7 +2216,13 @@ function syncProjection(view: ICurrentDrill | null): void
     const changed = isChanged(path);
     const tag = el("button", "", "cp-file" + (changed ? " changed" : ""));
     tag.type = "button";
-    if (changed) tag.appendChild(el("span", "CHANGED", "chg"));
+    if (changed)
+    {
+      const chg = el("span", "CHANGED", "chg");
+      chg.title = "Show the change in " + path;
+      chg.addEventListener("click", (event) => { event.stopPropagation(); openDiff([path]); });
+      tag.appendChild(chg);
+    }
     tag.appendChild(el("span", path.split("/").pop() ?? path, "name"));
     tag.title = path + (S.FILE_SUMMARIES.get(path) ? "\n" + S.FILE_SUMMARIES.get(path) : "");
     tag.addEventListener("click", (event) => { event.stopPropagation(); openFile(path); });
