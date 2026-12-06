@@ -44,7 +44,8 @@ const TrayOrder = 1;
 // The campus draws its buildings and its data hexagons as thin instances: one mesh per look, with the
 // place and the colour of every copy in a buffer. A repository of a few hundred operations is then a
 // handful of draws, where a mesh, a material, and an edges renderer apiece cost a few hundred.
-type SpotLook = "plain" | "changed" | "focus" | "dim";
+type SpotLook = "plain" | "changed" | "dim";
+type SpotState = SpotLook | "pooled";
 type DatumLook = "unlit" | "lit" | "ghost";
 
 // One thin-instanced mesh of the campus and the buffer that holds its copies.
@@ -53,6 +54,15 @@ interface Field
   mesh: BABYLON.Mesh;
   material: BABYLON.StandardMaterial;
   batch: Batch;
+}
+
+// A building that stands out on its own (the hovered or open operation, or one a live edit pulses) is
+// a real mesh, not a copy: an outline colour and width belong to a mesh, so each one carries its own.
+interface PooledBox
+{
+  mesh: BABYLON.Mesh;
+  spot: Spot | null;
+  worn: [number, number, number] | null;
 }
 
 // The colour a building takes when it warms to `to`, as one multiplier per channel over its own baked
@@ -79,7 +89,7 @@ interface Spot
   sink: number;
   sinkGoal: number;
   slot: number;
-  look: SpotLook | null;
+  look: SpotState | null;
   worn: [number, number, number] | null;
   roof: HTMLElement;
   badge: HTMLElement;
@@ -132,6 +142,7 @@ interface Codespace
   data: Datum[];
   owner: Map<string, Spot>;
   buildings: Map<SpotLook, Field>;
+  pool: PooledBox[];
   dataFields: Map<DatumLook, Field>;
   meshes: BABYLON.Mesh[];
   materials: BABYLON.Material[];
@@ -364,7 +375,7 @@ function buildCodespace(): Codespace | null
     paintBuilding(mesh, SideColor, RoofColor);
     mesh.enableEdgesRendering();
     mesh.edgesWidth = width;
-    mesh.edgesColor = edges;
+    mesh.edgesColor = new BABYLON.Color4(edges.r, edges.g, edges.b, edges.a);
     glow.addExcludedMesh(mesh);
     meshes.push(mesh);
     materials.push(material);
@@ -375,7 +386,6 @@ function buildCodespace(): Codespace | null
   };
   buildingField("plain", EdgeBase, 5);
   buildingField("changed", Amber, 5);
-  buildingField("focus", EdgeHot, 8);
   buildingField("dim", new BABYLON.Color4(EdgeBase.r, EdgeBase.g, EdgeBase.b, 0.34), 5);
 
   const owner = new Map<string, Spot>();
@@ -486,7 +496,7 @@ function buildCodespace(): Codespace | null
     return datum;
   });
 
-  const made: Codespace = { spots, trays, data, owner, buildings, dataFields, meshes, materials, bounds: initial.bounds, version: 0 };
+  const made: Codespace = { spots, trays, data, owner, buildings, pool: [], dataFields, meshes, materials, bounds: initial.bounds, version: 0 };
   return made;
 }
 
@@ -1097,6 +1107,34 @@ function pulseShare(name: string, now: number): number
   return left;
 }
 
+const tintColor = (base: BABYLON.Color3, r: number, g: number, b: number): BABYLON.Color3 => new BABYLON.Color3(base.r * r, base.g * g, base.b * b);
+
+// The pooled building for the n-th standout this pass, made on first need and kept for the campus's life.
+function pooledBox(at: Codespace, n: number): PooledBox
+{
+  const have = at.pool[n];
+  if (have) return have;
+  const name = "codespace-building-pooled-" + n;
+  const mesh = BABYLON.MeshBuilder.CreateBox(name, { size: 1 }, scene);
+  const material = new BABYLON.StandardMaterial(name, scene);
+  material.disableLighting = true;
+  material.emissiveColor = BABYLON.Color3.White();
+  material.diffuseColor = BABYLON.Color3.Black();
+  material.specularColor = BABYLON.Color3.Black();
+  mesh.material = material;
+  mesh.metadata = { field: "pool" };
+  mesh.isPickable = true;
+  paintBuilding(mesh, SideColor, RoofColor);
+  mesh.enableEdgesRendering();
+  mesh.edgesColor = new BABYLON.Color4(EdgeHot.r, EdgeHot.g, EdgeHot.b, EdgeHot.a);
+  glow.addExcludedMesh(mesh);
+  at.meshes.push(mesh);
+  at.materials.push(material);
+  const box: PooledBox = { mesh, spot: null, worn: null };
+  at.pool.push(box);
+  return box;
+}
+
 // Writes the campus into its buffers: every building and hexagon into the look it wears now, at the
 // place it stands. A copy is written only when its place or its look has changed, so a settled campus
 // sends nothing to the GPU.
@@ -1112,27 +1150,15 @@ function placeCampus(at: Codespace, moved: boolean): void
   const named = new Set(focus?.kind === "datum" ? [focus.name] : [...(operation?.reads ?? []), ...(operation?.writes ?? [])]);
   let wrote = moved;
 
-  // The one field a hover, an open operation, or a live edit stands in: its outline takes the colour
-  // the thing at hand has, since an instance cannot carry an outline colour of its own.
-  let emphasis: BABYLON.Color3 | null = null, width = 8;
-  for (const one of opPulses)
-  {
-    const share = pulseShare(one.spot.name, now);
-    emphasis = OpPulseGreen;
-    width = 5 + 5 * share;
-  }
-  const focusField = at.buildings.get("focus")!;
-  const edge = focusField.mesh.edgesColor;
-  const hot = emphasis ?? EdgeHot;
-  edge.r = hot.r; edge.g = hot.g; edge.b = hot.b; edge.a = emphasis === null ? 1 : 0.85;
-  focusField.mesh.edgesWidth = width;
+  for (const box of at.pool) box.spot = null;
+  let pooled = 0;
 
   for (const spot of at.spots)
   {
     const tall = Math.max(0.001, spot.height * (1 - spot.sink));
     if (spot.sink > 0.985)
     {
-      if (spot.look !== null) { for (const field of at.buildings.values()) field.batch.hide(spot.slot); spot.look = null; wrote = true; }
+      if (spot.look !== null) { for (const field of at.buildings.values()) field.batch.hide(spot.slot); spot.look = null; spot.worn = null; wrote = true; }
       continue;
     }
     const ghost = !opShown(spot.name);
@@ -1140,7 +1166,8 @@ function placeCampus(at: Codespace, moved: boolean): void
     const touched = focus === null || (focus.kind === "op" ? focus.name === spot.name : related.has(spot.name));
     const on = focus?.kind === "op" && focus.name === spot.name;
     const pulse = pulseShare(spot.name, now);
-    const look: SpotLook = on || pulse > 0 ? "focus" : ghost || !scoped || !touched ? "dim" : spot.changed > 0 ? "changed" : "plain";
+    const standout = on || pulse > 0;
+    const look: SpotLook = ghost || !scoped || !touched ? "dim" : spot.changed > 0 ? "changed" : "plain";
     // How much of its own colour the building keeps: a ghost of a filter stands far back, a building
     // outside the open subsystem less, one the choice does not touch a little.
     let r = 1, g = 1, b = 1;
@@ -1153,6 +1180,28 @@ function placeCampus(at: Codespace, moved: boolean): void
     const agent = agentBuildings.get(spot.name);
     if (agent !== undefined) { r *= 1 + agent.k * (agent.tint.r - 1); g *= 1 + agent.k * (agent.tint.g - 1); b *= 1 + agent.k * (agent.tint.b - 1); }
     const wasLook = spot.look;
+    if (standout)
+    {
+      if (wasLook !== "pooled") { for (const field of at.buildings.values()) field.batch.hide(spot.slot); wrote = true; }
+      const box = pooledBox(at, pooled++);
+      box.spot = spot;
+      box.mesh.setEnabled(true);
+      box.mesh.position.set(spot.x, 0.02 + tall / 2, spot.z);
+      box.mesh.scaling.set(Box, tall, Box);
+      const worn = box.worn;
+      if (worn === null || worn[0] !== r || worn[1] !== g || worn[2] !== b)
+      {
+        paintBuilding(box.mesh, tintColor(SideColor, r, g, b), tintColor(RoofColor, r, g, b));
+        box.worn = [r, g, b];
+      }
+      const edge = box.mesh.edgesColor;
+      const hot = pulse > 0 ? OpPulseGreen : EdgeHot;
+      edge.r = hot.r; edge.g = hot.g; edge.b = hot.b; edge.a = pulse > 0 ? 0.85 : 1;
+      box.mesh.edgesWidth = pulse > 0 ? 5 + 5 * pulse : 8;
+      spot.look = "pooled";
+      spot.worn = null;
+      continue;
+    }
     if (wasLook !== look) for (const [name, field] of at.buildings) if (name !== look) field.batch.hide(spot.slot);
     const worn = spot.worn;
     if (moved || wasLook !== look || worn === null || worn[0] !== r || worn[1] !== g || worn[2] !== b)
@@ -1165,6 +1214,7 @@ function placeCampus(at: Codespace, moved: boolean): void
       wrote = true;
     }
   }
+  for (const box of at.pool) if (box.spot === null) box.mesh.setEnabled(false);
   for (const datum of at.data)
   {
     const ghost = !dataShown(datum.name);
@@ -1734,7 +1784,7 @@ function placeLeaders(transform: BABYLON.Matrix, viewport: BABYLON.Viewport): vo
 
 // ---- the map's pointer ----
 
-type Meta = { op?: string; datum?: string; blocker?: string; up?: boolean; field?: "spot" | "datum"; look?: string } | null;
+type Meta = { op?: string; datum?: string; blocker?: string; up?: boolean; field?: "spot" | "datum" | "pool"; look?: string } | null;
 
 // What a pick landed on. A building or a hexagon is one mesh of copies, so the mesh names the kind and
 // the copy's own index names the thing; every other mesh answers for itself.
@@ -1747,6 +1797,11 @@ function pickMeta(mesh: BABYLON.Mesh, index: number): Meta
     if (index < 0) return meta;
     const spot = codespace?.spots[index];
     return spot !== undefined && spot.look === meta.look && spot.sink < 0.985 && opShown(spot.name) ? { op: spot.name } : null;
+  }
+  if (meta.field === "pool")
+  {
+    const spot = codespace?.pool.find((box) => box.mesh === mesh)?.spot;
+    return spot != null && spot.sink < 0.985 && opShown(spot.name) ? { op: spot.name } : null;
   }
   if (meta.field === "datum")
   {
