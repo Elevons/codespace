@@ -41,6 +41,10 @@ const GreyTint = "#8b98a8";
 // its 0.88 over them, which is what makes a step's dotted lines go faint.
 const TrayOrder = 1;
 
+// Milliseconds the pointer may cross empty ground between buildings before a map hover clears, so a sweep
+// over several does not flash the whole campus dim and bright again.
+const HoverGrace = 150;
+
 // The campus draws its buildings and its data hexagons as thin instances: one mesh per look, with the
 // place and the colour of every copy in a buffer. A repository of a few hundred operations is then a
 // handful of draws, where a mesh, a material, and an edges renderer apiece cost a few hundred.
@@ -726,9 +730,11 @@ let active: Choice = null;
 let hovered: Choice = null;
 let chosenStep: number | null = null;
 let hoverFromMap = false;
+let gapSince: number | null = null;
 
 function setHovered(next: Choice): void
 {
+  gapSince = null;
   hovered = next;
   if (active === null) applyActive();
 }
@@ -737,6 +743,7 @@ function clearHovered(kind: "op" | "datum", name: string): void
 {
   if (hovered !== null && hovered.kind === kind && hovered.name === name)
   {
+    gapSince = null;
     hovered = null;
     if (active === null) applyActive();
   }
@@ -1825,9 +1832,14 @@ export function designHover(x: number, y: number): void
   });
   const meta = hit.hit ? pickMeta(hit.pickedMesh, hit.thinInstanceIndex) : null;
   const next: Choice = meta?.op !== undefined ? { kind: "op", name: meta.op } : meta?.datum !== undefined ? { kind: "datum", name: meta.datum } : null;
-  if (next === null && !hoverFromMap) return;
-  hoverFromMap = next !== null;
-  if (next?.kind !== hovered?.kind || next?.name !== hovered?.name) setHovered(next);
+  if (next === null)
+  {
+    if (hoverFromMap && gapSince === null) gapSince = performance.now();
+    return;
+  }
+  gapSince = null;
+  hoverFromMap = true;
+  if (next.kind !== hovered?.kind || next.name !== hovered?.name) setHovered(next);
 }
 
 export function designTap(): boolean
@@ -2049,6 +2061,11 @@ function syncGaugeLayers(): void
 export function designTargets(): void
 {
   syncGaugeLayers();
+  if (gapSince !== null && (!S.designZoom || performance.now() - gapSince >= HoverGrace))
+  {
+    hoverFromMap = false;
+    setHovered(null);
+  }
   if (!S.designZoom) return;
   const key = S.graphSignature + "|" + S.fileRecords.size + "|" + filterSignature() + "|" + designSignature();
   const rebuilt = codespace === null || key !== layoutKey;
