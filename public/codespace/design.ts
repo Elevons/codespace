@@ -1188,6 +1188,7 @@ function placeCampus(at: Codespace, moved: boolean): void
       box.mesh.setEnabled(true);
       box.mesh.position.set(spot.x, 0.02 + tall / 2, spot.z);
       box.mesh.scaling.set(Box, tall, Box);
+      box.mesh.computeWorldMatrix(true); // a pick before the next render must see this transform, not the stale one
       const worn = box.worn;
       if (worn === null || worn[0] !== r || worn[1] !== g || worn[2] !== b)
       {

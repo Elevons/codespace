@@ -123,6 +123,7 @@ declare namespace BABYLON
         getBoundingInfo(): { boundingBox: { minimumWorld: Vector3; maximumWorld: Vector3 } };
         alwaysSelectAsActiveMesh: boolean;
         doNotSyncBoundingInfo: boolean;
+        computeWorldMatrix(force?: boolean): Matrix;
         freezeWorldMatrix(): Mesh;
         thinInstanceCount: number;
         thinInstanceEnablePicking: boolean;
