@@ -14,7 +14,7 @@ const STORE_KEY = "codespace.agent-on";
 const FOLLOW_KEY = "codespace.agent-follow";
 const RECENT_MAX = 30;
 
-export interface IAgentHost
+interface IAgentHost
 {
   drawn(): IDrawn;
   world(anchor: IAnchor): BABYLON.Vector3 | null;

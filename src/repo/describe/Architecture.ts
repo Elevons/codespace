@@ -109,9 +109,10 @@ const OperationFields = ['summary', 'files', 'reads', 'writes', 'steps', 'rules'
 const DataFields = ['summary', 'layer', 'files', 'rules']
 const PatchKeys = ['layers', 'subsystems', 'files', 'folders', 'operations', 'data', 'renames', 'forget']
 
-function CleanFolder(path: string): string
+// A repository-relative path, cleaned the one way: no leading "./" or "/", no trailing "/".
+export function CleanPath(path: string): string
 {
-    return path.trim().replace(/^\.\//, '').replace(/\/+$/, '')
+    return path.trim().replace(/^\.?\/+/, '').replace(/\/+$/, '')
 }
 
 export function SubsystemOf(architecture: Pick<IArchitecture, 'subsystems'>, path: string): string | undefined
@@ -172,7 +173,7 @@ export class Architecture
                 {
                     for (const item of rawEntry.folders)
                     {
-                        const folder = typeof item === 'string' ? CleanFolder(item) : ''
+                        const folder = typeof item === 'string' ? CleanPath(item) : ''
                         if (folder === '') { result.warnings.push(`The subsystem "${name}" lists a folder that is not a path.`); continue }
                         const other = claimed.get(folder)
                         if (other !== undefined) { result.warnings.push(`The folder "${folder}" is listed by the subsystem "${other}" and by "${name}"; only the first is kept.`); continue }
@@ -469,7 +470,7 @@ export class Architecture
             }
             if (change.folders !== undefined)
             {
-                const wanted = (change.folders ?? []).map((folder) => CleanFolder(folder))
+                const wanted = (change.folders ?? []).map((folder) => CleanPath(folder))
                 if (wanted.some((folder) => folder === '')) problems.push(`The subsystem "${name}": a folder must be a path.`)
                 for (const folder of wanted) if (folder !== '' && !knownFolders.has(folder)) problems.push(`The subsystem "${name}": "${folder}" is not a folder in the repository.`)
                 entry.folders = [...new Set(wanted.filter((folder) => folder !== ''))]

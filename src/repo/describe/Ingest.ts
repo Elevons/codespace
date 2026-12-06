@@ -1,5 +1,5 @@
 import { Architecture, type IArchitecture } from './Architecture.ts'
-import type { Graph } from '../read/Graph.ts'
+import { Graph } from '../read/Graph.ts'
 import { CodespaceFolder } from '../JsonStore.ts'
 import { Ledger } from './Ledger.ts'
 import type { Repo } from '../read/Repo.ts'
@@ -149,13 +149,7 @@ export async function NextBatchAsync(repo: Repo, architecture: IArchitecture, gr
     const changedSet = new Set(changed), pendingSet = new Set(pending)
     if (pool.length > 0)
     {
-        const usedBy = new Map<string, string[]>()
-        for (const [from, to] of graph.Edges())
-        {
-            const users = usedBy.get(to) ?? []
-            users.push(from)
-            usedBy.set(to, users)
-        }
+        const { usedBy } = Graph.Index(graph.Edges())
         const files: IIngestFile[] = []
         for (const path of pool.slice(0, size))
         {

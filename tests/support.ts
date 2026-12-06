@@ -53,7 +53,7 @@ export async function makeRepo(files: Record<string, string>, prefix = 'codespac
     return root
 }
 
-export interface IApiHandle
+interface IApiHandle
 {
     port: number
     workspace: Workspace
@@ -65,7 +65,7 @@ export async function startApi(root: string, options: { allowWrites?: boolean, c
 {
     const workspace = await Workspace.OpenAsync(root)
     const workspaces = new Workspaces(workspace)
-    let api: Api
+    const api = new Api(options.allowWrites ?? false, options.cli ?? 'src/cli/Cli.ts', options.chat ?? null)
     const server: Server = createServer((req, res) =>
     {
         const url = new URL(req.url!, 'http://localhost')
@@ -76,11 +76,10 @@ export async function startApi(root: string, options: { allowWrites?: boolean, c
     })
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     const port = (server.address() as AddressInfo).port
-    api = new Api(options.allowWrites ?? false, options.cli ?? 'src/cli/Cli.ts', options.chat ?? null)
     return { port, workspace, api, stop: () => new Promise((done) => { server.closeAllConnections(); server.close(() => done()); workspaces.Close() }) }
 }
 
-export interface IServerHandle
+interface IServerHandle
 {
     port: number
     workspace: Workspace
@@ -97,7 +96,7 @@ export async function startServer(repoRoot: string, publicRoot: string, options:
     return { port, workspace, stop: () => new Promise((done) => { http.closeAllConnections(); http.close(() => { (agentDir === undefined ? Promise.resolve() : removeTemp(agentDir)).then(() => done()) }); workspace.Close() }) }
 }
 
-export interface IResponse
+interface IResponse
 {
     status: number
     headers: Record<string, string | string[] | undefined>

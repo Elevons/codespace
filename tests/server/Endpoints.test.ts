@@ -20,7 +20,7 @@ test('Endpoints names every route the server answers, once', async () =>
 
     const source = (await readFile(join(import.meta.dirname, '..', '..', 'src', 'server', 'Server.ts'), 'utf8'))
         + (await readFile(join(import.meta.dirname, '..', '..', 'src', 'server', 'Api.ts'), 'utf8'))
-    const answered = new Set([...source.matchAll(/'(\/api\/[a-z/]+)'/g)].map((match) => match[1]!))
+    const answered = new Set([...source.matchAll(/'(\/api\/[A-Za-z0-9/:_-]+)'/g)].map((match) => match[1]!))
     const listed = new Set(Endpoints.map((endpoint) => endpoint.path))
     for (const path of answered) assert.ok(listed.has(path), `${path} is answered but not in Endpoints`)
     for (const path of listed) assert.ok(answered.has(path), `${path} is in Endpoints but not answered`)
@@ -61,6 +61,23 @@ test('the server lists its endpoints', async () =>
     finally { await removeTemp(repoRoot, publicRoot) }
 })
 
+test('a route the server does not answer is a 404', async () =>
+{
+    const repoRoot = await makeRepo({ 'src/a.ts': 'export const a = 1\n' }, 'codespace-endpoints-404-')
+    const publicRoot = await makePublicRoot('codespace-endpoints-404-public-')
+    try
+    {
+        const { port, stop } = await startServer(repoRoot, publicRoot)
+        try
+        {
+            const answer = await send(port, '/api/nope')
+            assert.equal(answer.status, 404)
+        }
+        finally { await stop() }
+    }
+    finally { await removeTemp(repoRoot, publicRoot) }
+})
+
 // A host passes a 'read' route on with no file check, and checks only the declared parameters of a
 // 'file' route. So a read route must never answer with file text, and a file route must answer only
 // with the text of the files its declared parameters name.
@@ -93,7 +110,12 @@ test('a read route returns no file text, and a file route only the files it decl
                     watch.destroy()
                     text = chunks.join('')
                 }
-                else text = (await send(port, url)).text
+                else
+                {
+                    const answer = await send(port, url)
+                    assert.equal(answer.status, 200, `${key(endpoint)} answers 200, so the leak check below is real`)
+                    text = answer.text
+                }
                 assert.ok(!text.includes(Marker), `${key(endpoint)} returned the text of a file it does not declare`)
             }
         }

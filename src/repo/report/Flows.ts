@@ -1,7 +1,8 @@
-import { MaxFlowName, type IFlow, type IFlowStep, type IFlowView } from '../../../public/data/flows.ts'
+import { MapLenses, MaxFlowName, OpenKinds, type IFlow, type IFlowStep, type IFlowView, type MapLens, type OpenKind } from '../../../public/data/flows.ts'
 import { CodespaceFolder, JsonStore } from '../JsonStore.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../ShowLimits.ts'
-import type { IArchitecture } from '../describe/Architecture.ts'
+import { CleanPath, type IArchitecture } from '../describe/Architecture.ts'
+import { Graph } from '../read/Graph.ts'
 
 const FlowsPath = `${CodespaceFolder}/flows.json`
 
@@ -32,17 +33,17 @@ function viewOf(value: unknown): IFlowView | undefined
     const view: IFlowView = {}
     if (raw.lens !== undefined)
     {
-        if (raw.lens !== 'design' && raw.lens !== 'folders' && raw.lens !== 'churn') throw new Error(`A flow's lens must be "design", "folders", or "churn".`)
-        view.lens = raw.lens
+        if (typeof raw.lens !== 'string' || !(MapLenses as readonly string[]).includes(raw.lens)) throw new Error(`A flow's lens must be "design", "folders", or "churn".`)
+        view.lens = raw.lens as MapLens
     }
     if (raw.open !== undefined)
     {
         const open = raw.open as { kind?: unknown, name?: unknown } | null
         const kind = open === null || typeof open !== 'object' ? undefined : open.kind
-        if (kind !== 'operation' && kind !== 'subsystem' && kind !== 'datum' && kind !== 'root') throw new Error("A flow's open must name an operation, a subsystem, a data entry, or root.")
+        if (typeof kind !== 'string' || !(OpenKinds as readonly string[]).includes(kind)) throw new Error("A flow's open must name an operation, a subsystem, a data entry, or root.")
         const openName = text(open!.name, MaxFlowName)
         if (kind !== 'root' && openName === '') throw new Error(`A flow that opens a ${kind} needs its name.`)
-        view.open = { kind, name: kind === 'root' ? '' : openName }
+        view.open = { kind: kind as OpenKind, name: kind === 'root' ? '' : openName }
     }
     if (raw.filter !== undefined)
     {
@@ -70,7 +71,7 @@ export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>): IFlo
     {
         const step = typeof item === 'string' ? { path: item } : item
         if (typeof step !== 'object' || step === null) throw new Error(`A step of the flow "${name}" must be a path or an object with a path.`)
-        const path = text((step as { path?: unknown }).path, 1000).replace(/^\.?\/+|\/+$/g, '')
+        const path = CleanPath(text((step as { path?: unknown }).path, 1000))
         if (path === '') throw new Error(`A step of the flow "${name}" has no path.`)
         if (known !== undefined && !known.has(path)) { unknown.push(path); continue }
         files.push({ path, note: text((step as { note?: unknown }).note, MaxFileNote) })
@@ -118,18 +119,11 @@ export function DraftTour(architecture: IArchitecture, edges: ReadonlyArray<read
         return layer === undefined ? -1 : rank.get(layer) ?? -1
     }
 
-    const imports = new Map<string, string[]>()
-    const importers = new Map<string, number>()
-    for (const [from, to] of edges)
-    {
-        if (from === to || !describedSet.has(from) || !describedSet.has(to)) continue
-        imports.set(from, [...(imports.get(from) ?? []), to])
-        importers.set(to, (importers.get(to) ?? 0) + 1)
-    }
+    const { imports, usedBy: importers } = Graph.Index(edges, (from, to) => describedSet.has(from) && describedSet.has(to))
 
     const byRank = (a: string, b: string): number => rankOf(b) - rankOf(a) || (a < b ? -1 : a > b ? 1 : 0)
     let seeds = described.filter((path) => architecture.files[path]?.tags?.includes('entry') === true)
-    if (seeds.length === 0) seeds = described.filter((path) => (importers.get(path) ?? 0) === 0)
+    if (seeds.length === 0) seeds = described.filter((path) => !importers.has(path))
     if (seeds.length === 0) seeds = [...described]
     seeds.sort(byRank)
 

@@ -2,10 +2,10 @@ import { CODE_FILE } from "./symbols.js";
 import { STACK_SCALE, type IBlocksReport } from "./blocks.js";
 import { historyHeat, type ITimeline } from "../data/history.js";
 import type { ActivityKind } from "../data/activity.js";
-import { passesSliceValues } from "./filter.js";
+import { passesSliceValues, type GroupAxis } from "./filter.js";
 import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, nodeMatchesFilters as nodeMatches } from "./rules.js";
-import { QuietHex, TAG_COLORS, type Tag } from "./tags.js";
-import type { Box, CamGoal, ColorBy, Design, FileRecord, FileSpot, GraphNode, GroupAxis, OutlinerState, SubsystemDef, Trace } from "./types.js";
+import { QuietHex, TAG_COLORS, UnassignedHex, type Tag } from "./tags.js";
+import type { Box, CamGoal, ColorBy, Design, FileRecord, FileSpot, GraphNode, OutlinerState, SubsystemDef, Trace } from "./types.js";
 
 // ---- constants ----
 export const V3 = BABYLON.Vector3;
@@ -148,7 +148,7 @@ export function colorForSubsystem(subsystem: string): string
   if (!subsystemColors.has(subsystem))
   {
     const index = S.SUBSYSTEMS.indexOf(subsystem);
-    subsystemColors.set(subsystem, index >= 0 ? SUBSYSTEM_PALETTE[index % SUBSYSTEM_PALETTE.length] : "#8b949e");
+    subsystemColors.set(subsystem, index >= 0 ? SUBSYSTEM_PALETTE[index % SUBSYSTEM_PALETTE.length] : UnassignedHex);
   }
   return subsystemColors.get(subsystem)!;
 }
@@ -160,11 +160,11 @@ export function subsystemLabel(subsystem: string): string
 
 function colorForTag(tag: string): string
 {
-  return TAG_COLORS[tag as Tag] ?? "#8b949e";
+  return TAG_COLORS[tag as Tag] ?? UnassignedHex;
 }
 
-// Blends two hex colours, t from 0 for the first to 1 for the second.
-function mixHex(a: string, b: string, t: number): string
+// Blends two hex colours, t from 0 for the first to 1 for the second. A wire takes the answer to step back.
+export function mixHex(a: string, b: string, t: number): string
 {
   const from = BABYLON.Color3.FromHexString(a), to = BABYLON.Color3.FromHexString(b);
   const channel = (low: number, high: number) => Math.round((low + (high - low) * t) * 255).toString(16).padStart(2, "0");

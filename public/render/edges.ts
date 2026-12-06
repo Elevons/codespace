@@ -1,4 +1,5 @@
-import { S, V3, scene, glowMaterial, materialFor, filePath, matchesFilters, hasFilters, inScene, inSpotLayer } from "../core/state.js";
+import { S, V3, scene, glowMaterial, materialFor, filePath, matchesFilters, hasFilters, inScene, inSpotLayer, mixHex } from "../core/state.js";
+import { SlateHex } from "../core/tags.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import type { FileRecord } from "../core/types.js";
 
@@ -137,15 +138,6 @@ function TopOf(rec: FileRecord): BABYLON.Vector3
 {
   const p = rec.shape.position;
   return new V3(p.x, p.y + rec.shape.scaling.y / 2 + 0.03, p.z);
-}
-
-// A hex colour taken toward black, for a wire that should step back.
-function FadeHex(hex: string, share: number): string
-{
-  const value = parseInt(hex.slice(1), 16);
-  const dim = (channel: number) => Math.round(channel * share);
-  const red = dim((value >> 16) & 255), green = dim((value >> 8) & 255), blue = dim(value & 255);
-  return "#" + ((red << 16) | (green << 8) | blue).toString(16).padStart(6, "0");
 }
 
 // Whether one file using another points up the layers the repository declares.
@@ -351,11 +343,11 @@ function collectTethers(): Tether[]
       const points = [new V3(pos.x, bottomY, pos.z), floor];
       if (V3.Distance(floor, home) > 0.05) points.push(home);
       if (bottomY - folder.topY < 0.05 && points.length < 3) continue;
-      tethers.push({ points, hue: hues.get(rec.node) || "#8b98a8", routed: true, lit: true });
+      tethers.push({ points, hue: hues.get(rec.node) || SlateHex, routed: true, lit: true });
       continue;
     }
     if (bottomY - anchorY < 0.05) continue;
-    tethers.push({ points: [new V3(pos.x, bottomY, pos.z), new V3(pos.x, anchorY, pos.z)], hue: "#8b98a8",
+    tethers.push({ points: [new V3(pos.x, bottomY, pos.z), new V3(pos.x, anchorY, pos.z)], hue: SlateHex,
       routed: false, faded: S.trace !== null && S.trace.trace, lit: active && lit });
   }
   return tethers;
@@ -453,7 +445,7 @@ function rebuildEdges(): void
     }
     if (edge.dim === true)
     {
-      addStrand(edge, bow, FadeHex(hex, 0.35), 0.02);
+      addStrand(edge, bow, mixHex(hex, "#000000", 0.35), 0.02);
       continue;
     }
     addStrand(edge, bow, hex, state === "trace" ? 0.04 : 0.05);

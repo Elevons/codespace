@@ -1,7 +1,7 @@
 // When the view should drill to where an agent is working. A small state machine with no clock or scene of
 // its own: the page feeds it the agent's touches and the user's input, and opens whatever it hands back.
 
-export type FollowKind = "operation" | "subsystem";
+type FollowKind = "operation" | "subsystem";
 
 export interface IFollowGoal { kind: FollowKind; name: string }
 
@@ -23,12 +23,12 @@ export type FollowEvent =
   | { type: "tick"; now: number }
   | { type: "end" };
 
-export interface IFollowContext
+interface IFollowContext
 {
   held: boolean;
 }
 
-export const FollowDwell = 2;
+const FollowDwell = 2;
 export const FollowPauseMs = 20_000;
 
 export function newFollow(): IFollowState

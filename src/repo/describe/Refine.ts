@@ -1,4 +1,5 @@
 import { Architecture, SubsystemOf, type IArchitecture } from './Architecture.ts'
+import { Graph } from '../read/Graph.ts'
 
 export const DefaultRefineSize = 12
 
@@ -86,13 +87,7 @@ export function Refine(architecture: IArchitecture, edges: ReadonlyArray<readonl
     const breaks = [...groups.values()].sort((a, b) => b.count - a.count)
 
     // For each file, the layer where it would be part of the fewest breaks, holding every other file still.
-    const imports = new Map<string, string[]>()
-    const importers = new Map<string, string[]>()
-    for (const [from, to] of placed)
-    {
-        imports.set(from, [...(imports.get(from) ?? []), to])
-        importers.set(to, [...(importers.get(to) ?? []), from])
-    }
+    const { imports, usedBy: importers } = Graph.Index(placed)
     const breaksAt = (path: string, at: number): number =>
         (imports.get(path) ?? []).filter((to) => at < rankOf(to)!).length + (importers.get(path) ?? []).filter((from) => rankOf(from)! < at).length
     const moves: IMove[] = []

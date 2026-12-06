@@ -7,7 +7,7 @@ interface IStamp
     hash: string
 }
 
-export interface IDesignStamps
+interface IDesignStamps
 {
     operations: Record<string, Record<string, string>>
     data: Record<string, Record<string, string>>

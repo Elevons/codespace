@@ -3,6 +3,16 @@ export const MaxFlows = 50
 
 export const MaxFlowName = 40
 
+// The one name for each map the design view draws, and each thing it can open. Every surface that
+// validates, types, or documents a lens or an open kind derives from these two tuples, so they cannot drift.
+export const MapLenses = ['design', 'folders', 'churn'] as const
+
+export type MapLens = (typeof MapLenses)[number]
+
+export const OpenKinds = ['operation', 'subsystem', 'datum', 'root'] as const
+
+export type OpenKind = (typeof OpenKinds)[number]
+
 export interface IFlowStep
 {
     path: string
@@ -11,8 +21,8 @@ export interface IFlowStep
 
 export interface IFlowView
 {
-    lens?: "design" | "folders" | "churn"
-    open?: { kind: "operation" | "subsystem" | "datum" | "root"; name: string }
+    lens?: MapLens
+    open?: { kind: OpenKind; name: string }
     filter?: { subsystems: string[]; layers: string[] }
 }
 

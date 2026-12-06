@@ -1,13 +1,13 @@
-export interface ICircuitPoint { x: number; z: number }
+interface ICircuitPoint { x: number; z: number }
 
-export interface ICircuitInput
+interface ICircuitInput
 {
   port: ICircuitPoint;
   targets: readonly ICircuitPoint[];
   lane?: number;
 }
 
-export interface ICircuit
+interface ICircuit
 {
   lines: ICircuitPoint[][];
   pads: ICircuitPoint[];

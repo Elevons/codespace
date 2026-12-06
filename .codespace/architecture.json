@@ -38,8 +38,8 @@
       "folders": ["public/render", "public/codespace"]
     },
     "documentation": {
-      "summary": "The repository's documentation and design mockups.",
-      "folders": ["docs", "mockups"]
+      "summary": "The repository's own prose and mockups, and the learnings saved beside the code.",
+      "folders": ["docs", "mockups", ".trail"]
     },
     "test-suite": {
       "summary": "The tests, one file per piece.",
@@ -56,6 +56,16 @@
     ".codespace/flows.json": {
       "summary": "Codespace metadata, written by the map and its tools rather than by hand."
     },
+    ".trail/README.md": {
+      "layer": "docs",
+      "tags": ["config"],
+      "summary": "What the .trail folder is for: one file per learning a coding session saved, kept beside the code so the next session starts from it."
+    },
+    ".trail/learnings/2026-12-06-the-framed-code-map-forwards-only-jordan.md": {
+      "layer": "docs",
+      "tags": ["config"],
+      "summary": "One saved learning: that a framed code map forwards only the routes Codespace lists, so Codespace must be pushed before the host that frames it is promoted."
+    },
     "AGENTS.md": {
       "layer": "docs",
       "tags": ["config"],
@@ -65,6 +75,11 @@
       "layer": "docs",
       "tags": ["config"],
       "summary": "The project's front page: what the 3D map is, how to start it, and how an agent draws on it."
+    },
+    "bartleby-app.json": {
+      "layer": "config",
+      "tags": ["config"],
+      "summary": "The host manifest for this app: the setup and start commands and the tools endpoint a host such as Bartleby reads."
     },
     "docs/FUTURE.md": {
       "layer": "docs",
@@ -328,7 +343,8 @@
         "flashFiles": "Lights up files that were just edited, the way a chosen file is lit, and lets them fade.",
         "PathIndex": "Where every file and folder sits, rebuilt only when the node list itself is replaced.",
         "pathIndex": "The cached path index for the current node list, so a lookup never scans the whole graph.",
-        "fileIndex": "One file's [folder, file] indices, or [-1, -1] when no folder holds that path."
+        "fileIndex": "One file's [folder, file] indices, or [-1, -1] when no folder holds that path.",
+        "mixHex": "Blends two hex colours, t from 0 for the first to 1 for the second; a wire takes the answer to step back."
       }
     },
     "public/core/subsystems.ts": {
@@ -342,7 +358,6 @@
         "ISubsystemSpread": "Where an operation stands: the subsystem that owns most of its files, and the others it touches.",
         "ISubsystemSpread.principal": "The subsystem owning the most of the files; ties go to the name first in the alphabet. Undefined when none owns a file.",
         "ISubsystemSpread.others": "The other subsystems owning at least one file, in alphabetical order.",
-        "ISubsystemSpread.counts": "How many files each touched subsystem owns.",
         "spreadOfFiles": "Works out which subsystems an operation's files fall in.\nsubsystems: the declared subsystems, by name\nfiles: the repository-relative paths the operation's steps name"
       }
     },
@@ -365,7 +380,9 @@
         "QuietHex": "The one quiet grey of anything stepped back, filtered out, or without a colour.",
         "TAG_VOCABULARY": "The one ordered tag vocabulary, shared by the browser and the server. The describe guide lists these in order; the map colours by the first tag and falls back to grey for anything else.",
         "Tag": "One tag in the vocabulary.",
-        "TAG_COLORS": "The colour for each tag, keyed by the vocabulary so a missing or extra tag fails to compile."
+        "TAG_COLORS": "The colour for each tag, keyed by the vocabulary so a missing or extra tag fails to compile.",
+        "UnassignedHex": "The grey of a thing that has no colour of its own: an unknown tag, an unassigned subsystem.",
+        "SlateHex": "The blue-grey a wire takes when it has no hue of its own."
       }
     },
     "public/core/types.ts": {
@@ -444,7 +461,7 @@
     "public/data/flows.ts": {
       "layer": "model",
       "tags": ["data"],
-      "summary": "The shape and the limits of a saved flow, shared by the server and the page: the files it draws and the design view it opens.",
+      "summary": "The shape and the limits of a saved flow, shared by the server and the page: the files it draws and the design view it opens, and the one list of lenses and open kinds every surface derives from.",
       "notes": {
         "#file": "A saved view of the map, shared by the server that keeps it and the page that draws it, so a field rename cannot drift across the wire. Pure types and limits, no I/O.",
         "MaxFlows": "The most flows one repository may save.",
@@ -462,7 +479,11 @@
         "IFlow.note": "One or two sentences on the whole flow.",
         "IFlow.trace": "Whether the steps are a numbered route, rather than a set of highlighted files.",
         "IFlow.files": "The steps, in order. A file may appear more than once, each time with its own note.",
-        "IFlow.view": "The design view the flow opens, when it keeps one; a flow may name this instead of files."
+        "IFlow.view": "The design view the flow opens, when it keeps one; a flow may name this instead of files.",
+        "MapLenses": "The one list of maps the design view draws: design, folders, and churn. Every validator, type, and schema derives from it.",
+        "MapLens": "One of those map names.",
+        "OpenKinds": "The one list of things an open can name: an operation, a subsystem, a data entry, or the root. Every validator, type, and schema derives from it.",
+        "OpenKind": "One of those open kinds."
       }
     },
     "public/data/health.ts": {
@@ -1084,7 +1105,8 @@
         "Architecture.Block": "Writes an object of notes with one note per line, in the order they were given.\nnotes: the notes, by name",
         "Architecture.Inline": "Writes a value on one line, with a space after each comma in a list.\nvalue: the value to write",
         "Architecture.Lacks": "What one file's entry still lacks: \"summary\", \"layer\", or \"tags\". A layer the architecture does not declare counts as missing, since the map cannot place the file on it.\narchitecture: what the architecture file says\npath: the file's repository-relative path",
-        "Architecture.ReadEntry": "Keeps the well-formed fields of one file's entry.\npath: the file's path, for messages\nraw: the entry as written\nresult: the architecture being built, which collects warnings and knows the layers"
+        "Architecture.ReadEntry": "Keeps the well-formed fields of one file's entry.\npath: the file's path, for messages\nraw: the entry as written\nresult: the architecture being built, which collects warnings and knows the layers",
+        "CleanPath": "A repository-relative path, cleaned the one way: no leading \"./\" or \"/\", no trailing \"/\"."
       }
     },
     "src/repo/describe/DescribeGuide.ts": {
@@ -1300,7 +1322,8 @@
         "Graph.NamesOfImport": "The names a file takes from one import clause: named, default, or a namespace.",
         "Graph.ResolveImport": "Resolves one import specifier, written in a file, to the file it names, when the repository holds it.\nfromPath: the importing file\nspecifier: the specifier as written, such as './Helper.ts'\nknown: the repository's file paths",
         "Graph.Resolve": "Resolves one path against the repository's files, trying the usual source extensions.",
-        "Graph:1": "Finds the file a specifier names: as written, or with the extension or index file it leaves off.\nresolved: the specifier joined onto the importing file's folder\nknown: every file in the repository"
+        "Graph:1": "Finds the file a specifier names: as written, or with the extension or index file it leaves off.\nresolved: the specifier joined onto the importing file's folder\nknown: every file in the repository",
+        "Index": "Folds edges into a forward and a reverse map, skipping a self-edge and anything a keep test rejects, so every reader of the graph builds the same index the same way."
       }
     },
     "src/repo/read/LiftNotes.ts": {
@@ -1445,7 +1468,7 @@
         "Api.SendNextAsync": "Hands out the next files or folders to describe, as the CLI's next does. It is a POST because it can write: moved entries follow their files and generated files are settled.\nresponse: the response to write\nbody: the request, as sent, with an optional size\nworkspace: the repository to describe",
         "Api.ChangeFlowsAsync": "Saves, deletes, or shows one saved flow. Showing a flow lights its files the way a tool's show does, so every open page follows it.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose flows it changes",
         "Api.WithDesign": "The flow as sent, with the map's own design view added when the flow gives none.",
-        "Api.ApplyDesign": "Opens a flow's design view, so a saved view of the campus comes back the way it was left.",
+        "Api.ApplyDesign": "The design view a shown flow reopens: the lens, the thing to open, and the filter. A named open is checked against the architecture, as the open action is, so a flow that names a thing that has gone is refused, not pushed to every page.",
         "Api.ChangeChatAsync": "Sends a message to the chat, stops its reply, starts a new chat (plain, or one that describes or refines the repository), or reopens a past one.\nchat: the chat\nbody: the request, as sent",
         "Api.KnownRequests": "The paths a view request names, capped, and kept apart into the repository's files and the rest.",
         "Api.ChangeViewAsync": "Shows files, isolates files, focuses one, or clears what is shown.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose map it changes",
@@ -1553,8 +1576,6 @@
       "summary": "Holds what the map is showing now, what the design view should open, its lens, and its filter, and each agent's activity; streams every view change to the open pages, and tells a page that connects late what it holds.",
       "notes": {
         "KeepAliveInterval": "How often an idle event stream is nudged, so a proxy does not close it, in milliseconds.",
-        "MapLens": "Which map the design view draws.",
-        "OpenKind": "What a design-view open names.",
         "ViewEvent": "One event sent to every page that is watching.",
         "View": "What the map is currently being asked to show, and the pages watching it.",
         "View.shown": "What is shown now, or null. A page that connects later is told it first.",
@@ -1610,7 +1631,7 @@
         "Workspace.Info": "What the page shows about the repository being read, and the recent ones.",
         "Workspace.SwitchAsync": "Points the map at another repository, dropping whatever was shown on the last one.\npath: a folder, absolute or relative to where the server was started; `~/` is home",
         "Workspace.Close": "Stops watching the repository, for a workspace that is let go.",
-        "Workspace.Watch": "Watches the repository's architecture file, so a page reads it again the moment it changes. The folder is watched rather than the file, because an editor that saves by renaming replaces the file itself and a watch on the old one would end.",
+        "Workspace.Watch": "Watches the repository's architecture file, so a page reads it again the moment it changes. The folder is watched rather than the file, because an editor that saves by renaming replaces the file itself and a watch on the old one would end. When the folder is not there yet, it watches for the folder to appear instead.",
         "Workspace.Changed": "Gathers a burst of writes into one notice, so one save does not set several reads going.",
         "Workspace.ResolvePath": "Turns what was typed into a folder path: `~/` is the home of the machine running Codespace, and anything relative is resolved against the folder the server was started in.\npath: the typed path",
         "Workspace.Remember": "Notes a repository in the recent list, newest first and once each.\nrepo: the repository opened",
@@ -1621,7 +1642,8 @@
         "Workspaces.constructor": "Holds the server's own repository.\nmain: the repository from --repo",
         "Workspaces.IsOpen": "Whether a root is already held open for ?repo=, so reading it opens nothing new.",
         "Workspaces.Close": "Stops watching every repository this server holds, for a server that is shutting down.",
-        "Workspaces.ForAsync": "The workspace a request reads: the one its ?repo= names, opened the first time it is asked for, or the server's own when it names none or names the server's own root.\nrepo: the ?repo= value, if any"
+        "Workspaces.ForAsync": "The workspace a request reads: the one its ?repo= names, opened the first time it is asked for, or the server's own when it names none or names the server's own root.\nrepo: the ?repo= value, if any",
+        "Workspace.WatchForFolder": "Watches the repository root for .codespace to appear, then watches inside it, so a repository described for the first time is picked up on its own like any later hand-edit."
       }
     },
     "tests/browser/Activity.test.ts": {
@@ -1824,7 +1846,7 @@
     "tests/server/Endpoints.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Checks that the route list names every route the server answers, agrees with the tool list, and that no read route returns a file's text.",
+      "summary": "Checks that the route list names every route the server answers, agrees with the tool list, that an unknown route is a 404, and that no read route returns a file's text.",
       "notes": {
         "Marker": "Text kept only inside one file, so finding it in an answer means that file's text leaked.",
         "key": "A route's method and path as one string."
@@ -1908,6 +1930,12 @@
   "folders": {
     ".codespace": {
       "summary": "Codespace's own metadata folder: the architecture file and the ingest record it keeps beside the repository."
+    },
+    ".trail": {
+      "summary": "Coding-session learnings kept beside the code, one file per learning, plus the hook that hands them to the next session."
+    },
+    ".trail/learnings": {
+      "summary": "One file per saved learning."
     },
     "docs": {
       "summary": "The full documentation: the architecture file, the glossary, the review rubric, and deferred ideas."

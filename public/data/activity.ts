@@ -43,7 +43,7 @@ export interface ITrailStep
     note: string
 }
 
-export type FileActivityKind = 'read' | 'search' | 'edit' | 'run'
+type FileActivityKind = 'read' | 'search' | 'edit' | 'run'
 
 // The one verb table: `now` while the agent works, `past` once it is done.
 export const ActivityVerbs: Record<FileActivityKind, { now: string, past: string }> = {

@@ -3,11 +3,11 @@ import { DefaultBatch, MaxBatchSize } from '../repo/describe/Ingest.ts'
 import { DefaultRefineSize } from '../repo/describe/Refine.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
 import { MaxActivityPaths, MaxActivityText } from '../../public/data/activity.ts'
-import { MaxFlowName } from '../../public/data/flows.ts'
+import { MapLenses, MaxFlowName, OpenKinds } from '../../public/data/flows.ts'
 import { MaxNeighbourDepth } from '../../public/data/neighbours.ts'
 import { TAG_VOCABULARY } from '../../public/core/tags.ts'
 
-export interface IToolParameters
+interface IToolParameters
 {
     type: 'object'
     properties: Record<string, unknown>
@@ -231,7 +231,7 @@ kind is root to go back to the whole campus. Opening an operation draws its step
         parameters: {
             type: 'object',
             properties: {
-                kind: { type: 'string', enum: ['operation', 'subsystem', 'datum', 'root'], description: 'What to open. Use root to close what is open.' },
+                kind: { type: 'string', enum: [...OpenKinds], description: 'What to open. Use root to close what is open.' },
                 name: { type: 'string', description: 'The operation, subsystem, or data entry to open. Leave it out for root.' },
             },
             required: ['kind'], additionalProperties: false,
@@ -244,7 +244,7 @@ design draws the campus of operations. folders draws the city of folders and fil
 The design view needs an architecture file with operations in it. Without them the map stays in the city.`,
         parameters: {
             type: 'object',
-            properties: { lens: { type: 'string', enum: ['design', 'folders', 'churn'], description: 'The map to draw.' } },
+            properties: { lens: { type: 'string', enum: [...MapLenses], description: 'The map to draw.' } },
             required: ['lens'], additionalProperties: false,
         },
     },
@@ -333,11 +333,11 @@ Use show_flow to draw it on the map.`,
                             type: 'object',
                             description: 'The design view the flow opens: the map to draw, the thing to open, and the subsystems and layers to keep. Leave it out to save the view the map is opening now.',
                             properties: {
-                                lens: { type: 'string', enum: ['design', 'folders', 'churn'], description: 'The map to draw: the campus of operations, the city of folders, or the churn tinting.' },
+                                lens: { type: 'string', enum: [...MapLenses], description: 'The map to draw: the campus of operations, the city of folders, or the churn tinting.' },
                                 open: {
                                     type: 'object',
                                     properties: {
-                                        kind: { type: 'string', enum: ['operation', 'subsystem', 'datum', 'root'], description: 'What to open. Use root for the whole campus.' },
+                                        kind: { type: 'string', enum: [...OpenKinds], description: 'What to open. Use root for the whole campus.' },
                                         name: { type: 'string', maxLength: MaxFlowName, description: 'The operation, subsystem, or data entry to open.' },
                                     },
                                     required: ['kind'], additionalProperties: false,

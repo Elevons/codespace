@@ -6,7 +6,7 @@ import { RunAsync } from '../../src/cli/Cli.ts'
 import { Architecture } from '../../src/repo/describe/Architecture.ts'
 import { DesignDriftAsync, DesignLeft, DesignNextAsync, RecordAppliedAsync, ReviewDesign } from '../../src/repo/describe/Design.ts'
 import { Ledger } from '../../src/repo/describe/Ledger.ts'
-import { designFileOwners, designSpineLayout, designDataClaims, designTrace, designFilterView, designFraming, designStems } from '../../public/core/rules.ts'
+import { designTrace, designFilterView, designFraming } from '../../public/core/rules.ts'
 import { Graph } from '../../src/repo/read/Graph.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 import { makeRepo, removeTemp } from '../support.ts'
@@ -273,19 +273,6 @@ test('A data entry names the files that hold it, they count as placed, follow a 
         const review = ReviewDesign(architecture, await Graph.BuildAsync(opened), Known)
         assert.deepEqual(review.coverage.unplaced, ['src/Cli.ts'])
 
-        const layout = designSpineLayout({
-            center: { x: 0, z: 0 },
-            files: Known.map((path) => ({ path, y: 0 })),
-            data: architecture.data,
-            operations: architecture.operations,
-            unmappedName: 'Not in an operation',
-        })
-        assert.deepEqual(layout.operations.find((op) => op.name === 'Run')?.files, ['src/a.ts'])
-        const hex = layout.data.find((datum) => datum.name === 'Data')!
-        assert.deepEqual(hex.files, ['src/b.ts'], 'a file only the data names stands under its hexagon')
-        const at = layout.home.get('src/b.ts')!
-        assert.ok(Math.hypot(at.x - hex.x, at.z - hex.z) < 1, 'and sits at the hexagon, not in a column')
-
         const moved = [...Known, 'src/c.ts']
         await Architecture.UpdateAsync(root, Known, { files: { 'src/b.ts': { summary: 'B.' } } })
         await Architecture.UpdateAsync(root, moved, { renames: [{ from: 'src/b.ts', to: 'src/c.ts' }] })
@@ -443,28 +430,6 @@ test('DesignNextAsync pages the overview under 40 KB without leaving a file out'
     finally { await removeTemp(root) }
 })
 
-test('Every operation that names a file draws at least one in its own column', () =>
-{
-    const owners = designFileOwners([
-        { name: 'Big', files: ['a', 'b', 'c'], steps: [{ files: ['a', 'b', 'c'] }] },
-        { name: 'Shared', files: ['a', 'b'], steps: [{ files: ['a'] }, { files: ['a'] }] },
-        { name: 'Subset', files: ['c'], steps: [{ files: ['c'] }] },
-    ])
-    assert.equal(owners.get('a'), 'Shared', 'the operation whose steps cite a file most keeps it')
-    assert.equal(owners.get('c'), 'Subset', 'the smaller operation wins a tie')
-    const counts = new Map<string, number>()
-    for (const name of owners.values()) counts.set(name, (counts.get(name) ?? 0) + 1)
-    for (const name of ['Big', 'Shared', 'Subset']) assert.ok((counts.get(name) ?? 0) > 0, `${name} has a file`)
-})
-
-test('A file an operation needs to keep a column stays there, the rest of a datum\'s files go under its hexagon', () =>
-{
-  const known = new Set(['a', 'b', 'c'])
-  const ops = [{ name: 'Load', files: ['a'], steps: [{ files: ['a'] }] }, { name: 'Run', files: ['b', 'c'], steps: [{ files: ['b', 'c'] }] }]
-  const claims = designDataClaims({ Tables: { files: ['a', 'b', 'c', 'gone'] } }, ops, known)
-  assert.deepEqual([...claims.entries()], [['b', 'Tables']], 'Load keeps its only file, Run keeps one of its two, unknown files are ignored')
-})
-
 test('The review flags data that holds more than 15 files', async () =>
 {
     const files: Record<string, string> = {}
@@ -615,66 +580,3 @@ test('Framing holds every point and never zooms in', () =>
     assert.ok(far.radius > 60, 'a narrow screen needs more distance')
 })
 
-test('designStems reduces operations to one word and disambiguates shared leading verbs', () =>
-{
-    const stems = designStems([
-        'Load the world content',
-        'Plan a goal',
-        'Chat',
-        'Test the world data',
-        'Test the world loader',
-        'Test the viewer',
-        'Describe files',
-        'Describe design',
-        'Serve the HTTP API',
-        'Serve the page',
-    ])
-    assert.equal(stems.get('Load the world content'), 'Load')
-    assert.equal(stems.get('Plan a goal'), 'Plan')
-    assert.equal(stems.get('Chat'), 'Chat')
-    assert.equal(stems.get('Test the world data'), 'Test data')
-    assert.equal(stems.get('Test the world loader'), 'Test loader')
-    assert.equal(stems.get('Test the viewer'), 'Test viewer')
-    assert.equal(stems.get('Describe files'), 'Describe files')
-    assert.equal(stems.get('Describe design'), 'Describe design')
-    assert.equal(stems.get('Serve the HTTP API'), 'Serve HTTP')
-    assert.equal(stems.get('Serve the page'), 'Serve page')
-})
-
-test('designSpineLayout stands hub files once beside the spine, outside every column', () =>
-{
-    const files = ['src/a.ts', 'src/b.ts', 'src/hub.ts'].map((path) => ({ path, y: 0 }))
-    const operations = {
-        One: { files: ['src/a.ts', 'src/hub.ts'], reads: [], writes: [], steps: [{ files: ['src/a.ts', 'src/hub.ts'] }] },
-        Two: { files: ['src/b.ts', 'src/hub.ts'], reads: [], writes: [], steps: [{ files: ['src/b.ts', 'src/hub.ts'] }] },
-    }
-    const base = { center: { x: 0, z: 0 }, files, data: {}, operations, unmappedName: 'Loose' }
-    const plain = designSpineLayout(base)
-    assert.equal(plain.hub, null)
-    const layout = designSpineLayout({ ...base, hubs: ['src/hub.ts'] })
-    assert.deepEqual(layout.hub?.files, ['src/hub.ts'])
-    assert.ok(layout.operations.every((op) => !op.files.includes('src/hub.ts')))
-    assert.equal(layout.operations.some((op) => op.unmapped), false, 'a hub is not left in the unmapped tray')
-    const at = layout.home.get('src/hub.ts')!
-    for (const op of layout.operations) assert.ok(at.x > op.x, 'the hub sits beyond the columns')
-})
-
-test('designSpineLayout keeps a subsystem\'s operations side by side, and leaves the others as they were', () =>
-{
-    const names = ['A', 'B', 'C', 'D']
-    const files = names.map((name) => ({ path: `src/${name}.ts`, y: 0 }))
-    const op = (name: string, subsystem?: string) => ({ files: [`src/${name}.ts`], reads: [], writes: [], steps: [{ files: [`src/${name}.ts`] }], ...(subsystem ? { subsystem } : {}) })
-    const base = { center: { x: 0, z: 0 }, files, data: {}, unmappedName: 'Loose' }
-    const plain = designSpineLayout({ ...base, operations: { A: op('A'), B: op('B'), C: op('C'), D: op('D') } })
-    const sharing = designSpineLayout({ ...base, operations: { A: op('A', 'G'), B: op('B'), C: op('C'), D: op('D', 'G') } })
-    const row = (layout: typeof plain, bank: string) => layout.operations.filter((spot) => spot.bank === bank).sort((a, b) => a.x - b.x).map((spot) => spot.name)
-    for (const bank of ['top', 'bottom'])
-    {
-        const names = row(sharing, bank)
-        const a = names.indexOf('A'), d = names.indexOf('D')
-        if (a >= 0 && d >= 0) assert.equal(Math.abs(a - d), 1, `A and D stand together on the ${bank} row`)
-    }
-    const banks = new Map(sharing.operations.map((spot) => [spot.name, spot.bank]))
-    assert.equal(banks.get('A'), banks.get('D'), 'a subsystem stays on one row')
-    assert.deepEqual(row(plain, 'top').concat(row(plain, 'bottom')).sort(), names, 'every operation still stands')
-})

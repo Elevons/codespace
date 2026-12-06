@@ -333,8 +333,9 @@ export class Server
                 diff = (await Run('git', ['-C', workspace.repo.Root, 'diff', '--relative', 'HEAD', '--', path], { maxBuffer: 32 * 1024 * 1024 })).stdout
             }
             catch { /* outside git, or no HEAD yet: no diff */ }
-            const truncated = diff.length > DiffByteLimit
-            files.push({ path, diff: truncated ? diff.slice(0, DiffByteLimit) : diff, truncated })
+            const bytes = Buffer.from(diff)
+            const truncated = bytes.length > DiffByteLimit
+            files.push({ path, diff: truncated ? bytes.subarray(0, DiffByteLimit).toString('utf8') : diff, truncated })
         }
         SendJson(response, 200, { files, unknown })
     }

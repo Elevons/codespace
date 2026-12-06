@@ -82,7 +82,7 @@ export function shortSummary(text: string, length = 160): string
   return (space > length * 0.6 ? cut.slice(0, space) : cut).replace(/[.,;:]$/, "") + "…";
 }
 
-export interface IPreviewSlab
+interface IPreviewSlab
 {
   y: number;
   h: number;

@@ -3,7 +3,7 @@ export const CODE_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs|py|rb|go|rs|java|kt|k
 
 export const TS_JS_FILE = /\.(ts|tsx|mts|cts|js|jsx|mjs|cjs)$/;
 
-export interface SymbolInfo
+interface SymbolInfo
 {
   name: string;
   line: number;

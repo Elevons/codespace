@@ -1,6 +1,5 @@
 
 import type { GroupAxis } from "./filter.js";
-export type { GroupAxis };
 
 export interface GraphNode
 {

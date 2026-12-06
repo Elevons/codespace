@@ -1,7 +1,7 @@
 import { dirname } from 'node:path'
 import { SubsystemOf, type IArchitecture, type IArchitecturePatch } from './Architecture.ts'
 import { DesignGuide } from './DesignGuide.ts'
-import type { Graph } from '../read/Graph.ts'
+import { Graph } from '../read/Graph.ts'
 import { SkippedSummary } from './Ingest.ts'
 import { Ledger } from './Ledger.ts'
 import type { Repo } from '../read/Repo.ts'
@@ -25,7 +25,7 @@ const MaxPlaceBatch = 20
 const MaxDataFiles = 15
 const CodeFileMention = /\b[\w-]+\.(?:ts|tsx|mts|cts|js|jsx|mjs|cjs|cs|py|go|rs|java|kt|rb|php|swift|cpp|hpp|c|h|vue|svelte)\b/
 
-export interface IDesignFile
+interface IDesignFile
 {
     path: string
     summary: string
@@ -38,7 +38,7 @@ export interface IDesignFile
     usedBy: string[]
 }
 
-export interface IDesignNearby
+interface IDesignNearby
 {
     path: string
     relation: 'imports' | 'usedBy'
@@ -48,7 +48,7 @@ export interface IDesignNearby
     summary: string
 }
 
-export interface IDesignUnplaced
+interface IDesignUnplaced
 {
     path: string
     subsystem: string
@@ -60,7 +60,7 @@ export interface IDesignUnplaced
     near: string[]
 }
 
-export interface IDesignOverviewFile
+interface IDesignOverviewFile
 {
     path: string
     subsystem: string
@@ -71,7 +71,7 @@ export interface IDesignOverviewFile
     usedBy: number
 }
 
-export interface IDesignOverview
+interface IDesignOverview
 {
     fileCount: number
     page: number
@@ -81,7 +81,7 @@ export interface IDesignOverview
     files: IDesignOverviewFile[]
 }
 
-export interface IDesignCoverage
+interface IDesignCoverage
 {
     files: number
     placedFiles: number
@@ -90,20 +90,20 @@ export interface IDesignCoverage
     uncoveredSubsystems: Array<{ name: string, files: number, summary: string }>
 }
 
-export interface IDesignOverlap
+interface IDesignOverlap
 {
     operations: [string, string]
     sharedFiles: string[]
     similarity: number
 }
 
-export interface IDesignDivergence
+interface IDesignDivergence
 {
     operation: string
     unplacedImports: Array<{ path: string, layer: string, tags: string[], summary: string }>
 }
 
-export interface IDesignReview
+interface IDesignReview
 {
     coverage: IDesignCoverage
     orphanData: string[]
@@ -115,7 +115,7 @@ export interface IDesignReview
     blocking: string[]
 }
 
-export interface IDesignChanged
+interface IDesignChanged
 {
     kind: 'operation' | 'data'
     name: string
@@ -124,7 +124,7 @@ export interface IDesignChanged
     current: Record<string, unknown>
 }
 
-export interface IDesignBatch
+interface IDesignBatch
 {
     mode: 'overview' | 'operations' | 'data' | 'place' | 'changed' | 'review' | 'done'
     remaining: number
@@ -193,7 +193,7 @@ function OperationMissing(operation: { steps: Array<{ files: unknown[] }>, reads
     return missing
 }
 
-export interface IDesignLeft
+interface IDesignLeft
 {
     started: boolean
     operations: number
@@ -203,7 +203,7 @@ export interface IDesignLeft
     changedData: number
 }
 
-export interface IDesignDrift
+interface IDesignDrift
 {
     operations: Array<{ name: string, changedFiles: string[] }>
     data: Array<{ name: string, changedFiles: string[] }>
@@ -307,15 +307,7 @@ export function DesignLeft(architecture: IArchitecture, drift: IDesignDrift = No
 
 function BuildGraphIndex(graph: Graph, inDesign: ReadonlySet<string>): { imports: Map<string, string[]>, usedBy: Map<string, string[]> }
 {
-    const imports = new Map<string, string[]>()
-    const usedBy = new Map<string, string[]>()
-    for (const [from, to] of graph.Edges())
-    {
-        if (from === to || !inDesign.has(from) || !inDesign.has(to)) continue
-        imports.set(from, [...(imports.get(from) ?? []), to])
-        usedBy.set(to, [...(usedBy.get(to) ?? []), from])
-    }
-    return { imports, usedBy }
+    return Graph.Index(graph.Edges(), (from, to) => inDesign.has(from) && inDesign.has(to))
 }
 
 function OverviewFile(path: string, architecture: IArchitecture, imports: ReadonlyMap<string, string[]>, usedBy: ReadonlyMap<string, string[]>): IDesignOverviewFile

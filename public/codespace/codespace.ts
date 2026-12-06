@@ -1,4 +1,4 @@
-export interface ICodespaceInput
+interface ICodespaceInput
 {
   operations: readonly { name: string; subsystem: string | null; files: number }[];
   open?: { name: string; width: number; depth: number } | null;

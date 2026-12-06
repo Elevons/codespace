@@ -1,4 +1,4 @@
-export interface IDrillInput
+interface IDrillInput
 {
   steps: readonly { text: string; files: readonly string[] }[];
   files: readonly string[];
@@ -45,7 +45,7 @@ export interface IDrillLayout
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number; maxY: number };
 }
 
-export interface IFolderNode
+interface IFolderNode
 {
   path: string;
   label: string;

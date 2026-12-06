@@ -1,7 +1,7 @@
 import { V3, glow } from "../core/state.js";
 import type { IDrillBand, IDrillStrip } from "./drill.js";
 
-export interface IProjectionBox
+interface IProjectionBox
 {
   minX: number;
   maxX: number;
@@ -10,7 +10,7 @@ export interface IProjectionBox
   height: number;
 }
 
-export interface IProjectionDetail
+interface IProjectionDetail
 {
   rows: ({ color: string } & (IDrillBand | IDrillStrip))[];
   toggle: (folder: string) => void;

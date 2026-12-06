@@ -1,4 +1,4 @@
-import { watch, type FSWatcher } from 'node:fs'
+import { existsSync, watch, type FSWatcher } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, join, resolve } from 'node:path'
 import { ArchitecturePath, CodespaceFolder } from '../repo/JsonStore.ts'
@@ -105,6 +105,23 @@ export class Workspace
                 // A write or a rename into place names the file; a change below the folder leaves it unnamed.
                 if (name !== null && String(name) !== basename(ArchitecturePath)) return
                 this.Changed()
+            })
+            this.watcher.on('error', () => { this.watcher?.close(); this.watcher = null })
+        }
+        catch { this.WatchForFolder() }
+    }
+
+    // The repository has not been described yet, so .codespace does not exist and watching inside it
+    // throws. Watch the root for the folder to appear, then watch inside it, so a first apply is picked
+    // up on its own like any later hand-edit; without this the watcher stays empty for the whole session.
+    private WatchForFolder(): void
+    {
+        this.watcher = null
+        try
+        {
+            this.watcher = watch(this.repo.Root, { persistent: false }, () =>
+            {
+                if (existsSync(join(this.repo.Root, CodespaceFolder))) this.Watch()
             })
             this.watcher.on('error', () => { this.watcher?.close(); this.watcher = null })
         }

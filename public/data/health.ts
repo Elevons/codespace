@@ -8,7 +8,7 @@ export interface IBreakGroup
     examples: Array<{ from: string, to: string }>
 }
 
-export interface IOversized
+interface IOversized
 {
     path: string
     lines: number

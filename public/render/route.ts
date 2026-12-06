@@ -1,4 +1,5 @@
 import { S, V3 } from "../core/state.js";
+import { SlateHex } from "../core/tags.js";
 import type { FileRecord, GraphNode, Trace } from "../core/types.js";
 
 interface RouteRun
@@ -93,7 +94,7 @@ function routeRuns(): RouteRun[]
     if (!rec) continue;
     const last = runs[runs.length - 1];
     if (last && last.node === rec.node) { if (!last.recs.includes(rec)) last.recs.push(rec); }
-    else runs.push({ node: rec.node, hue: hues.get(rec.node) || "#8b98a8", recs: [rec] });
+    else runs.push({ node: rec.node, hue: hues.get(rec.node) || SlateHex, recs: [rec] });
   }
   return runs;
 }

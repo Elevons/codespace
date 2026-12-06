@@ -17,8 +17,10 @@ import { stableClaimer, type ICandidate, type IScreenBox } from "../core/declutt
 import { codespaceLayout, dataCells, type ICodespaceLayout } from "./codespace.js";
 import { designTrace, designFilterView, designFraming, folderColor, folderOf, type IDesignFilterView, type IDesignTraceHop } from "../core/rules.js";
 import { spreadOfFiles, subsystemOfPath, type ISubsystemSpread } from "../core/subsystems.js";
+import { SlateHex } from "../core/tags.js";
 import { api } from "../net/endpoint.js";
 import type { IHistoryAnswer } from "../data/history.js";
+import type { MapLens, OpenKind } from "../data/flows.js";
 import { agentVisible, registerAgentHost, AGENT_COLORS, cityDrawn } from "../render/agent.js";
 import type { IAnchor, IDrawn, IPointerGroup } from "../core/pointers.js";
 import type { IFollowGoal } from "../core/follow.js";
@@ -33,8 +35,8 @@ const EdgeBase = new BABYLON.Color4(0.62, 0.8, 1, 1);
 const EdgeHot = new BABYLON.Color4(0.4, 0.95, 1, 1);
 const SideColor = BABYLON.Color3.FromHexString("#1b2533");
 const RoofColor = BABYLON.Color3.FromHexString("#2d3d54");
-const TrayTints = ["#3fe0ff", "#4d8dff", "#a78bfa", "#8b98a8", "#3fcf9f", "#e08bd0"];
-const GreyTint = "#8b98a8";
+const TrayTints = ["#3fe0ff", "#4d8dff", "#a78bfa", SlateHex, "#3fcf9f", "#e08bd0"];
+const GreyTint = SlateHex;
 // See-through things share one queue, ordered first by this number where a mesh gives one, and by a single
 // distance per mesh where it does not (Babylon's default). A tray plate is the floor the campus stands on,
 // so it takes a low number: at the default it can land after the projection's own floor markings and paint
@@ -154,7 +156,7 @@ interface Codespace
   version: number;
 }
 
-type Lens = "design" | "folders" | "churn";
+type Lens = MapLens;
 const Lenses: [Lens, string][] = [["design", "Design"], ["folders", "Folders"], ["churn", "Churn"]];
 let lens: Lens = "design";
 const trail: { subsystem: string | null; operation: string | null } = { subsystem: null, operation: null };
@@ -2620,7 +2622,7 @@ function openOperation(name: string): void
 // Opens what a tool named, the way a press on the map would, but without the gate over a subsystem:
 // a tool asks for the thing itself. A repeat of what is already open is left alone, so a page that is
 // told twice does not close it by accident.
-function applyOpen(kind: "operation" | "subsystem" | "datum" | "root", name: string): void
+function applyOpen(kind: OpenKind, name: string): void
 {
   if (kind === "root")
   {
@@ -2647,7 +2649,7 @@ function applyOpen(kind: "operation" | "subsystem" | "datum" | "root", name: str
 
 // A tool or the chat opens something on the campus. The campus may not be built yet, so the open waits
 // for the build that draws it, the same way the ?operation= address does.
-function designOpen(kind: "operation" | "subsystem" | "datum" | "root", name: string): void
+function designOpen(kind: OpenKind, name: string): void
 {
   if (!hasOperations()) return;
   if (kind !== "root" && (!S.designZoom || codespace === null)) { enterDesign(); pendingOpen = { kind, name }; return; }
@@ -2859,7 +2861,7 @@ window.addEventListener("codespace:built", () =>
 // A tool or the chat can open a thing on the campus, or choose which map to draw, and every page follows.
 window.addEventListener("codespace:design-open", (event) =>
 {
-  const detail = (event as CustomEvent<{ kind: "operation" | "subsystem" | "datum" | "root"; name: string }>).detail;
+  const detail = (event as CustomEvent<{ kind: OpenKind; name: string }>).detail;
   designOpen(detail.kind, detail.name);
 });
 window.addEventListener("codespace:design-lens", (event) => setLens((event as CustomEvent<Lens>).detail));

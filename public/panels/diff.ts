@@ -12,7 +12,7 @@ function lineClass(line: string): string
   return "";
 }
 
-export function renderDiff(files: readonly IDiffFile[]): string
+function renderDiff(files: readonly IDiffFile[]): string
 {
   const parts: string[] = [];
   for (const file of files)

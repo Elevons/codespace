@@ -1,6 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Chat } from '../agent/Chat.ts'
-import { Architecture, type IArchitecture, type IArchitecturePatch } from '../repo/describe/Architecture.ts'
+import { Architecture, CleanPath, type IArchitecture, type IArchitecturePatch } from '../repo/describe/Architecture.ts'
 import { DesignGuide } from '../repo/describe/DesignGuide.ts'
 import { DesignDriftAsync, DesignLeft, DesignNextAsync, DefaultDesignSize, ReadPage, RecordAppliedAsync } from '../repo/describe/Design.ts'
 import { DescribeGuide } from '../repo/describe/DescribeGuide.ts'
@@ -20,7 +20,7 @@ import { MapTools, RepoQueryDescription, type IToolList } from './Tools.ts'
 import { Endpoints, type IEndpointList } from './Endpoints.ts'
 import type { IShownFile } from '../../public/data/shown.ts'
 import type { Workspace } from './Workspace.ts'
-import { MaxFlows, type IFlowView } from '../../public/data/flows.ts'
+import { MapLenses, MaxFlows, OpenKinds, type IFlowView, type MapLens, type OpenKind } from '../../public/data/flows.ts'
 import type { IHealthAnswer } from '../../public/data/health.ts'
 import { ParseActivity } from '../agent/Activity.ts'
 import { IsFolderPath } from '../../public/data/activity.ts'
@@ -256,9 +256,10 @@ export class Api
             const flows = await ReadFlowsAsync(repo.Root)
             const flow = flows.find((item) => item.name.toLowerCase() === name.toLowerCase())
             if (flow === undefined) throw new Error(`There is no flow named "${name}".`)
-            const checked = NormaliseFlow(flow, new Set(await repo.ListFilesAsync()))
+            const known = await repo.ListFilesAsync()
+            const checked = NormaliseFlow(flow, new Set(known))
+            await Api.ApplyDesign(workspace, checked.view, repo.Root, known)
             if (checked.files.length > 0) workspace.view.Show({ files: checked.files, trace: checked.trace, title: checked.title, note: checked.note })
-            Api.ApplyDesign(workspace, checked.view)
             SendJson(response, 200, { ok: true, shown: checked.files.length, unknown: [] })
         }
         else throw new Error('action must be "save", "delete", or "show".')
@@ -270,11 +271,22 @@ export class Api
         return (flow as { view?: unknown }).view === undefined ? { ...(flow as Record<string, unknown>), view: design } : flow
     }
 
-    private static ApplyDesign(workspace: Workspace, design: IFlowView | undefined): void
+    // The design view a shown flow reopens. A named open is checked against the architecture, as the
+    // open action is, so a flow that names a thing that has gone is refused, not pushed to every page.
+    private static async ApplyDesign(workspace: Workspace, design: IFlowView | undefined, root: string, known: readonly string[]): Promise<void>
     {
         if (design === undefined) return
         if (design.lens !== undefined) workspace.view.Lens(design.lens)
-        if (design.open !== undefined) workspace.view.Open(design.open.kind, design.open.name)
+        if (design.open !== undefined)
+        {
+            if (design.open.kind !== 'root')
+            {
+                const architecture = await Architecture.ReadAsync(root, [...known])
+                const names = design.open.kind === 'operation' ? Object.keys(architecture.operations) : design.open.kind === 'datum' ? Object.keys(architecture.data) : Object.keys(architecture.subsystems)
+                if (!names.includes(design.open.name)) throw new Error(`The architecture file declares no ${design.open.kind} called "${design.open.name}".`)
+            }
+            workspace.view.Open(design.open.kind, design.open.name)
+        }
         if (design.filter !== undefined) workspace.view.Filter(design.filter.subsystems, design.filter.layers)
     }
 
@@ -333,7 +345,7 @@ export class Api
         }
         else if (body.action === 'focus')
         {
-            const path = typeof body.path === 'string' ? body.path.replace(/^\.?\/+|\/+$/g, '') : ''
+            const path = typeof body.path === 'string' ? CleanPath(body.path) : ''
             const isFolder = path === '' || [...known].some((file) => file.startsWith(path + '/'))
             if (!known.has(path) && !isFolder) throw new Error(`"${path}" is not a file or folder in the repository.`)
             view.Focus(path)
@@ -363,7 +375,7 @@ export class Api
         {
             const kind = body.kind
             const name = typeof body.name === 'string' ? body.name.trim() : ''
-            if (kind !== 'operation' && kind !== 'subsystem' && kind !== 'datum' && kind !== 'root') throw new Error('kind must be "operation", "subsystem", "datum", or "root".')
+            if (typeof kind !== 'string' || !(OpenKinds as readonly string[]).includes(kind)) throw new Error('kind must be "operation", "subsystem", "datum", or "root".')
             if (kind === 'root')
             {
                 view.Open('root', '')
@@ -374,14 +386,14 @@ export class Api
             const architecture = await Architecture.ReadAsync(workspace.repo.Root, [...known])
             const names = kind === 'operation' ? Object.keys(architecture.operations) : kind === 'datum' ? Object.keys(architecture.data) : Object.keys(architecture.subsystems)
             if (!names.includes(name)) throw new Error(`The architecture file declares no ${kind} called "${name}".`)
-            view.Open(kind, name)
+            view.Open(kind as OpenKind, name)
             SendJson(response, 200, { ok: true, open: { kind, name } })
         }
         else if (body.action === 'lens')
         {
             const lens = body.lens
-            if (lens !== 'design' && lens !== 'folders' && lens !== 'churn') throw new Error('lens must be "design", "folders", or "churn".')
-            view.Lens(lens)
+            if (typeof lens !== 'string' || !(MapLenses as readonly string[]).includes(lens)) throw new Error('lens must be "design", "folders", or "churn".')
+            view.Lens(lens as MapLens)
             SendJson(response, 200, { ok: true, lens })
         }
         else if (body.action === 'filter')

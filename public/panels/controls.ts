@@ -8,7 +8,8 @@ import { buildChanged, loadGraph } from "../data/repo.js";
 import { lightLayerPlanes } from "../render/highlight.js";
 import { setLeftDock } from "./topbar.js";
 import { setAgentFollow, setAgentOn } from "../render/agent.js";
-import type { ColorBy, GroupAxis } from "../core/types.js";
+import type { ColorBy } from "../core/types.js";
+import type { GroupAxis } from "../core/filter.js";
 
 function setToggleText(button: HTMLButtonElement, label: string, state: string): void
 {

@@ -1,7 +1,10 @@
 // Where an agent's pointer lands, and how the pointers sit on the screen. Pure: the map describes what it
 // draws as an IDrawn, and nothing here reads the scene, so the choices can be tested.
 
-export type AnchorKind = "file" | "folder" | "header" | "building" | "tray";
+import { IsFolderPath } from "../data/activity.js";
+import { boxesOverlap } from "./declutter.js";
+
+type AnchorKind = "file" | "folder" | "header" | "building" | "tray";
 
 export interface IAnchor
 {
@@ -10,7 +13,7 @@ export interface IAnchor
   key: string;
 }
 
-export interface INamingOperation { name: string; subsystem: string | null; shown: boolean }
+interface INamingOperation { name: string; subsystem: string | null; shown: boolean }
 
 export interface IDrawn
 {
@@ -25,11 +28,6 @@ export interface IDrawn
   hasTray(subsystem: string): boolean;
   subsystemOf(path: string): string | null;
   shown(path: string): boolean;
-}
-
-export function isFolderPath(path: string): boolean
-{
-  return path.endsWith("/");
 }
 
 // A folder points at its tile on the city, else its header on the open projection, else the tray of the subsystem
@@ -50,7 +48,7 @@ function resolveFolderAnchor(path: string, drawn: IDrawn): IAnchor | null
 
 export function resolveAnchor(path: string, drawn: IDrawn): IAnchor | null
 {
-  if (isFolderPath(path)) return resolveFolderAnchor(path, drawn);
+  if (IsFolderPath(path)) return resolveFolderAnchor(path, drawn);
   if (!drawn.campus) return drawn.fileBox(path) ? { kind: "file", name: path, key: "file:" + path } : null;
   if (drawn.operation !== null)
   {
@@ -72,7 +70,7 @@ export function resolveAnchor(path: string, drawn: IDrawn): IAnchor | null
   return null;
 }
 
-export interface IRecent { path: string; weight: number; kind: string }
+interface IRecent { path: string; weight: number; kind: string }
 
 export interface IPointerGroup
 {
@@ -83,7 +81,7 @@ export interface IPointerGroup
   cursor: boolean;
 }
 
-export const MaxPointers = 3;
+const MaxPointers = 3;
 
 export function groupPointers(recent: readonly IRecent[], cursor: string | null, anchorOf: (path: string) => IAnchor | null, limit = MaxPointers): IPointerGroup[]
 {
@@ -112,7 +110,7 @@ export function groupPointers(recent: readonly IRecent[], cursor: string | null,
 
 export function baseName(path: string): string
 {
-  return isFolderPath(path) ? path : path.split("/").pop() ?? path;
+  return IsFolderPath(path) ? path : path.split("/").pop() ?? path;
 }
 
 export function pointerTitle(agent: string, group: IPointerGroup, verb: string): { who: string; what: string; where: string }
@@ -135,7 +133,7 @@ export interface ICalloutInput
   h: number;
 }
 
-export interface ICalloutPlace
+interface ICalloutPlace
 {
   id: string;
   x: number;
@@ -143,8 +141,6 @@ export interface ICalloutPlace
   onScreen: boolean;
   edge: { x: number; y: number; angle: number } | null;
 }
-
-const overlaps = (a: ISafeArea, b: ISafeArea): boolean => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
 function clampBox(x: number, y: number, w: number, h: number, safe: ISafeArea): { x: number; y: number }
 {
@@ -184,7 +180,7 @@ export function layoutCallouts(items: readonly ICalloutInput[], safe: ISafeArea)
       const y = home.y + (dy < 0 ? dy - item.h : dy);
       const clamped = clampBox(x, y, item.w, item.h, safe);
       const box = { left: clamped.x, top: clamped.y, right: clamped.x + item.w, bottom: clamped.y + item.h };
-      if (!taken.some((one) => overlaps(one, box))) { best = clamped; break; }
+      if (!taken.some((one) => boxesOverlap(one, box))) { best = clamped; break; }
     }
     if (best === null)
     {

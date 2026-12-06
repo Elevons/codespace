@@ -4,7 +4,7 @@ import { QuietHex } from "../core/tags.js";
 // What a batch needs to know about the thing it draws. A city batch keeps the defaults: a copy with no
 // colour of its own must never show as the plain white prototype, and nothing ever picks it. A campus
 // batch is the other way about: white is a colour it uses, and a tap has to find the copy it lands on.
-export interface IBatchOptions
+interface IBatchOptions
 {
   // White is a colour of its own: a copy at rest wears it over its own baked vertex colours.
   plain?: boolean;
@@ -37,7 +37,8 @@ export function colorOf(hex: string): BABYLON.Color3
 // The colour a copy wears until it is given one of its own: the quiet grey a file box takes when it is
 // stepped back, so a copy that slips past the highlight pass reads as part of the map, never as a print
 // of the batch's plain white box.
-const Quiet = { r: parseInt(QuietHex.slice(1, 3), 16) / 255, g: parseInt(QuietHex.slice(3, 5), 16) / 255, b: parseInt(QuietHex.slice(5, 7), 16) / 255 };
+const QuietColor = colorOf(QuietHex);
+const Quiet = { r: QuietColor.r, g: QuietColor.g, b: QuietColor.b };
 
 export class Batch
 {

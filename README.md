@@ -25,4 +25,4 @@ When you choose a file, the map opens it into a stack of floors, with one floor 
 
 ![A file opened into its blocks, then its neighbourhood](docs/media/blocks.gif)
 
-The bottom bar has four more buttons. **Start here** draws a tour from the entry points. **Changes** lists the files changed since HEAD. **Flows** keeps saved views of the map. **Health** reports the codebase's size, layer breaks, largest files, undescribed files, and values that look like keys.
+The Insights panel has five tabs. **Changes** lists the files changed since HEAD. **Flows** keeps saved views of the map and drafts a start-here tour from the entry points. **History** scrubs the repository's commits. **Health** reports the codebase's size, layer breaks, largest files, undescribed files, and values that look like keys. **Agents** lists who has been working on the map.

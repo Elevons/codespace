@@ -1,15 +1,11 @@
 import type { ServerResponse } from 'node:http'
 import type { ChatEvent } from '../agent/Chat.ts'
 import type { IShown } from '../../public/data/shown.ts'
-import type { IFlowView } from '../../public/data/flows.ts'
+import type { IFlowView, MapLens, OpenKind } from '../../public/data/flows.ts'
 import { DuplicateWindow, IsDuplicate, IsEmptyActivity } from '../agent/Activity.ts'
 import { AgentIsLive, MaxTrail, NoteAgentRow, SortedAgentRows, type IActivity, type IActivityAnswer, type IAgentRow } from '../../public/data/activity.ts'
 
 const KeepAliveInterval = 25_000
-
-type MapLens = 'design' | 'folders' | 'churn'
-
-type OpenKind = 'operation' | 'subsystem' | 'datum' | 'root'
 
 type ViewEvent =
     | { type: 'show', shown: IShown }

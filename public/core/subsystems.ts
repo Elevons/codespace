@@ -1,4 +1,4 @@
-export interface ISubsystemFolders
+interface ISubsystemFolders
 {
     folders: readonly string[];
 }
@@ -26,7 +26,6 @@ export interface ISubsystemSpread
 {
     principal: string | undefined;
     others: string[];
-    counts: Map<string, number>;
 }
 
 export function spreadOfFiles(subsystems: Readonly<Record<string, ISubsystemFolders>>, files: readonly string[]): ISubsystemSpread
@@ -39,5 +38,5 @@ export function spreadOfFiles(subsystems: Readonly<Record<string, ISubsystemFold
     }
     const ranked = [...counts.entries()].sort(([a, countA], [b, countB]) => countB - countA || (a < b ? -1 : 1));
     const principal = ranked[0]?.[0];
-    return { principal, others: ranked.slice(1).map(([name]) => name).sort(), counts };
+    return { principal, others: ranked.slice(1).map(([name]) => name).sort() };
 }

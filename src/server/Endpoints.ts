@@ -1,5 +1,5 @@
 // A host that frames the map trusts these labels, so a wrong one can show a file the host would hide.
-export type EndpointAccess = 'read' | 'file' | 'agent' | 'write' | 'local'
+type EndpointAccess = 'read' | 'file' | 'agent' | 'write' | 'local'
 
 export interface IEndpoint
 {

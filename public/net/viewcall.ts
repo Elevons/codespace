@@ -4,14 +4,15 @@
 
 import { api } from "./endpoint.js";
 import type { IShown } from "../data/shown.js";
+import type { MapLens, OpenKind } from "../data/flows.js";
 
 export type ViewChange =
   | { type: "show"; shown: IShown }
   | { type: "isolate"; files: string[] | null }
   | { type: "select"; files: string[] | null }
   | { type: "clear" }
-  | { type: "open"; kind: "operation" | "subsystem" | "datum" | "root"; name: string }
-  | { type: "lens"; lens: "design" | "folders" | "churn" }
+  | { type: "open"; kind: OpenKind; name: string }
+  | { type: "lens"; lens: MapLens }
   | { type: "filter"; subsystems: string[]; layers: string[] };
 
 export const LocalViewEvent = "codespace:view";

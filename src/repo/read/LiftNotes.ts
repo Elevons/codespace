@@ -5,7 +5,7 @@ import { JsonStore } from '../JsonStore.ts'
 import { Ledger } from '../describe/Ledger.ts'
 import type { Repo } from './Repo.ts'
 
-export interface ILifted
+interface ILifted
 {
     text: string
     notes: Record<string, string>
@@ -13,7 +13,7 @@ export interface ILifted
     count: number
 }
 
-export interface ILiftReport
+interface ILiftReport
 {
     files: number
     comments: number

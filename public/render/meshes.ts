@@ -230,7 +230,7 @@ const rings: Ring[] = [];
 
 // The design view draws the campus in place of the city, so a live edit's ring belongs on the
 // operation that owns the file, not on the hidden city's floor. The design view registers here.
-export interface IPulseHost { pulse(path: string): void }
+interface IPulseHost { pulse(path: string): void }
 let pulseHost: IPulseHost | null = null;
 export function registerPulseHost(next: IPulseHost | null): void { pulseHost = next; }
 

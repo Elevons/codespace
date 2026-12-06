@@ -6,7 +6,8 @@ import { displayName, readBlockSummaries, readBlocks, readSource } from "../data
 import { showNeighbourhood } from "../data/neighbourhood.js";
 import { changeView } from "../net/viewcall.js";
 import { blockColor, type BlockInfo, type IBlocksReport } from "../core/blocks.js";
-import type { FileSpot, GroupAxis } from "../core/types.js";
+import type { FileSpot } from "../core/types.js";
+import type { GroupAxis } from "../core/filter.js";
 import { escapeHtml, renderCode } from "./code.js";
 /* --------------------------------------------------------------- panels ---- */
 

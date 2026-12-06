@@ -6,6 +6,7 @@
 // and every render keeps working on the same elements; leaving the narrow layout puts them back.
 import { S, filePath, fileColor, hasFilters } from "../core/state.js";
 import { labelFor } from "../core/rules.js";
+import { UnassignedHex } from "../core/tags.js";
 import { select } from "./panels.js";
 
 type Pane = "files" | "filters" | "details" | "insight" | "chat" | "view";
@@ -170,7 +171,7 @@ function syncPeek(): void
     const node = S.NODES[S.selected];
     name.textContent = node.id === "" ? "(root)" : node.id + "/";
     sub.textContent = S.FILE_SUMMARIES.get(node.id) ?? labelFor(node.layer) + " · " + node.files.length + " files";
-    dot.style.background = "#8b949e";
+    dot.style.background = UnassignedHex;
   }
 }
 document.getElementById("mpeek-open")!.addEventListener("click", () => setPane("details"));
@@ -313,7 +314,8 @@ body.phone #lens-bar { left: 6px; right: 6px; transform: none; width: auto; bott
   display: flex; gap: 2px; padding: 2px; }
 body.phone #lens-bar .lens-btn { flex: 1 1 0; min-width: 0; height: 28px; padding: 0 4px; font-size: 11.5px; }
 
-body.phone #mpeek { bottom: calc(var(--tabs-h, 55px) + 44px); padding: 3px; border-radius: 12px; }body.phone #mpeek-open { min-height: 38px; gap: 9px; padding: 4px 8px; border-radius: 10px; }
+body.phone #mpeek { bottom: calc(var(--tabs-h, 55px) + 44px); padding: 3px; border-radius: 12px; }
+body.phone #mpeek-open { min-height: 38px; gap: 9px; padding: 4px 8px; border-radius: 10px; }
 body.phone #mpeek-dot { width: 10px; height: 10px; }
 body.phone #mpeek-name { font-size: 13px; }
 

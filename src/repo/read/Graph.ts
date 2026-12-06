@@ -91,6 +91,24 @@ export class Graph
         return out
     }
 
+    // Folds edges into a forward and a reverse map, skipping a self-edge and anything `keep` rejects, so
+    // every reader of the graph builds the same index the same way.
+    public static Index(
+        edges: Iterable<readonly [string, string]>,
+        keep?: (from: string, to: string) => boolean,
+    ): { imports: Map<string, string[]>, usedBy: Map<string, string[]> }
+    {
+        const imports = new Map<string, string[]>()
+        const usedBy = new Map<string, string[]>()
+        for (const [from, to] of edges)
+        {
+            if (from === to || (keep !== undefined && !keep(from, to))) continue
+            imports.set(from, [...(imports.get(from) ?? []), to])
+            usedBy.set(to, [...(usedBy.get(to) ?? []), from])
+        }
+        return { imports, usedBy }
+    }
+
     public static EdgesUnder(edges: ReadonlyArray<[string, string]>, folder = ''): Array<[string, string]>
     {
         if (folder === '') return [...edges]
