@@ -10,7 +10,7 @@ import { Ledger } from '../../src/repo/describe/Ledger.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 import { SyncAsync } from '../../src/repo/describe/Sync.ts'
 
-async function described(): Promise<{ root: string, repo: Repo }>
+async function MakeDescribedRepoAsync(): Promise<{ root: string, repo: Repo }>
 {
     const root = await makeRepo({ 'src/a.ts': 'export const a = 1\n', 'src/b.ts': 'export const b = 2\n' }, 'codespace-update-')
     const repo = await Repo.OpenAsync(root)
@@ -23,7 +23,7 @@ async function described(): Promise<{ root: string, repo: Repo }>
     return { root, repo }
 }
 
-async function look(repo: Repo)
+async function ReadRepoStateAsync(repo: Repo)
 {
     const known = await repo.ListFilesAsync()
     const architecture = await Architecture.ReadAsync(repo.Root, known)
@@ -32,37 +32,40 @@ async function look(repo: Repo)
 
 test('A described repository has nothing to update until a file changes, and then only that file comes back', async () =>
 {
-    const { root, repo } = await described()
+    const { root, repo } = await MakeDescribedRepoAsync()
     try
     {
-        const before = await look(repo)
+        const before = await ReadRepoStateAsync(repo)
         assert.equal(before.status.remaining - before.status.folders, 0)
         assert.deepEqual(before.batch.files, [])
 
         // Only touching a file changes nothing, since its text is the same; rewriting it does.
         await utimes(join(root, 'src', 'a.ts'), new Date(), new Date(Date.now() + 5000))
-        assert.equal((await look(repo)).status.changed, 0)
+        assert.equal((await ReadRepoStateAsync(repo)).status.changed, 0)
         await writeFile(join(root, 'src', 'a.ts'), 'export const a = 100 // changed\n')
-        const after = await look(repo)
+        const after = await ReadRepoStateAsync(repo)
         assert.equal(after.status.changed, 1)
         assert.deepEqual(after.batch.files.map((file) => [file.path, file.reason, file.current.summary]), [['src/a.ts', 'changed', 'A.']])
 
         // Applying the entry again confirms it against the new text, so it is not offered again.
         await Architecture.UpdateAsync(repo.Root, await repo.ListFilesAsync(), { files: { 'src/a.ts': { summary: 'A, still.' } } })
         await Ledger.RecordAsync(repo, ['src/a.ts'])
-        assert.equal((await look(repo)).status.changed, 0)
+        assert.equal((await ReadRepoStateAsync(repo)).status.changed, 0)
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })
 
 test('A file that is moved keeps its entry, and one that is deleted loses its entry, without being described again', async () =>
 {
-    const { root, repo } = await described()
+    const { root, repo } = await MakeDescribedRepoAsync()
     try
     {
         await rename(join(root, 'src', 'a.ts'), join(root, 'src', 'renamed.ts'))
         await rm(join(root, 'src', 'b.ts'))
-        const stale = await look(repo)
+        const stale = await ReadRepoStateAsync(repo)
         assert.equal(stale.status.stale, 2)
         assert.deepEqual(stale.batch.files.map((file) => file.path), ['src/renamed.ts'])
 
@@ -70,19 +73,22 @@ test('A file that is moved keeps its entry, and one that is deleted loses its en
         assert.deepEqual(synced.renamed, [{ from: 'src/a.ts', to: 'src/renamed.ts' }])
         assert.deepEqual(synced.forgotten, ['src/b.ts'])
 
-        const after = await look(repo)
+        const after = await ReadRepoStateAsync(repo)
         assert.deepEqual([after.status.stale, after.status.files, after.status.changed], [0, 0, 0])
         const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
         assert.equal(architecture.files['src/renamed.ts']?.summary, 'A.')
         assert.deepEqual(await Architecture.StaleAsync(repo.Root, await repo.ListFilesAsync()), { files: [], folders: [] })
         assert.deepEqual((await SyncAsync(repo)), { renamed: [], forgotten: [], stamped: 0 })
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })
 
 test('A file moved and edited is new, not renamed, and an entry described before there was a record is taken as current', async () =>
 {
-    const { root, repo } = await described()
+    const { root, repo } = await MakeDescribedRepoAsync()
     try
     {
         await rename(join(root, 'src', 'a.ts'), join(root, 'src', 'moved.ts'))
@@ -90,31 +96,37 @@ test('A file moved and edited is new, not renamed, and an entry described before
         const synced = await SyncAsync(repo)
         assert.deepEqual(synced.renamed, [])
         assert.deepEqual(synced.forgotten, ['src/a.ts'])
-        assert.deepEqual((await look(repo)).batch.files.map((file) => [file.path, file.reason]), [['src/moved.ts', 'new']])
+        assert.deepEqual((await ReadRepoStateAsync(repo)).batch.files.map((file) => [file.path, file.reason]), [['src/moved.ts', 'new']])
 
         // With no record at all, nothing counts as changed, and a sync stamps what is described.
         await rm(join(root, '.codespace', 'ingested.json'))
-        assert.equal((await look(repo)).status.changed, 0)
+        assert.equal((await ReadRepoStateAsync(repo)).status.changed, 0)
         assert.equal((await SyncAsync(repo)).stamped, 1)
         await writeFile(join(root, 'src', 'b.ts'), 'export const b = 3\n')
-        assert.equal((await look(repo)).status.changed, 1)
+        assert.equal((await ReadRepoStateAsync(repo)).status.changed, 1)
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })
 
 test('Forgetting an entry for a file that is still there is refused', async () =>
 {
-    const { root, repo } = await described()
+    const { root, repo } = await MakeDescribedRepoAsync()
     try
     {
         await assert.rejects(Architecture.UpdateAsync(repo.Root, await repo.ListFilesAsync(), { forget: ['src/a.ts'] }), /still in the repository/)
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })
 
 test('A file whose size and time are unchanged but whose text differs still counts as changed', async () =>
 {
-    const { root, repo } = await described()
+    const { root, repo } = await MakeDescribedRepoAsync()
     try
     {
         const path = join(root, 'src', 'a.ts')
@@ -128,5 +140,8 @@ test('A file whose size and time are unchanged but whose text differs still coun
         const record = await Ledger.ReadAsync(repo.Root)
         assert.deepEqual(await Ledger.ChangedAsync(repo, record, ['src/a.ts']), ['src/a.ts'])
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })

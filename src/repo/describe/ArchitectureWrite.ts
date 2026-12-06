@@ -1,6 +1,35 @@
 import { TAG_VOCABULARY } from '../../../public/core/tags.ts'
 import { ArchitecturePath, JsonStore } from '../JsonStore.ts'
-import type { IArchitecturePatch, IDataPatch, IOperationPatch } from './Architecture.ts'
+export interface IDataPatch
+{
+    summary?: string | null
+    layer?: string | null
+    files?: string[] | null
+    rules?: string[] | null
+}
+
+export interface IOperationPatch
+{
+    summary?: string | null
+    files?: string[] | null
+    reads?: string[] | null
+    writes?: string[] | null
+    steps?: Array<{ text: string, files?: string[] }> | null
+    rules?: string[] | null
+}
+
+export interface IArchitecturePatch
+{
+    layers?: string[]
+    subsystems?: Record<string, { summary?: string | null, folders?: string[] | null } | null>
+    files?: Record<string, { layer?: string | null, tags?: string[] | null, summary?: string | null,
+        notes?: Record<string, string | null> | null, replaceNotes?: boolean }>
+    folders?: Record<string, { summary?: string | null }>
+    operations?: Record<string, IOperationPatch | null>
+    data?: Record<string, IDataPatch | null>
+    renames?: Array<{ from: string, to: string }>
+    forget?: string[]
+}
 
 export const MaxSummary = 2000
 
@@ -29,7 +58,7 @@ export function CleanPath(path: string): string
 export function FoldersOf(known: readonly string[]): Set<string>
 {
     const folders = new Set<string>()
-    for (const path of known) for (let cut = path.lastIndexOf('/'); cut > 0; cut = path.lastIndexOf('/', cut - 1)) folders.add(path.slice(0, cut))
+    for (const path of known) for (let cutIndex = path.lastIndexOf('/'); cutIndex > 0; cutIndex = path.lastIndexOf('/', cutIndex - 1)) folders.add(path.slice(0, cutIndex))
     return folders
 }
 
@@ -47,27 +76,27 @@ function Block(notes: Record<string, unknown>): string
 function DesignBlock(entries: Record<string, Record<string, unknown>>): string
 {
     const order = ['summary', 'layer', 'reads', 'writes', 'files', 'steps', 'rules']
-    const entryText = (entry: Record<string, unknown>): string =>
+    const EntryText = (entry: Record<string, unknown>): string =>
     {
         const keys = [...order.filter((key) => key in entry), ...Object.keys(entry).filter((key) => !order.includes(key))]
         if (keys.length === 0) return '{}'
-        const value = (key: string): string =>
+        const ValueOf = (key: string): string =>
         {
             const item = entry[key]
             if ((key === 'steps' || key === 'rules') && Array.isArray(item) && item.length > 0)
                 return `[\n${item.map((one) => `          ${IsObject(one) ? `{ "text": ${JSON.stringify(one.text)}, "files": ${Inline(one.files ?? [])} }` : JSON.stringify(one)}`).join(',\n')}\n        ]`
             return Inline(item)
         }
-        return `{\n${keys.map((key) => `        ${JSON.stringify(key)}: ${value(key)}`).join(',\n')}\n      }`
+        return `{\n${keys.map((key) => `        ${JSON.stringify(key)}: ${ValueOf(key)}`).join(',\n')}\n      }`
     }
-    const lines = Object.entries(entries).map(([name, entry]) => `    ${JSON.stringify(name)}: ${entryText(entry)}`)
+    const lines = Object.entries(entries).map(([name, entry]) => `    ${JSON.stringify(name)}: ${EntryText(entry)}`)
     return lines.length === 0 ? '{}' : `{\n${lines.join(',\n')}\n  }`
 }
 
 function Serialize(layers: readonly string[], subsystems: Record<string, Record<string, unknown>>, files: Record<string, Record<string, unknown>>, folders: Record<string, Record<string, unknown>>, operations: Record<string, Record<string, unknown>>, data: Record<string, Record<string, unknown>>, others: Record<string, unknown>): string
 {
     const order = ['layer', 'tags', 'summary']
-    const section = (entries: Record<string, Record<string, unknown>>, declared = false): string =>
+    const Section = (entries: Record<string, Record<string, unknown>>, declared = false): string =>
     {
         const keysOf = declared ? Object.keys(entries) : Object.keys(entries).sort()
         const lines = keysOf.map((path) =>
@@ -75,21 +104,26 @@ function Serialize(layers: readonly string[], subsystems: Record<string, Record<
             const entry = entries[path]!
             const keys = [...order.filter((key) => key in entry), ...Object.keys(entry).filter((key) => !order.includes(key))]
             // Notes are many and long, so each goes on its own line.
-            const value = (key: string): string => key === 'notes' && IsObject(entry[key])
-                ? Block(entry[key] as Record<string, unknown>)
-                : Inline(entry[key])
-            const body = keys.length === 0 ? '{}' : `{\n${keys.map((key) => `      ${JSON.stringify(key)}: ${value(key)}`).join(',\n')}\n    }`
+            const ValueOf = (key: string): string =>
+            {
+                if (key === 'notes' && IsObject(entry[key]))
+                {
+                    return Block(entry[key] as Record<string, unknown>)
+                }
+                return Inline(entry[key])
+            }
+            const body = keys.length === 0 ? '{}' : `{\n${keys.map((key) => `      ${JSON.stringify(key)}: ${ValueOf(key)}`).join(',\n')}\n    }`
             return `    ${JSON.stringify(path)}: ${body}`
         })
         return lines.length === 0 ? '{}' : `{\n${lines.join(',\n')}\n  }`
     }
     // Subsystems keep the order they were declared in, so the map's deck of cards stays stable.
-    const subsystemSection = Object.keys(subsystems).length === 0 ? '' : `,\n  "subsystems": ${section(subsystems, true)}`
-    const folderSection = Object.keys(folders).length === 0 ? '' : `,\n  "folders": ${section(folders)}`
+    const subsystemSection = Object.keys(subsystems).length === 0 ? '' : `,\n  "subsystems": ${Section(subsystems, true)}`
+    const folderSection = Object.keys(folders).length === 0 ? '' : `,\n  "folders": ${Section(folders)}`
     const operationSection = Object.keys(operations).length === 0 ? '' : `,\n  "operations": ${DesignBlock(operations)}`
     const dataSection = Object.keys(data).length === 0 ? '' : `,\n  "data": ${DesignBlock(data)}`
     const extra = Object.entries(others).map(([key, value]) => `,\n  ${JSON.stringify(key)}: ${JSON.stringify(value, null, 2).replace(/\n/g, '\n  ')}`).join('')
-    return `{\n  "layers": ${Inline(layers)}${subsystemSection},\n  "files": ${section(files)}${folderSection}${operationSection}${dataSection}${extra}\n}\n`
+    return `{\n  "layers": ${Inline(layers)}${subsystemSection},\n  "files": ${Section(files)}${folderSection}${operationSection}${dataSection}${extra}\n}\n`
 }
 
 function DesignShapeProblems(section: Record<string, IOperationPatch | IDataPatch | null> | undefined, kind: 'operations' | 'data'): string[]
@@ -97,29 +131,37 @@ function DesignShapeProblems(section: Record<string, IOperationPatch | IDataPatc
     if (section === undefined) return []
     if (!IsObject(section)) return [`"${kind}" must be an object keyed by name.`]
     const problems: string[] = []
-    const isText = (value: unknown): boolean => value === undefined || value === null || typeof value === 'string'
-    const isTextList = (value: unknown): boolean => value === undefined || value === null || (Array.isArray(value) && value.every((item) => typeof item === 'string'))
+    const IsText = (value: unknown): boolean => value === undefined || value === null || typeof value === 'string'
+    const IsTextList = (value: unknown): boolean => value === undefined || value === null || (Array.isArray(value) && value.every((item) => typeof item === 'string'))
     for (const [name, entry] of Object.entries(section))
     {
         if (entry === null) continue
-        if (!IsObject(entry)) { problems.push(`The ${kind === 'data' ? 'data' : 'operation'} "${name}" must be an object, or null to remove it.`); continue }
+        if (!IsObject(entry))
+        {
+            problems.push(`The ${kind === 'data' ? 'data' : 'operation'} "${name}" must be an object, or null to remove it.`)
+            continue
+        }
         const fields = entry as Record<string, unknown>
-        if (!isText(fields.summary)) problems.push(`"${name}": summary must be text.`)
-        if (!isTextList(fields.rules)) problems.push(`"${name}": rules must be a list of text.`)
+        if (!IsText(fields.summary)) problems.push(`"${name}": summary must be text.`)
+        if (!IsTextList(fields.rules)) problems.push(`"${name}": rules must be a list of text.`)
         if (kind === 'data')
         {
             for (const field of Object.keys(fields)) if (!DataFields.includes(field)) problems.push(`"${name}": "${field}" is not a field of data; use ${DataFields.map((key) => `"${key}"`).join(', ')}.`)
-            if (!isText(fields.layer)) problems.push(`"${name}": layer must be a layer name.`)
-            if (!isTextList(fields.files)) problems.push(`"${name}": files must be a list of text.`)
+            if (!IsText(fields.layer)) problems.push(`"${name}": layer must be a layer name.`)
+            if (!IsTextList(fields.files)) problems.push(`"${name}": files must be a list of text.`)
             continue
         }
         for (const field of Object.keys(fields)) if (!OperationFields.includes(field)) problems.push(`"${name}": "${field}" is not a field of an operation; use ${OperationFields.map((key) => `"${key}"`).join(', ')}.`)
-        for (const key of ['files', 'reads', 'writes']) if (!isTextList(fields[key])) problems.push(`"${name}": ${key} must be a list of text.`)
+        for (const key of ['files', 'reads', 'writes']) if (!IsTextList(fields[key])) problems.push(`"${name}": ${key} must be a list of text.`)
         const steps = fields.steps
         if (steps === undefined || steps === null) continue
-        if (!Array.isArray(steps)) { problems.push(`"${name}": steps must be a list of {"text", "files"}.`); continue }
+        if (!Array.isArray(steps))
+        {
+            problems.push(`"${name}": steps must be a list of {"text", "files"}.`)
+            continue
+        }
         for (const step of steps)
-            if (!IsObject(step) || typeof step.text !== 'string' || !isTextList(step.files) || step.files === null) problems.push(`"${name}": each step needs "text" and an optional list of "files".`)
+            if (!IsObject(step) || typeof step.text !== 'string' || !IsTextList(step.files) || step.files === null) problems.push(`"${name}": each step needs "text" and an optional list of "files".`)
     }
     return problems
 }
@@ -140,7 +182,11 @@ function ShapeProblems(patch: IArchitecturePatch): string[]
         else for (const [name, change] of Object.entries(patch.subsystems))
         {
             if (change === null) continue
-            if (!IsObject(change)) { problems.push(`The subsystem "${name}" must be an object with a summary and folders.`); continue }
+            if (!IsObject(change))
+            {
+                problems.push(`The subsystem "${name}" must be an object with a summary and folders.`)
+                continue
+            }
             if (change.summary !== undefined && change.summary !== null && typeof change.summary !== 'string') problems.push(`The subsystem "${name}": summary must be text.`)
             const folders = change.folders
             if (folders !== undefined && folders !== null && (!Array.isArray(folders) || folders.some((folder) => typeof folder !== 'string'))) problems.push(`The subsystem "${name}": folders must be a list of folder paths.`)
@@ -152,7 +198,11 @@ function ShapeProblems(patch: IArchitecturePatch): string[]
         if (!IsObject(patch.files)) problems.push('"files" must be an object keyed by file path.')
         else for (const [path, change] of Object.entries(patch.files))
         {
-            if (!IsObject(change)) { problems.push(`The entry for "${path}" must be an object.`); continue }
+            if (!IsObject(change))
+            {
+                problems.push(`The entry for "${path}" must be an object.`)
+                continue
+            }
             for (const field of Object.keys(change)) if (!FileFields.includes(field)) problems.push(`"${path}": "${field}" is not a field of a file entry; use ${FileFields.map((name) => `"${name}"`).join(', ')}.`)
             for (const field of ['layer', 'summary'] as const)
                 if (change[field] !== undefined && change[field] !== null && typeof change[field] !== 'string') problems.push(`"${path}": ${field} must be text.`)
@@ -170,7 +220,11 @@ function ShapeProblems(patch: IArchitecturePatch): string[]
         if (!IsObject(patch.folders)) problems.push('"folders" must be an object keyed by folder path.')
         else for (const [path, change] of Object.entries(patch.folders))
         {
-            if (!IsObject(change)) { problems.push(`The folder "${path}" must be an object with an optional summary.`); continue }
+            if (!IsObject(change))
+            {
+                problems.push(`The folder "${path}" must be an object with an optional summary.`)
+                continue
+            }
             if (change.summary !== undefined && change.summary !== null && typeof change.summary !== 'string') problems.push(`"${path}": summary must be text.`)
         }
     }
@@ -189,10 +243,10 @@ function ShapeProblems(patch: IArchitecturePatch): string[]
 
 function RenameInOperation(operation: Record<string, unknown>, from: string, to: string): void
 {
-    const swap = (list: unknown): unknown => Array.isArray(list) ? list.map((item) => (item === from ? to : item)) : list
-    if (operation.files !== undefined) operation.files = swap(operation.files)
+    const Swap = (list: unknown): unknown => Array.isArray(list) ? list.map((item) => (item === from ? to : item)) : list
+    if (operation.files !== undefined) operation.files = Swap(operation.files)
     if (Array.isArray(operation.steps))
-        operation.steps = operation.steps.map((step) => (IsObject(step) && step.files !== undefined ? { ...step, files: swap(step.files) } : step))
+        operation.steps = operation.steps.map((step) => (IsObject(step) && step.files !== undefined ? { ...step, files: Swap(step.files) } : step))
 }
 
 function ApplyDesign(change: IArchitecturePatch, operations: Record<string, Record<string, unknown>>, data: Record<string, Record<string, unknown>>, layers: readonly string[], exists: ReadonlySet<string>, problems: string[]): void
@@ -201,14 +255,14 @@ function ApplyDesign(change: IArchitecturePatch, operations: Record<string, Reco
     const removedData = new Set<string>()
     const touched = new Set<string>()
 
-    const rulesOf = (name: string, value: string[], into: Record<string, unknown>): void =>
+    const RulesOf = (name: string, value: string[], into: Record<string, unknown>): void =>
     {
         const rules = value.map((rule) => rule.trim())
         if (rules.some((rule) => rule === '' || rule.length > MaxSummary)) problems.push(`"${name}": each rule needs 1 to ${MaxSummary} characters.`)
         else if (rules.length === 0) delete into.rules
         else into.rules = rules
     }
-    const summaryOf = (name: string, value: string | null, into: Record<string, unknown>): void =>
+    const SummaryOf = (name: string, value: string | null, into: Record<string, unknown>): void =>
     {
         if (value === null || value.trim() === '') delete into.summary
         else if (value.length > MaxSummary) problems.push(`"${name}": summary is over ${MaxSummary} characters.`)
@@ -218,7 +272,11 @@ function ApplyDesign(change: IArchitecturePatch, operations: Record<string, Reco
     for (const [rawName, entry] of Object.entries(change.data ?? {}))
     {
         const name = rawName.trim()
-        if (name === '') { problems.push('A data entry needs a non-empty name.'); continue }
+        if (name === '')
+        {
+            problems.push('A data entry needs a non-empty name.')
+            continue
+        }
         if (entry === null)
         {
             if (name in data) removedData.add(name)
@@ -227,7 +285,7 @@ function ApplyDesign(change: IArchitecturePatch, operations: Record<string, Reco
             continue
         }
         const datum = data[name] ?? {}
-        if (entry.summary !== undefined) summaryOf(name, entry.summary, datum)
+        if (entry.summary !== undefined) SummaryOf(name, entry.summary, datum)
         if (entry.layer !== undefined)
         {
             if (entry.layer === null) delete datum.layer
@@ -243,14 +301,22 @@ function ApplyDesign(change: IArchitecturePatch, operations: Record<string, Reco
                 datum.files = [...new Set(entry.files)]
             }
         }
-        if (entry.rules !== undefined) { if (entry.rules === null) delete datum.rules; else rulesOf(name, entry.rules, datum) }
+        if (entry.rules !== undefined)
+        {
+            if (entry.rules === null) delete datum.rules
+            else RulesOf(name, entry.rules, datum)
+        }
         data[name] = datum
     }
 
     for (const [rawName, entry] of Object.entries(change.operations ?? {}))
     {
         const name = rawName.trim()
-        if (name === '') { problems.push('An operation needs a non-empty name.'); continue }
+        if (name === '')
+        {
+            problems.push('An operation needs a non-empty name.')
+            continue
+        }
         if (entry === null)
         {
             if (!(name in operations)) problems.push(`Cannot remove the operation "${name}": it is not declared.`)
@@ -259,7 +325,7 @@ function ApplyDesign(change: IArchitecturePatch, operations: Record<string, Reco
         }
         touched.add(name)
         const operation = operations[name] ?? {}
-        if (entry.summary !== undefined) summaryOf(name, entry.summary, operation)
+        if (entry.summary !== undefined) SummaryOf(name, entry.summary, operation)
         if (entry.files !== undefined)
         {
             if (entry.files === null || entry.files.length === 0) delete operation.files
@@ -285,7 +351,11 @@ function ApplyDesign(change: IArchitecturePatch, operations: Record<string, Reco
                 for (const step of entry.steps)
                 {
                     const text = step.text.trim()
-                    if (text === '' || text.length > MaxSummary) { problems.push(`The operation "${name}": each step needs text of 1 to ${MaxSummary} characters.`); continue }
+                    if (text === '' || text.length > MaxSummary)
+                    {
+                        problems.push(`The operation "${name}": each step needs text of 1 to ${MaxSummary} characters.`)
+                        continue
+                    }
                     const stepFiles = [...new Set(step.files ?? [])]
                     for (const path of stepFiles) if (!exists.has(path)) problems.push(`The operation "${name}": step "${text.slice(0, 40)}" names "${path}", which is not a file in the repository.`)
                     steps.push({ text, files: stepFiles })
@@ -293,7 +363,11 @@ function ApplyDesign(change: IArchitecturePatch, operations: Record<string, Reco
                 operation.steps = steps
             }
         }
-        if (entry.rules !== undefined) { if (entry.rules === null) delete operation.rules; else rulesOf(name, entry.rules, operation) }
+        if (entry.rules !== undefined)
+        {
+            if (entry.rules === null) delete operation.rules
+            else RulesOf(name, entry.rules, operation)
+        }
         operations[name] = operation
     }
 
@@ -341,7 +415,10 @@ export async function ApplyArchitectureUpdateAsync(root: string, known: readonly
     const subsystems: Record<string, Record<string, unknown>> = {}
     if (IsObject(oldSubsystems))
     {
-        for (const [name, entry] of Object.entries(oldSubsystems)) if (IsObject(entry)) subsystems[name] = { ...entry }
+        for (const [name, entry] of Object.entries(oldSubsystems)) if (IsObject(entry)) subsystems[name] =
+        {
+            ...entry
+        }
     }
     const files: Record<string, Record<string, unknown>> = {}
     if (typeof oldFiles === 'object' && oldFiles !== null && !Array.isArray(oldFiles))
@@ -356,14 +433,20 @@ export async function ApplyArchitectureUpdateAsync(root: string, known: readonly
     const folders: Record<string, Record<string, unknown>> = {}
     if (typeof oldFolders === 'object' && oldFolders !== null && !Array.isArray(oldFolders))
     {
-        for (const [path, entry] of Object.entries(oldFolders)) if (typeof entry === 'object' && entry !== null && !Array.isArray(entry)) folders[path] = { ...entry }
+        for (const [path, entry] of Object.entries(oldFolders)) if (typeof entry === 'object' && entry !== null && !Array.isArray(entry)) folders[path] =
+        {
+            ...entry
+        }
     }
 
     const operations: Record<string, Record<string, unknown>> = {}
     if (IsObject(oldOperations))
         for (const [name, entry] of Object.entries(oldOperations)) if (IsObject(entry)) operations[name] = Object.fromEntries(Object.entries(entry).filter(([key]) => !RetiredOperationFields.includes(key)))
     const data: Record<string, Record<string, unknown>> = {}
-    if (IsObject(oldData)) for (const [name, entry] of Object.entries(oldData)) if (IsObject(entry)) data[name] = { ...entry }
+    if (IsObject(oldData)) for (const [name, entry] of Object.entries(oldData)) if (IsObject(entry)) data[name] =
+    {
+        ...entry
+    }
 
     // Then we apply the change in memory, collecting every problem rather than stopping at the first.
     const exists = new Set(known)
@@ -387,7 +470,11 @@ export async function ApplyArchitectureUpdateAsync(root: string, known: readonly
     for (const path of patch.forget ?? [])
     {
         if (exists.has(path) || knownFolders.has(path)) problems.push(`Cannot forget "${path}": it is still in the repository.`)
-        else { delete files[path]; delete folders[path] }
+        else
+        {
+            delete files[path]
+            delete folders[path]
+        }
     }
 
     if (patch.layers !== undefined)
@@ -401,8 +488,16 @@ export async function ApplyArchitectureUpdateAsync(root: string, known: readonly
     for (const [rawName, change] of Object.entries(patch.subsystems ?? {}))
     {
         const name = typeof rawName === 'string' ? rawName.trim() : ''
-        if (name === '') { problems.push('A subsystem needs a non-empty name.'); continue }
-        if (change === null) { delete subsystems[name]; continue }
+        if (name === '')
+        {
+            problems.push('A subsystem needs a non-empty name.')
+            continue
+        }
+        if (change === null)
+        {
+            delete subsystems[name]
+            continue
+        }
         const entry = subsystems[name] ?? {}
         if (change.summary !== undefined)
         {
@@ -435,7 +530,11 @@ export async function ApplyArchitectureUpdateAsync(root: string, known: readonly
 
     for (const [path, change] of Object.entries(patch.files ?? {}))
     {
-        if (!exists.has(path)) { problems.push(`"${path}" is not a file in the repository.`); continue }
+        if (!exists.has(path))
+        {
+            problems.push(`"${path}" is not a file in the repository.`)
+            continue
+        }
         const entry = files[path] ?? {}
         if (change.layer !== undefined)
         {
@@ -469,7 +568,11 @@ export async function ApplyArchitectureUpdateAsync(root: string, known: readonly
             for (const [rawKey, note] of Object.entries(change.notes ?? {}))
             {
                 const key = rawKey.trim()
-                if (key === '' || key.length > MaxNoteKey) { problems.push(`"${path}": a note needs a name of 1 to ${MaxNoteKey} characters.`); continue }
+                if (key === '' || key.length > MaxNoteKey)
+                {
+                    problems.push(`"${path}": a note needs a name of 1 to ${MaxNoteKey} characters.`)
+                    continue
+                }
                 if (note === null || note.trim() === '') delete kept[key]
                 else if (note.length > MaxSummary) problems.push(`"${path}": the note "${key}" is over ${MaxSummary} characters.`)
                 else kept[key] = note.trim()
@@ -482,12 +585,19 @@ export async function ApplyArchitectureUpdateAsync(root: string, known: readonly
     }
     for (const [path, change] of Object.entries(patch.folders ?? {}))
     {
-        if (!knownFolders.has(path)) { problems.push(`"${path}" is not a folder in the repository.`); continue }
+        if (!knownFolders.has(path))
+        {
+            problems.push(`"${path}" is not a folder in the repository.`)
+            continue
+        }
         const summary = change?.summary
         if (summary === undefined) continue
         if (summary === null || summary.trim() === '') delete folders[path]
         else if (summary.length > MaxSummary) problems.push(`"${path}": summary is over ${MaxSummary} characters.`)
-        else folders[path] = { ...folders[path], summary: summary.trim() }
+        else folders[path] =
+        {
+            ...folders[path], summary: summary.trim()
+        }
     }
     ApplyDesign(patch, operations, data, layers, exists, problems)
     if (problems.length > 0) throw new Error(problems.join('\n'))

@@ -2,22 +2,28 @@
 // the smallest honest answer to "what does this part of the code touch", and it needs no guess
 // about frameworks: the server walks the same imports the map draws.
 
-import { api } from "../net/endpoint.js";
+import { Api } from "../net/endpoint.js";
 import { DefaultNeighbourDepth } from "./neighbours.js";
-import { changeView } from "../net/viewcall.js";
+import { ChangeViewAsync } from "../net/viewcall.js";
 
-export async function showNeighbourhood(path: string): Promise<void>
+export async function ShowNeighbourhoodAsync(path: string): Promise<void>
 {
   try
   {
-    const response = await fetch(api("neighbours", { path, depth: String(DefaultNeighbourDepth) }), { cache: "no-cache" });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) return;
-    const paths: string[] = Array.isArray(data.paths) ? data.paths : [];
-    if (paths.length === 0) return;
+    const response = await fetch(Api("neighbours", { path, depth: String(DefaultNeighbourDepth) }), { cache: "no-cache" });
+    const payload: { paths?: string[] } = await response.json().catch(() => ({}));
+    if (!response.ok)
+    {
+      return;
+    }
+    const paths: string[] = Array.isArray(payload.paths) ? payload.paths : [];
+    if (paths.length === 0)
+    {
+      return;
+    }
     // Isolation and selection are both view calls, so every open page follows them.
-    await changeView({ type: "isolate", files: paths });
-    await changeView({ type: "select", files: [path] });
+    await ChangeViewAsync({ type: "isolate", files: paths });
+    await ChangeViewAsync({ type: "select", files: [path] });
   }
   catch
   {

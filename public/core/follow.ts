@@ -31,49 +31,65 @@ interface IFollowContext
 const FollowDwell = 2;
 export const FollowPauseMs = 20_000;
 
-export function newFollow(): IFollowState
+export function NewFollow(): IFollowState
 {
   return { key: null, goal: null, count: 0, edited: false, opened: null, pausedUntil: 0, ended: false };
 }
 
-export function isPaused(state: IFollowState, now: number): boolean
+export function IsPaused(state: IFollowState, now: number): boolean
 {
   return now < state.pausedUntil;
 }
 
-export function followStep(state: IFollowState, event: FollowEvent, context: IFollowContext): { state: IFollowState; open: IFollowGoal | null }
+// A touch on a goal: the same goal again counts up, a new goal starts a fresh run.
+function ApplyTouch(state: IFollowState, event: Extract<FollowEvent, { type: "touch" }>): IFollowState
 {
-  let next = state;
-  let now = 0;
-  if (event.type === "touch")
+  if (event.goal === null)
   {
-    now = event.now;
-    if (event.goal !== null)
-    {
-      const key = event.goal.kind + ":" + event.goal.name;
-      const fresh = state.ended;
-      const same = !fresh && key === state.key;
-      next = {
-        ...state,
-        key,
-        goal: event.goal,
-        count: same ? state.count + 1 : 1,
-        edited: (same && state.edited) || event.edit,
-        ended: false,
-        // A new run begins where the follower may open again, even at the same place.
-        opened: fresh ? null : state.opened,
-      };
-    }
+    return state;
   }
-  else if (event.type === "end") return { state: { ...state, ended: true }, open: null };
-  else
+  const key = event.goal.kind + ":" + event.goal.name;
+  const fresh = state.ended;
+  const same = !fresh && key === state.key;
+  return {
+    ...state,
+    key,
+    goal: event.goal,
+    count: same ? state.count + 1 : 1,
+    edited: (same && state.edited) || event.edit,
+    ended: false,
+    // A new run begins where the follower may open again, even at the same place.
+    opened: fresh ? null : state.opened,
+  };
+}
+
+export function FollowStep(state: IFollowState, event: FollowEvent, context: IFollowContext): { state: IFollowState; open: IFollowGoal | null }
+{
+  if (event.type === "end")
   {
-    now = event.now;
-    if (event.type === "input") next = { ...state, pausedUntil: now + FollowPauseMs, opened: null };
-    else if (event.type === "resume") next = { ...state, pausedUntil: 0 };
+    return { state: { ...state, ended: true }, open: null };
   }
-  if (next.goal === null || next.key === null || next.key === next.opened) return { state: next, open: null };
-  if (isPaused(next, now) || context.held) return { state: next, open: null };
-  if (next.count < FollowDwell && !next.edited) return { state: next, open: null };
-  return { state: { ...next, opened: next.key }, open: next.goal };
+  const now = event.now;
+  let nextState = event.type === "touch" ? ApplyTouch(state, event) : state;
+  if (event.type === "input")
+  {
+    nextState = { ...state, pausedUntil: now + FollowPauseMs, opened: null };
+  }
+  else if (event.type === "resume")
+  {
+    nextState = { ...state, pausedUntil: 0 };
+  }
+  if (nextState.goal === null || nextState.key === null || nextState.key === nextState.opened)
+  {
+    return { state: nextState, open: null };
+  }
+  if (IsPaused(nextState, now) || context.held)
+  {
+    return { state: nextState, open: null };
+  }
+  if (nextState.count < FollowDwell && !nextState.edited)
+  {
+    return { state: nextState, open: null };
+  }
+  return { state: { ...nextState, opened: nextState.key }, open: nextState.goal };
 }

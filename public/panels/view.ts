@@ -1,17 +1,17 @@
-import { api } from "../net/endpoint.js";
-import { emit, on } from "../core/events.js";
-import { S, renderEdges, pathIndex, revealFiles } from "../core/state.js";
+import { Api } from "../net/endpoint.js";
+import { Emit, On } from "../core/events.js";
+import { S, RenderEdges, PathIndex, RevealFiles } from "../core/state.js";
 import { V3, camera } from "../render/scene.js";
-import { select, selectFile, setSelection } from "./info.js";
-import { renderOutliner } from "./outliner.js";
-import { escapeHtml } from "./code.js";
-import { refreshGraph } from "./live.js";
-import { setSpin } from "./toolbar.js";
-import { build } from "../render/city.js";
-import { recenterTarget } from "../render/meshes.js";
-import { routeTargets } from "../render/route.js";
-import { noteActivity } from "../render/agent.js";
-import type { FileRecord } from "../core/types.js";
+import { Select, SelectFile, SetSelection } from "./info.js";
+import { RenderOutliner } from "./outliner.js";
+import { EscapeHtml } from "./code.js";
+import { RefreshGraphAsync } from "./live.js";
+import { SetSpin } from "./toolbar.js";
+import { Build } from "../render/city.js";
+import { RecenterTarget } from "../render/meshes.js";
+import { RouteTargets } from "../render/route.js";
+import { NoteActivity } from "../render/agent.js";
+import type { IFileRecord } from "../core/types.js";
 
 import type { IShown } from "../data/shown.js";
 
@@ -21,157 +21,222 @@ const body = document.getElementById("showing-body")!;
 /* ------------------------------------------------------------ showing ---- */
 
 // Lists what is shown beside the map: the heading and note, then each file, numbered when it is a route.
-function renderShowing(): void
+function RenderShowing(): void
 {
   const shown = S.trace;
   panel.hidden = shown === null;
   document.body.classList.toggle("showing-route", shown !== null);
-  if (shown === null) { body.innerHTML = ""; return; }
-  const known = pathIndex().files;
+  if (shown === null)
+  {
+    body.innerHTML = "";
+    return;
+  }
+  const knownFiles = PathIndex().files;
   // The step each file first appears at, and the imports between the shown files, so each step can
   // say which of the others it uses and which use it.
-  const stepOf = new Map<string, number>();
-  shown.paths.forEach((path, step) => { if (!stepOf.has(path)) stepOf.set(path, step); });
-  const uses = new Map<string, string[]>(), usedBy = new Map<string, string[]>();
+  const stepByPath = new Map<string, number>();
+  for (const [step, path] of shown.paths.entries())
+  {
+    if (!stepByPath.has(path))
+    {
+      stepByPath.set(path, step);
+    }
+  }
+  const usesByPath = new Map<string, string[]>(), usedByPath = new Map<string, string[]>();
   for (const [from, to] of S.FILE_EDGES)
   {
-    if (from === to || !stepOf.has(from) || !stepOf.has(to)) continue;
-    (uses.get(from) ?? uses.set(from, []).get(from)!).push(to);
-    (usedBy.get(to) ?? usedBy.set(to, []).get(to)!).push(from);
+    if (from === to || !stepByPath.has(from) || !stepByPath.has(to))
+    {
+      continue;
+    }
+    (usesByPath.get(from) ?? usesByPath.set(from, []).get(from)!).push(to);
+    (usedByPath.get(to) ?? usedByPath.set(to, []).get(to)!).push(from);
   }
-  const name = (path: string) => path.slice(path.lastIndexOf("/") + 1);
-  const links = (paths: string[] | undefined) => (paths ?? [])
-    .sort((x, y) => stepOf.get(x)! - stepOf.get(y)!)
-    .map((path) => '<a href="#" class="path ref" data-path="' + escapeHtml(path) + '">' +
-      (shown.trace ? (stepOf.get(path)! + 1) + " " : "") + escapeHtml(name(path)) + "</a>").join(", ");
-  const rows = shown.paths.map((path, step) =>
+  const NameOfPath = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
+  const LinksFor = (paths: string[] | undefined): string =>
+  {
+    return (paths ?? [])
+      .sort((first, second) => stepByPath.get(first)! - stepByPath.get(second)!)
+      .map((path) =>
+      {
+        return '<a href="#" class="path ref" data-path="' + EscapeHtml(path) + '">' +
+          (shown.trace ? (stepByPath.get(path)! + 1) + " " : "") + EscapeHtml(NameOfPath(path)) + "</a>";
+      })
+      .join(", ");
+  };
+  const rowItems = shown.paths.map((path, step) =>
   {
     const note = shown.notes[step];
     const summary = S.FILE_SUMMARIES.get(path);
-    const where = [S.FILE_LAYERS.get(path), S.FILE_SUBSYSTEMS.get(path), ...(S.FILE_TAGS.get(path) ?? [])].filter(Boolean) as string[];
-    const out = links(uses.get(path)), into = links(usedBy.get(path));
+    const locationLabels = [S.FILE_LAYERS.get(path), S.FILE_SUBSYSTEMS.get(path), ...(S.FILE_TAGS.get(path) ?? [])].filter(Boolean) as string[];
+    const usesHtml = LinksFor(usesByPath.get(path)), usedByHtml = LinksFor(usedByPath.get(path));
     return "<li>" + (shown.trace ? '<span class="step">' + (step + 1) + "</span>" : '<span class="dot"></span>') +
-      "<div>" + (known.has(path) ? '<a href="#" class="path" data-path="' + escapeHtml(path) + '">' + escapeHtml(path) + "</a>" : "<code>" + escapeHtml(path) + "</code>") +
-      (where.length > 0 ? '<p class="where">' + escapeHtml(where.join(" · ")) + "</p>" : "") +
-      (note !== "" && note !== summary ? '<p class="what">' + escapeHtml(note) + "</p>" : "") +
-      (summary ? '<p class="summary"><span>The file:</span> ' + escapeHtml(summary) + "</p>" : "") +
-      (out ? '<p class="links"><span>Uses</span> ' + out + "</p>" : "") +
-      (into ? '<p class="links"><span>Used by</span> ' + into + "</p>" : "") + "</div></li>";
+      "<div>" + (knownFiles.has(path) ? '<a href="#" class="path" data-path="' + EscapeHtml(path) + '">' + EscapeHtml(path) + "</a>" : "<code>" + EscapeHtml(path) + "</code>") +
+      (locationLabels.length > 0 ? '<p class="where">' + EscapeHtml(locationLabels.join(" · ")) + "</p>" : "") +
+      (note !== "" && note !== summary ? '<p class="what">' + EscapeHtml(note) + "</p>" : "") +
+      (summary ? '<p class="summary"><span>The file:</span> ' + EscapeHtml(summary) + "</p>" : "") +
+      (usesHtml ? '<p class="links"><span>Uses</span> ' + usesHtml + "</p>" : "") +
+      (usedByHtml ? '<p class="links"><span>Used by</span> ' + usedByHtml + "</p>" : "") + "</div></li>";
   });
-  body.innerHTML = (shown.title ? "<h3>" + escapeHtml(shown.title) + "</h3>" : "") +
-    (shown.note ? '<p class="about">' + escapeHtml(shown.note) + "</p>" : "") +
-    (shown.trace ? "<ol>" : "<ul>") + rows.join("") + (shown.trace ? "</ol>" : "</ul>");
+  body.innerHTML = (shown.title ? "<h3>" + EscapeHtml(shown.title) + "</h3>" : "") +
+    (shown.note ? '<p class="about">' + EscapeHtml(shown.note) + "</p>" : "") +
+    (shown.trace ? "<ol>" : "<ul>") + rowItems.join("") + (shown.trace ? "</ol>" : "</ul>");
 }
 
 body.addEventListener("click", (event) =>
 {
   const link = (event.target as HTMLElement).closest("a.path") as HTMLElement | null;
-  if (!link) return;
+  if (link === null)
+  {
+    return;
+  }
   event.preventDefault();
-  const spot = pathIndex().files.get(link.dataset.path!);
-  if (spot) selectFile(spot[0], spot[1]);
+  const spot = PathIndex().files.get(link.dataset.path!);
+  if (spot !== undefined)
+  {
+    SelectFile(spot[0], spot[1]);
+  }
 });
 
 // A step in the rail beside a traced path selects its file, like a click on the block.
 document.getElementById("labels")!.addEventListener("click", (event) =>
 {
   const row = (event.target as HTMLElement).closest("#trace-rail li[data-path]") as HTMLElement | null;
-  if (!row) return;
-  const spot = pathIndex().files.get(row.dataset.path!);
-  if (spot) selectFile(spot[0], spot[1]);
+  if (row === null)
+  {
+    return;
+  }
+  const spot = PathIndex().files.get(row.dataset.path!);
+  if (spot !== undefined)
+  {
+    SelectFile(spot[0], spot[1]);
+  }
 });
 
 // Lights up what a tool asked for, and brings the camera's aim to it.
-function show(shown: IShown): void
+function Show(shown: IShown): void
 {
-  emit("codespace:panel-open", "showing");
+  Emit("codespace:panel-open", "showing");
   const paths = shown.files.map((file) => file.path);
   // Showing files an eye hid brings them back, so a route or a set is never asked for and then invisible.
-  if (revealFiles(paths)) { build(); renderOutliner(); }
+  if (RevealFiles(paths))
+  {
+    Build();
+    RenderOutliner();
+  }
   S.trace = {
     paths, set: new Set(paths),
     notes: shown.files.map((file) => file.note),
     trace: shown.trace, title: shown.title, note: shown.note,
   };
-  renderShowing();
-  renderEdges();
-  routeTargets();
-  const spots = S.trace.paths.map((path) => S.fileRecords.get(path)).filter((rec): rec is FileRecord => Boolean(rec)).map((rec) => rec.target);
-  if (spots.length === 0) return;
+  RenderShowing();
+  RenderEdges();
+  RouteTargets();
+  const spots = S.trace.paths.map((path) => S.fileRecords.get(path)).filter((rec): rec is IFileRecord => rec !== undefined).map((rec) => rec.target);
+  if (spots.length > 0)
+  {
+    // A route can spread across the city, so frame the whole of it rather than the old close radius.
+    FrameSpots(spots);
+  }
+}
+
+// Frames a set of points: from further back the more they spread, and never closer than the old radius.
+function FrameSpots(spots: BABYLON.Vector3[]): void
+{
   let min = spots[0].clone(), max = spots[0].clone();
-  for (const spot of spots) { min = V3.Minimize(min, spot); max = V3.Maximize(max, spot); }
-  setSpin(false);
-  // A route can spread across the city, so frame the whole of it rather than the old close radius.
+  for (const spot of spots.slice(1))
+  {
+    min = V3.Minimize(min, spot);
+    max = V3.Maximize(max, spot);
+  }
+  SetSpin(false);
   S.camGoal = { target: V3.Center(min, max), radius: Math.max(10, Math.min(120, V3.Distance(min, max) * 1.4 + 2)) };
 }
 
-function clear(): void
+function Clear(): void
 {
   S.trace = null;
-  routeTargets();
-  renderShowing();
-  renderEdges();
-  emit("codespace:panel-closed", "showing");
+  RouteTargets();
+  RenderShowing();
+  RenderEdges();
+  Emit("codespace:panel-closed", "showing");
 }
 
 // Chooses several files at once, as a tool asks, and brings the whole selection into view. A
 // selection that arrives before the first graph is built waits for it.
 let pendingSelection: string[] | null = null;
-function selectMany(paths: string[] | null): void
+function SelectMany(paths: string[] | null): void
 {
-  if (paths === null || paths.length === 0) { setSelection([]); return; }
-  if (S.NODES.length === 0) { pendingSelection = [...paths]; return; }
-  setSelection(paths);
-  const recs = paths.map((path) => S.fileRecords.get(path)).filter((rec): rec is FileRecord => rec !== undefined);
-  if (recs.length < 2) return;
-  let min = recs[0].target.clone(), max = recs[0].target.clone();
-  for (const rec of recs.slice(1)) { min = V3.Minimize(min, rec.target); max = V3.Maximize(max, rec.target); }
-  setSpin(false);
+  if (paths === null || paths.length === 0)
+  {
+    SetSelection([]);
+    return;
+  }
+  if (S.NODES.length === 0)
+  {
+    pendingSelection = [...paths];
+    return;
+  }
+  SetSelection(paths);
+  const fileRecords = paths.map((path) => S.fileRecords.get(path)).filter((rec): rec is IFileRecord => rec !== undefined);
+  if (fileRecords.length < 2)
+  {
+    return;
+  }
   // Fit the whole selection: a spread-out set is framed from further back, never kept at a close
   // radius that would leave most of it off screen.
-  S.camGoal = { target: V3.Center(min, max), radius: Math.max(10, Math.min(120, V3.Distance(min, max) * 1.4 + 2)) };
+  FrameSpots(fileRecords.map((rec) => rec.target));
 }
 
 // Narrows the scene to an ad-hoc set of files, or clears that narrowing with null. Isolation is a
 // filter, so the city, the Outliner, and the strands all rebuild as they do for a tag or a chip.
-function isolate(paths: string[] | null): void
+function Isolate(paths: string[] | null): void
 {
   S.isolatedFiles = paths === null || paths.length === 0 ? null : new Set(paths);
-  build();
-  recenterTarget();
-  renderOutliner();
-  renderEdges();
+  Build();
+  RecenterTarget();
+  RenderOutliner();
+  RenderEdges();
 }
 
 document.getElementById("showing-clear")!.addEventListener("click", () =>
 {
-  clear();
+  Clear();
   // Tell the server too, so a page opened later does not light the files again. It may refuse, from a
   // page that is not on the machine running it; the page is cleared either way.
-  fetch(api("view"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "clear" }) }).catch(() => {});
+  fetch(Api("view"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "clear" }) }).catch(() => {});
 });
 
 // Selects a file or folder and glides the camera to it.
-function focus(path: string): void
+function Focus(path: string): void
 {
-  const { files, folders } = pathIndex();
+  const { files, folders } = PathIndex();
   let target: BABYLON.Vector3 | null = null;
   if (files.has(path))
   {
     const spot = files.get(path)!;
-    selectFile(spot[0], spot[1]);
-    const rec = S.fileRecords.get(path);
-    if (rec) target = rec.target;
+    SelectFile(spot[0], spot[1]);
+    const fileRecord = S.fileRecords.get(path);
+    if (fileRecord !== undefined)
+    {
+      target = fileRecord.target;
+    }
   }
   else if (folders.has(path))
   {
     const folderIndex = folders.get(path)!;
-    select(folderIndex);
-    const n = S.NODES[folderIndex];
-    if (n.cx !== undefined) target = new V3(n.cx, n.topY!, n.cz!);
+    Select(folderIndex);
+    const folderNode = S.NODES[folderIndex];
+    if (folderNode.cx !== undefined)
+    {
+      target = new V3(folderNode.cx, folderNode.topY!, folderNode.cz!);
+    }
   }
-  if (target === null) return;
-  setSpin(false);
+  if (target === null)
+  {
+    return;
+  }
+  SetSpin(false);
   S.camGoal = { target, radius: Math.max(9, Math.min(camera.radius, 28)) };
 }
 
@@ -179,49 +244,58 @@ function focus(path: string): void
 
 // The server streams what tools ask for. EventSource reconnects by itself, and the server
 // tells a page that connects late what is already being shown.
-const events = new EventSource(api("view/events"));
+const events = new EventSource(Api("view/events"));
 events.onmessage = (message) =>
 {
   const event = JSON.parse(message.data);
-  if (event.type === "show") show(event.shown);
-  else if (event.type === "isolate") isolate(event.files ?? null);
-  else if (event.type === "select") selectMany(event.files ?? null);
-  else if (event.type === "clear") clear();
-  else if (event.type === "focus") focus(event.path);
+  if (event.type === "show") Show(event.shown);
+  else if (event.type === "isolate") Isolate(event.files ?? null);
+  else if (event.type === "select") SelectMany(event.files ?? null);
+  else if (event.type === "clear") Clear();
+  else if (event.type === "focus") Focus(event.path);
   // A tool or the chat drives the design view too: the campus opens what it names, and the lens and the
   // filter strip follow. The design view listens for these, so one page follows what another page sees.
-  else if (event.type === "open") emit("codespace:design-open", { kind: event.kind, name: event.name ?? "" });
-  else if (event.type === "lens") emit("codespace:design-lens", event.lens);
-  else if (event.type === "filter") emit("codespace:design-filter", { subsystems: event.subsystems ?? [], layers: event.layers ?? [] });
-  else if (event.type === "architecture") { S.graphSignature = ""; refreshGraph().then(renderShowing); emit("codespace:architecture"); }
+  else if (event.type === "open") Emit("codespace:design-open", { kind: event.kind, name: event.name ?? "" });
+  else if (event.type === "lens") Emit("codespace:design-lens", event.lens);
+  else if (event.type === "filter") Emit("codespace:design-filter", { subsystems: event.subsystems ?? [], layers: event.layers ?? [] });
+  else if (event.type === "architecture")
+  {
+    S.graphSignature = ""
+    RefreshGraphAsync().then(RenderShowing)
+    Emit("codespace:architecture")
+  }
   else if (event.type === "repo") location.reload();
-  else if (event.type === "activity") { noteActivity(event.activity); emit("codespace:activity", event.activity); }
-  else if (event.type === "chat") emit("codespace:chat", event.chat);
+  else if (event.type === "activity")
+  {
+    NoteActivity(event.activity)
+    Emit("codespace:activity", event.activity)
+  }
+  else if (event.type === "chat") Emit("codespace:chat", event.chat);
 };
 
 // A page whose host refuses view writes makes the change here alone (see viewcall.ts).
-on("codespace:view", (change) =>
+On("codespace:view", (change) =>
 {
-  if (change.type === "show") show(change.shown);
-  else if (change.type === "isolate") isolate(change.files);
-  else if (change.type === "select") selectMany(change.files);
-  else if (change.type === "clear") clear();
-  else if (change.type === "open") emit("codespace:design-open", { kind: change.kind, name: change.name });
-  else if (change.type === "lens") emit("codespace:design-lens", change.lens);
-  else if (change.type === "filter") emit("codespace:design-filter", { subsystems: change.subsystems, layers: change.layers });
+  if (change.type === "show") Show(change.shown);
+  else if (change.type === "isolate") Isolate(change.files);
+  else if (change.type === "select") SelectMany(change.files);
+  else if (change.type === "clear") Clear();
+  else if (change.type === "open") Emit("codespace:design-open", { kind: change.kind, name: change.name });
+  else if (change.type === "lens") Emit("codespace:design-lens", change.lens);
+  else if (change.type === "filter") Emit("codespace:design-filter", { subsystems: change.subsystems, layers: change.layers });
 });
 
 // The chat leads to a file the same way a tool does.
-export { focus as focusPath };
+export { Focus as focusPath };
 
 // A redraw can change which files exist, so refresh the list's links too.
-on("codespace:built", () =>
+On("codespace:built", () =>
 {
   if (pendingSelection !== null)
   {
     const paths = pendingSelection;
     pendingSelection = null;
-    selectMany(paths);
+    SelectMany(paths);
   }
-  renderShowing();
+  RenderShowing();
 });

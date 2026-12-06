@@ -3,17 +3,17 @@ import assert from 'node:assert/strict'
 import { mkdir, rename, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { ParseHistory, ReadHistoryAsync } from '../../src/repo/report/History.ts'
-import { HeatWindow, buildTimeline, historyHeat } from '../../public/data/history.ts'
+import { BuildTimeline, HeatWindow, HistoryHeat } from '../../public/data/history.ts'
 import { git, hasGit, makeRepo, makeTemp, removeTemp, send, startServer } from '../support.ts'
 
-const record = (hash: string, date: string, subject: string, ...lines: string[]): string => `\x1e${hash}\x1f${date}\x1f${subject}\n\n${lines.join('\n')}\n`
+const MakeRecord = (hash: string, date: string, subject: string, ...lines: string[]): string => `\x1e${hash}\x1f${date}\x1f${subject}\n\n${lines.join('\n')}\n`
 
 test('A file touched before it was renamed is credited to the name it has now, and deleted files drop out', () =>
 {
-    const log = record('a1', '2026-01-01', 'first', 'A\told.ts', 'A\tgone.ts') +
-        record('b2', '2026-01-02', 'edit', 'M\told.ts', 'D\tgone.ts') +
-        record('c3', '2026-01-03', 'move', 'R100\told.ts\tsrc/new.ts') +
-        record('d4', '2026-01-04', 'again', 'R090\tsrc/new.ts\tsrc/newest.ts')
+    const log = MakeRecord('a1', '2026-01-01', 'first', 'A\told.ts', 'A\tgone.ts') +
+        MakeRecord('b2', '2026-01-02', 'edit', 'M\told.ts', 'D\tgone.ts') +
+        MakeRecord('c3', '2026-01-03', 'move', 'R100\told.ts\tsrc/new.ts') +
+        MakeRecord('d4', '2026-01-04', 'again', 'R090\tsrc/new.ts\tsrc/newest.ts')
     const commits = ParseHistory(log)
     assert.deepEqual(commits.map((commit) => commit.files), [
         ['gone.ts', 'src/newest.ts'],
@@ -27,27 +27,31 @@ test('A file touched before it was renamed is credited to the name it has now, a
 
 test('A subject that holds the field mark is kept whole, and empty output is no history', () =>
 {
-    assert.equal(ParseHistory(record('e5', '2026-02-01', 'a\x1fb', 'A\tx.ts'))[0]!.subject, 'a\x1fb')
+    assert.equal(ParseHistory(MakeRecord('e5', '2026-02-01', 'a\x1fb', 'A\tx.ts'))[0]!.subject, 'a\x1fb')
     assert.deepEqual(ParseHistory(''), [])
 })
 
 test('A file is dark before its first commit, hot when touched, and cools over the heat window', () =>
 {
-    const timeline = buildTimeline([
+    const timeline = BuildTimeline([
         { hash: 'a', date: 'd', subject: 's', files: ['a.ts'] },
         { hash: 'b', date: 'd', subject: 's', files: ['b.ts'] },
         { hash: 'c', date: 'd', subject: 's', files: [] },
     ])
-    assert.equal(historyHeat(timeline, 'b.ts', 0), -1)
-    assert.equal(historyHeat(timeline, 'b.ts', 1), 1)
-    assert.equal(historyHeat(timeline, 'a.ts', 2), 1 - 2 / HeatWindow)
-    assert.equal(historyHeat(timeline, 'untracked.ts', 1), -1)
-    assert.equal(historyHeat(timeline, 'untracked.ts', 2), 0)
+    assert.equal(HistoryHeat(timeline, 'b.ts', 0), -1)
+    assert.equal(HistoryHeat(timeline, 'b.ts', 1), 1)
+    assert.equal(HistoryHeat(timeline, 'a.ts', 2), 1 - 2 / HeatWindow)
+    assert.equal(HistoryHeat(timeline, 'untracked.ts', 1), -1)
+    assert.equal(HistoryHeat(timeline, 'untracked.ts', 2), 0)
 })
 
 test('History reads a checkout oldest first, follows a rename, and is empty outside git', async (t) =>
 {
-    if (!(await hasGit())) { t.skip('git is not available'); return }
+    if (!(await hasGit()))
+    {
+        t.skip('git is not available')
+        return
+    }
     const root = await makeRepo({ 'a.ts': 'export const a = 1\n' }, 'codespace-history-')
     const publicRoot = await makeTemp('codespace-history-public-')
     try

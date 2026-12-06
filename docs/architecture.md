@@ -193,7 +193,7 @@ the two trees cannot drift.
   ends (its `end` activity), so the map is not left dimmed on the last file it touched. Because the default lenses draw no file boxes
   at the campus level, the agent is shown by **pointers** (`public/render/pointers.ts`): a callout (`<agent> ·
   <verb> <file>`, plus the pinned or latest sentence on the cursor's) joined by a cyan or amber leader line to the most
-  specific thing drawn for the file, found every frame by `resolveAnchor` (`public/core/pointers.ts`). That is the file
+  specific thing drawn for the file, found every frame by `ResolveAnchor` (`public/core/pointers.ts`). That is the file
   box on the Folders city; on an open operation's projection the file's slab, or the folder header when it sits in a
   folded folder; otherwise the operation building that names it (the open subsystem's first), else the tray of the
   subsystem that owns it. A ghosted or filtered-out anchor has no pointer. Up to three are drawn, the cursor's at full
@@ -203,7 +203,7 @@ the two trees cannot drift.
   `chat · reading agent.ts in Show an agent's work on the map`. **Follow agent** (the Follow box in the View tab's Agent row; on by
   default) drills this page, and only this page, to where the agent works with the map's own open functions: after two
   file touches in a row in one operation, or one edit, that operation's projection opens (its subsystem when the file is
-  in no operation), and a move to another operation needs the same dwell (`followStep` in `public/core/follow.ts`).
+  in no operation), and a move to another operation needs the same dwell (`FollowStep` in `public/core/follow.ts`).
   Any pointer, wheel, or key press on the map, and any click in the Outliner, pauses it for twenty seconds ("Follow
   paused · resume" in the top line); it never leaves a file the person has open, and stays where it is when the turn
   ends. The Folders city is not drilled. The View tab's "Show on map" box (it works with `--no-chat`) turns all of this off. The Insights panel's **Agents** tab lists every

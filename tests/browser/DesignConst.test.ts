@@ -10,11 +10,22 @@ const designConstSpecifier = '../../public/codespace/designconst.ts'
 
 const { S } = await import(stateSpecifier)
 const designconst = await import(designConstSpecifier)
-const { Box, BuildingGap, GreyTint, HoverGrace, Lenses, TrayOrder, TrayTints, trail, hasOperations, isChanged, operationFiles, spreadOf, subsystemOf } = designconst
+const { Box, BuildingGap, GreyTint, HoverGrace, Lenses, TrayOrder, TrayTints, trail, HasOperations, IsChanged, OperationFiles, SpreadOf, SubsystemOf } = designconst
 
-const op = (files: string[], stepFiles: string[] = []) => ({ summary: '', files, reads: [], writes: [], rules: [], steps: [{ text: '', files: stepFiles }] })
+interface IOperation
+{
+    summary: string
+    files: string[]
+    reads: string[]
+    writes: string[]
+    rules: string[]
+    steps: { text: string; files: string[] }[]
+}
 
-function setDesign(operations: Record<string, unknown>): void
+const Op = (files: string[], stepFiles: string[] = []): IOperation =>
+    ({ summary: '', files, reads: [], writes: [], rules: [], steps: [{ text: '', files: stepFiles }] })
+
+function SetDesign(operations: Record<string, IOperation>): void
 {
     S.DESIGN = { data: {}, operations }
 }
@@ -37,41 +48,41 @@ test('Lenses names the three map lenses in order', () =>
 
 test('hasOperations is true only when the design declares one', () =>
 {
-    setDesign({})
-    assert.equal(hasOperations(), false)
-    setDesign({ build: op([]) })
-    assert.equal(hasOperations(), true)
+    SetDesign({})
+    assert.equal(HasOperations(), false)
+    SetDesign({ build: Op([]) })
+    assert.equal(HasOperations(), true)
 })
 
 test('operationFiles merges the operation files and its step files, without repeats', () =>
 {
-    setDesign({ op: op(['a.ts', 'b.ts'], ['b.ts', 'c.ts']) })
-    assert.deepEqual(operationFiles('op'), ['a.ts', 'b.ts', 'c.ts'])
-    assert.deepEqual(operationFiles('missing'), [])
+    SetDesign({ op: Op(['a.ts', 'b.ts'], ['b.ts', 'c.ts']) })
+    assert.deepEqual(OperationFiles('op'), ['a.ts', 'b.ts', 'c.ts'])
+    assert.deepEqual(OperationFiles('missing'), [])
 })
 
 test('spreadOf ranks the subsystems owning an operation files, subsystemOf takes the principal', () =>
 {
     S.SUBSYSTEM_DEFS = { api: { folders: ['src/api'] }, web: { folders: ['src/web'] } }
-    setDesign({ op: op(['src/api/a.ts', 'src/api/b.ts', 'src/web/c.ts']) })
-    assert.deepEqual(spreadOf('op'), { principal: 'api', others: ['web'] })
-    assert.equal(subsystemOf('op'), 'api')
+    SetDesign({ op: Op(['src/api/a.ts', 'src/api/b.ts', 'src/web/c.ts']) })
+    assert.deepEqual(SpreadOf('op'), { principal: 'api', others: ['web'] })
+    assert.equal(SubsystemOf('op'), 'api')
 })
 
 test('subsystemOf is null when no subsystem owns any of the files', () =>
 {
     S.SUBSYSTEM_DEFS = { api: { folders: ['src/api'] } }
-    setDesign({ op: op(['README.md']) })
-    assert.deepEqual(spreadOf('op'), { principal: undefined, others: [] })
-    assert.equal(subsystemOf('op'), null)
+    SetDesign({ op: Op(['README.md']) })
+    assert.deepEqual(SpreadOf('op'), { principal: undefined, others: [] })
+    assert.equal(SubsystemOf('op'), null)
 })
 
 test('isChanged follows the changed-line count of a path', () =>
 {
     S.FILE_CHANGES = new Map([['a.ts', 3], ['b.ts', 0]])
-    assert.equal(isChanged('a.ts'), true)
-    assert.equal(isChanged('b.ts'), false)
-    assert.equal(isChanged('gone.ts'), false)
+    assert.equal(IsChanged('a.ts'), true)
+    assert.equal(IsChanged('b.ts'), false)
+    assert.equal(IsChanged('gone.ts'), false)
 })
 
 test('trail is one shared place that names what is open', () =>

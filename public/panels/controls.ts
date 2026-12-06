@@ -8,6 +8,3 @@ import "./dock-resize.js";
 import "./outliner-events.js";
 import "./layer-gauge.js";
 import "./deep-links.js";
-
-export { setSpin } from "./toolbar.js";
-export { refreshGraph } from "./live.js";

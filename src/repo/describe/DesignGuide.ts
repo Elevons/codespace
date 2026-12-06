@@ -1,7 +1,7 @@
-export function DesignGuide(cli: string, root: string): string
+export function DesignGuide(cliPath: string, repoRoot: string): string
 {
     return `Design pass: write down what the software does, as operations and the data they move, for the person to confirm. Run:
-  node --experimental-transform-types ${cli} design --repo ${root}
+  node --experimental-transform-types ${cliPath} design --repo ${repoRoot}
 It prints JSON and decides nothing. It works in stages:
 - "overview" (when no operations exist yet): every described file in the repository, in path order — code, data tables, scenes, config, tests, and docs alike — with its subsystem, layer, tags, summary, and how many files it imports and is imported by, plus the subsystems and folders. Nothing is picked out for you: decide from the descriptions and the files themselves what the data and operations are. It is paged: "overview.pages" says how many; read each with --page N before you write anything. --page N returns that page at any stage.
 - "operations": operations still missing steps, file evidence on their steps, or inputs and outputs, with their files' source and "nearby" imported neighbours not yet in the operation.

@@ -1,37 +1,38 @@
-import { S, copyText } from "../core/state.js";
-import { escapeHtml } from "./code.js";
+import { On } from "../core/events.js";
+import { S, CopyTextAsync } from "../core/state.js";
+import { EscapeHtml } from "./code.js";
 import type { IHealthAnswer } from "../data/health.js";
-import { body, fileRow, getJson, insight, only, stat } from "./insight-common.js";
+import { body, FileRow, GetJsonAsync, insight, ShowOnlyAsync, Stat } from "./insight-common.js";
 
 let healthReport: IHealthAnswer | null = null;
 
 /* ---- health ---- */
 
-async function renderHealth(mine: number): Promise<void>
+async function RenderHealthAsync(requestId: number): Promise<void>
 {
-  const health: IHealthAnswer = await getJson("health");
-  if (mine !== insight.wanted) return;
+  const health = (await GetJsonAsync("health")) as IHealthAnswer;
+  if (requestId !== insight.wanted) return;
   healthReport = health;
   const breaks = health.breakGroups.map((group) =>
   {
     const examples = group.examples.flatMap((example) => [example.from, example.to]);
     return '<div class="irow rich">' +
-      '<span class="iname">' + escapeHtml(group.from) + " → " + escapeHtml(group.to) + "</span>" +
+      '<span class="iname">' + EscapeHtml(group.from) + " → " + EscapeHtml(group.to) + "</span>" +
       '<span class="inum">' + group.count + "</span>" +
-      '<button type="button" class="iact small" data-show-paths="' + escapeHtml(examples.join("\n")) + '" data-show-title="' +
-        escapeHtml("Imports up a layer: " + group.from + " → " + group.to) + '">Show</button>' +
+      '<button type="button" class="iact small" data-show-paths="' + EscapeHtml(examples.join("\n")) + '" data-show-title="' +
+        EscapeHtml("Imports up a layer: " + group.from + " → " + group.to) + '">Show</button>' +
       '<span class="isub">' + (group.ordinary > 0 ? group.ordinary + " go the right way" : "none go the right way") + "</span></div>";
   }).join("");
-  const oversized = health.oversized.map((file) => fileRow(file.path, file.lines + " lines")).join("");
-  const secrets = health.secrets.map((finding) => fileRow(finding.path, finding.key, finding.hint, finding.path + ":" + finding.line)).join("");
-  const issues = health.issues.map((issue) => '<p class="hint">' + escapeHtml(issue) + "</p>").join("");
+  const oversized = health.oversized.map((file) => FileRow(file.path, file.lines + " lines")).join("");
+  const secrets = health.secrets.map((finding) => FileRow(finding.path, finding.key, finding.hint, finding.path + ":" + finding.line)).join("");
+  const issues = health.issues.map((issue) => '<p class="hint">' + EscapeHtml(issue) + "</p>").join("");
   const undescribed = health.undescribed > 0
     ? '<h4 class="ihead">Not described · ' + health.undescribed + "</h4>" +
-      '<div class="ilist">' + health.undescribedPaths.map((path) => fileRow(path, "")).join("") + "</div>"
+      '<div class="ilist">' + health.undescribedPaths.map((path) => FileRow(path, "")).join("") + "</div>"
     : "";
   body.innerHTML =
-    '<div class="istats">' + stat(health.files, "files") + stat(health.codeFiles, "code files") +
-      stat(health.lines.toLocaleString(), "lines") + stat(health.imports, "imports") + "</div>" +
+    '<div class="istats">' + Stat(health.files, "files") + Stat(health.codeFiles, "code files") +
+      Stat(health.lines.toLocaleString(), "lines") + Stat(health.imports, "imports") + "</div>" +
     '<div class="iacts"><button type="button" class="iact" data-act="copy-health">Copy findings</button>' +
       '<button type="button" class="iact" data-act="only-undescribed">Only undescribed</button></div>' +
     '<h4 class="ihead">Imports up a layer · ' + health.layerBreaks + "</h4>" +
@@ -43,27 +44,27 @@ async function renderHealth(mine: number): Promise<void>
     (issues ? '<h4 class="ihead">Layering</h4>' + issues : "") +
     undescribed +
     '<h4 class="ihead">How to read this</h4>' +
-    health.notes.map((note) => '<p class="hint">' + escapeHtml(note) + "</p>").join("");
+    health.notes.map((note) => '<p class="hint">' + EscapeHtml(note) + "</p>").join("");
 }
 
-async function copyHealth(button: HTMLElement): Promise<void>
+async function CopyHealthAsync(button: HTMLElement): Promise<void>
 {
-  const health = healthReport;
-  if (health === null) return;
-  const lines = [`Codespace health for ${S.repoName} (${health.files} files, ${health.lines} lines).`]
-  for (const group of health.breakGroups) lines.push(`${group.count} imports go up a layer: ${group.from} → ${group.to}.`)
-  for (const issue of health.issues) lines.push(issue)
-  for (const file of health.oversized) lines.push(`${file.path} has ${file.lines} lines.`)
-  for (const finding of health.secrets) lines.push(`${finding.path}:${finding.line} holds a value named ${finding.key} that looks like a key; it may be public on purpose.`)
-  if (health.undescribed > 0) lines.push(`${health.undescribed} files have no description yet.`)
+  const report = healthReport;
+  if (report === null) return;
+  const lines = [`Codespace health for ${S.repoName} (${report.files} files, ${report.lines} lines).`]
+  for (const group of report.breakGroups) lines.push(`${group.count} imports go up a layer: ${group.from} → ${group.to}.`)
+  for (const issue of report.issues) lines.push(issue)
+  for (const file of report.oversized) lines.push(`${file.path} has ${file.lines} lines.`)
+  for (const finding of report.secrets) lines.push(`${finding.path}:${finding.line} holds a value named ${finding.key} that looks like a key; it may be public on purpose.`)
+  if (report.undescribed > 0) lines.push(`${report.undescribed} files have no description yet.`)
   lines.push("Read the files named above and change what is real. These are patterns, not proof.")
   const before = button.textContent;
-  const copied = await copyText(lines.join("\n"));
+  const copied = await CopyTextAsync(lines.join("\n"));
   button.textContent = copied ? "Copied" : "Copy failed";
   setTimeout(() => { button.textContent = before; }, 1600);
 }
 
-async function onlyUndescribed(): Promise<void>
+async function OnlyUndescribedAsync(): Promise<void>
 {
   const paths = healthReport?.undescribedPaths ?? [];
   if (paths.length === 0) return;
@@ -77,10 +78,10 @@ async function onlyUndescribed(): Promise<void>
     await new Promise<void>((done) =>
     {
       const timer = setTimeout(done, 2000);
-      window.addEventListener("codespace:built", () => { clearTimeout(timer); done(); }, { once: true });
+      On("codespace:built", () => { clearTimeout(timer); done(); }, { once: true });
     });
   }
-  await only(paths);
+  await ShowOnlyAsync(paths);
 }
 
-export { renderHealth, copyHealth, onlyUndescribed };
+export { RenderHealthAsync, CopyHealthAsync, OnlyUndescribedAsync };

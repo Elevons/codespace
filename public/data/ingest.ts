@@ -1,3 +1,20 @@
+
+interface IRefineStatus
+{
+  remaining: number;
+  breaks: number;
+}
+
+interface IDesignStatus
+{
+  started: boolean;
+  operations: number;
+  data: number;
+  unplaced: number;
+  changedOperations?: number;
+  changedData?: number;
+}
+
 export interface IIngestStatus
 {
   files: number;
@@ -7,7 +24,7 @@ export interface IIngestStatus
   changed: number;
   stale: number;
   described: number;
-  refine: { remaining: number; breaks: number };
-  design: { started: boolean; operations: number; data: number; unplaced: number; changedOperations?: number; changedData?: number };
+  refine: IRefineStatus;
+  design: IDesignStatus;
   prompt: string;
 }

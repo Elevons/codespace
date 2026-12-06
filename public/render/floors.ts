@@ -1,17 +1,17 @@
-import { S, filePath, renderEdges } from "../core/state.js";
-import { V3, camera, scene, materialFor, frameBlock, frameFile } from "./scene.js";
-import { rayBox } from "../core/rules.js";
-import { blockColor, STACK_SCALE, stackLayout, type BlockInfo, type IBlocksReport, type IFloor } from "../core/blocks.js";
+import { ChooseBlock, Chosen, S, ChosenFilePath, RenderEdges } from "../core/state.js";
+import { V3, camera, scene, MaterialFor, FrameBlock, FrameFile } from "./scene.js";
+import { RayBox } from "../core/rules.js";
+import { BlockColor, STACK_SCALE, StackLayout, type IBlockInfo, type IBlocksReport, type IFloor } from "../core/blocks.js";
 
 
-interface Slab
+interface ISlab
 {
   index: number;
-  block: BlockInfo;
+  block: IBlockInfo;
   mesh: BABYLON.Mesh;
 }
 
-let slabs: Slab[] = [];
+let slabs: ISlab[] = [];
 
 let openKey = "";
 
@@ -29,52 +29,59 @@ const GrowTime = 0.32;
 
 const SlabFill = 0.88;
 
-let floorsByBlock = new Map<BlockInfo, IFloor>();
+let floorsByBlock = new Map<IBlockInfo, IFloor>();
 
-export function syncFloors(seconds = 1 / 60): void
+export function SyncFloors(seconds = 1 / 60): void
 {
-  const path = S.selected >= 0 && S.selectedFile >= 0 ? filePath(S.selected, S.selectedFile) : "";
-  const rec = path === "" ? undefined : S.fileRecords.get(path);
+  const path = (ChosenFilePath() ?? "");
+  const record = path === "" ? undefined : S.fileRecords.get(path);
   const report = path === "" ? undefined : S.BLOCKS.get(path);
-  if (rec === undefined || report === undefined || report.blocks.length === 0) { closeFloors(); return; }
+  if (record === undefined || report === undefined || report.blocks.length === 0)
+  {
+    CloseFloors();
+    return;
+  }
 
   const key = path + "|" + report.blocks.map((block) => block.name + ":" + block.line + "-" + block.endLine).join("|");
   // The floors are keyed by the report's own block objects, so a report read again must rebuild
   // them even when its text is the same: otherwise no slab finds its floor and the stack freezes.
   if (key !== openKey || report !== openReport)
   {
-    build(report);
+    Build(report);
     openKey = key;
     openReport = report;
     opened = 0;
     // The new floors' anchors are worked out below; rebuild the wires once this frame has them.
-    renderEdges();
+    RenderEdges();
   }
 
-  if (hiddenPath !== "" && hiddenPath !== path) RestoreCube(hiddenPath);
+  if (hiddenPath !== "" && hiddenPath !== path)
+  {
+    RestoreCube(hiddenPath);
+  }
   hiddenPath = path;
   opened = Math.min(ShrinkTime + GrowTime, opened + seconds);
 
-  const position = rec.shape.position, scaling = rec.shape.scaling;
+  const position = record.shape.position, scaling = record.shape.scaling;
   const width = scaling.x, depth = scaling.z, height = scaling.y;
   const base = position.y - height / 2;
   const totalHeight = height * STACK_SCALE;
-  const floors = stackLayout(report.blocks, totalHeight);
+  const floors = StackLayout(report.blocks, totalHeight);
   floorsByBlock = new Map(floors.map((floor) => [floor.block, floor]));
   const order = new Map(floors.map((floor, at) => [floor.block, at]));
   const bottom = floors[0];
   const bottomFill = Math.max(0.004, bottom.thickness * SlabFill);
 
   // Stage one: the file's own cube shrinks to the lowest block's height, still at the bottom.
-  const shrink = rec.accent === null ? 1 : Ease(Math.min(1, opened / ShrinkTime));
-  if (rec.accent !== null)
+  const shrink = record.accent === null ? 1 : Ease(Math.min(1, opened / ShrinkTime));
+  if (record.accent !== null)
   {
-    rec.accent.setEnabled(shrink < 1);
+    record.accent.setEnabled(shrink < 1);
     if (shrink < 1)
     {
       const size = height + (bottomFill - height) * shrink;
-      rec.accent.scaling.y = size;
-      rec.accent.position.y = base + size / 2;
+      record.accent.scaling.y = size;
+      record.accent.position.y = base + size / 2;
     }
   }
 
@@ -84,9 +91,12 @@ export function syncFloors(seconds = 1 / 60): void
   for (const slab of slabs)
   {
     const floor = floorsByBlock.get(slab.block);
-    if (floor === undefined) continue;
+    if (floor === undefined)
+    {
+      continue;
+    }
     const at = order.get(slab.block) ?? 0;
-    const chosen = report.blocks[S.selectedBlock] === slab.block;
+    const chosen = report.blocks[Chosen.block] === slab.block;
     if (at === 0)
     {
       slab.mesh.setEnabled(shrink >= 1);
@@ -105,7 +115,7 @@ export function syncFloors(seconds = 1 / 60): void
       slab.mesh.scaling.set(width * 0.98, size, depth * 0.98);
     }
     // The block the rail picked glows brighter and wears an outline, so the two views point at one part.
-    slab.mesh.material = materialFor(blockColor(slab.block.kind), 1, chosen ? 0.95 : 0.5);
+    slab.mesh.material = MaterialFor(BlockColor(slab.block.kind), 1, chosen ? 0.95 : 0.5);
     slab.mesh.renderOutline = chosen;
   }
 
@@ -117,9 +127,13 @@ export function syncFloors(seconds = 1 / 60): void
     const point = new V3(position.x, base + floor.center + floor.thickness / 2, position.z);
     points.set(floor.block.name, point);
     kinds.set(floor.block.name, floor.block.kind);
-    for (const member of floor.block.members ?? []) { points.set(member, point); kinds.set(member, floor.block.kind) }
+    for (const member of floor.block.members ?? [])
+    {
+      points.set(member, point);
+      kinds.set(member, floor.block.kind);
+    }
   }
-  const chosenFloor = S.selectedBlock >= 0 ? floorsByBlock.get(report.blocks[S.selectedBlock]!) : undefined;
+  const chosenFloor = Chosen.block >= 0 ? floorsByBlock.get(report.blocks[Chosen.block]!) : undefined;
   S.floorAnchors = {
     path,
     user: AnchorOf(floors, "user", position, width, base),
@@ -136,21 +150,27 @@ export function syncFloors(seconds = 1 / 60): void
   // The chosen block's own wire anchor was just worked out, so the wires can start from it, and
   // the camera can frame its floor. This runs a frame after the choice, once the floor's place is
   // known, so neither starts late.
-  if (S.selectedBlock !== lastChosenBlock)
+  if (Chosen.block !== lastChosenBlock)
   {
-    const choseBlock = S.selectedBlock >= 0 && chosenFloor !== undefined;
-    const closedBlock = S.selectedBlock < 0 && lastChosenBlock >= 0;
-    lastChosenBlock = S.selectedBlock;
-    renderEdges();
-    if (choseBlock) frameBlock(rec);
+    const choseBlock = Chosen.block >= 0 && chosenFloor !== undefined;
+    const closedBlock = Chosen.block < 0 && lastChosenBlock >= 0;
+    lastChosenBlock = Chosen.block;
+    RenderEdges();
+    if (choseBlock)
+    {
+      FrameBlock(record);
+    }
     // Closing a block returns to the whole stack, so the file does not stay framed on one sliver.
-    else if (closedBlock) frameFile(rec);
+    else if (closedBlock)
+    {
+      FrameFile(record);
+    }
   }
 }
 
-function Ease(t: number): number
+function Ease(progress: number): number
 {
-  return 1 - Math.pow(1 - t, 3);
+  return 1 - Math.pow(1 - progress, 3);
 }
 
 function AnchorOf(floors: IFloor[], role: "user" | "used", position: BABYLON.Vector3, width: number, base: number): BABYLON.Vector3
@@ -164,71 +184,104 @@ function AnchorOf(floors: IFloor[], role: "user" | "used", position: BABYLON.Vec
   return new V3(position.x + (role === "user" ? width * 0.25 : -width * 0.25), y, position.z);
 }
 
-export function pickFloor(x: number, y: number): number | null
+export function PickFloor(x: number, y: number): number | null
 {
-  if (slabs.length === 0 || opened < ShrinkTime + GrowTime || hiddenPath === "") return null;
-  const rec = S.fileRecords.get(hiddenPath);
-  if (rec === undefined) return null;
-  const position = rec.shape.position, scaling = rec.shape.scaling;
+  if (slabs.length === 0 || opened < ShrinkTime + GrowTime || hiddenPath === "")
+  {
+    return null;
+  }
+  const record = S.fileRecords.get(hiddenPath);
+  if (record === undefined)
+  {
+    return null;
+  }
+  const position = record.shape.position, scaling = record.shape.scaling;
   const base = position.y - scaling.y / 2;
   const top = base + scaling.y * STACK_SCALE;
   const ray = scene.createPickingRay(x, y, BABYLON.Matrix.IdentityReadOnly, camera);
-  const t = rayBox(ray.origin, ray.direction,
+  const distance = RayBox(ray.origin, ray.direction,
     position.x - scaling.x / 2, position.x + scaling.x / 2,
     base, top,
     position.z - scaling.z / 2, position.z + scaling.z / 2);
-  if (t === null) return null;
+  if (distance === null)
+  {
+    return null;
+  }
 
   // The height of the point where the ray meets the cube chooses the floor it belongs to.
-  const at = ray.origin.y + ray.direction.y * t;
-  let best: Slab | null = null, bestGap = Infinity;
+  const at = ray.origin.y + ray.direction.y * distance;
+  let best: ISlab | null = null, bestGap = Infinity;
   for (const slab of slabs)
   {
     const centre = slab.mesh.position.y, half = slab.mesh.scaling.y / 2;
-    const gap = at > centre + half ? at - centre - half : at < centre - half ? centre - half - at : 0;
-    if (gap < bestGap) { bestGap = gap; best = slab; }
+    let gap = 0;
+    if (at > centre + half)
+    {
+      gap = at - centre - half;
+    }
+    else if (at < centre - half)
+    {
+      gap = centre - half - at;
+    }
+    if (gap < bestGap)
+    {
+      bestGap = gap;
+      best = slab;
+    }
   }
   return best === null ? null : best.index;
 }
 
-function build(report: IBlocksReport): void
+function Build(report: IBlocksReport): void
 {
-  closeFloors();
-  report.blocks.forEach((block, index) =>
+  CloseFloors();
+  for (const [index, block] of report.blocks.entries())
   {
     const mesh = BABYLON.MeshBuilder.CreateBox("floor", { size: 1 }, scene);
     mesh.isPickable = false;
-    mesh.material = materialFor(blockColor(block.kind), 1, 0.5);
+    mesh.material = MaterialFor(BlockColor(block.kind), 1, 0.5);
     mesh.enableEdgesRendering();
     mesh.edgesColor = new BABYLON.Color4(1, 1, 1, 0.18);
     mesh.edgesWidth = 0.5;
     mesh.outlineColor = BABYLON.Color3.White();
     mesh.outlineWidth = 0.03;
     slabs.push({ index, block, mesh });
-  });
+  }
 }
 
 function RestoreCube(path: string): void
 {
-  const rec = S.fileRecords.get(path);
-  if (rec === undefined || rec.accent === null) return;
-  rec.accent.scaling.copyFrom(rec.shape.scaling);
-  rec.accent.position.copyFrom(rec.shape.position);
-  rec.accent.setEnabled(true);
+  const record = S.fileRecords.get(path);
+  if (record === undefined || record.accent === null)
+  {
+    return;
+  }
+  record.accent.scaling.copyFrom(record.shape.scaling);
+  record.accent.position.copyFrom(record.shape.position);
+  record.accent.setEnabled(true);
 }
 
-function closeFloors(): void
+function CloseFloors(): void
 {
-  for (const slab of slabs) slab.mesh.dispose();
+  for (const slab of slabs)
+  {
+    slab.mesh.dispose();
+  }
   const restore = hiddenPath;
   slabs = [];
   floorsByBlock = new Map();
-  if (openKey === "" && restore === "") return;
+  if (openKey === "" && restore === "")
+  {
+    return;
+  }
   openKey = "";
   openReport = null;
   hiddenPath = "";
   opened = 0;
   S.floorAnchors = null;
-  S.selectedBlock = -1;
-  if (restore !== "") RestoreCube(restore);
+  ChooseBlock(-1);
+  if (restore !== "")
+  {
+    RestoreCube(restore);
+  }
 }

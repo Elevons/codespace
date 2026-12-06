@@ -6,7 +6,7 @@ import { makeTemp, removeTemp } from '../support.ts'
 import { InstallAsync } from '../../src/repo/describe/Install.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 
-const read = (root: string, path: string): Promise<string> => readFile(join(root, path), 'utf8')
+const ReadTextAsync = (root: string, path: string): Promise<string> => readFile(join(root, path), 'utf8')
 
 test('A repository with no instruction file gets an AGENTS.md with the note, and the rules beside the architecture file', async () =>
 {
@@ -15,9 +15,9 @@ test('A repository with no instruction file gets an AGENTS.md with the note, and
     {
         const result = await InstallAsync((await Repo.OpenAsync(root)).Root)
         assert.deepEqual(result, { instructions: 'AGENTS.md', note: 'created', guide: '.codespace/README.md' })
-        assert.match(await read(root, 'AGENTS.md'), /<!-- codespace:start -->[\s\S]*\.codespace\/architecture\.json[\s\S]*<!-- codespace:end -->/)
-        assert.match(await read(root, '.codespace/README.md'), /Keeping the Codespace map true/)
-        assert.equal(await read(root, '.codespace/.gitignore'), 'ingested.json\n')
+        assert.match(await ReadTextAsync(root, 'AGENTS.md'), /<!-- codespace:start -->[\s\S]*\.codespace\/architecture\.json[\s\S]*<!-- codespace:end -->/)
+        assert.match(await ReadTextAsync(root, '.codespace/README.md'), /Keeping the Codespace map true/)
+        assert.equal(await ReadTextAsync(root, '.codespace/.gitignore'), 'ingested.json\n')
     }
     finally { await removeTemp(root) }
 })
@@ -30,7 +30,7 @@ test('The note is added after what an existing file says, and only its own block
         await writeFile(join(root, 'CLAUDE.md'), '# Mine\n\nBuild with make.\n')
         const repo = await Repo.OpenAsync(root)
         assert.equal((await InstallAsync(repo.Root)).note, 'added')
-        const once = await read(root, 'CLAUDE.md')
+        const once = await ReadTextAsync(root, 'CLAUDE.md')
         assert.ok(once.startsWith('# Mine\n\nBuild with make.\n'))
         assert.ok(!(await readFile(join(root, 'AGENTS.md'), 'utf8').catch(() => '')), 'it chose CLAUDE.md, the file the repository has')
 
@@ -38,7 +38,7 @@ test('The note is added after what an existing file says, and only its own block
         assert.equal((await InstallAsync(repo.Root)).note, 'unchanged')
         await writeFile(join(root, 'CLAUDE.md'), once.replace('Build with make.', 'Build with ninja.').replace('Keep it true', 'Keep it somewhat true'))
         assert.equal((await InstallAsync(repo.Root)).note, 'updated')
-        const twice = await read(root, 'CLAUDE.md')
+        const twice = await ReadTextAsync(root, 'CLAUDE.md')
         assert.match(twice, /Build with ninja\./)
         assert.equal(twice.match(/codespace:start/g)!.length, 1)
         assert.match(twice, /Keep it true as you work/)
@@ -56,7 +56,7 @@ test('AGENTS.md wins over CLAUDE.md, and a link that leads out of the repository
         await writeFile(join(root, 'CLAUDE.md'), '# Claude\n')
         const repo = await Repo.OpenAsync(root)
         assert.equal((await InstallAsync(repo.Root)).instructions, 'AGENTS.md')
-        assert.doesNotMatch(await read(root, 'CLAUDE.md'), /codespace/)
+        assert.doesNotMatch(await ReadTextAsync(root, 'CLAUDE.md'), /codespace/)
 
         await writeFile(join(outside, 'target.md'), '# Not yours\n')
         await mkdir(join(root, 'sub'))

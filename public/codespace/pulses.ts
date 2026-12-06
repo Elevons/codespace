@@ -1,9 +1,10 @@
-import { scene, glow } from "../render/scene.js";
-import { registerPulseHost } from "../render/meshes.js";
-import { D, Spot } from "./designstate.js";
+import { PulseGreenHex } from "../core/tags.js";
+import { scene, glow, PulseMaterial } from "../render/scene.js";
+import { RegisterPulseHost } from "../render/meshes.js";
+import { D, ISpot } from "./designstate.js";
 
 // How much of a live edit's pulse is left on an operation's building, 0 when none is running.
-export function pulseShare(name: string, now: number): number
+export function PulseShare(name: string, now: number): number
 {
   let left = 0;
   for (const one of opPulses)
@@ -18,21 +19,21 @@ export function pulseShare(name: string, now: number): number
 // A live edit draws its ring on the owning operation in the design view: a green ring rises from the
 // building while the building's own fill warms to the edit's colour and settles back, which placeCampus
 // reads from the pulse. The city's own ring, on the folder's floor, is left to meshes.ts.
-interface OpPulse { spot: Spot; ring: BABYLON.Mesh; material: BABYLON.StandardMaterial; start: number }
-const opPulses: OpPulse[] = [];
+interface IOpPulse { spot: ISpot; ring: BABYLON.Mesh; material: BABYLON.StandardMaterial; start: number }
+const opPulses: IOpPulse[] = [];
 let pendingPulses: string[] = [];
-export const OpPulseGreen = BABYLON.Color3.FromHexString("#3fb950");
+export const OpPulseGreen = BABYLON.Color3.FromHexString(PulseGreenHex);
 const OpPulseLife = 2.5;
 
 // A live edit also moves a line count, which is part of the campus key, so the campus often rebuilds in
 // the same breath as the pulse. The path is therefore held, and taken up on whatever campus stands next,
 // rather than tied to the buildings that are about to be replaced.
-function pulseOperation(path: string): void
+function PulseOperation(path: string): void
 {
   pendingPulses.push(path);
 }
 
-function startOpPulse(path: string): void
+function StartOpPulse(path: string): void
 {
   // The pulse host is only called while the campus is drawn; a build may still be pending.
   if (D.view.codespace === null) return;
@@ -43,42 +44,39 @@ function startOpPulse(path: string): void
   const ring = BABYLON.MeshBuilder.CreateTorus("op-pulse:" + path, { diameter: 1, thickness: 0.03, tessellation: 32 }, scene);
   ring.isPickable = false;
   glow.addExcludedMesh(ring);
-  const material = new BABYLON.StandardMaterial("op-pulse", scene);
-  material.disableLighting = true;
-  material.emissiveColor = OpPulseGreen;
-  material.alpha = 0.9;
+  const material = PulseMaterial("op-pulse");
   ring.material = material;
   opPulses.push({ spot, ring, material, start: -1 });
 }
 
-export function clearOpPulses(): void
+export function ClearOpPulses(): void
 {
   for (const pulse of opPulses) pulse.ring.dispose();
   opPulses.length = 0;
 }
 
 // Leaving the design view abandons a pulse that was never drawn.
-export function dropPendingPulses(): void
+export function DropPendingPulses(): void
 {
   pendingPulses = [];
 }
 
-export function updateOpPulses(now: number): void
+export function UpdateOpPulses(now: number): void
 {
   if (pendingPulses.length > 0)
   {
-    for (const path of pendingPulses) startOpPulse(path);
+    for (const path of pendingPulses) StartOpPulse(path);
     pendingPulses = [];
   }
-  for (let i = opPulses.length - 1; i >= 0; i--)
+  for (let index = opPulses.length - 1; index >= 0; index--)
   {
-    const pulse = opPulses[i];
+    const pulse = opPulses[index];
     if (pulse.start < 0) pulse.start = now;
     const age = now - pulse.start;
     if (age > OpPulseLife)
     {
       pulse.ring.dispose();
-      opPulses.splice(i, 1);
+      opPulses.splice(index, 1);
       continue;
     }
     const t = age / OpPulseLife;
@@ -92,7 +90,7 @@ export function updateOpPulses(now: number): void
 
 // The campus starts a pulse through this host. It registers at boot, not at import, so a bare
 // side-effect import never decides when the pulses are ready.
-export function registerPulses(): void
+export function RegisterPulses(): void
 {
-  registerPulseHost({ pulse: pulseOperation });
+  RegisterPulseHost({ pulse: PulseOperation });
 }

@@ -25,7 +25,7 @@ export const Endpoints: readonly IEndpoint[] = [
     { method: 'GET', path: '/api/files', access: 'read' },
     { method: 'GET', path: '/api/bootstrap', access: 'read' },
     { method: 'GET', path: '/api/changes', access: 'read' },
-    { method: 'GET', path: '/api/diff', access: 'file', fileParams: ['path', 'paths'] },
+    { method: 'GET', path: '/api/diff', access: 'file', fileParams: ['path'] },
     { method: 'GET', path: '/api/history', access: 'read' },
     { method: 'GET', path: '/api/source', access: 'file', fileParams: ['path'] },
     { method: 'GET', path: '/api/blocks', access: 'file', fileParams: ['path'] },

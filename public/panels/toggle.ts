@@ -1,8 +1,8 @@
-export function setToggleText(button: HTMLButtonElement, label: string, state: string): void
+export function SetToggleText(button: HTMLButtonElement, label: string, state: string): void
 {
   button.replaceChildren(label);
-  const tail = document.createElement("span");
-  tail.className = "state";
-  tail.textContent = state;
-  button.append(tail);
+  const stateLabel = document.createElement("span");
+  stateLabel.className = "state";
+  stateLabel.textContent = state;
+  button.append(stateLabel);
 }

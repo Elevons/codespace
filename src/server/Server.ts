@@ -18,11 +18,17 @@ import { Graph } from '../repo/read/Graph.ts'
 import { ReadHistoryAsync } from '../repo/report/History.ts'
 import { CodespaceFolder } from '../repo/JsonStore.ts'
 import { Snapshot } from '../repo/read/Snapshot.ts'
+import { BlockOutlineLimit, DiffByteLimit, DiffPathLimit } from '../repo/ShowLimits.ts'
 import { Workspace, Workspaces, type IWorkspaceInfo } from './Workspace.ts'
 
-const BlockOutlineLimit = 64
-const DiffPathLimit = 64
-const DiffByteLimit = 200 * 1024
+// The distinct, trimmed, non-empty paths a repeated argument names, or null when the count is
+// outside 1..limit, so each caller reports its own limit.
+function CleanPaths(asked: string[], limit: number): string[] | null
+{
+    const wanted = [...new Set(asked.map((askedPath) => askedPath.trim()).filter((askedPath) => askedPath !== ''))]
+    return wanted.length === 0 || wanted.length > limit ? null : wanted
+}
+const MaxBrowseFolders = 300
 
 const Run = promisify(execFile)
 
@@ -109,11 +115,19 @@ export class Server
         if (repo !== null && repo.trim() !== '' && !this.workspaces.IsOpen(repo))
         {
             const refusal = RefuseOutside(request, this.allowWrites)
-            if (refusal !== null) { SendJson(response, 403, { error: `?repo= opens a repository only for this machine. ${refusal}` }); return }
+            if (refusal !== null)
+            {
+                SendJson(response, 403, { error: `?repo= opens a repository only for this machine. ${refusal}` })
+                return
+            }
         }
         let workspace: Workspace
         try { workspace = await this.workspaces.ForAsync(repo) }
-        catch (error) { SendJson(response, 400, { error: `${repo} could not be opened: ${(error as Error).message}` }); return }
+        catch (error)
+        {
+            SendJson(response, 400, { error: `${repo} could not be opened: ${(error as Error).message}` })
+            return
+        }
 
         if (await this.api.HandleAsync(request, response, url, workspace)) return
 
@@ -128,7 +142,11 @@ export class Server
         if (url.pathname === '/api/browse')
         {
             const refusal = RefuseRemoteRead(request)
-            if (refusal !== null) { SendJson(response, 403, { error: refusal }); return }
+            if (refusal !== null)
+            {
+                SendJson(response, 403, { error: refusal })
+                return
+            }
             await this.SendBrowseAsync(response, url.searchParams.get('path'), workspace)
             return
         }
@@ -153,7 +171,7 @@ export class Server
 
         if (url.pathname === '/api/diff')
         {
-            await this.SendDiffAsync(response, [...url.searchParams.getAll('path'), ...(url.searchParams.get('paths') ?? '').split(',')], workspace)
+            await this.SendDiffAsync(response, url.searchParams.getAll('path'), workspace)
             return
         }
 
@@ -227,23 +245,38 @@ export class Server
     private async SwitchRepoAsync(request: IncomingMessage, response: ServerResponse, workspace: Workspace): Promise<void>
     {
         const refusal = RefuseWrite(request, this.allowWrites)
-        if (refusal !== null) { SendJson(response, 403, { error: refusal }); return }
-        let body: Record<string, unknown>
-        try { body = await ReadJsonAsync(request) }
-        catch (error) { SendJson(response, 400, { error: (error as Error).message }); return }
-        if (typeof body.path !== 'string' || body.path.trim() === '')
+        if (refusal !== null)
+        {
+            SendJson(response, 403, { error: refusal })
+            return
+        }
+        let requestBody: Record<string, unknown>
+        try { requestBody = await ReadJsonAsync(request) }
+        catch (error)
+        {
+            SendJson(response, 400, { error: (error as Error).message })
+            return
+        }
+        if (typeof requestBody.path !== 'string' || requestBody.path.trim() === '')
         {
             SendJson(response, 400, { error: 'Give the folder to open as "path".' })
             return
         }
         try
         {
-            if (workspace.pinned) { SendJson(response, 409, { error: 'This page reads the repository it was opened with (?repo=), so it cannot switch.' }); return }
-            const info = await workspace.SwitchAsync(body.path)
+            if (workspace.pinned)
+            {
+                SendJson(response, 409, { error: 'This page reads the repository it was opened with (?repo=), so it cannot switch.' })
+                return
+            }
+            const info = await workspace.SwitchAsync(requestBody.path)
             console.log(`Codespace now reading ${info.name} at ${info.root}`)
             SendJson(response, 200, info)
         }
-        catch (error) { SendJson(response, 400, { error: `${body.path.trim()} could not be opened: ${(error as Error).message}` }) }
+        catch (error)
+        {
+            SendJson(response, 400, { error: `${requestBody.path.trim()} could not be opened: ${(error as Error).message}` })
+        }
     }
 
     private async SendBrowseAsync(response: ServerResponse, path: string | null, workspace: Workspace): Promise<void>
@@ -252,14 +285,14 @@ export class Server
         try
         {
             const entries = await readdir(target, { withFileTypes: true })
-            const names = new Set(entries.map((entry) => entry.name))
+            const entryNames = new Set(entries.map((entry) => entry.name))
             const parent = resolve(target) === resolve(target, '..') ? null : resolve(target, '..')
             const folders = entries
                 .filter((entry) => entry.isDirectory() && !entry.name.startsWith('.'))
                 .map((entry) => ({ name: entry.name, path: join(target, entry.name) }))
-                .sort((a, b) => a.name.localeCompare(b.name))
-                .slice(0, 300)
-            const repository = names.has('.git') || names.has(CodespaceFolder)
+                .sort((first, second) => first.name.localeCompare(second.name))
+                .slice(0, MaxBrowseFolders)
+            const repository = entryNames.has('.git') || entryNames.has(CodespaceFolder)
             SendJson(response, 200, { path: target, parent, repository, folders })
         }
         catch (error)
@@ -270,14 +303,14 @@ export class Server
 
     private static async BuildStampAsync(publicRoot: string): Promise<string>
     {
-        const names = await readdir(publicRoot, { recursive: true })
+        const fileNames = await readdir(publicRoot, { recursive: true })
         let newest = 0
-        for (const name of names)
+        for (const name of fileNames)
         {
             try
             {
-                const info = await stat(join(publicRoot, name))
-                if (info.isFile()) newest = Math.max(newest, Math.trunc(info.mtimeMs))
+                const fileInfo = await stat(join(publicRoot, name))
+                if (fileInfo.isFile()) newest = Math.max(newest, Math.trunc(fileInfo.mtimeMs))
             }
             catch
             {
@@ -297,9 +330,9 @@ export class Server
 
         try
         {
-            const text = await workspace.repo.ReadFileAsync(path)
+            const fileText = await workspace.repo.ReadFileAsync(path)
             response.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' })
-            response.end(text)
+            response.end(fileText)
         }
         catch (error)
         {
@@ -315,10 +348,10 @@ export class Server
 
     private async SendDiffAsync(response: ServerResponse, asked: string[], workspace: Workspace): Promise<void>
     {
-        const wanted = [...new Set(asked.map((one) => one.trim()).filter((one) => one !== ''))]
-        if (wanted.length === 0 || wanted.length > DiffPathLimit)
+        const wanted = CleanPaths(asked, DiffPathLimit)
+        if (wanted === null)
         {
-            SendJson(response, 400, { error: `path (repeated) or paths (comma-separated) takes 1 to ${DiffPathLimit} file paths` })
+            SendJson(response, 400, { error: `path (repeated) takes 1 to ${DiffPathLimit} file paths` })
             return
         }
         const known = new Set(await workspace.repo.ListFilesAsync())
@@ -326,13 +359,20 @@ export class Server
         const unknown: string[] = []
         for (const path of wanted)
         {
-            if (!known.has(path)) { unknown.push(path); continue }
+            if (!known.has(path))
+            {
+                unknown.push(path)
+                continue
+            }
             let diff = ''
             try
             {
                 diff = (await Run('git', ['-C', workspace.repo.Root, 'diff', '--relative', 'HEAD', '--', path], { maxBuffer: 32 * 1024 * 1024 })).stdout
             }
-            catch { /* outside git, or no HEAD yet: no diff */ }
+            catch
+            {
+                /* outside git, or no HEAD yet: no diff */
+            }
             const bytes = Buffer.from(diff)
             const truncated = bytes.length > DiffByteLimit
             files.push({ path, diff: truncated ? bytes.subarray(0, DiffByteLimit).toString('utf8') : diff, truncated })
@@ -350,13 +390,13 @@ export class Server
 
         try
         {
-            const text = await workspace.repo.ReadFileAsync(path)
+            const fileText = await workspace.repo.ReadFileAsync(path)
             const files = await workspace.repo.ListFilesAsync()
             const known = new Set(files)
             const notes = await Server.NotesOfAsync(workspace, path, files)
             // Each block carries the files its own text imports, so a chosen block can show its wires,
             // and the notes the architecture file keeps on it.
-            SendJson(response, 200, Blocks.Read(path, text, (specifier) => Graph.ResolveImport(path, specifier, known), notes))
+            SendJson(response, 200, Blocks.Read(path, fileText, (specifier) => Graph.ResolveImport(path, specifier, known), notes))
         }
         catch (error)
         {
@@ -367,8 +407,8 @@ export class Server
 
     private async SendBlockOutlineAsync(response: ServerResponse, asked: string[], workspace: Workspace): Promise<void>
     {
-        const wanted = [...new Set(asked.map((one) => one.trim()).filter((one) => one !== ''))]
-        if (wanted.length === 0 || wanted.length > BlockOutlineLimit)
+        const wanted = CleanPaths(asked, BlockOutlineLimit)
+        if (wanted === null)
         {
             SendJson(response, 400, { error: `path (repeated) takes 1 to ${BlockOutlineLimit} file paths` })
             return
@@ -381,7 +421,11 @@ export class Server
                 const report = Blocks.Read(path, await workspace.repo.ReadFileAsync(path))
                 outline[path] = report.blocks.map((block) => ({ kind: block.kind, start: block.line, end: block.endLine }))
             }
-            catch { /* a missing or unreadable file has no outline; the page keeps its plain box */ }
+            catch
+            {
+                /* a missing or unreadable file has no outline
+                the page keeps its plain box */
+            }
         }
         SendJson(response, 200, outline)
     }
@@ -389,16 +433,28 @@ export class Server
     private async SendBlockSummariesAsync(request: IncomingMessage, response: ServerResponse, workspace: Workspace): Promise<void>
     {
         const refusal = RefuseWrite(request, this.allowWrites)
-        if (refusal !== null) { SendJson(response, 403, { error: refusal }); return }
-        if (request.method !== 'POST') { SendJson(response, 405, { error: 'The block summaries take POST.' }); return }
+        if (refusal !== null)
+        {
+            SendJson(response, 403, { error: refusal })
+            return
+        }
+        if (request.method !== 'POST')
+        {
+            SendJson(response, 405, { error: 'The block summaries take POST.' })
+            return
+        }
 
-        let body: Record<string, unknown>
-        try { body = await ReadJsonAsync(request) }
-        catch (error) { SendJson(response, 400, { error: (error as Error).message }); return }
-        const path = typeof body.path === 'string' ? body.path : ''
+        let requestBody: Record<string, unknown>
+        try { requestBody = await ReadJsonAsync(request) }
+        catch (error)
+        {
+            SendJson(response, 400, { error: (error as Error).message })
+            return
+        }
+        const filePath = typeof requestBody.path === 'string' ? requestBody.path : ''
 
-        let text: string
-        try { text = await workspace.repo.ReadFileAsync(path) }
+        let fileText: string
+        try { fileText = await workspace.repo.ReadFileAsync(filePath) }
         catch (error)
         {
             const message = (error as Error).message
@@ -406,11 +462,15 @@ export class Server
             return
         }
 
-        const notes = await Server.NotesOfAsync(workspace, path, await workspace.repo.ListFilesAsync())
-        const report = Blocks.Read(path, text, undefined, notes)
-        const lines = text.split('\n')
+        const notes = await Server.NotesOfAsync(workspace, filePath, await workspace.repo.ListFilesAsync())
+        const report = Blocks.Read(filePath, fileText, undefined, notes)
+        const lines = fileText.split('\n')
         const wanted = report.blocks.filter((block) => block.fromComment === false).slice(0, MaxBlocks)
-        if (wanted.length === 0) { SendJson(response, 200, { ok: true, summaries: {} }); return }
+        if (wanted.length === 0)
+        {
+            SendJson(response, 200, { ok: true, summaries: {} })
+            return
+        }
 
         const settings = ReadModelSettings(process.env)
         if (settings.apiKey === undefined)
@@ -419,22 +479,28 @@ export class Server
             return
         }
 
-        const requests = wanted.map((block, index) => ({
-            id: `b${index}`, kind: block.kind, name: block.name, line: block.line, endLine: block.endLine,
-            code: lines.slice(block.line - 1, block.endLine).join('\n'),
-        }))
+        const requests = wanted.map((block, index) =>
+        {
+            return {
+                id: `b${index}`, kind: block.kind, name: block.name, line: block.line, endLine: block.endLine,
+                code: lines.slice(block.line - 1, block.endLine).join('\n'),
+            }
+        })
         try
         {
             const answers = await SummarizeBlocksAsync(requests, settings)
             const summaries: Record<string, string> = {}
-            wanted.forEach((block, index) =>
+            for (const [index, block] of wanted.entries())
             {
                 const summary = answers[`b${index}`]
                 if (summary !== undefined) summaries[block.name + '@' + block.line] = summary
-            })
+            }
             SendJson(response, 200, { ok: true, summaries })
         }
-        catch (error) { SendJson(response, 502, { error: (error as Error).message }) }
+        catch (error)
+        {
+            SendJson(response, 502, { error: (error as Error).message })
+        }
     }
 
     private async SendStaticAsync(request: IncomingMessage, response: ServerResponse, pathname: string): Promise<void>
@@ -466,9 +532,9 @@ export class Server
     {
         try
         {
-            const info = await stat(filePath)
-            if (!info.isFile()) throw new Error('Not a file')
-            const etag = `"${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}"`
+            const fileInfo = await stat(filePath)
+            if (!fileInfo.isFile()) throw new Error('Not a file')
+            const etag = `"${fileInfo.size.toString(16)}-${Math.trunc(fileInfo.mtimeMs).toString(16)}"`
             const extension = extname(filePath).toLowerCase()
             const headers: Record<string, string> = {
                 'Content-Type': ContentTypes[extension] ?? 'application/octet-stream',
@@ -484,24 +550,26 @@ export class Server
             }
 
             const accepted = String(request.headers['accept-encoding'] ?? '')
-            const encoding = !Compressible.has(extension) ? null : /\bbr\b/.test(accepted) ? 'br' : /\bgzip\b/.test(accepted) ? 'gzip' : null
-            let body: Buffer
-            if (encoding === null) body = await readFile(filePath)
+            let encoding: string | null = null
+            if (Compressible.has(extension) && /\bbr\b/.test(accepted)) encoding = 'br'
+            else if (Compressible.has(extension) && /\bgzip\b/.test(accepted)) encoding = 'gzip'
+            let fileBody: Buffer
+            if (encoding === null) fileBody = await readFile(filePath)
             else
             {
                 const key = `${encoding}:${filePath}`
                 const cached = this.compressed.get(key)
-                if (cached !== undefined && cached.etag === etag) body = cached.body
+                if (cached !== undefined && cached.etag === etag) fileBody = cached.body
                 else
                 {
                     const raw = await readFile(filePath)
-                    body = encoding === 'br' ? await BrotliAsync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } }) : await GzipAsync(raw)
-                    this.compressed.set(key, { etag, body })
+                    fileBody = encoding === 'br' ? await BrotliAsync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 6 } }) : await GzipAsync(raw)
+                    this.compressed.set(key, { etag, body: fileBody })
                 }
                 headers['Content-Encoding'] = encoding
             }
             response.writeHead(200, headers)
-            response.end(body)
+            response.end(fileBody)
         }
         catch
         {
@@ -517,9 +585,9 @@ export class Server
             const files: Record<string, number> = {}
             for (const line of stdout.split('\n'))
             {
-                const [added, deleted, ...rest] = line.split('\t')
-                if (rest.length === 0 || !/^\d+$/.test(added!) || !/^\d+$/.test(deleted!)) continue
-                const path = rest.join('\t')
+                const [added, deleted, ...pathParts] = line.split('\t')
+                if (pathParts.length === 0 || !/^\d+$/.test(added!) || !/^\d+$/.test(deleted!)) continue
+                const path = pathParts.join('\t')
                 const count = Number(added) + Number(deleted)
                 if (count > 0) files[path] = count
             }

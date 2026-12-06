@@ -1,8 +1,10 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { Architecture, type IArchitecturePatch } from '../repo/describe/Architecture.ts'
-import { DesignNextAsync, DefaultDesignSize, ReadPage, RecordAppliedAsync } from '../repo/describe/Design.ts'
+import { Architecture } from '../repo/describe/Architecture.ts'
+import type { IArchitecturePatch } from '../repo/describe/ArchitectureWrite.ts'
+import { DesignNextAsync, ReadPage, RecordAppliedAsync } from '../repo/describe/Design.ts'
+import { DefaultDesignSize } from '../repo/describe/DesignReview.ts'
 import { DescribeGuide } from '../repo/describe/DescribeGuide.ts'
 import { Graph } from '../repo/read/Graph.ts'
 import { ClampSize, ConfirmAsync, DefaultBatch, MaxBatchSize, StatusAsync } from '../repo/describe/Ingest.ts'
@@ -51,88 +53,8 @@ export async function RunAsync(args: readonly string[]): Promise<number>
     try
     {
         const repo = await Repo.OpenAsync(ReadOption(rest, '--repo') ?? process.env.CODESPACE_REPO ?? process.cwd())
-
-        if (command === 'repo')
-        {
-            console.log(JSON.stringify({ name: repo.Name, root: repo.Root }))
-            return 0
-        }
-
-        if (command === 'status')
-        {
-            const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
-            console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...await StatusAsync(repo, architecture) }))
-            return 0
-        }
-
-        if (command === 'sync')
-        {
-            console.log(JSON.stringify({ ok: true, ...await SyncAsync(repo) }))
-            return 0
-        }
-
-        if (command === 'next')
-        {
-            const batch = await TakeNextAsync(repo, ClampSize(ReadOption(rest, '--size'), DefaultBatch))
-            const cli = fileURLToPath(import.meta.url)
-            console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...batch, ...(batch.remaining > 0 ? { guide: DescribeGuide(cli, repo.Root) } : {}) }))
-            return 0
-        }
-
-        if (command === 'confirm')
-        {
-            const paths = ReadOption(rest, '--paths')?.split(',').map((path) => path.trim()).filter((path) => path !== '')
-            const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
-            console.log(JSON.stringify({ ok: true, ...await ConfirmAsync(repo, architecture, paths) }))
-            return 0
-        }
-
-        if (command === 'install')
-        {
-            console.log(JSON.stringify({ ok: true, ...await InstallAsync(repo.Root) }))
-            return 0
-        }
-
-        if (command === 'refine')
-        {
-            const size = ClampSize(ReadOption(rest, '--size'), DefaultRefineSize)
-            const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
-            const graph = await Graph.BuildAsync(repo)
-            console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...Refine(architecture, graph.Edges(), size, new Set(graph.Edges().filter(([from, to]) => graph.IsTypeOnly(from, to)).map(([from, to]) => Graph.EdgeKey(from, to)))), guide: RefineGuide(fileURLToPath(import.meta.url), repo.Root) }))
-            return 0
-        }
-
-        if (command === 'design')
-        {
-            const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
-            const size = ClampSize(ReadOption(rest, '--size'), DefaultDesignSize)
-            const page = ReadPage(ReadOption(rest, '--page'))
-            console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...await DesignNextAsync(repo, architecture, await Graph.BuildAsync(repo), size, fileURLToPath(import.meta.url), page) }))
-            return 0
-        }
-
-        if (command === 'lift-notes')
-        {
-            console.log(JSON.stringify({ ok: true, ...await LiftNotesAsync(repo, rest.includes('--dry-run')) }))
-            return 0
-        }
-
-        if (command === 'apply')
-        {
-            const source = ReadOption(rest, '--file')
-            if (source === undefined) throw new Error('apply needs --file <json>, or --file - to read stdin.')
-            const text = source === '-' ? await ReadStdinAsync() : await readFile(resolve(source), 'utf8')
-            const change: unknown = JSON.parse(text)
-            if (typeof change !== 'object' || change === null || Array.isArray(change)) throw new Error('The change must be a JSON object: {"files": {...}, "folders": {...}}.')
-            const patch = change as IArchitecturePatch
-            const updated = await Architecture.UpdateAsync(repo.Root, await repo.ListFilesAsync(), patch)
-            // Every file the change names is now described from its text as it stands, so it is not offered again until it changes.
-            await RecordAppliedAsync(repo, patch, updated.architecture)
-            console.log(JSON.stringify({ ok: true, notes: updated.notes }))
-            return 0
-        }
-
-        throw new Error(`Unknown command "${command}". Try --help.`)
+        await RunCommandAsync(command, repo, rest)
+        return 0
     }
     catch (error)
     {
@@ -141,13 +63,134 @@ export async function RunAsync(args: readonly string[]): Promise<number>
     }
 }
 
+async function RunCommandAsync(command: string, repo: Repo, rest: readonly string[]): Promise<void>
+{
+    switch (command)
+    {
+        case 'repo':
+            RunRepoCommand(repo)
+            return
+        case 'status':
+            await RunStatusCommandAsync(repo)
+            return
+        case 'sync':
+            await RunSyncCommandAsync(repo)
+            return
+        case 'next':
+            await RunNextCommandAsync(repo, rest)
+            return
+        case 'confirm':
+            await RunConfirmCommandAsync(repo, rest)
+            return
+        case 'install':
+            await RunInstallCommandAsync(repo)
+            return
+        case 'refine':
+            await RunRefineCommandAsync(repo, rest)
+            return
+        case 'design':
+            await RunDesignCommandAsync(repo, rest)
+            return
+        case 'lift-notes':
+            await RunLiftNotesCommandAsync(repo, rest)
+            return
+        case 'apply':
+            await RunApplyCommandAsync(repo, rest)
+            return
+        default:
+            throw new Error(`Unknown command "${command}". Try --help.`)
+    }
+}
+
+function RunRepoCommand(repo: Repo): void
+{
+    console.log(JSON.stringify({ name: repo.Name, root: repo.Root }))
+}
+
+async function RunStatusCommandAsync(repo: Repo): Promise<void>
+{
+    const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
+    console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...await StatusAsync(repo, architecture) }))
+}
+
+async function RunSyncCommandAsync(repo: Repo): Promise<void>
+{
+    console.log(JSON.stringify({ ok: true, ...await SyncAsync(repo) }))
+}
+
+async function RunNextCommandAsync(repo: Repo, rest: readonly string[]): Promise<void>
+{
+    const batch = await TakeNextAsync(repo, ClampSize(ReadOption(rest, '--size'), DefaultBatch))
+    const cliPath = fileURLToPath(import.meta.url)
+    console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...batch, ...(batch.remaining > 0 ? { guide: DescribeGuide(cliPath, repo.Root) } : {}) }))
+}
+
+async function RunConfirmCommandAsync(repo: Repo, rest: readonly string[]): Promise<void>
+{
+    const paths = ReadOption(rest, '--paths')?.split(',').map((path) => path.trim()).filter((path) => path !== '')
+    const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
+    console.log(JSON.stringify({ ok: true, ...await ConfirmAsync(repo, architecture, paths) }))
+}
+
+async function RunInstallCommandAsync(repo: Repo): Promise<void>
+{
+    console.log(JSON.stringify({ ok: true, ...await InstallAsync(repo.Root) }))
+}
+
+async function RunRefineCommandAsync(repo: Repo, rest: readonly string[]): Promise<void>
+{
+    const size = ClampSize(ReadOption(rest, '--size'), DefaultRefineSize)
+    const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
+    const graph = await Graph.BuildAsync(repo)
+    console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...Refine(architecture, graph.Edges(), size, new Set(graph.Edges().filter(([from, to]) => graph.IsTypeOnly(from, to)).map(([from, to]) => Graph.EdgeKey(from, to)))), guide: RefineGuide(fileURLToPath(import.meta.url), repo.Root) }))
+}
+
+async function RunDesignCommandAsync(repo: Repo, rest: readonly string[]): Promise<void>
+{
+    const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
+    const size = ClampSize(ReadOption(rest, '--size'), DefaultDesignSize)
+    const page = ReadPage(ReadOption(rest, '--page'))
+    console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...await DesignNextAsync(repo, architecture, await Graph.BuildAsync(repo), size, fileURLToPath(import.meta.url), page) }))
+}
+
+async function RunLiftNotesCommandAsync(repo: Repo, rest: readonly string[]): Promise<void>
+{
+    console.log(JSON.stringify({ ok: true, ...await LiftNotesAsync(repo, rest.includes('--dry-run')) }))
+}
+
+async function RunApplyCommandAsync(repo: Repo, rest: readonly string[]): Promise<void>
+{
+    const source = ReadOption(rest, '--file')
+    if (source === undefined)
+    {
+        throw new Error('apply needs --file <json>, or --file - to read stdin.')
+    }
+    const text = source === '-' ? await ReadStdinAsync() : await readFile(resolve(source), 'utf8')
+    const change: unknown = JSON.parse(text)
+    if (typeof change !== 'object' || change === null || Array.isArray(change))
+    {
+        throw new Error('The change must be a JSON object: {"files": {...}, "folders": {...}}.')
+    }
+    const patch = change as IArchitecturePatch
+    const updated = await Architecture.UpdateAsync(repo.Root, await repo.ListFilesAsync(), patch)
+    // Every file the change names is now described from its text as it stands, so it is not offered again until it changes.
+    await RecordAppliedAsync(repo, patch, updated.architecture)
+    console.log(JSON.stringify({ ok: true, notes: updated.notes }))
+}
+
 async function ReadStdinAsync(): Promise<string>
 {
     const chunks: Buffer[] = []
-    for await (const chunk of process.stdin) chunks.push(chunk as Buffer)
+    for await (const chunk of process.stdin)
+    {
+        chunks.push(chunk as Buffer)
+    }
     return Buffer.concat(chunks).toString('utf8')
 }
 
 // Only run when started as a program, so importing this module never runs a command.
 const started = process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href
-if (started) process.exitCode = await RunAsync(process.argv.slice(2))
+if (started)
+{
+    process.exitCode = await RunAsync(process.argv.slice(2))
+}

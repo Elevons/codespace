@@ -1,129 +1,180 @@
 import { QuietHex } from "../core/tags.js";
-import { S, colorFor, colorForSubsystem, isFileVisible, matchesFilters, matchesTagFilter, passesSlice, pathIndex, revealFiles, sliceValue, subsystemLabel } from "../core/state.js";
-import { folderColor, labelFor } from "../core/rules.js";
-import { matchesQueryTerms } from "../core/filter.js";
-import type { FileSpot } from "../core/types.js";
+import { S, ColorFor, ColorForSubsystem, IsFileVisible, MatchesFilters, MatchesTagFilter, PassesSlice, PathIndex, RevealFiles, SliceValue, SubsystemLabel } from "../core/state.js";
+import { FolderColor, LabelFor } from "../core/rules.js";
+import { MatchesQueryTerms } from "../core/filter.js";
+import type { IFileSpot } from "../core/types.js";
 import type { GroupAxis } from "../core/filter.js";
-import { escapeHtml } from "./code.js";
+import { EscapeHtml } from "./code.js";
 
 // Every file the map holds, in the order the folders were built.
-function outlineFiles(): FileSpot[]
+function OutlineFiles(): IFileSpot[]
 {
-  return pathIndex().ordered;
+  return PathIndex().ordered;
 }
 
-function groupLabel(axis: GroupAxis, value: string): string
+function GroupLabel(axis: GroupAxis, value: string): string
 {
-  if (axis === "subsystem") return subsystemLabel(value);
-  if (axis === "layer") return value === "" ? "no layer" : labelFor(value);
+  if (axis === "subsystem")
+  {
+    return SubsystemLabel(value);
+  }
+  if (axis === "layer")
+  {
+    return value === "" ? "no layer" : LabelFor(value);
+  }
   return value === "" ? "(root)" : value + "/";
 }
 
-function groupColor(axis: GroupAxis, value: string): string
+function GroupColor(axis: GroupAxis, value: string): string
 {
-  if (axis === "subsystem") return colorForSubsystem(value);
-  if (axis === "layer") return value === "" ? QuietHex : colorFor(value);
-  return folderColor(value === "" ? "" : value + "/x");
+  if (axis === "subsystem")
+  {
+    return ColorForSubsystem(value);
+  }
+  if (axis === "layer")
+  {
+    return value === "" ? QuietHex : ColorFor(value);
+  }
+  return FolderColor(value === "" ? "" : value + "/x");
 }
 
 // Whether the repository has any subsystems yet. Until it does, the Subsystem grouping and its chips
 // would only name "unassigned", so both stay out of the panel.
-function hasSubsystems(): boolean
+function HasSubsystems(): boolean
 {
   return S.SUBSYSTEMS.length > 0 || [...S.FILE_SUBSYSTEMS.values()].some((value) => value !== "");
 }
 
 // Whether the repository declares any layers. Until it does, the Layer grouping and its chips
 // would only name "no layer", so both stay out of the panel.
-function hasLayers(): boolean
+function HasLayers(): boolean
 {
   return S.LAYERS.length > 0;
 }
 
-function groupKeys(axis: GroupAxis, present: string[]): string[]
+function GroupKeys(axis: GroupAxis, present: string[]): string[]
 {
-  const known = axis === "subsystem" ? S.SUBSYSTEMS : axis === "layer" ? S.LAYERS : [...present].sort();
+  let known: readonly string[] = [...present].sort();
+  if (axis === "subsystem")
+  {
+    known = S.SUBSYSTEMS;
+  }
+  else if (axis === "layer")
+  {
+    known = S.LAYERS;
+  }
   const ordered = known.filter((value) => present.includes(value));
-  for (const value of present) if (!ordered.includes(value)) ordered.push(value);
+  for (const value of present)
+  {
+    if (!ordered.includes(value))
+    {
+      ordered.push(value);
+    }
+  }
   return ordered.filter((value, index) => ordered.indexOf(value) === index);
 }
 
-export function sliceSet(axis: GroupAxis): Set<string>
+export function SliceSet(axis: GroupAxis): Set<string>
 {
   return axis === "subsystem" ? S.outliner.subsystems : S.outliner.layers;
 }
 
 // Whether a file is drawn for the strip's purposes, ignoring one slice so that slice can count its
 // own values. A folder eye or Extras being off keeps a file out of the count, as it does the scene.
-function passesSlices(path: string, skip: GroupAxis | null, eyes = true, crossed = true): boolean
+function PassesSlices(path: string, skip: GroupAxis | null, eyes: boolean = true, crossed: boolean = true): boolean
 {
-  if (eyes && !isFileVisible(path)) return false;
-  if (!crossed) return matchesTagFilter(path);
-  return passesSlice(path, skip) && matchesTagFilter(path);
+  if (eyes && !IsFileVisible(path))
+  {
+    return false;
+  }
+  if (!crossed)
+  {
+    return MatchesTagFilter(path);
+  }
+  return PassesSlice(path, skip) && MatchesTagFilter(path);
 }
 
-function matchesQuery(item: FileSpot, terms: string[]): boolean
+function MatchesQuery(item: IFileSpot, terms: string[]): boolean
 {
-  return matchesQueryTerms(item.path, S.FILE_SYMBOLS.get(item.path) ?? [], terms);
+  return MatchesQueryTerms(item.path, S.FILE_SYMBOLS.get(item.path) ?? [], terms);
 }
 
-function shownFiles(terms: string[]): FileSpot[]
+function ShownFiles(terms: string[]): IFileSpot[]
 {
-  return outlineFiles().filter((item) => matchesFilters(item.path) && matchesQuery(item, terms));
+  return OutlineFiles().filter((item) => MatchesFilters(item.path) && MatchesQuery(item, terms));
 }
 
 // Wraps every part of a label a search matched, so the reason a row is listed is visible.
-function markQuery(text: string, terms: string[]): string
+function MarkQuery(text: string, terms: string[]): string
 {
-  if (terms.length === 0) return escapeHtml(text);
+  if (terms.length === 0)
+  {
+    return EscapeHtml(text);
+  }
   const pattern = new RegExp(terms.map((term) => term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "gi");
-  let out = "", last = 0;
+  let html = "";
+  let lastIndex = 0;
   for (const match of text.matchAll(pattern))
   {
-    if (match[0] === "") continue;
-    out += escapeHtml(text.slice(last, match.index)) + "<mark>" + escapeHtml(match[0]) + "</mark>";
-    last = match.index! + match[0].length;
+    if (match[0] === "")
+    {
+      continue;
+    }
+    html += EscapeHtml(text.slice(lastIndex, match.index)) + "<mark>" + EscapeHtml(match[0]) + "</mark>";
+    lastIndex = match.index! + match[0].length;
   }
-  return out + escapeHtml(text.slice(last));
+  return html + EscapeHtml(text.slice(lastIndex));
 }
 
 // Every file on the map, for the bulk all-or-none buttons.
-function allFilePaths(): string[]
+function AllFilePaths(): string[]
 {
-  return pathIndex().ordered.map((spot) => spot.path);
+  return PathIndex().ordered.map((spot) => spot.path);
 }
 
 // A value switched on brings its files back if an eye hid them, so a chosen slice always draws something.
-function revealValue(axis: GroupAxis, value: string): void
+function RevealValue(axis: GroupAxis, value: string): void
 {
-  revealFiles(allFilePaths().filter((path) => sliceValue(path, axis) === value && matchesTagFilter(path) && !isFileVisible(path)));
+  RevealFiles(AllFilePaths().filter((path) => SliceValue(path, axis) === value && MatchesTagFilter(path) && !IsFileVisible(path)));
 }
 
 // Whether a selection names every value that has files, which is the same as naming none.
-function coversEvery(axis: GroupAxis, set: ReadonlySet<string>): boolean
+function CoversEvery(axis: GroupAxis, selectedValues: ReadonlySet<string>): boolean
 {
-  return allFilePaths().every((path) => set.has(sliceValue(path, axis)));
+  return AllFilePaths().every((path) => selectedValues.has(SliceValue(path, axis)));
 }
 
 // A subsystem switched on must be able to show its files: when the layers selected leave it with none,
 // its layers are switched on too, and the same goes the other way for a layer and its subsystems. So a
 // layer selection never locks the other subsystems out, and choosing one always draws something.
-function reachSlices(axis: GroupAxis): void
+function ReachSlices(axis: GroupAxis): void
 {
   const other: GroupAxis = axis === "subsystem" ? "layer" : "subsystem";
   const mine = axis === "subsystem" ? S.outliner.subsystems : S.outliner.layers;
   const theirs = other === "subsystem" ? S.outliner.subsystems : S.outliner.layers;
-  if (mine.size === 0 || theirs.size === 0) return;
-  const drawable = allFilePaths().filter((path) => isFileVisible(path) && matchesTagFilter(path));
+  if (mine.size === 0 || theirs.size === 0)
+  {
+    return;
+  }
+  const drawable = AllFilePaths().filter((path) => IsFileVisible(path) && MatchesTagFilter(path));
   for (const value of mine)
   {
-    const files = drawable.filter((path) => sliceValue(path, axis) === value);
-    if (files.length === 0 || files.some((path) => theirs.has(sliceValue(path, other)))) continue;
-    for (const path of files) theirs.add(sliceValue(path, other));
+    const files = drawable.filter((path) => SliceValue(path, axis) === value);
+    if (files.length === 0 || files.some((path) => theirs.has(SliceValue(path, other))))
+    {
+      continue;
+    }
+    for (const path of files)
+    {
+      theirs.add(SliceValue(path, other));
+    }
   }
   // A selection that names every value is the same as naming none, and reads more simply as "all".
-  const everyOther = new Set(allFilePaths().map((path) => sliceValue(path, other)));
-  if ([...everyOther].every((value) => theirs.has(value))) theirs.clear();
+  const everyOther = new Set(AllFilePaths().map((path) => SliceValue(path, other)));
+  if ([...everyOther].every((value) => theirs.has(value)))
+  {
+    theirs.clear();
+  }
 }
 
 // Which group rows are folded while a search is typed. A search opens every group so its matches
@@ -131,14 +182,14 @@ function reachSlices(axis: GroupAxis): void
 const searchFolds = new Set<string>();
 
 // The folds that apply right now: the search's own while one is typed, otherwise the tree's.
-function activeFolds(): Set<string>
+function ActiveFolds(): Set<string>
 {
   return S.outliner.query.trim() === "" ? S.outliner.collapsed : searchFolds;
 }
 
-function isFolded(key: string): boolean
+function IsFolded(key: string): boolean
 {
-  return activeFolds().has(key);
+  return ActiveFolds().has(key);
 }
 
-export { outlineFiles, groupLabel, groupColor, hasSubsystems, hasLayers, groupKeys, passesSlices, shownFiles, markQuery, allFilePaths, revealValue, coversEvery, reachSlices, searchFolds, activeFolds, isFolded };
+export { OutlineFiles, GroupLabel, GroupColor, HasSubsystems, HasLayers, GroupKeys, PassesSlices, ShownFiles, MarkQuery, AllFilePaths, RevealValue, CoversEvery, ReachSlices, searchFolds, ActiveFolds, IsFolded };

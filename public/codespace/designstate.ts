@@ -1,3 +1,4 @@
+import { PulseGreenHex } from "../core/tags.js";
 import { Batch } from "../render/batch.js";
 import type { ICodespaceLayout } from "./codespace.js";
 import type { OpenKind } from "../data/flows.js";
@@ -14,7 +15,7 @@ export const D = {
     pendingOpen: null as { kind: "operation" | "subsystem" | "datum"; name: string } | null,
   },
   view: {
-    codespace: null as Codespace | null,
+    codespace: null as ICodespace | null,
     filterView: null as IDesignFilterView | null,
     heat: new Map<string, number>(),
   },
@@ -41,8 +42,8 @@ export const D = {
     liftedFor: undefined as IDrillLayout | null | undefined,
   },
   pins: {
-    pins: [] as Pin[],
-    fileTags: [] as Pin[],
+    pins: [] as IPin[],
+    fileTags: [] as IPin[],
   },
   agent: {
     agentBuildings: new Map<string, { tint: { r: number; g: number; b: number }; k: number }>(),
@@ -50,8 +51,8 @@ export const D = {
   },
 };
 
-export const opShown = (name: string): boolean => D.view.filterView === null || D.view.filterView.operations.has(name);
-export const dataShown = (name: string): boolean => D.view.filterView === null || D.view.filterView.data.has(name);
+export const OpShown = (name: string): boolean => D.view.filterView === null || D.view.filterView.operations.has(name);
+export const DataShown = (name: string): boolean => D.view.filterView === null || D.view.filterView.data.has(name);
 
 export const Gold = BABYLON.Color3.FromHexString("#e3b341");
 export const Amber = new BABYLON.Color4(1, 0.69, 0.16, 1);
@@ -61,7 +62,7 @@ export const SideColor = BABYLON.Color3.FromHexString("#1b2533");
 export const RoofColor = BABYLON.Color3.FromHexString("#2d3d54");
 
 // One thin-instanced mesh of the campus and the buffer that holds its copies.
-export interface Field
+export interface IField
 {
   mesh: BABYLON.Mesh;
   material: BABYLON.StandardMaterial;
@@ -70,24 +71,24 @@ export interface Field
 
 // A building that stands out on its own (the hovered or open operation, or one a live edit pulses) is
 // a real mesh, not a copy: an outline colour and width belong to a mesh, so each one carries its own.
-export interface PooledBox
+export interface IPooledBox
 {
   mesh: BABYLON.Mesh;
-  spot: Spot | null;
+  spot: ISpot | null;
   worn: [number, number, number] | null;
 }
 
 // The colour a building takes when it warms to `to`, as one multiplier per channel over its own baked
 // colours: the same blend paintBuilding wrote into the vertex colours, now one number for a copy.
-export function tintOver(base: BABYLON.Color3, to: BABYLON.Color3, k: number): BABYLON.Color3
+export function TintOver(base: BABYLON.Color3, to: BABYLON.Color3, blend: number): BABYLON.Color3
 {
-  return new BABYLON.Color3(1 + k * (to.r / base.r - 1), 1 + k * (to.g / base.g - 1), 1 + k * (to.b / base.b - 1));
+  return new BABYLON.Color3(1 + blend * (to.r / base.r - 1), 1 + blend * (to.g / base.g - 1), 1 + blend * (to.b / base.b - 1));
 }
 
-export const ChurnTint = tintOver(SideColor, Gold, 1);
-export const PulseTint = tintOver(SideColor, BABYLON.Color3.FromHexString("#3fb950"), 1);
+export const ChurnTint = TintOver(SideColor, Gold, 1);
+export const PulseTint = TintOver(SideColor, BABYLON.Color3.FromHexString(PulseGreenHex), 1);
 
-export interface Spot
+export interface ISpot
 {
   name: string;
   subsystem: string | null;
@@ -108,7 +109,7 @@ export interface Spot
   changed: number;
 }
 
-export interface Tray
+export interface ITray
 {
   subsystem: string | null;
   tint: string;
@@ -124,7 +125,7 @@ export interface Tray
   blocker: BABYLON.Mesh | null;
 }
 
-export interface Datum
+export interface IDatum
 {
   name: string;
   goalX: number;
@@ -136,7 +137,7 @@ export interface Datum
   tag: HTMLElement;
 }
 
-export interface Pin
+export interface IPin
 {
   el: HTMLElement;
   at: () => BABYLON.Vector3 | null;
@@ -147,25 +148,25 @@ export interface Pin
   last?: string;
 }
 
-export interface Codespace
+export interface ICodespace
 {
-  spots: Spot[];
-  trays: Tray[];
-  data: Datum[];
-  owner: Map<string, Spot>;
-  buildings: Map<SpotLook, Field>;
-  pool: PooledBox[];
-  dataFields: Map<DatumLook, Field>;
+  spots: ISpot[];
+  trays: ITray[];
+  data: IDatum[];
+  owner: Map<string, ISpot>;
+  buildings: Map<SpotLook, IField>;
+  pool: IPooledBox[];
+  dataFields: Map<DatumLook, IField>;
   meshes: BABYLON.Mesh[];
   materials: BABYLON.Material[];
   bounds: ICodespaceLayout["bounds"];
   version: number;
 }
 
-export const sizes = new WeakMap<import("../core/types.js").FileRecord, { rest: BABYLON.Vector3; block: BABYLON.Vector3; mine: BABYLON.Vector3 }>();
+export const sizes = new WeakMap<import("../core/types.js").IFileRecord, { rest: BABYLON.Vector3; block: BABYLON.Vector3; mine: BABYLON.Vector3 }>();
 
 // ---- the DOM this module owns ----
-// Nothing here is created at import: the campus calls initDesignDom once at boot, before anything
+// Nothing here is created at import: the campus calls InitDesignDom once at boot, before anything
 // registers a listener or draws, so an import of this file alone touches no document and no window.
 export let overlay!: HTMLDivElement;
 export let list!: HTMLElement;
@@ -174,16 +175,22 @@ export let listBody!: HTMLElement;
 export let dockRight!: HTMLElement | null;
 export let rightTabs!: HTMLElement | null;
 export let outlinerShow!: HTMLElement | null;
-export let phoneQuery!: MediaQueryList;
 export let leaders!: SVGSVGElement;
 
-export function initDesignDom(): void
+export function InitDesignDom(): void
 {
   overlay = document.createElement("div");
   overlay.id = "design-labels";
   overlay.hidden = true;
   const cityLabels = document.getElementById("labels");
-  if (cityLabels) cityLabels.after(overlay); else document.body.appendChild(overlay);
+  if (cityLabels !== null)
+  {
+    cityLabels.after(overlay);
+  }
+  else
+  {
+    document.body.appendChild(overlay);
+  }
 
   list = document.createElement("aside");
   list.id = "design-list";
@@ -197,7 +204,6 @@ export function initDesignDom(): void
   dockRight = document.getElementById("dock-right");
   rightTabs = document.getElementById("dock-right-tabs");
   outlinerShow = document.getElementById("outliner-show");
-  phoneQuery = window.matchMedia("(max-width: 720px)");
 
   leaders = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   leaders.id = "design-leaders";
@@ -207,30 +213,39 @@ export function initDesignDom(): void
 
 export const pointers: { path: string; row: HTMLElement; line: SVGLineElement }[] = [];
 
-export function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K]
+export function El<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", className = ""): HTMLElementTagNameMap[K]
 {
   const node = document.createElement(tag);
-  if (text) node.textContent = text;
-  if (className) node.className = className;
+  if (text !== "")
+  {
+    node.textContent = text;
+  }
+  if (className !== "")
+  {
+    node.className = className;
+  }
   return node;
 }
 
-export function cssColor(color: BABYLON.Color3): string
+export function CssColor(color: BABYLON.Color3): string
 {
-  return "rgb(" + [color.r, color.g, color.b].map((c) => Math.round(c * 255)).join(",") + ")";
+  return "rgb(" + [color.r, color.g, color.b].map((channel) => Math.round(channel * 255)).join(",") + ")";
 }
 
-export function pin(element: HTMLElement, at: () => BABYLON.Vector3 | null, offset = "-50%,-50%", angle?: Pin["angle"]): Pin
+export function Pin(element: HTMLElement, at: () => BABYLON.Vector3 | null, offset = "-50%,-50%", angle?: IPin["angle"]): IPin
 {
   overlay.appendChild(element);
-  const one = { el: element, at, offset, angle };
+  const one: IPin = { el: element, at, offset, angle };
   D.pins.pins.push(one);
   return one;
 }
 
-export function unpin(list: Pin[]): void
+export function Unpin(list: IPin[]): void
 {
-  for (const one of list) one.el.remove();
+  for (const one of list)
+  {
+    one.el.remove();
+  }
   D.pins.pins = D.pins.pins.filter((one) => !list.includes(one));
 }
 
@@ -239,6 +254,8 @@ export function unpin(list: Pin[]): void
 // through the registry, so no two of those files import each other and the dependency points one way.
 export const Hooks = {
   setActive: (_next: Choice): void => {},
+  stepBack: (): boolean => false,
+  renderSheet: (): void => {},
   closeOperation: (): void => {},
   designOpen: (_kind: OpenKind, _name: string): void => {},
   openFile: (_path: string): void => {},

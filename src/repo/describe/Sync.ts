@@ -1,6 +1,6 @@
 import { Architecture } from './Architecture.ts'
 import { Ledger } from './Ledger.ts'
-import { SkippedSummary } from './Ingest.ts'
+import { SkippedSummary } from '../../../public/data/folders.ts'
 import type { Repo } from '../read/Repo.ts'
 
 interface ISynced
@@ -49,7 +49,10 @@ export async function SyncAsync(repo: Repo): Promise<ISynced>
     // The record forgets files that are gone, and carries the moved ones along.
     const present = new Set(known)
     const dropped = Object.keys(record).filter((path) => !present.has(path) && !moved.has(path))
-    if (result.renamed.length > 0 || dropped.length > 0) await Ledger.ForgetAsync(repo.Root, result.renamed, dropped)
+    if (result.renamed.length > 0 || dropped.length > 0)
+    {
+        await Ledger.ForgetAsync(repo.Root, result.renamed, dropped)
+    }
 
     // Anything described before there was a record is taken as current now.
     const unstamped = Object.keys(architecture.files).filter((path) => architecture.files[path]!.summary !== undefined && record[path] === undefined && SkippedSummary(path) === null && !moved.has(path))

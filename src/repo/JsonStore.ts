@@ -17,15 +17,18 @@ const LockTries = 60
 
 const LockDelay = 25
 
-export function IsInside(root: string, absolute: string): boolean
+export function IsInside(root: string, absolutePath: string): boolean
 {
-    return absolute === root || absolute.startsWith(root + sep)
+    return absolutePath === root || absolutePath.startsWith(root + sep)
 }
 
 function IsProcessAlive(pid: number): boolean
 {
     try { process.kill(pid, 0); return true }
-    catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM' }
+    catch (error)
+    {
+        return (error as NodeJS.ErrnoException).code === 'EPERM'
+    }
 }
 
 export class JsonStore
@@ -34,15 +37,15 @@ export class JsonStore
 
     public static async ReadAsync(root: string, relativePath: string): Promise<string | null>
     {
-        let real: string
-        try { real = await realpath(join(root, relativePath)) }
+        let realPath: string
+        try { realPath = await realpath(join(root, relativePath)) }
         catch (error)
         {
             if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null
             throw error
         }
-        if (!IsInside(root, real)) throw new Error('it points outside the repository')
-        return readFile(real, 'utf8')
+        if (!IsInside(root, realPath)) throw new Error('it points outside the repository')
+        return readFile(realPath, 'utf8')
     }
 
     public static RunAsync<T>(root: string, work: () => Promise<T>): Promise<T>
@@ -67,19 +70,19 @@ export class JsonStore
     public static async WriteTextAsync(root: string, relativePath: string, text: string): Promise<void>
     {
         const target = join(root, relativePath)
-        let real: string
-        try { real = await realpath(target) }
+        let realPath: string
+        try { realPath = await realpath(target) }
         catch (error)
         {
             if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
             const folder = await realpath(dirname(target))
             if (!IsInside(root, folder)) throw new Error('it points outside the repository')
-            real = join(folder, basename(target))
+            realPath = join(folder, basename(target))
         }
-        if (!IsInside(root, real)) throw new Error('it points outside the repository')
-        const temporary = `${real}.${process.pid}.tmp`
+        if (!IsInside(root, realPath)) throw new Error('it points outside the repository')
+        const temporary = `${realPath}.${process.pid}.tmp`
         await writeFile(temporary, text, 'utf8')
-        await rename(temporary, real)
+        await rename(temporary, realPath)
     }
 
     private static async AssertFolderAsync(root: string): Promise<void>

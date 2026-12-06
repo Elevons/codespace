@@ -6,7 +6,7 @@ import { Instructions } from '../../src/agent/Instructions.ts'
 import { MapTools, type IMapTool } from '../../src/server/Tools.ts'
 import { makePublicRoot, makeRepo, makeTemp, removeTemp, request, send, startServer } from '../support.ts'
 
-function repo(): Promise<string>
+function BuildToolsRepo(): Promise<string>
 {
     return makeRepo({
         'src/a.ts': "import { b } from './b.ts'\nexport const a = b\n",
@@ -30,7 +30,7 @@ function repo(): Promise<string>
     }, 'codespace-tools-repo-')
 }
 
-function argumentsFor(tool: IMapTool, other: string): Record<string, unknown>
+function ArgumentsFor(tool: IMapTool, other: string): Record<string, unknown>
 {
     switch (tool.name)
     {
@@ -61,13 +61,14 @@ function argumentsFor(tool: IMapTool, other: string): Record<string, unknown>
     }
 }
 
-function call(port: number, tool: IMapTool, args: Record<string, unknown>)
+function CallTool(port: number, tool: IMapTool, args: Record<string, unknown>): ReturnType<typeof send>
 {
     if (tool.method === 'GET')
     {
         const query = new URLSearchParams(Object.entries(args).map(([name, value]) => [name, String(value)])).toString()
         return send(port, query === '' ? tool.path : `${tool.path}?${query}`)
     }
+
     return request(port, 'POST', tool.path, { ...args, ...tool.fixed })
 }
 
@@ -75,20 +76,29 @@ test('Every tool has a unique name, a description, and arguments that fit its sc
 {
     const names = MapTools.map((tool) => tool.name)
     assert.equal(new Set(names).size, names.length, 'no two tools share a name')
+
     for (const tool of MapTools)
     {
         assert.match(tool.name, /^[a-z]+(_[a-z]+)*$/)
         assert.ok(tool.description.length > 10, `${tool.name} says what it is for`)
         assert.equal(tool.parameters.type, 'object')
         assert.equal(tool.writes, tool.method === 'POST', `${tool.name} writes exactly when it is a POST`)
-        for (const name of tool.parameters.required ?? []) assert.ok(name in tool.parameters.properties, `${tool.name} requires a property it declares`)
-        for (const name of Object.keys(argumentsFor(tool, ''))) assert.ok(name in tool.parameters.properties, `${tool.name} takes ${name}`)
+
+        for (const name of tool.parameters.required ?? [])
+        {
+            assert.ok(name in tool.parameters.properties, `${tool.name} requires a property it declares`)
+        }
+
+        for (const name of Object.keys(ArgumentsFor(tool, '')))
+        {
+            assert.ok(name in tool.parameters.properties, `${tool.name} takes ${name}`)
+        }
     }
 })
 
 test('The map serves its tool list, and every tool answers through the real server', async () =>
 {
-    const root = await repo()
+    const root = await BuildToolsRepo()
     const other = await makeRepo({ 'other.ts': 'export {}\n' }, 'codespace-tools-other-')
     const publicRoot = await makePublicRoot('codespace-tools-public-')
     const { port, stop } = await startServer(root, publicRoot)
@@ -104,7 +114,7 @@ test('The map serves its tool list, and every tool answers through the real serv
         const ordered = [...MapTools.filter((tool) => tool.name !== 'switch_repo'), ...MapTools.filter((tool) => tool.name === 'switch_repo')]
         for (const tool of ordered)
         {
-            const answer = await call(port, tool, argumentsFor(tool, other))
+            const answer = await CallTool(port, tool, ArgumentsFor(tool, other))
             assert.equal(answer.status, 200, `${tool.name} answers: ${answer.text.slice(0, 200)}`)
         }
 
@@ -120,7 +130,7 @@ test('The map serves its tool list, and every tool answers through the real serv
 
 test('Next over HTTP settles generated files and hands out the rest, and apply takes them off the list', async () =>
 {
-    const root = await repo()
+    const root = await BuildToolsRepo()
     const publicRoot = await makeTemp('codespace-tools-public-')
     const { port, stop } = await startServer(root, publicRoot)
     try
@@ -146,5 +156,8 @@ test('Next over HTTP settles generated files and hands out the rest, and apply t
 test('The chat is told every tool, with its endpoint', () =>
 {
     const text = Instructions({ root: '/repo', mapUrl: 'http://localhost:6000', cli: '/cs/src/cli/Cli.ts' })
-    for (const tool of MapTools) assert.ok(text.includes(`${tool.method} http://localhost:6000${tool.path}`) && text.includes(`(${tool.name})`), `the chat is told about ${tool.name}`)
+    for (const tool of MapTools)
+    {
+        assert.ok(text.includes(`${tool.method} http://localhost:6000${tool.path}`) && text.includes(`(${tool.name})`), `the chat is told about ${tool.name}`)
+    }
 })

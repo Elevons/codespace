@@ -61,12 +61,12 @@ test('lift-notes moves the comments into the architecture file, and the blocks r
     try
     {
         const repo = await Repo.OpenAsync(root)
-        const dry = await LiftNotesAsync(repo, true)
-        assert.equal(dry.written, false)
+        const dryRunReport = await LiftNotesAsync(repo, true)
+        assert.equal(dryRunReport.written, false)
         assert.equal(await readFile(join(root, 'src/Planner.ts'), 'utf8'), Source, 'a dry run changes nothing')
 
-        const done = await LiftNotesAsync(repo, false)
-        assert.deepEqual([done.files, done.comments, done.written], [1, 7, true])
+        const appliedReport = await LiftNotesAsync(repo, false)
+        assert.deepEqual([appliedReport.files, appliedReport.comments, appliedReport.written], [1, 7, true])
         const text = await readFile(join(root, 'src/Planner.ts'), 'utf8')
         assert.ok(!text.includes('/**'))
         const notes = (await Architecture.ReadAsync(root, await repo.ListFilesAsync())).files['src/Planner.ts']!.notes!
@@ -81,7 +81,10 @@ test('lift-notes moves the comments into the architecture file, and the blocks r
         assert.deepEqual(planner.details!.map((detail) => detail.name), ['memory', 'Plan', 'Plan:1', 'Plan:2'])
         assert.equal(blocks.find((block) => block.name === 'Limit')!.summary, 'How many plans may wait.')
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })
 
 test('Notes are merged by name, checked for length, and written one per line', async () =>
@@ -100,5 +103,8 @@ test('Notes are merged by name, checked for length, and written one per line', a
         await Architecture.UpdateAsync(root, known, { files: { 'src/a.ts': { notes: null } } })
         assert.equal((await Architecture.ReadAsync(root, known)).files['src/a.ts'], undefined)
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })

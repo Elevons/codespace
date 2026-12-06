@@ -1,11 +1,17 @@
 
+interface IBreakExample
+{
+    from: string
+    to: string
+}
+
 export interface IBreakGroup
 {
     from: string
     to: string
     count: number
     ordinary: number
-    examples: Array<{ from: string, to: string }>
+    examples: IBreakExample[]
 }
 
 interface IOversized

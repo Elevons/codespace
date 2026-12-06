@@ -1,19 +1,19 @@
 
 import type { GroupAxis } from "./filter.js";
 
-export interface GraphNode
+export interface IGraphNode
 {
     id: string;
     layer: string;
     rank: number;
     files: string[];
-    children: GraphNode[];
+    children: IGraphNode[];
     name?: string;
     index?: number;
-    parent?: GraphNode | null;
+    parent?: IGraphNode | null;
     hidden?: boolean;
     weight?: number;
-    entries?: Entry[];
+    entries?: IEntry[];
     level?: number;
     cx?: number;
     cz?: number;
@@ -23,9 +23,9 @@ export interface GraphNode
     topY?: number;
 }
 
-export interface Entry
+export interface IEntry
 {
-    dir?: GraphNode;
+    dir?: IGraphNode;
     fileIndex?: number;
     path?: string;
     weight: number;
@@ -35,7 +35,7 @@ export interface Entry
     d: number;
 }
 
-export interface Box
+export interface IBox
 {
     path: string;
     node: number;
@@ -44,23 +44,23 @@ export interface Box
     terraceSize: BABYLON.Vector3;
 }
 
-export interface FileSpot
+export interface IFileSpot
 {
     path: string;
     node: number;
     file: number;
 }
 
-interface Shape
+interface IShape
 {
     position: BABYLON.Vector3;
     scaling: BABYLON.Vector3;
 }
 
-export interface FileRecord
+export interface IFileRecord
 {
     path: string;
-    shape: Shape;
+    shape: IShape;
     slot: number;
     lit: boolean;
     accent: BABYLON.Mesh | null;
@@ -72,9 +72,15 @@ export interface FileRecord
     delay?: number;
 }
 
-export type ColorBy = "tag" | "layer" | "subsystem" | "folder" | "size" | "changes";
+export type ColorBy =
+    "tag"
+    | "layer"
+    | "subsystem"
+    | "folder"
+    | "size"
+    | "changes";
 
-export interface OutlinerState
+export interface IOutlinerState
 {
   query: string;
   subsystems: Set<string>;
@@ -86,7 +92,7 @@ export interface OutlinerState
   collapsed: Set<string>;
 }
 
-export interface Trace
+export interface ITrace
 {
     paths: string[];
     set: Set<string>;
@@ -96,7 +102,7 @@ export interface Trace
     note: string;
 }
 
-export interface CamGoal
+export interface ICamGoal
 {
     target: BABYLON.Vector3;
     radius: number;
@@ -104,10 +110,10 @@ export interface CamGoal
     alpha?: number;
 }
 
-export interface Graph
+export interface IGraph
 {
     fingerprint: string;
-    nodes: GraphNode[];
+    nodes: IGraphNode[];
     edges: [string, string, number][];
     fileEdges: [string, string][];
     lines: Map<string, number>;
@@ -115,22 +121,22 @@ export interface Graph
     layers: Map<string, string>;
     subsystems: Map<string, string>;
     subsystemOrder: string[];
-    subsystemDefs: Record<string, SubsystemDef>;
+    subsystemDefs: Record<string, ISubsystemDef>;
     summaries: Map<string, string>;
     symbols: Map<string, string[]>;
     changes: Map<string, number>;
     layerOrder: string[] | null;
     notes: string[];
-    design: Design;
+    design: IDesign;
 }
 
-export interface SubsystemDef
+export interface ISubsystemDef
 {
     summary?: string;
     folders: string[];
 }
 
-export interface Design
+export interface IDesign
 {
     data: Record<string, { summary?: string; layer?: string; files?: string[]; rules?: string[] }>;
     operations: Record<string, { summary?: string; files: string[]; reads: string[]; writes: string[]; steps: { text: string; files: string[] }[]; rules: string[] }>;

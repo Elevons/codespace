@@ -4,7 +4,8 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { RunAsync } from '../../src/cli/Cli.ts'
 import { Architecture, type IArchitecture } from '../../src/repo/describe/Architecture.ts'
-import { DesignDriftAsync, DesignLeft, DesignNextAsync, RecordAppliedAsync, ReviewDesign } from '../../src/repo/describe/Design.ts'
+import { DesignDriftAsync, DesignLeft, DesignNextAsync, RecordAppliedAsync } from '../../src/repo/describe/Design.ts'
+import { ReviewDesign } from '../../src/repo/describe/DesignReview.ts'
 import { Ledger } from '../../src/repo/describe/Ledger.ts'
 import { Graph } from '../../src/repo/read/Graph.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
@@ -12,13 +13,13 @@ import { makeRepo, removeTemp } from '../support.ts'
 
 const Known = ['src/a.ts', 'src/b.ts', 'src/Cli.ts']
 
-async function readDesign(root: string, known: readonly string[])
+async function ReadDesignAsync(root: string, known: readonly string[]): Promise<{ data: IArchitecture['data'], operations: IArchitecture['operations'] }>
 {
     const architecture = await Architecture.ReadAsync(root, [...known])
     return { data: architecture.data, operations: architecture.operations }
 }
 
-function repo(design?: unknown): Promise<string>
+function DesignRepoAsync(design?: unknown): Promise<string>
 {
     return makeRepo({
         'src/a.ts': "import { b } from './b.ts'\nexport const a = b\n",
@@ -30,7 +31,7 @@ function repo(design?: unknown): Promise<string>
 
 test('Design reads layers, rules, and steps, and drop what does not exist', async () =>
 {
-    const root = await repo({
+    const root = await DesignRepoAsync({
         data: { Data: { summary: 'The data.', layer: 'data', rules: ['Never empty.', 3] }, Lost: { layer: 'nowhere' } },
         operations: {
             Run: {
@@ -58,24 +59,24 @@ test('Design reads layers, rules, and steps, and drop what does not exist', asyn
 
 test('A design patch merges by name, removes with null, and keeps the file stable', async () =>
 {
-    const root = await repo()
+    const root = await DesignRepoAsync()
     try
     {
         await Architecture.UpdateAsync(root, Known, {
             data: { Data: { summary: 'The data.', layer: 'data', rules: ['Never empty.'] }, Report: { summary: 'A report.', layer: 'top' } },
             operations: { Run: { summary: 'Runs.', reads: ['Data'], writes: ['Report'], steps: [{ text: 'Read it.', files: ['src/a.ts'] }, { text: 'Write it.', files: ['src/b.ts'] }], rules: ['Once.'] } },
         })
-        let read = (await readDesign(root, Known))
-        assert.deepEqual(read.operations.Run?.files, ['src/a.ts', 'src/b.ts'])
-        assert.equal(read.operations.Run?.steps.length, 2)
+        let design = (await ReadDesignAsync(root, Known))
+        assert.deepEqual(design.operations.Run?.files, ['src/a.ts', 'src/b.ts'])
+        assert.equal(design.operations.Run?.steps.length, 2)
 
         // Only the named fields change; null removes a field; a list replaces the old one.
         await Architecture.UpdateAsync(root, Known, { data: { Data: { layer: null, rules: ['Always one.'] } }, operations: { Run: { rules: null, writes: [] } } })
-        read = (await readDesign(root, Known))
-        assert.deepEqual(read.data.Data, { summary: 'The data.', rules: ['Always one.'] })
-        assert.deepEqual(read.operations.Run?.rules, [])
-        assert.deepEqual(read.operations.Run?.writes, [])
-        assert.equal(read.operations.Run?.summary, 'Runs.')
+        design = (await ReadDesignAsync(root, Known))
+        assert.deepEqual(design.data.Data, { summary: 'The data.', rules: ['Always one.'] })
+        assert.deepEqual(design.operations.Run?.rules, [])
+        assert.deepEqual(design.operations.Run?.writes, [])
+        assert.equal(design.operations.Run?.summary, 'Runs.')
 
         const once = await readFile(join(root, '.codespace/architecture.json'), 'utf8')
         await Architecture.UpdateAsync(root, Known, { data: { Data: {} } })
@@ -84,16 +85,16 @@ test('A design patch merges by name, removes with null, and keeps the file stabl
         assert.deepEqual(JSON.parse(once).layers, ['data', 'top'])
 
         await Architecture.UpdateAsync(root, Known, { operations: { Run: null }, data: { Report: null } })
-        read = (await readDesign(root, Known))
-        assert.deepEqual(Object.keys(read.operations), [])
-        assert.deepEqual(Object.keys(read.data), ['Data'])
+        design = (await ReadDesignAsync(root, Known))
+        assert.deepEqual(Object.keys(design.operations), [])
+        assert.deepEqual(Object.keys(design.data), ['Data'])
     }
     finally { await removeTemp(root) }
 })
 
 test('A design patch is all or nothing and says what is wrong', async () =>
 {
-    const root = await repo({ data: { Data: { layer: 'data' } }, operations: { Run: { reads: ['Data'], writes: [] } } })
+    const root = await DesignRepoAsync({ data: { Data: { layer: 'data' } }, operations: { Run: { reads: ['Data'], writes: [] } } })
     try
     {
         const before = await readFile(join(root, '.codespace/architecture.json'), 'utf8')
@@ -106,20 +107,20 @@ test('A design patch is all or nothing and says what is wrong', async () =>
 
         // Taking the use away in the same change lets the data go.
         await Architecture.UpdateAsync(root, Known, { data: { Data: null }, operations: { Run: { reads: null } } })
-        assert.deepEqual((await readDesign(root, Known)).data, {})
+        assert.deepEqual((await ReadDesignAsync(root, Known)).data, {})
     }
     finally { await removeTemp(root) }
 })
 
 test('A moved file is followed in the operations that name it', async () =>
 {
-    const root = await repo({ data: {}, operations: { Run: { files: ['src/a.ts'], steps: [{ text: 'Do.', files: ['src/a.ts'] }] } } })
+    const root = await DesignRepoAsync({ data: {}, operations: { Run: { files: ['src/a.ts'], steps: [{ text: 'Do.', files: ['src/a.ts'] }] } } })
     try
     {
         await Architecture.UpdateAsync(root, Known, { files: { 'src/a.ts': { summary: 'A.' } } })
         const moved = [...Known, 'src/c.ts']
         await Architecture.UpdateAsync(root, moved, { renames: [{ from: 'src/a.ts', to: 'src/c.ts' }] })
-        const run = (await readDesign(root, moved)).operations.Run
+        const run = (await ReadDesignAsync(root, moved)).operations.Run
         assert.deepEqual(run?.files, ['src/c.ts'])
         assert.deepEqual(run?.steps[0]?.files, ['src/c.ts'])
     }
@@ -128,7 +129,7 @@ test('A moved file is followed in the operations that name it', async () =>
 
 test('The pass hands out the whole overview first, then what each operation still lacks', async () =>
 {
-    const root = await repo()
+    const root = await DesignRepoAsync()
     try
     {
         const opened = await Repo.OpenAsync(root)
@@ -170,7 +171,7 @@ test('The pass hands out the whole overview first, then what each operation stil
 
 test('The design command prints the pass, and apply takes a design patch', async () =>
 {
-    const root = await repo()
+    const root = await DesignRepoAsync()
     const out: string[] = []
     const log = console.log
     console.log = (...parts: unknown[]) => { out.push(parts.join(' ')) }
@@ -181,7 +182,7 @@ test('The design command prints the pass, and apply takes a design patch', async
         const { writeFile } = await import('node:fs/promises')
         await writeFile(join(root, 'patch.json'), JSON.stringify({ data: { Data: { layer: 'data' } } }))
         assert.equal(await RunAsync(['apply', '--file', join(root, 'patch.json'), '--repo', root]), 0)
-        assert.deepEqual((await readDesign(root, Known)).data, { Data: { layer: 'data' } })
+        assert.deepEqual((await ReadDesignAsync(root, Known)).data, { Data: { layer: 'data' } })
     }
     finally
     {
@@ -192,7 +193,7 @@ test('The design command prints the pass, and apply takes a design patch', async
 
 test('DesignLeft counts what the design still needs, without reading a file', async () =>
 {
-    const root = await repo({
+    const root = await DesignRepoAsync({
         data: { Data: { layer: 'data' }, Loose: { summary: 'Kept somewhere.' } },
         operations: {
             Good: { summary: 'Runs.', reads: ['Data'], writes: [], steps: [{ text: 'Do it.', files: ['src/a.ts'] }] },
@@ -207,7 +208,7 @@ test('DesignLeft counts what the design still needs, without reading a file', as
     }
     finally { await removeTemp(root) }
 
-    const empty = await repo()
+    const empty = await DesignRepoAsync()
     try
     {
         const architecture = await Architecture.ReadAsync(empty, Known)
@@ -245,11 +246,11 @@ test('The overview lists every described file, tests, docs, and data tables alik
         const known = await opened.ListFilesAsync()
         const batch = await DesignNextAsync(opened, await Architecture.ReadAsync(root, known), await Graph.BuildAsync(opened), 6, 'cli.ts')
         assert.equal(batch.mode, 'overview')
-        assert.deepEqual(batch.overview?.files.map((f) => f.path), [
+        assert.deepEqual(batch.overview?.files.map((file) => file.path), [
             'README.md', 'data/places.json', 'src/Model/WorldState.cs', 'src/Sim/SimulationRunner.cs', 'tests/SimTests.cs',
         ], 'only generated files are left out')
         assert.equal(batch.overview?.subsystems.sim?.files, 3)
-        assert.deepEqual(batch.overview?.folders.find((f) => f.path === 'src/Model'), { path: 'src/Model', summary: 'Simulation state.', files: 1 })
+        assert.deepEqual(batch.overview?.folders.find((folder) => folder.path === 'src/Model'), { path: 'src/Model', summary: 'Simulation state.', files: 1 })
         assert.ok(!('candidates' in batch) && !('dataCandidates' in batch) && !('entryFiles' in batch), 'no preset guesses')
     }
     finally { await removeTemp(root) }
@@ -257,7 +258,7 @@ test('The overview lists every described file, tests, docs, and data tables alik
 
 test('A data entry names the files that hold it, they count as placed, follow a move, and stand under its hexagon on the map', async () =>
 {
-    const root = await repo({
+    const root = await DesignRepoAsync({
         data: { Data: { summary: 'The data.', layer: 'data', files: ['src/b.ts', 'src/gone.ts'] } },
         operations: { Run: { writes: ['Data'], steps: [{ text: 'Do.', files: ['src/a.ts'] }] } },
     })
@@ -265,7 +266,7 @@ test('A data entry names the files that hold it, they count as placed, follow a 
     {
         const architecture = await Architecture.ReadAsync(root, Known)
         assert.deepEqual(architecture.data.Data?.files, ['src/b.ts'])
-        assert.ok(architecture.warnings.some((w) => /src\/gone\.ts/.test(w)))
+        assert.ok(architecture.warnings.some((warning) => /src\/gone\.ts/.test(warning)))
         await assert.rejects(Architecture.UpdateAsync(root, Known, { data: { Data: { files: ['src/nope.ts'] } } }), /"src\/nope\.ts" is not a file/)
 
         const opened = await Repo.OpenAsync(root)
@@ -275,7 +276,7 @@ test('A data entry names the files that hold it, they count as placed, follow a 
         const moved = [...Known, 'src/c.ts']
         await Architecture.UpdateAsync(root, Known, { files: { 'src/b.ts': { summary: 'B.' } } })
         await Architecture.UpdateAsync(root, moved, { renames: [{ from: 'src/b.ts', to: 'src/c.ts' }] })
-        assert.deepEqual((await readDesign(root, moved)).data.Data?.files, ['src/c.ts'])
+        assert.deepEqual((await ReadDesignAsync(root, moved)).data.Data?.files, ['src/c.ts'])
     }
     finally { await removeTemp(root) }
 })
@@ -337,12 +338,12 @@ test('ReviewDesign blocks on uncovered subsystems and orphan data, and flags ref
         assert.deepEqual(review.orphanData, ['Orphan'])
         assert.deepEqual(review.externalInputs, ['Input'])
         assert.deepEqual(review.finalOutputs, ['alpha'])
-        assert.deepEqual(review.coverage.uncoveredSubsystems.map((s) => s.name), ['beta'])
+        assert.deepEqual(review.coverage.uncoveredSubsystems.map((subsystem) => subsystem.name), ['beta'])
         assert.equal(review.overlaps.length, 1, 'detects near-duplicate operations')
-        assert.ok(review.divergences.some((d) => d.operation === 'DoAlpha' && d.unplacedImports.some((u) => u.path === 'alpha/a4.ts')), 'detects uncovered import divergence')
-        assert.ok(review.issues.some((i) => /names a file in its text/.test(i)), 'flags file path leaked into step text')
-        assert.ok(review.issues.some((i) => /not tied to any step/.test(i)), 'flags unplaced operation file alpha/a3.ts')
-        assert.ok(review.issues.some((i) => /looks like a subsystem/.test(i)), 'flags module-shaped datum name')
+        assert.ok(review.divergences.some((divergence) => divergence.operation === 'DoAlpha' && divergence.unplacedImports.some((unplacedImport) => unplacedImport.path === 'alpha/a4.ts')), 'detects uncovered import divergence')
+        assert.ok(review.issues.some((issue) => /names a file in its text/.test(issue)), 'flags file path leaked into step text')
+        assert.ok(review.issues.some((issue) => /not tied to any step/.test(issue)), 'flags unplaced operation file alpha/a3.ts')
+        assert.ok(review.issues.some((issue) => /looks like a subsystem/.test(issue)), 'flags module-shaped datum name')
         assert.equal(review.blocking.length, 2, 'blocks on the orphan datum and the uncovered subsystem')
 
         const batch = await DesignNextAsync(opened, architecture, graph, 8, 'cli.ts')
@@ -382,11 +383,11 @@ test('DesignNextAsync pages the overview under 40 KB without leaving a file out'
     const files: Record<string, string> = {}
     const archFiles: Record<string, { layer: string, tags: string[], summary: string }> = {}
     const body = `${'export const line = "payload padding for large source files"\n'.repeat(120)}`
-    for (let i = 0; i < 300; i++)
+    for (let index = 0; index < 300; index++)
     {
-        const path = `src/mod${String(i % 35).padStart(2, '0')}/File${i}Store.ts`
+        const path = `src/mod${String(index % 35).padStart(2, '0')}/File${index}Store.ts`
         files[path] = body
-        archFiles[path] = { layer: 'data', tags: ['data'], summary: `Handles workflow and stored records for module ${i}. ${'A long summary. '.repeat(10)}` }
+        archFiles[path] = { layer: 'data', tags: ['data'], summary: `Handles workflow and stored records for module ${index}. ${'A long summary. '.repeat(10)}` }
     }
     const root = await makeRepo({
         ...files,
@@ -409,13 +410,13 @@ test('DesignNextAsync pages the overview under 40 KB without leaving a file out'
             const json = JSON.stringify(batch)
             assert.ok(json.length < 40_000, `page ${page} is ${json.length} characters`)
             assert.ok(json.indexOf('"overview"') < json.indexOf('"data"'), 'overview serializes near the top')
-            seen.push(...batch.overview!.files.map((f) => f.path))
+            seen.push(...batch.overview!.files.map((file) => file.path))
         }
         assert.deepEqual(seen, Object.keys(files).sort(), 'every file, once, in order')
 
         const allPaths = Object.keys(files)
         await Architecture.UpdateAsync(root, known, {
-            operations: Object.fromEntries([0, 1, 2, 3, 4].map((n) => [`Op${n}`, { files: allPaths.slice(n * 10, n * 10 + 10) }])),
+            operations: Object.fromEntries([0, 1, 2, 3, 4].map((operationIndex) => [`Op${operationIndex}`, { files: allPaths.slice(operationIndex * 10, operationIndex * 10 + 10) }])),
         })
         const operations = await DesignNextAsync(opened, await Architecture.ReadAsync(root, known), graph, 8, 'cli.ts')
         assert.equal(operations.mode, 'operations')
@@ -432,7 +433,10 @@ test('DesignNextAsync pages the overview under 40 KB without leaving a file out'
 test('The review flags data that holds more than 15 files', async () =>
 {
     const files: Record<string, string> = {}
-    for (let i = 0; i < 17; i++) files[`src/f${i}.ts`] = `export const f${i} = ${i}\n`
+    for (let index = 0; index < 17; index++)
+    {
+        files[`src/f${index}.ts`] = `export const f${index} = ${index}\n`
+    }
     const known = Object.keys(files)
     const root = await makeRepo({
         ...files,
@@ -455,7 +459,7 @@ const Finished = {
     operations: { Run: { summary: 'Runs.', reads: ['Data'], writes: ['Data'], steps: [{ text: 'Start.', files: ['src/Cli.ts'] }, { text: 'Go.', files: ['src/a.ts'] }] } },
 }
 
-async function nextAsync(root: string)
+async function NextAsync(root: string): ReturnType<typeof DesignNextAsync>
 {
     const opened = await Repo.OpenAsync(root)
     return DesignNextAsync(opened, await Architecture.ReadAsync(root, Known), await Graph.BuildAsync(opened), 6, 'cli.ts')
@@ -463,7 +467,7 @@ async function nextAsync(root: string)
 
 test('Applying design stamps their files, a changed file flags them, and applying again clears it', async () =>
 {
-    const root = await repo()
+    const root = await DesignRepoAsync()
     try
     {
         const opened = await Repo.OpenAsync(root)
@@ -473,12 +477,12 @@ test('Applying design stamps their files, a changed file flags them, and applyin
         const stamps = await Ledger.ReadDesignAsync(root)
         assert.deepEqual(Object.keys(stamps.operations.Run ?? {}).sort(), ['src/Cli.ts', 'src/a.ts'], 'an operation is stamped by its steps\' files')
         assert.deepEqual(Object.keys(stamps.data.Data ?? {}), ['src/b.ts'])
-        assert.equal((await nextAsync(root)).mode, 'done')
+        assert.equal((await NextAsync(root)).mode, 'done')
 
         const { writeFile } = await import('node:fs/promises')
         await writeFile(join(root, 'src/a.ts'), "import { b } from './b.ts'\nexport const a = b + 1\n")
         await writeFile(join(root, 'src/b.ts'), 'export const b = 2\n')
-        const changed = await nextAsync(root)
+        const changed = await NextAsync(root)
         assert.equal(changed.mode, 'changed')
         assert.equal(changed.remaining, 2)
         assert.deepEqual(changed.changed.map((item) => [item.kind, item.name, item.reason, item.changedFiles]), [['operation', 'Run', 'changed', ['src/a.ts']], ['data', 'Data', 'changed', ['src/b.ts']]])
@@ -489,12 +493,12 @@ test('Applying design stamps their files, a changed file flags them, and applyin
         const again = { operations: { Run: { summary: 'Runs, rewritten.' } } }
         const rewritten = await Architecture.UpdateAsync(root, Known, again)
         await RecordAppliedAsync(opened, again, rewritten.architecture)
-        const after = await nextAsync(root)
+        const after = await NextAsync(root)
         assert.equal(after.mode, 'changed', 'the data entry is still flagged until it is applied too')
         assert.deepEqual(after.changed.map((item) => item.name), ['Data'])
         const dataAgain = { data: { Data: { summary: 'Rewritten.' } } }
         await RecordAppliedAsync(opened, dataAgain, (await Architecture.UpdateAsync(root, Known, dataAgain)).architecture)
-        assert.equal((await nextAsync(root)).mode, 'done')
+        assert.equal((await NextAsync(root)).mode, 'done')
 
         const removal = { operations: { Run: null } }
         await RecordAppliedAsync(opened, removal as never, (await Architecture.UpdateAsync(root, Known, removal as never)).architecture)
@@ -505,12 +509,12 @@ test('Applying design stamps their files, a changed file flags them, and applyin
 
 test('Entries written before stamps existed are current, and are stamped on their next apply', async () =>
 {
-    const root = await repo(Finished)
+    const root = await DesignRepoAsync(Finished)
     try
     {
         const { writeFile } = await import('node:fs/promises')
         await writeFile(join(root, 'src/a.ts'), 'export const a = 1\n')
-        const batch = await nextAsync(root)
+        const batch = await NextAsync(root)
         assert.notEqual(batch.mode, 'changed')
         assert.deepEqual(batch.changed, [])
         assert.deepEqual(await Ledger.ReadDesignAsync(root), { operations: {}, data: {} })
@@ -520,7 +524,7 @@ test('Entries written before stamps existed are current, and are stamped on thei
 
 test('The apply command stamps design, and the ledger keeps file stamps beside them', async () =>
 {
-    const root = await repo()
+    const root = await DesignRepoAsync()
     const log = console.log
     console.log = () => {}
     try
@@ -570,7 +574,7 @@ test('Operations with files only in steps still contribute to suggestedLayers an
         }
         const batch = await DesignNextAsync(opened, base, graph, 8, 'cli.ts')
         assert.equal(batch.mode, 'operations')
-        const stepOp = batch.operations.find((op) => op.name === 'StepOnly')!
+        const stepOp = batch.operations.find((operation) => operation.name === 'StepOnly')!
         assert.equal(stepOp.files[0]!.path, 'src/a.ts')
         assert.equal(stepOp.nearby[0]!.path, 'src/b.ts')
 
@@ -584,4 +588,3 @@ test('Operations with files only in steps still contribute to suggestedLayers an
     }
     finally { await removeTemp(root) }
 })
-

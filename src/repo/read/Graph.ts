@@ -6,6 +6,14 @@ const CSharpFile = /\.cs$/
 
 const MaxImportScanChars = 400_000
 
+interface IImportIndex
+{
+    imports: Map<string, string[]>
+    importNames: Map<string, Map<string, string[]>>
+    valueEdges: Set<string>
+    typeEdges: Set<string>
+}
+
 export class Graph
 {
     private readonly imports: ReadonlyMap<string, readonly string[]>
@@ -24,59 +32,15 @@ export class Graph
     public static async BuildAsync(
         repo: Repo,
         files?: readonly string[],
-        read: (path: string) => Promise<string> = (path) => repo.ReadFileAsync(path),
+        readFileAsync: (path: string) => Promise<string> = (path) => repo.ReadFileAsync(path),
     ): Promise<Graph>
     {
         files ??= await repo.ListFilesAsync()
         const known = new Set(files)
-        const imports = new Map<string, string[]>()
-        const importNames = new Map<string, Map<string, string[]>>()
-        const valueEdges = new Set<string>()
-        const typeEdges = new Set<string>()
-
-        // C# imports name namespaces, not files, so first we index which files declare each one
-        // and which namespaces each file uses, reading every C# file once for both.
-        const declared = new Map<string, string[]>()
-        const csharpUses = new Map<string, string[]>()
-        for (const path of files)
-        {
-            if (!CSharpFile.test(path)) continue
-            const text = (await read(path).catch(() => '')).slice(0, MaxImportScanChars)
-            csharpUses.set(path, Graph.CSharpUses(text))
-            const namespace = Graph.CSharpNamespace(text)
-            if (namespace !== null) declared.set(namespace, [...(declared.get(namespace) ?? []), path])
-        }
-
-        for (const path of files)
-        {
-            const targets = new Set<string>()
-            if (CSharpFile.test(path))
-            {
-                // A C# file imports every file that declares a namespace it names.
-                for (const namespace of csharpUses.get(path) ?? [])
-                    for (const target of declared.get(namespace) ?? []) if (target !== path) targets.add(target)
-            }
-            else if (TS_JS_FILE.test(path))
-            {
-                const text = await read(path).catch(() => '')
-                for (const { specifier, names, typeOnly } of Graph.ParseImports(text.slice(0, MaxImportScanChars)))
-                {
-                    const folder = dirname(path) === '.' ? '' : dirname(path)
-                    const target = Graph.Resolve(posix.join(folder, specifier), known)
-                    if (target === null || target === path) continue
-                    targets.add(target)
-                    ;(typeOnly ? typeEdges : valueEdges).add(Graph.EdgeKey(path, target))
-                    if (names.length === 0) continue
-                    const perTarget = importNames.get(path) ?? new Map<string, string[]>()
-                    perTarget.set(target, [...new Set([...(perTarget.get(target) ?? []), ...names])].sort())
-                    importNames.set(path, perTarget)
-                }
-            }
-            else continue
-            imports.set(path, [...targets].sort())
-        }
+        const csharp = await Graph.IndexCSharpAsync(files, readFileAsync)
+        const index = await Graph.IndexImportsAsync(files, known, readFileAsync, csharp)
         // An edge is type-only when every import of the target in that file is.
-        return new Graph(imports, importNames, new Set([...typeEdges].filter((key) => !valueEdges.has(key))))
+        return new Graph(index.imports, index.importNames, new Set([...index.typeEdges].filter((key) => !index.valueEdges.has(key))))
     }
 
     public ImportsOf(path: string): string[]
@@ -87,7 +51,13 @@ export class Graph
     public Edges(): Array<[string, string]>
     {
         const edges: Array<[string, string]> = []
-        for (const [from, targets] of this.imports) for (const to of targets) edges.push([from, to])
+        for (const [from, targets] of this.imports)
+        {
+            for (const to of targets)
+            {
+                edges.push([from, to])
+            }
+        }
         return edges
     }
 
@@ -104,7 +74,10 @@ export class Graph
     public ImportNames(): Record<string, Record<string, string[]>>
     {
         const out: Record<string, Record<string, string[]>> = {}
-        for (const [from, toNames] of this.importNames) out[from] = Object.fromEntries([...toNames].map(([to, names]) => [to, [...names]]))
+        for (const [from, toNames] of this.importNames)
+        {
+            out[from] = Object.fromEntries([...toNames].map(([to, names]) => [to, [...names]]))
+        }
         return out
     }
 
@@ -119,7 +92,10 @@ export class Graph
         const usedBy = new Map<string, string[]>()
         for (const [from, to] of edges)
         {
-            if (from === to || (keep !== undefined && !keep(from, to))) continue
+            if (from === to || (keep !== undefined && !keep(from, to)))
+            {
+                continue
+            }
             imports.set(from, [...(imports.get(from) ?? []), to])
             usedBy.set(to, [...(usedBy.get(to) ?? []), from])
         }
@@ -128,9 +104,96 @@ export class Graph
 
     public static EdgesUnder(edges: ReadonlyArray<[string, string]>, folder = ''): Array<[string, string]>
     {
-        if (folder === '') return [...edges]
+        if (folder === '')
+        {
+            return [...edges]
+        }
         const prefix = folder.replace(/\/+$/, '') + '/'
         return edges.filter(([from, to]) => from.startsWith(prefix) || to.startsWith(prefix))
+    }
+
+    private static async IndexCSharpAsync(files: readonly string[], readFileAsync: (path: string) => Promise<string>): Promise<{ declared: Map<string, string[]>, uses: Map<string, string[]> }>
+    {
+        // C# imports name namespaces, not files, so first we index which files declare each one
+        // and which namespaces each file uses, reading every C# file once for both.
+        const declared = new Map<string, string[]>()
+        const uses = new Map<string, string[]>()
+        for (const path of files)
+        {
+            if (!CSharpFile.test(path))
+            {
+                continue
+            }
+            const text = (await readFileAsync(path).catch(() => '')).slice(0, MaxImportScanChars)
+            uses.set(path, Graph.CSharpUses(text))
+            const namespace = Graph.CSharpNamespace(text)
+            if (namespace !== null)
+            {
+                declared.set(namespace, [...(declared.get(namespace) ?? []), path])
+            }
+        }
+        return { declared, uses }
+    }
+
+    private static async IndexImportsAsync(
+        files: readonly string[],
+        known: ReadonlySet<string>,
+        readFileAsync: (path: string) => Promise<string>,
+        csharp: { declared: Map<string, string[]>, uses: Map<string, string[]> },
+    ): Promise<IImportIndex>
+    {
+        const index: IImportIndex = { imports: new Map(), importNames: new Map(), valueEdges: new Set(), typeEdges: new Set() }
+        for (const path of files)
+        {
+            const targets = new Set<string>()
+            if (CSharpFile.test(path))
+            {
+                // A C# file imports every file that declares a namespace it names.
+                for (const namespace of csharp.uses.get(path) ?? [])
+                {
+                    for (const target of csharp.declared.get(namespace) ?? [])
+                    {
+                        if (target !== path)
+                        {
+                            targets.add(target)
+                        }
+                    }
+                }
+            }
+            else if (TS_JS_FILE.test(path))
+            {
+                const text = await readFileAsync(path).catch(() => '')
+                Graph.CollectImports(path, text, known, targets, index)
+            }
+            else
+            {
+                continue
+            }
+            index.imports.set(path, [...targets].sort())
+        }
+        return index
+    }
+
+    private static CollectImports(path: string, text: string, known: ReadonlySet<string>, targets: Set<string>, index: IImportIndex): void
+    {
+        for (const { specifier, names, typeOnly } of Graph.ParseImports(text.slice(0, MaxImportScanChars)))
+        {
+            const folder = dirname(path) === '.' ? '' : dirname(path)
+            const target = Graph.Resolve(posix.join(folder, specifier), known)
+            if (target === null || target === path)
+            {
+                continue
+            }
+            targets.add(target)
+            ;(typeOnly ? index.typeEdges : index.valueEdges).add(Graph.EdgeKey(path, target))
+            if (names.length === 0)
+            {
+                continue
+            }
+            const perTarget = index.importNames.get(path) ?? new Map<string, string[]>()
+            perTarget.set(target, [...new Set([...(perTarget.get(target) ?? []), ...names])].sort())
+            index.importNames.set(path, perTarget)
+        }
     }
 
     private static CSharpNamespace(text: string): string | null
@@ -143,7 +206,10 @@ export class Graph
     {
         const uses = new Set<string>()
         const pattern = /\busing\s+(?:static\s+)?([A-Za-z_][\w.]*)\s*(?:=\s*([A-Za-z_][\w.]*))?\s*;/g
-        for (const match of text.matchAll(pattern)) uses.add(match[2] ?? match[1]!)
+        for (const match of text.matchAll(pattern))
+        {
+            uses.add(match[2] ?? match[1]!)
+        }
         return [...uses]
     }
 
@@ -159,15 +225,25 @@ export class Graph
         for (const match of text.matchAll(patterns[0]!))
         {
             const specifier = match[2]!
-            if (specifier.startsWith('.') === false) continue
+            if (specifier.startsWith('.') === false)
+            {
+                continue
+            }
             const names = Graph.NamesOfImport(match[1]!)
             found.set(specifier, [...new Set([...(found.get(specifier) ?? []), ...names])])
-            if (!Graph.IsTypeClause(match[1]!)) valued.add(specifier)
+            if (!Graph.IsTypeClause(match[1]!))
+            {
+                valued.add(specifier)
+            }
         }
         for (const match of text.matchAll(patterns[1]!))
         {
             const specifier = match[1]!
-            if (specifier.startsWith('.')) { found.set(specifier, found.get(specifier) ?? []); valued.add(specifier) }
+            if (specifier.startsWith('.'))
+            {
+                found.set(specifier, found.get(specifier) ?? [])
+                valued.add(specifier)
+            }
         }
         return [...found].map(([specifier, names]) => ({ specifier, names, typeOnly: !valued.has(specifier) }))
     }
@@ -175,9 +251,15 @@ export class Graph
     private static IsTypeClause(clause: string): boolean
     {
         const text = clause.trim()
-        if (/^type\s/.test(text)) return true
+        if (/^type\s/.test(text))
+        {
+            return true
+        }
         const open = text.indexOf('{')
-        if (open < 0 || text.slice(0, open).replace(/,/g, '').trim() !== '') return false
+        if (open < 0 || text.slice(0, open).replace(/,/g, '').trim() !== '')
+        {
+            return false
+        }
         const parts = text.slice(open + 1, text.indexOf('}', open)).split(',').map((part) => part.trim()).filter((part) => part !== '')
         return parts.length > 0 && parts.every((part) => /^type\s/.test(part))
     }
@@ -185,8 +267,14 @@ export class Graph
     private static NamesOfImport(clause: string): string[]
     {
         let text = clause.trim()
-        if (text.startsWith('type ')) text = text.slice(5).trim()
-        if (text.startsWith('*')) return ['*']
+        if (text.startsWith('type '))
+        {
+            text = text.slice(5).trim()
+        }
+        if (text.startsWith('*'))
+        {
+            return ['*']
+        }
         const names: string[] = []
         const brace = text.indexOf('{')
         if (brace >= 0)
@@ -195,11 +283,17 @@ export class Graph
             for (const part of inside.split(','))
             {
                 const name = part.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]!.trim()
-                if (/^[A-Za-z_$][\w$]*$/.test(name)) names.push(name)
+                if (/^[A-Za-z_$][\w$]*$/.test(name))
+                {
+                    names.push(name)
+                }
             }
         }
         const before = (brace >= 0 ? text.slice(0, brace) : text).replace(/,/g, ' ').trim()
-        if (/^[A-Za-z_$][\w$]*$/.test(before)) names.push('default')
+        if (/^[A-Za-z_$][\w$]*$/.test(before))
+        {
+            names.push('default')
+        }
         return names
     }
 

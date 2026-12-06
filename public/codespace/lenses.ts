@@ -1,158 +1,170 @@
-import { S, CODESPACE_FOV, CITY_FOV, DEFAULT_ALPHA, render, renderEdges, isDesign, setDesign } from "../core/state.js";
+import { On } from "../core/events.js";
+import { S, CODESPACE_FOV, CITY_FOV, DEFAULT_ALPHA, Render, RenderEdges, IsDesign, SetDesign } from "../core/state.js";
 import { scene, camera } from "../render/scene.js";
-import { centerView, buildLayerPlanes, setDesignBounds, sceneryMeshes } from "../render/meshes.js";
-import { showOnly } from "../render/boxes.js";
-import { setSpin } from "../panels/controls.js";
-import { api } from "../net/endpoint.js";
+import { CenterView, BuildLayerPlanes, SetDesignBounds, SceneryMeshes } from "../render/meshes.js";
+import { ShowOnly } from "../render/boxes.js";
+import { SetSpin } from "../panels/toolbar.js";
+import { Api } from "../net/endpoint.js";
 import type { IHistoryAnswer } from "../data/history.js";
-import type { OpenKind } from "../data/flows.js";
-import { Lens, Lenses, hasOperations, trail } from "./designconst.js";
-import { D, Hooks, el, outlinerShow, overlay, rightTabs, sizes } from "./designstate.js";
-import { disposeCodespace } from "./campusbuild.js";
-import { placeCampus } from "./campusplace.js";
-import { dropPendingPulses } from "./pulses.js";
-import { renderSheet, setRightTab } from "./sheet.js";
-import { closeOperation, designOpen, stepBack, syncCrumbs } from "./nav.js";
+import { Lens, Lenses, HasOperations, trail } from "./designconst.js";
+import { D, Hooks, El, outlinerShow, overlay, rightTabs, sizes } from "./designstate.js";
+import { DisposeCodespace } from "./campusbuild.js";
+import { PlaceCampus } from "./campusplace.js";
+import { DropPendingPulses } from "./pulses.js";
+import { RenderSheet, SetRightTab } from "./sheet.js";
+import { CloseOperation, DesignOpen, StepBack, SyncCrumbs } from "./nav.js";
 
 let hiddenScenery: BABYLON.Mesh[] = [];
 
-async function loadChurn(): Promise<void>
+async function LoadChurnAsync(): Promise<void>
 {
-  const answer = await fetch(api("history"));
+  const answer = await fetch(Api("history"));
   if (!answer.ok) return;
   const body = await answer.json() as IHistoryAnswer;
   D.view.heat = new Map();
-  if (!D.view.codespace) return;
+  if (D.view.codespace === null) return;
   for (const spot of D.view.codespace.spots)
   {
     const mine = new Set(spot.files);
     D.view.heat.set(spot.name, body.commits.filter((commit) => commit.files.some((path) => mine.has(path))).length);
   }
-  if (D.nav.lens === "churn" && D.view.codespace !== null) placeCampus(D.view.codespace, true);
+  if (D.nav.lens === "churn" && D.view.codespace !== null) PlaceCampus(D.view.codespace, true);
 }
 
-export function setScenery(visible: boolean): void
+function SetScenery(isVisible: boolean): void
 {
-  if (!visible)
+  if (!isVisible)
   {
-    const all = sceneryMeshes();
+    const all = SceneryMeshes();
     hiddenScenery = hiddenScenery.filter((mesh) => all.includes(mesh));
-    for (const mesh of all) if (!hiddenScenery.includes(mesh)) { mesh.setEnabled(false); hiddenScenery.push(mesh); }
+    for (const mesh of all)
+    {
+      if (!hiddenScenery.includes(mesh))
+      {
+        mesh.setEnabled(false)
+        hiddenScenery.push(mesh)
+      }
+    }
     return;
   }
-  for (const mesh of hiddenScenery) mesh.setEnabled(true);
+  for (const mesh of hiddenScenery)
+  {
+    mesh.setEnabled(true)
+  }
   hiddenScenery = [];
 }
 
-const lensBar = document.getElementById("lens-bar") ?? (() =>
-{
-  const bar = document.createElement("div");
-  bar.id = "design-lens";
-  document.body.appendChild(bar);
-  return bar;
-})();
-lensBar.hidden = true;
+let lensBar!: HTMLElement;
 
-function renderLensBar(): void
+function RenderLensBar(): void
 {
-  lensBar.hidden = !hasOperations();
+  lensBar.hidden = !HasOperations();
   lensBar.replaceChildren();
   for (const [value, text] of Lenses)
   {
-    const choice = el("button", text, "lens-btn");
+    const choice = El("button", text, "lens-btn");
     choice.type = "button";
     choice.dataset.lens = value;
     choice.setAttribute("aria-pressed", String(D.nav.lens === value));
-    choice.addEventListener("click", () => setLens(value));
+    choice.addEventListener("click", () => SetLens(value));
     lensBar.appendChild(choice);
   }
 }
 
-export function setLens(next: Lens): void
+function SetLens(nextLens: Lens): void
 {
-  if (next === D.nav.lens) return;
+  if (nextLens === D.nav.lens) return;
   const fromCity = D.nav.lens === "folders";
-  D.nav.lens = next;
-  clearHint();
-  if (next === "folders") leaveCodespace();
+  D.nav.lens = nextLens;
+  ClearHint();
+  if (nextLens === "folders") LeaveCodespace();
   else
   {
-    if (fromCity) enterCodespace();
-    if (next === "churn") { flashHint("Churn: each building is tinted by the commits that touched its files, over the last 400."); void loadChurn(); }
+    if (fromCity) EnterCodespace();
+    if (nextLens === "churn")
+    {
+      FlashHint("Churn: each building is tinted by the commits that touched its files, over the last 400.")
+      void LoadChurnAsync()
+    }
   }
-  renderLensBar();
+  RenderLensBar();
 }
 
-export function enterCodespace(): void
+function EnterCodespace(): void
 {
-  if (isDesign() || !hasOperations()) return;
-  setDesign(true);
+  if (IsDesign() || !HasOperations()) return;
+  SetDesign(true);
   document.body.classList.add("design-zoom");
   overlay.hidden = false;
   camera.fov = CODESPACE_FOV;
   scene.fogDensity = 0.0012;
-  setSpin(false);
-  if (rightTabs) rightTabs.hidden = false;
-  setRightTab("design");
+  SetSpin(false);
+  if (rightTabs !== null) rightTabs.hidden = false;
+  SetRightTab("design");
   D.hover.hovered = null;
   D.hover.active = null;
   D.view.codespace = null;
   D.nav.enterPending = true;
   Hooks.designTargets();
-  renderEdges();
-  render();
+  RenderEdges();
+  Render();
 }
 
-function leaveCodespace(): void
+function LeaveCodespace(): void
 {
-  if (!isDesign()) return;
-  closeOperation();
+  if (!IsDesign()) return;
+  CloseOperation();
   trail.subsystem = null;
-  setDesign(false);
+  SetDesign(false);
   document.body.classList.remove("design-zoom", "rtab-design", "rtab-outliner");
   overlay.hidden = true;
   camera.fov = CITY_FOV;
   scene.fogDensity = 0.007;
-  if (rightTabs) rightTabs.hidden = true;
-  if (outlinerShow) outlinerShow.textContent = "Outliner";
+  if (rightTabs !== null) rightTabs.hidden = true;
+  if (outlinerShow !== null) outlinerShow.textContent = "Outliner";
   for (const rec of S.fileRecords.values())
   {
     rec.target.copyFrom(rec.terrace);
     const size = sizes.get(rec);
-    if (size && (rec.targetSize === size.mine || rec.targetSize === size.block)) rec.targetSize = size.rest;
+    if (size !== undefined && (rec.targetSize === size.mine || rec.targetSize === size.block)) rec.targetSize = size.rest;
     sizes.delete(rec);
   }
-  showOnly(null);
+  ShowOnly(null);
   D.open.liftedFor = undefined;
   D.hover.active = null;
   D.hover.hovered = null;
-  syncCrumbs();
-  renderSheet();
-  disposeCodespace();
-  dropPendingPulses();
+  SyncCrumbs();
+  RenderSheet();
+  DisposeCodespace();
+  DropPendingPulses();
   D.view.filterView = null;
-  setDesignBounds(null);
-  setScenery(true);
-  buildLayerPlanes();
-  centerView(false);
-  if (S.camGoal) S.camGoal.alpha = DEFAULT_ALPHA;
-  renderEdges();
-  render();
+  SetDesignBounds(null);
+  SetScenery(true);
+  BuildLayerPlanes();
+  CenterView(false);
+  if (S.camGoal !== null) S.camGoal.alpha = DEFAULT_ALPHA;
+  RenderEdges();
+  Render();
 }
 
 let hintTimer = 0;
 
-function clearHint(): void
+function ClearHint(): void
 {
   clearTimeout(hintTimer);
   const hint = document.getElementById("design-hint");
-  if (hint) hint.hidden = true;
+  if (hint !== null) hint.hidden = true;
 }
 
-function flashHint(text: string): void
+function FlashHint(text: string): void
 {
   let hint = document.getElementById("design-hint");
-  if (!hint) { hint = document.createElement("div"); hint.id = "design-hint"; document.body.appendChild(hint); }
+  if (hint === null)
+  {
+    hint = document.createElement("div")
+    hint.id = "design-hint"
+    document.body.appendChild(hint)
+  }
   hint.textContent = text;
   hint.hidden = false;
   clearTimeout(hintTimer);
@@ -161,43 +173,54 @@ function flashHint(text: string): void
 
 document.addEventListener("keydown", (event) =>
 {
-  if (event.key !== "Escape" || !isDesign()) return;
+  if (event.key !== "Escape" || !IsDesign()) return;
   if ((event.target as HTMLElement).closest?.("input, textarea, select")) return;
-  if (stepBack()) event.stopPropagation();
+  if (StepBack()) event.stopPropagation();
 }, true);
 
 // The map is the page whenever the design has operations; with none, the city stays, with a hint.
 let hinted = false;
-window.addEventListener("codespace:built", () =>
+On("codespace:built", () =>
 {
-  if (hasOperations())
+  if (HasOperations())
   {
-    if (!isDesign() && D.nav.lens !== "folders") enterCodespace();
-    renderLensBar();
+    if (!IsDesign() && D.nav.lens !== "folders") EnterCodespace();
+    RenderLensBar();
     return;
   }
-  if (isDesign()) { D.nav.lens = "design"; leaveCodespace(); }
+  if (IsDesign())
+  {
+    D.nav.lens = "design"
+    LeaveCodespace()
+  }
   lensBar.hidden = true;
   if (!hinted && S.fileRecords.size > 0)
   {
     hinted = true;
-    flashHint("Describe this repository's design and the city becomes a codespace.");
+    FlashHint("Describe this repository's design and the city becomes a codespace.");
   }
 });
 
 // A tool or the chat can open a thing on the campus, or choose which map to draw, and every page follows.
-window.addEventListener("codespace:design-open", (event) =>
+On("codespace:design-open", (detail) =>
 {
-  const detail = (event as CustomEvent<{ kind: OpenKind; name: string }>).detail;
-  designOpen(detail.kind, detail.name);
+  DesignOpen(detail.kind, detail.name);
 });
-window.addEventListener("codespace:design-lens", (event) => setLens((event as CustomEvent<Lens>).detail));
+On("codespace:design-lens", (lens) => SetLens(lens));
 
 // Register with the campus at boot; it and the breadcrumbs call through Hooks rather than importing this
 // file, so the lenses, the campus, and the sheet never import each other.
-export function registerLenses(): void
+export function RegisterLenses(): void
 {
-  Hooks.setScenery = setScenery;
-  Hooks.enterCodespace = enterCodespace;
-  Hooks.setLens = setLens;
+  lensBar = document.getElementById("lens-bar") ?? (() =>
+  {
+    const bar = document.createElement("div");
+    bar.id = "design-lens";
+    document.body.appendChild(bar);
+    return bar;
+  })();
+  lensBar.hidden = true;
+  Hooks.setScenery = SetScenery;
+  Hooks.enterCodespace = EnterCodespace;
+  Hooks.setLens = SetLens;
 }

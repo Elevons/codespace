@@ -1,12 +1,12 @@
 import { CODE_FILE } from "./symbols.js";
 import type { IBlocksReport } from "./blocks.js";
-import { historyHeat, type ITimeline } from "../data/history.js";
+import { HistoryHeat, type ITimeline } from "../data/history.js";
 import type { ActivityKind } from "../data/activity.js";
 import { IsExtraFolder } from "../data/folders.js";
-import { passesSliceValues, type GroupAxis } from "./filter.js";
-import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, mixHex, nodeMatchesFilters as nodeMatches, sizeColor } from "./rules.js";
+import { PassesSliceValues, type GroupAxis } from "./filter.js";
+import { FolderColor, FolderOf, IsFileVisible as IsFileVisiblePure, LayerRank as LayerRankPure, MixHex, NodeMatchesFilters as NodeMatchesFiltersPure, SizeColor } from "./rules.js";
 import { QuietHex, TAG_COLORS, UnassignedHex, type Tag } from "./tags.js";
-import type { Box, CamGoal, ColorBy, Design, FileRecord, FileSpot, GraphNode, OutlinerState, SubsystemDef, Trace } from "./types.js";
+import type { IBox, ICamGoal, ColorBy, IDesign, IFileRecord, IFileSpot, IGraphNode, IOutlinerState, ISubsystemDef, ITrace } from "./types.js";
 
 // ---- constants ----
 export const FILE_SIZE = 0.72, FILE_H = 0.46;
@@ -23,7 +23,7 @@ export const MIN_LAYER_GAP = 0.3;
 
 // ---- the mutable world ----
 export const S = {
-  NODES: [] as GraphNode[],                    // the live graph, read from the server
+  NODES: [] as IGraphNode[],                    // the live graph, read from the server
   EDGES: [] as [string, string, number][],     // [from folder id, to folder id, count]
   FILE_EDGES: [] as [string, string][],        // [importer path, imported path] for every import between two files
   FILE_LINES: new Map<string, number>(),       // each code file's line count, which sets its size
@@ -45,7 +45,6 @@ export const S = {
   agentEnded: false,                           // whether its turn is over
   agentFollow: true,                           // whether the view drills to where the agent is working (the View tab's Agent row)
   BLOCKS: new Map<string, IBlocksReport>(),    // path -> the blocks its text is made of, read when the file is opened
-  selectedBlock: -1,                           // which block of the opened file the rail picked, or -1
   floorAnchors: null as {
     path: string,
     user: BABYLON.Vector3,
@@ -57,13 +56,14 @@ export const S = {
   } | null, // where the opened file's wires join its floors, and the chosen floor's box
   FILE_CHANGES: new Map<string, number>(),     // path -> changed lines since HEAD, for the changes colouring
   ARCH_NOTES: [] as string[],                  // problems found in the architecture file, to show
-  DESIGN: { data: {}, operations: {} } as Design, // the operations and data the architecture file declares
+  DESIGN: { data: {}, operations: {} } as IDesign, // the operations and data the architecture file declares
   designZoom: false,                          // whether the map (operations and data) is drawn in place of the city
+  phone: false,                               // whether the narrow (phone) layout is in force
   FILE_LAYERS: new Map<string, string>(),      // path -> the layer the architecture file puts it in
   FILE_SUBSYSTEMS: new Map<string, string>(),     // path -> the subsystem the architecture file puts it in
   LAYERS: [] as string[],                      // the layer names, bottom plane first
   SUBSYSTEMS: [] as string[],                     // the declared subsystem names, in deck order
-  SUBSYSTEM_DEFS: {} as Record<string, SubsystemDef>, // the declared subsystems and the folders each owns
+  SUBSYSTEM_DEFS: {} as Record<string, ISubsystemDef>, // the declared subsystems and the folders each owns
   outliner: {
     query: "",
     subsystems: new Set<string>(),
@@ -73,23 +73,19 @@ export const S = {
     shownFiles: new Set<string>(),
     shownExtraFolders: new Set<string>(),
     collapsed: new Set<string>(),
-  } as OutlinerState,
+  } as IOutlinerState,
   layerPlanes: [] as BABYLON.Mesh[],           // the translucent planes, one per layer
   shownLayers: [] as string[],                 // the layers that still hold a drawn file, bottom plane first
   layerGap: LAYER_GAP,                         // the vertical spacing between layer planes, set by the spread slider
-  boxes: [] as Box[],                          // one entry per visible file, with its terrace spot
-  trace: null as Trace | null,                 // what the map is asked to show: { paths, set, trace, title, note, notes }, or null
+  boxes: [] as IBox[],                          // one entry per visible file, with its terrace spot
+  trace: null as ITrace | null,                 // what the map is asked to show: { paths, set, trace, title, note, notes }, or null
   hiddenFolders: new Set<string>(),            // folder ids the map has hidden, with their subtrees
-  fileRecords: new Map<string, FileRecord>(),  // path -> { shape, slot, node, file, path, target, targetSize }
-  selected: -1,
-  selectedFile: -1,                            // which file inside the chosen folder is highlighted, or -1
-  extraFiles: new Set<string>(),               // the other chosen files, when a selection holds several
+  fileRecords: new Map<string, IFileRecord>(),  // path -> { shape, slot, node, file, path, target, targetSize }
   autoSpin: true,
   focusSet: null as Set<number> | null,        // node indices kept bright while one folder is chosen
   dirty: true,                                 // the highlight and edges need redrawing on the next frame
   edgesDirty: false,                           // the import strands and pillars need rebuilding, not just recolouring
-  hoveredPath: null as string | null,          // the file under the pointer, named while hovered
-  camGoal: null as CamGoal | null,             // where the camera is gliding to, or null once it is there
+  camGoal: null as ICamGoal | null,             // where the camera is gliding to, or null once it is there
   followCamera: false,                         // whether the map may glide the camera by itself when a choice is made
   liveOn: true,
   hasCentered: false,
@@ -115,12 +111,30 @@ export const S = {
 };
 
 // The design-mode flag, read and set through one accessor so no caller touches the field.
-export function isDesign(): boolean { return S.designZoom }
-export function setDesign(on: boolean): void { S.designZoom = on }
-
-export function hiddenByExtras(id: string): boolean
+export function IsDesign(): boolean
 {
-  return !S.extrasShown && pathIndex().extras.has(id) && !S.outliner.shownExtraFolders.has(id);
+  return S.designZoom;
+}
+
+export function SetDesign(enabled: boolean): void
+{
+  S.designZoom = enabled;
+}
+
+// The phone-layout flag, read and set through one accessor so no caller reads the body class.
+export function IsPhone(): boolean
+{
+  return S.phone;
+}
+
+export function SetPhone(enabled: boolean): void
+{
+  S.phone = enabled;
+}
+
+export function HiddenByExtras(folderId: string): boolean
+{
+  return !S.extrasShown && PathIndex().extras.has(folderId) && !S.outliner.shownExtraFolders.has(folderId);
 }
 
 // ---- the layers ----
@@ -129,9 +143,12 @@ const LAYER_PALETTE = ["#2aa198", "#3b78c2", "#e0a72e", "#9b59b6", "#3fb950", "#
 const layerColors = new Map<string, string>();   // layer name -> colour
 
 // The colour of one layer, taken from the palette and kept for the whole run.
-export function colorFor(layer: string): string
+export function ColorFor(layer: string): string
 {
-  if (!layerColors.has(layer)) layerColors.set(layer, LAYER_PALETTE[layerColors.size % LAYER_PALETTE.length]);
+  if (!layerColors.has(layer))
+  {
+    layerColors.set(layer, LAYER_PALETTE[layerColors.size % LAYER_PALETTE.length]);
+  }
   return layerColors.get(layer)!;
 }
 
@@ -139,9 +156,12 @@ export function colorFor(layer: string): string
 const SUBSYSTEM_PALETTE = ["#58a6ff", "#3fb950", "#c297ff", "#ffa657", "#56d4dd", "#e3b341", "#f778ba", "#ff7b72"];
 const subsystemColors = new Map<string, string>();
 
-export function colorForSubsystem(subsystem: string): string
+export function ColorForSubsystem(subsystem: string): string
 {
-  if (subsystem === "") return QuietHex;
+  if (subsystem === "")
+  {
+    return QuietHex;
+  }
   if (!subsystemColors.has(subsystem))
   {
     const index = S.SUBSYSTEMS.indexOf(subsystem);
@@ -150,134 +170,179 @@ export function colorForSubsystem(subsystem: string): string
   return subsystemColors.get(subsystem)!;
 }
 
-export function subsystemLabel(subsystem: string): string
+export function SubsystemLabel(subsystem: string): string
 {
   return subsystem === "" ? "unassigned" : subsystem;
 }
 
-function colorForTag(tag: string): string
+function ColorForTag(tag: string): string
 {
   return TAG_COLORS[tag as Tag] ?? UnassignedHex;
 }
 
-export function changeWeight(path: string): number
+export function ChangeWeight(path: string): number
 {
   return Math.min(1, Math.sqrt(Math.max(0, S.FILE_CHANGES.get(path) || 0) / 60));
 }
 
 // A warm-to-hot ramp by changed lines, with neutral grey for a file untouched since HEAD.
-function changeColor(path: string): string
+function ChangeColor(path: string): string
 {
-  const weight = changeWeight(path);
-  if (weight <= 0) return "#2b3440";
-  return mixHex("#e3b341", "#f85149", weight);
+  const weight = ChangeWeight(path);
+  if (weight <= 0)
+  {
+    return "#2b3440";
+  }
+  return MixHex("#e3b341", "#f85149", weight);
 }
 
-export function historyMark(path: string): number
+export function HistoryMark(path: string): number
 {
-  if (S.history === null) return 0;
-  const heat = historyHeat(S.history, path, S.historyAt);
+  if (S.history === null)
+  {
+    return 0;
+  }
+  const heat = HistoryHeat(S.history, path, S.historyAt);
   return heat > 0 ? heat : 0;
 }
 
 // The colour of one file: by the map's chosen colouring, which defaults to the file's layer.
-export function fileColor(path: string): string
+export function FileColor(path: string): string
 {
   const layer = S.FILE_LAYERS.get(path) ?? "";
-  if (S.colorBy === "subsystem") return colorForSubsystem(S.FILE_SUBSYSTEMS.get(path) ?? "");
-  if (S.colorBy === "folder") return folderColor(path);
-  if (S.colorBy === "size") return sizeColor(linesOf(path));
-  if (S.colorBy === "changes") return changeColor(path);
-  if (S.colorBy === "layer") return colorFor(layer);
+  if (S.colorBy === "subsystem")
+  {
+    return ColorForSubsystem(S.FILE_SUBSYSTEMS.get(path) ?? "");
+  }
+  if (S.colorBy === "folder")
+  {
+    return FolderColor(path);
+  }
+  if (S.colorBy === "size")
+  {
+    return SizeColor(LinesOf(path));
+  }
+  if (S.colorBy === "changes")
+  {
+    return ChangeColor(path);
+  }
+  if (S.colorBy === "layer")
+  {
+    return ColorFor(layer);
+  }
   const tags = S.FILE_TAGS.get(path);
-  return tags && tags.length > 0 ? colorForTag(tags[0]) : colorFor(layer);
+  return tags && tags.length > 0 ? ColorForTag(tags[0]) : ColorFor(layer);
 }
 
 // Whether a file carries the tag the tag filter is set to, or any tag when nothing is filtered.
-export function matchesTagFilter(path: string): boolean
+export function MatchesTagFilter(path: string): boolean
 {
-  if (S.tagFilter === null) return true;
+  if (S.tagFilter === null)
+  {
+    return true;
+  }
   return (S.FILE_TAGS.get(path) || []).includes(S.tagFilter);
 }
 
 // One file's value on an axis, with "" for a file that has none.
-export function sliceValue(path: string, axis: GroupAxis): string
+export function SliceValue(path: string, axis: GroupAxis): string
 {
-  if (axis === "subsystem") return S.FILE_SUBSYSTEMS.get(path) ?? "";
-  if (axis === "layer") return S.FILE_LAYERS.get(path) ?? "";
-  return folderOf(path);
+  if (axis === "subsystem")
+  {
+    return S.FILE_SUBSYSTEMS.get(path) ?? "";
+  }
+  if (axis === "layer")
+  {
+    return S.FILE_LAYERS.get(path) ?? "";
+  }
+  return FolderOf(path);
 }
 
 // Whether a file passes the filter strip: it must sit in a selected subsystem and a selected layer,
 // when either strip has a selection. `skip` ignores one axis, so that axis can count its own values.
-export function passesSlice(path: string, skip: GroupAxis | null = null): boolean
+export function PassesSlice(path: string, skip: GroupAxis | null = null): boolean
 {
-  return passesSliceValues(sliceValue(path, "subsystem"), sliceValue(path, "layer"), S.outliner.subsystems, S.outliner.layers, skip);
+  return PassesSliceValues(SliceValue(path, "subsystem"), SliceValue(path, "layer"), S.outliner.subsystems, S.outliner.layers, skip);
 }
 
 // Whether a file passes the ad-hoc isolation, the tag filter, and the filter strip, so the scene
 // can draw only the rest.
-export function matchesFilters(path: string): boolean
+export function MatchesFilters(path: string): boolean
 {
-  if (S.isolatedFiles !== null && !S.isolatedFiles.has(path)) return false;
-  return matchesTagFilter(path) && passesSlice(path);
+  if (S.isolatedFiles !== null && !S.isolatedFiles.has(path))
+  {
+    return false;
+  }
+  return MatchesTagFilter(path) && PassesSlice(path);
 }
 
 // Whether a file is on the layer picked from the legend, or no layer is picked. A file off it is
 // faded and grey, but stays where it stands, so the picked layer keeps its place in the stack.
-export function inSpotLayer(path: string): boolean
+export function InSpotLayer(path: string): boolean
 {
   return S.spotLayer === null || S.FILE_LAYERS.get(path) === S.spotLayer;
 }
 
 // Whether a file stays bright under the current choice: the files being shown (S.trace) when there
 // are some, the chosen folder and its neighbours otherwise, and always the filters when any are on.
-export function isLitRecord(rec: FileRecord): boolean
+export function IsLitRecord(record: IFileRecord): boolean
 {
-  if (!matchesFilters(rec.path) || !inSpotLayer(rec.path)) return false;
-  if (S.trace) return S.trace.set.has(rec.path);
-  if (S.focusSet) return S.focusSet.has(rec.node);
+  if (!MatchesFilters(record.path) || !InSpotLayer(record.path))
+  {
+    return false;
+  }
+  if (S.trace !== null)
+  {
+    return S.trace.set.has(record.path);
+  }
+  if (S.focusSet !== null)
+  {
+    return S.focusSet.has(record.node);
+  }
   return true;
 }
 
-export function hasFilters(): boolean
+export function HasFilters(): boolean
 {
   return S.isolatedFiles !== null || S.tagFilter !== null || S.outliner.subsystems.size > 0 || S.outliner.layers.size > 0;
 }
 
 // How many filters are in force: each selected subsystem and layer, the tag filter, and an isolation.
-export function filterCount(): number
+export function FilterCount(): number
 {
   return S.outliner.subsystems.size + S.outliner.layers.size + (S.tagFilter !== null ? 1 : 0) + (S.isolatedFiles !== null ? 1 : 0);
 }
 
 // Whether a folder holds a file that passes both filters.
-export function nodeMatchesFilters(nodeIndex: number): boolean
+export function NodeMatchesFilters(nodeIndex: number): boolean
 {
-  const n = S.NODES[nodeIndex];
-  return nodeMatches(n.files.map((_, i) => filePath(nodeIndex, i)), matchesFilters);
+  const node = S.NODES[nodeIndex];
+  return NodeMatchesFiltersPure(node.files.map((_name, fileIndex) => FilePath(nodeIndex, fileIndex)), MatchesFilters);
 }
 
 // Whether a file is hidden from the scene altogether: an eye on its file, or on a folder above it.
-export function isFileVisible(path: string): boolean
+export function IsFileVisible(path: string): boolean
 {
-  return fileVisible(path, {
+  return IsFileVisiblePure(path, {
     shownFiles: S.outliner.shownFiles,
     hiddenFiles: S.outliner.hiddenFiles,
     hiddenFolders: S.hiddenFolders,
     extrasShown: S.extrasShown,
-    hiddenByExtras,
+    hiddenByExtras: HiddenByExtras,
   });
 }
 
 // Brings files back from an eye that hid them, so a chosen design or slice always draws its files.
 // A file's own eye wins over a folder's, so this opens the folders above it without showing the rest.
-export function revealFiles(paths: Iterable<string>): boolean
+export function RevealFiles(paths: Iterable<string>): boolean
 {
   let changed = false;
   for (const path of paths)
   {
-    if (isFileVisible(path)) continue;
+    if (IsFileVisible(path))
+    {
+      continue;
+    }
     S.outliner.hiddenFiles.delete(path);
     S.outliner.shownFiles.add(path);
     changed = true;
@@ -286,44 +351,67 @@ export function revealFiles(paths: Iterable<string>): boolean
 }
 
 // Whether a file is drawn in the scene: no eye hides it, and it passes every active filter.
-export function inScene(path: string): boolean
+export function InScene(path: string): boolean
 {
-  return isFileVisible(path) && matchesFilters(path);
+  return IsFileVisible(path) && MatchesFilters(path);
 }
 
 // A layer's place among the layers that still hold a drawn file, or -1 when it holds none. Planes
 // stack by this rank, so hiding or filtering a layer away closes the gap it leaves.
-export function layerRank(layer: string): number
+export function LayerRank(layer: string): number
 {
-  return rankOf(layer, S.shownLayers);
+  return LayerRankPure(layer, S.shownLayers);
 }
 
 // Whether a path names a code file whose line count sets its box height.
-export function isCode(path: string): boolean { return CODE_FILE.test(path); }
+export function IsCode(path: string): boolean
+{
+  return CODE_FILE.test(path);
+}
 
 // A code file's line count, or zero when it has not been read.
-export function linesOf(path: string): number { return S.FILE_LINES.get(path) || 0; }
+export function LinesOf(path: string): number
+{
+  return S.FILE_LINES.get(path) || 0;
+}
 
 // Every redraw request just marks the scene dirty; the frame loop does the work once.
-export function render(): void { S.dirty = true; }
+export function Render(): void
+{
+  S.dirty = true;
+}
 
 // A change that moves the strands' endpoints or their colours: a choice, filter, trace, or layout.
-export function renderEdges(): void { S.dirty = true; S.edgesDirty = true; }
-
-export function flashFiles(paths: readonly string[]): void
+export function RenderEdges(): void
 {
-  for (const path of paths) S.flashes.set(path, 1);
-  render();
+  S.dirty = true;
+  S.edgesDirty = true;
+}
+
+export function FlashFiles(paths: readonly string[]): void
+{
+  for (const path of paths)
+  {
+    S.flashes.set(path, 1);
+  }
+  Render();
 }
 
 // Copies text, falling back to a hidden box when the page is not secure enough for the Clipboard API.
-export async function copyText(text: string): Promise<boolean>
+export async function CopyTextAsync(text: string): Promise<boolean>
 {
   try
   {
-    if (navigator.clipboard !== undefined && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+    if (navigator.clipboard !== undefined && window.isSecureContext)
+    {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
   }
-  catch { /* fall through to the old way */ }
+  catch
+  {
+    // fall through to the old way
+  }
   try
   {
     const area = document.createElement("textarea");
@@ -337,51 +425,126 @@ export async function copyText(text: string): Promise<boolean>
     area.remove();
     return copied;
   }
-  catch { return false; }
+  catch
+  {
+    return false;
+  }
 }
 
 // The repository-relative path of one file within a folder block. Read from the node list,
 // so the layout, the edges, and the panels all name files the same way.
-export function filePath(nodeIndex: number, fileIndex: number): string
+export function FilePath(nodeIndex: number, fileIndex: number): string
 {
-  const n = S.NODES[nodeIndex];
-  const file = n.files[fileIndex];
-  return n.id ? n.id + "/" + file : file;
+  const node = S.NODES[nodeIndex];
+  const file = node.files[fileIndex];
+  return node.id ? node.id + "/" + file : file;
 }
 
-interface PathIndex
+// What is chosen and what is under the pointer: one folder or one file, the extra files a multi-selection
+// adds, the block the rail picked, and the file being hovered. They live here, behind the readers and
+// writers below, so no other file reaches in and no two of them can disagree over the same field.
+let chosenNode = -1;
+let chosenFile = -1;
+let chosenBlock = -1;
+let chosenExtras = new Set<string>();
+let hoveredPath: string | null = null;
+
+export const Chosen = {
+  get node(): number { return chosenNode; },
+  get file(): number { return chosenFile; },
+  get block(): number { return chosenBlock; },
+  get extras(): ReadonlySet<string> { return chosenExtras; },
+  get hovered(): string | null { return hoveredPath; },
+};
+
+// Choosing a folder, or nothing, ends the file, the block, and the rest of the selection.
+export function ChooseFolder(nodeIndex: number): void
 {
-  nodes: GraphNode[];
+  chosenNode = nodeIndex;
+  chosenFile = -1;
+  chosenBlock = -1;
+  chosenExtras.clear();
+}
+
+// Choosing one file inside the chosen folder keeps the folder chosen.
+export function ChooseFileInFolder(nodeIndex: number, fileIndex: number): void
+{
+  chosenNode = nodeIndex;
+  chosenFile = fileIndex;
+}
+
+// Ends the file highlight while the folder stays chosen.
+export function ClearChosenFile(): void
+{
+  chosenNode = -1;
+  chosenFile = -1;
+}
+
+export function ChooseBlock(index: number): void
+{
+  chosenBlock = index;
+}
+
+export function AddExtraFile(path: string): void
+{
+  chosenExtras.add(path);
+}
+
+export function TakeExtraFile(path: string): boolean
+{
+  return chosenExtras.delete(path);
+}
+
+export function SetHoveredPath(path: string | null): void
+{
+  hoveredPath = path;
+}
+
+// The path of the file the person has chosen, or null when a folder, a route, or nothing is chosen.
+export function ChosenFilePath(): string | null
+{
+  return chosenNode >= 0 && chosenFile >= 0 ? FilePath(chosenNode, chosenFile) : null;
+}
+
+interface IPathIndex
+{
+  nodes: IGraphNode[];
   files: Map<string, [number, number]>;
   folders: Map<string, number>;
   extras: Set<string>;
-  ordered: FileSpot[];
+  ordered: IFileSpot[];
 }
-let pathIndexCache: PathIndex | null = null;
+let pathIndexCache: IPathIndex | null = null;
 
-export function pathIndex(): PathIndex
+export function PathIndex(): IPathIndex
 {
   if (pathIndexCache === null || pathIndexCache.nodes !== S.NODES)
   {
-    const files = new Map<string, [number, number]>(), folders = new Map<string, number>(), extras = new Set<string>();
-    const ordered: FileSpot[] = [];
-    S.NODES.forEach((n, node) =>
+    const files = new Map<string, [number, number]>();
+    const folders = new Map<string, number>();
+    const extras = new Set<string>();
+    const ordered: IFileSpot[] = [];
+    for (let nodeIndex = 0; nodeIndex < S.NODES.length; nodeIndex++)
     {
-      folders.set(n.id, node);
-      if (IsExtraFolder(n.id)) extras.add(n.id);
-      n.files.forEach((_name, file) =>
+      const node = S.NODES[nodeIndex];
+      folders.set(node.id, nodeIndex);
+      if (IsExtraFolder(node.id))
       {
-        const path = filePath(node, file);
-        files.set(path, [node, file]);
-        ordered.push({ path, node, file });
-      });
-    });
+        extras.add(node.id);
+      }
+      for (let fileIndex = 0; fileIndex < node.files.length; fileIndex++)
+      {
+        const path = FilePath(nodeIndex, fileIndex);
+        files.set(path, [nodeIndex, fileIndex]);
+        ordered.push({ path, node: nodeIndex, file: fileIndex });
+      }
+    }
     pathIndexCache = { nodes: S.NODES, files, folders, extras, ordered };
   }
   return pathIndexCache;
 }
 
-export function fileIndex(path: string): [number, number]
+export function FileIndex(path: string): [number, number]
 {
-  return pathIndex().files.get(path) ?? [-1, -1];
+  return PathIndex().files.get(path) ?? [-1, -1];
 }

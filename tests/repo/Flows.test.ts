@@ -6,7 +6,7 @@ import { DraftTour, MaxTourSteps, NormaliseFlow, ReadFlowsAsync, WriteFlowsAsync
 import type { IArchitecture } from '../../src/repo/describe/Architecture.ts'
 import { makeRepo, removeTemp, request, send, startApi } from '../support.ts'
 
-function architecture(): IArchitecture
+function BuildArchitecture(): IArchitecture
 {
     return {
         layers: ['model', 'api', 'entry'],
@@ -22,7 +22,7 @@ function architecture(): IArchitecture
     }
 }
 
-const edges: Array<[string, string]> = [
+const Edges: Array<[string, string]> = [
     ['src/main.ts', 'src/server.ts'],
     ['src/server.ts', 'src/store.ts'],
 ]
@@ -59,7 +59,7 @@ test('A flow can keep a design view instead of files', () =>
 
 test('A start-here tour begins at the entry file and follows what it reaches', () =>
 {
-    const tour = DraftTour(architecture(), edges, 'Codespace')
+    const tour = DraftTour(BuildArchitecture(), Edges, 'Codespace')
     assert.ok(tour !== null)
     assert.equal(tour.name, 'start-here')
     assert.equal(tour.trace, true)
@@ -70,11 +70,11 @@ test('A start-here tour begins at the entry file and follows what it reaches', (
 
 test('A start-here tour needs at least two described files', () =>
 {
-    const bare = architecture()
+    const bare = BuildArchitecture()
     bare.files = { 'src/main.ts': { summary: 'Starts.' } }
-    assert.equal(DraftTour(bare, edges, 'Bare'), null)
-    assert.equal(DraftTour({ ...architecture(), files: {} }, edges, 'Empty'), null)
-    const tour = DraftTour(architecture(), edges, 'Many')
+    assert.equal(DraftTour(bare, Edges, 'Bare'), null)
+    assert.equal(DraftTour({ ...BuildArchitecture(), files: {} }, Edges, 'Empty'), null)
+    const tour = DraftTour(BuildArchitecture(), Edges, 'Many')
     assert.ok(tour !== null && tour.files.length <= MaxTourSteps)
 })
 

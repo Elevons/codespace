@@ -1,7 +1,7 @@
-import { S, pathIndex, render as paintMap } from "../core/state.js";
-import { body, fileRow, only, draw, stat } from "./insight-common.js";
+import { S, PathIndex, Render as paintMap } from "../core/state.js";
+import { body, DrawAsync, FileRow, ShowOnlyAsync, Stat } from "./insight-common.js";
 
-function renderRecent(): void
+function RenderRecent(): void
 {
   const changes = [...S.FILE_CHANGES.entries()].sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1));
   const lines = changes.reduce((sum, [, count]) => sum + count, 0);
@@ -15,34 +15,38 @@ function renderRecent(): void
     return;
   }
   body.innerHTML =
-    '<div class="istats">' + stat(changes.length, "files changed") + stat(lines.toLocaleString(), "lines changed") + "</div>" +
+    '<div class="istats">' + Stat(changes.length, "files changed") + Stat(lines.toLocaleString(), "lines changed") + "</div>" +
     '<div class="iacts"><button type="button" class="iact" data-act="show-changes">Show changed files</button>' +
     '<button type="button" class="iact" data-act="only-changes">Only changed files</button></div>' +
-    '<div class="ilist">' + changes.map(([path, count]) => fileRow(path, "+" + count)).join("") + "</div>" +
+    '<div class="ilist">' + changes.map(([path, count]) => FileRow(path, "+" + count)).join("") + "</div>" +
     '<p class="hint">Counted against HEAD with git, so an uncommitted file shows and a committed one does not.</p>';
 }
 
 // The light the Changes tab gives the files it lists lives only while the tab is open.
-function leaveChanges(): void
+function LeaveChanges(): void
 {
-  if (S.changesOn) { S.changesOn = false; paintMap(); }
+  if (S.changesOn)
+  {
+    S.changesOn = false
+    paintMap()
+  }
 }
 
-function changedPaths(): string[]
+function ChangedPaths(): string[]
 {
-  return [...S.FILE_CHANGES.entries()].sort((a, b) => b[1] - a[1]).map(([path]) => path).filter((path) => pathIndex().files.has(path));
+  return [...S.FILE_CHANGES.entries()].sort((a, b) => b[1] - a[1]).map(([path]) => path).filter((path) => PathIndex().files.has(path));
 }
 
-async function showChanges(): Promise<void>
+async function ShowChangesAsync(): Promise<void>
 {
-  const paths = changedPaths();
+  const paths = ChangedPaths();
   if (paths.length === 0) return;
-  await draw("Changed since HEAD", paths.map((path) => ({ path, note: "+" + S.FILE_CHANGES.get(path) + " lines" })));
+  await DrawAsync("Changed since HEAD", paths.map((path) => ({ path, note: "+" + S.FILE_CHANGES.get(path) + " lines" })));
 }
 
-async function onlyChanges(): Promise<void>
+async function OnlyChangesAsync(): Promise<void>
 {
-  await only(changedPaths());
+  await ShowOnlyAsync(ChangedPaths());
 }
 
-export { renderRecent, leaveChanges, showChanges, onlyChanges };
+export { RenderRecent, LeaveChanges, ShowChangesAsync, OnlyChangesAsync };

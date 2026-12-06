@@ -11,14 +11,14 @@ const edges: Array<[string, string]> = [
 
 test('A neighbourhood holds the chosen file and its neighbours, outward by one step', () =>
 {
-    const one = Neighbours(edges, 'src/b.ts', 1)
-    assert.deepEqual(one, [
+    const oneStep = Neighbours(edges, 'src/b.ts', 1)
+    assert.deepEqual(oneStep, [
         { path: 'src/b.ts', depth: 0 },
         { path: 'src/a.ts', depth: 1 },
         { path: 'src/c.ts', depth: 1 },
     ])
-    const two = Neighbours(edges, 'src/b.ts', 2)
-    assert.deepEqual(two.filter((item) => item.depth === 2), [{ path: 'src/d.ts', depth: 2 }])
+    const twoSteps = Neighbours(edges, 'src/b.ts', 2)
+    assert.deepEqual(twoSteps.filter((item) => item.depth === 2), [{ path: 'src/d.ts', depth: 2 }])
 })
 
 test('A neighbourhood crosses imports in both directions, and never repeats a file', () =>

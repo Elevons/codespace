@@ -385,7 +385,7 @@
   .oempty { margin: 0; padding: 10px; color: #6e7681; font-size: 12px; }
   .orow { display: flex; align-items: center; gap: 5px; height: 24px; padding: 0 2px 0 calc(4px + var(--depth, 0) * 12px);
     border-radius: 5px; min-width: 0; cursor: pointer; color: #c9d1d9; }
-  .orow:hover, .orow.hl { background: #21262d; }
+  .orow:hover, .orow.hl, .orow.match { background: #21262d; }
   .orow.sel { background: rgba(31,111,235,.3); color: #fff; }
   .orow.off { color: #6e7681; }
   .orow.off .odot { opacity: .4; }

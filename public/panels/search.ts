@@ -1,20 +1,21 @@
-import { S, render } from "../core/state.js";
-import { revealOutliner, renderOutliner } from "./outliner.js";
+import { SetHoveredPath, Chosen, S, Render } from "../core/state.js";
+import { Emit } from "../core/events.js";
+import { RevealOutliner, RenderOutliner } from "./outliner.js";
 
 const searchInput = document.getElementById("search") as HTMLInputElement;
 
 // The outliner filters in place as you type; `/` or Ctrl+K jumps here.
-function openSearch(): void
+function OpenSearch(): void
 {
-  revealOutliner();
-  window.dispatchEvent(new CustomEvent("codespace:right-tab", { detail: "outliner" }));
+  RevealOutliner();
+  Emit("codespace:right-tab", "outliner");
   searchInput.focus();
   searchInput.select();
 }
 searchInput.addEventListener("input", () =>
 {
   S.outliner.query = searchInput.value;
-  renderOutliner();
+  RenderOutliner();
 });
 searchInput.addEventListener("keydown", (event) =>
 {
@@ -23,33 +24,63 @@ searchInput.addEventListener("keydown", (event) =>
   {
     event.preventDefault();
     event.stopPropagation();
-    if (searchInput.value !== "") { searchInput.value = ""; S.outliner.query = ""; renderOutliner(); }
-    else searchInput.blur();
+    if (searchInput.value !== "")
+    {
+      searchInput.value = "";
+      S.outliner.query = "";
+      RenderOutliner();
+    }
+    else
+    {
+      searchInput.blur();
+    }
     return;
   }
-  if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); stepMatch(event.key === "ArrowDown" ? 1 : -1); return; }
+  if (event.key === "ArrowDown" || event.key === "ArrowUp")
+  {
+    event.preventDefault();
+    StepMatch(event.key === "ArrowDown" ? 1 : -1);
+    return;
+  }
   if (event.key === "Enter")
   {
     // Enter chooses the match the arrows picked, or the first one.
     event.preventDefault();
     const tree = document.getElementById("outliner-tree")!;
-    const row = tree.querySelector<HTMLElement>(".orow.hl") ?? tree.querySelector<HTMLElement>("[data-path], [data-symbol]");
+    const row = tree.querySelector<HTMLElement>(".orow.match") ?? tree.querySelector<HTMLElement>("[data-path], [data-symbol]");
     row?.click();
   }
 });
 
 // Moves the picked match up or down the file and symbol rows the tree lists, while the search keeps focus.
-function stepMatch(direction: number): void
+function StepMatch(direction: number): void
 {
   const rows = [...document.querySelectorAll<HTMLElement>("#outliner-tree [data-path], #outliner-tree [data-symbol]")];
-  if (rows.length === 0) return;
-  const at = rows.findIndex((row) => row.classList.contains("hl"));
-  rows[at]?.classList.remove("hl");
-  const next = rows[at < 0 ? (direction > 0 ? 0 : rows.length - 1) : (at + direction + rows.length) % rows.length]!;
-  next.classList.add("hl");
-  next.scrollIntoView({ block: "nearest" });
-  const path = next.dataset.path ?? next.dataset.symbolpath ?? null;
-  if (path !== S.hoveredPath) { S.hoveredPath = path; render(); }
+  if (rows.length === 0)
+  {
+    return;
+  }
+  const currentIndex = rows.findIndex((row) => row.classList.contains("match"));
+  rows[currentIndex]?.classList.remove("match");
+  const nextRow = rows[NextMatchIndex(currentIndex, direction, rows.length)]!;
+  nextRow.classList.add("match");
+  nextRow.scrollIntoView({ block: "nearest" });
+  const path = nextRow.dataset.path ?? nextRow.dataset.symbolpath ?? null;
+  if (path !== Chosen.hovered)
+  {
+    SetHoveredPath(path);
+    Render();
+  }
 }
 
-export { searchInput, openSearch };
+// Wraps to the first or last row when nothing is picked, then steps and wraps at either end.
+function NextMatchIndex(currentIndex: number, direction: number, rowCount: number): number
+{
+  if (currentIndex < 0)
+  {
+    return direction > 0 ? 0 : rowCount - 1;
+  }
+  return (currentIndex + direction + rowCount) % rowCount;
+}
+
+export { searchInput, OpenSearch };

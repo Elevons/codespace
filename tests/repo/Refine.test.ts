@@ -7,7 +7,7 @@ import { Graph } from '../../src/repo/read/Graph.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 import { makeRepo, removeTemp } from '../support.ts'
 
-function architecture(layers: string[], subsystems: Record<string, string[]>, files: Record<string, { layer: string, tags?: string[] }>): IArchitecture
+function MakeArchitecture(layers: string[], subsystems: Record<string, string[]>, files: Record<string, { layer: string, tags?: string[] }>): IArchitecture
 {
     return {
         layers,
@@ -19,11 +19,11 @@ function architecture(layers: string[], subsystems: Record<string, string[]>, fi
 
 test('Imports that point up the layers are grouped by pair of layers, with the ordinary ones for scale', () =>
 {
-    const arch = architecture(['data', 'api', 'ui'], { app: ['app'] }, {
+    const architecture = MakeArchitecture(['data', 'api', 'ui'], { app: ['app'] }, {
         'app/a.ts': { layer: 'data' }, 'app/b.ts': { layer: 'api' }, 'app/c.ts': { layer: 'ui' },
     })
     // a (data) uses b (api) is a break; c (ui) uses b (api) and c uses a are the right way round.
-    const report = Refine(arch, [['app/a.ts', 'app/b.ts'], ['app/c.ts', 'app/b.ts'], ['app/c.ts', 'app/a.ts']])
+    const report = Refine(architecture, [['app/a.ts', 'app/b.ts'], ['app/c.ts', 'app/b.ts'], ['app/c.ts', 'app/a.ts']])
 
     assert.equal(report.breakCount, 1)
     assert.equal(report.breaks.length, 1)
@@ -33,28 +33,28 @@ test('Imports that point up the layers are grouped by pair of layers, with the o
 
 test('A file that sits in fewer breaks on another layer is suggested there, biggest gain first', () =>
 {
-    const arch = architecture(['data', 'api', 'ui'], { app: ['app'] }, {
+    const architecture = MakeArchitecture(['data', 'api', 'ui'], { app: ['app'] }, {
         'app/low.ts': { layer: 'data' }, 'app/mid.ts': { layer: 'api' }, 'app/top.ts': { layer: 'ui' },
     })
     // low.ts uses both files above it, so it is in two breaks; on ui it would be in none. Each of the
     // others is in one break and would be in none on data, so they follow with a smaller gain.
-    const report = Refine(arch, [['app/low.ts', 'app/mid.ts'], ['app/low.ts', 'app/top.ts']])
+    const report = Refine(architecture, [['app/low.ts', 'app/mid.ts'], ['app/low.ts', 'app/top.ts']])
 
     assert.equal(report.breakCount, 2)
     assert.deepEqual(report.moves.map((move) => [move.file.path, move.suggestLayer, move.breaksNow, move.breaksIfMoved]), [
         ['app/low.ts', 'ui', 2, 0], ['app/mid.ts', 'data', 1, 0], ['app/top.ts', 'data', 1, 0],
     ])
     // A file in no break is never suggested a move.
-    assert.deepEqual(Refine(arch, [['app/top.ts', 'app/low.ts']]).moves, [])
+    assert.deepEqual(Refine(architecture, [['app/top.ts', 'app/low.ts']]).moves, [])
 })
 
 test('A subsystem records how many of its imports go into each other subsystem', () =>
 {
-    const arch = architecture(['base', 'top'], { server: ['server'], browser: ['browser'] }, {
+    const architecture = MakeArchitecture(['base', 'top'], { server: ['server'], browser: ['browser'] }, {
         'browser/odd.ts': { layer: 'top' }, 'server/s1.ts': { layer: 'base' }, 'server/s2.ts': { layer: 'base' }, 'browser/odd.test.ts': { layer: 'top', tags: ['test'] },
     })
     const edges: Array<[string, string]> = [['browser/odd.ts', 'server/s1.ts'], ['browser/odd.ts', 'server/s2.ts'], ['browser/odd.test.ts', 'server/s1.ts']]
-    const report = Refine(arch, edges)
+    const report = Refine(architecture, edges)
 
     assert.deepEqual(report.subsystems.browser!.uses, { server: 3 })
     assert.deepEqual(report.subsystems.browser!.folders, ['browser'])
@@ -64,11 +64,11 @@ test('A subsystem records how many of its imports go into each other subsystem',
 
 test('Layers and subsystems that look wrong as a whole are reported', () =>
 {
-    const arch = architecture(['server', 'unused', 'lone', 'top'], { server: ['server'], empty: ['nothing'], flat: ['flat'], single: ['single'] }, {
+    const architecture = MakeArchitecture(['server', 'unused', 'lone', 'top'], { server: ['server'], empty: ['nothing'], flat: ['flat'], single: ['single'] }, {
         'flat/a.ts': { layer: 'top' }, 'flat/b.ts': { layer: 'top' }, 'flat/c.ts': { layer: 'top' },
         'server/d.ts': { layer: 'lone' }, 'single/e.ts': { layer: 'top' }, 'loose/f.ts': { layer: 'top' },
     })
-    const text = Refine(arch, [], 20).issues.join('\n')
+    const text = Refine(architecture, [], 20).issues.join('\n')
 
     assert.match(text, /layer "server" has the same name as a subsystem/)
     assert.match(text, /layer "unused" holds no files/)
@@ -81,20 +81,20 @@ test('Layers and subsystems that look wrong as a whole are reported', () =>
 
 test('With no subsystem declared, refine asks for them', () =>
 {
-    const arch = architecture(['base'], {}, { 'a/x.ts': { layer: 'base' }, 'a/y.ts': { layer: 'base' } })
-    assert.match(Refine(arch, []).issues.join('\n'), /No subsystem is declared/)
+    const architecture = MakeArchitecture(['base'], {}, { 'a/x.ts': { layer: 'base' }, 'a/y.ts': { layer: 'base' } })
+    assert.match(Refine(architecture, []).issues.join('\n'), /No subsystem is declared/)
 })
 
 test('A well layered repository has nothing left to refine, and the lists are cut to the size asked', () =>
 {
-    const tidy = architecture(['base', 'top'], { lib: ['lib'], app: ['app'] }, {
+    const tidy = MakeArchitecture(['base', 'top'], { lib: ['lib'], app: ['app'] }, {
         'lib/a.ts': { layer: 'base' }, 'app/b.ts': { layer: 'base' }, 'app/c.ts': { layer: 'top' }, 'lib/d.ts': { layer: 'top' },
     })
     assert.equal(Refine(tidy, [['app/c.ts', 'lib/a.ts'], ['lib/d.ts', 'app/b.ts']]).remaining, 0)
 
-    const files = Object.fromEntries(Array.from({ length: 6 }, (_, i) => [`app/f${i}.ts`, { layer: 'base' }]))
-    const many = architecture(['base', 'top'], { app: ['app'] }, { ...files, 'app/x.ts': { layer: 'top' } })
-    const report = Refine(many, Array.from({ length: 6 }, (_, i): [string, string] => [`app/f${i}.ts`, 'app/x.ts']), 2)
+    const files = Object.fromEntries(Array.from({ length: 6 }, (_, index) => [`app/f${index}.ts`, { layer: 'base' }]))
+    const many = MakeArchitecture(['base', 'top'], { app: ['app'] }, { ...files, 'app/x.ts': { layer: 'top' } })
+    const report = Refine(many, Array.from({ length: 6 }, (_, index): [string, string] => [`app/f${index}.ts`, 'app/x.ts']), 2)
     assert.equal(report.breakCount, 6)
     assert.equal(report.moves.length, 2)
 })
@@ -106,11 +106,11 @@ test('The guide names the command with the repository filled in', () =>
 
 test('Horizontal docs and tests subsystems sitting in one layer are not flagged', () =>
 {
-    const arch = architecture(['docs', 'tests'], { documentation: ['docs'], 'test-suite': ['tests'] }, {
+    const architecture = MakeArchitecture(['docs', 'tests'], { documentation: ['docs'], 'test-suite': ['tests'] }, {
         'docs/a.md': { layer: 'docs' }, 'docs/b.md': { layer: 'docs' },
         'tests/a.test.ts': { layer: 'tests' }, 'tests/b.test.ts': { layer: 'tests' },
     })
-    assert.equal(Refine(arch, []).remaining, 0)
+    assert.equal(Refine(architecture, []).remaining, 0)
 })
 
 test('A type-only import is marked on its break example, and the guide says how to fix it', async () =>
@@ -121,12 +121,15 @@ test('A type-only import is marked on its break example, and the guide says how 
         const graph = await Graph.BuildAsync(await Repo.OpenAsync(root))
         assert.equal(graph.IsTypeOnly('app/t.ts', 'lib/a.ts'), true)
         assert.equal(graph.IsTypeOnly('app/m.ts', 'lib/a.ts'), false)
-        const arch = architecture(['base', 'top'], { app: ['app', 'lib'] }, { 'lib/a.ts': { layer: 'top' }, 'app/t.ts': { layer: 'base' }, 'app/m.ts': { layer: 'base' } })
-        const typeOnly = new Set(graph.Edges().filter(([f, t]) => graph.IsTypeOnly(f, t)).map(([f, t]) => Graph.EdgeKey(f, t)))
-        const examples = Refine(arch, graph.Edges(), 12, typeOnly).breaks[0]!.examples
-        assert.equal(examples.find((e) => e.from.path === 'app/t.ts')!.typeOnly, true)
-        assert.equal(examples.find((e) => e.from.path === 'app/m.ts')!.typeOnly, undefined)
+        const architecture = MakeArchitecture(['base', 'top'], { app: ['app', 'lib'] }, { 'lib/a.ts': { layer: 'top' }, 'app/t.ts': { layer: 'base' }, 'app/m.ts': { layer: 'base' } })
+        const typeOnly = new Set(graph.Edges().filter(([from, to]) => graph.IsTypeOnly(from, to)).map(([from, to]) => Graph.EdgeKey(from, to)))
+        const examples = Refine(architecture, graph.Edges(), 12, typeOnly).breaks[0]!.examples
+        assert.equal(examples.find((example) => example.from.path === 'app/t.ts')!.typeOnly, true)
+        assert.equal(examples.find((example) => example.from.path === 'app/m.ts')!.typeOnly, undefined)
         assert.match(RefineGuide('/cs/Cli.ts', '/repo'), /type-only break is fixed by moving the type down/)
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })

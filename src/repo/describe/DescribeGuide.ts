@@ -1,23 +1,23 @@
 import { TAG_VOCABULARY } from '../../../public/core/tags.ts'
 
-export function DescribeGuide(cli: string, root: string): string
+export function DescribeGuide(cliPath: string, repoRoot: string): string
 {
     const tags = TAG_VOCABULARY.join('/')
     return `Describe this repository for the Codespace map. Its CLI needs no server; run it from a shell:
-  node --experimental-transform-types ${cli} status --repo ${root}
-  node --experimental-transform-types ${cli} next --repo ${root}
+  node --experimental-transform-types ${cliPath} status --repo ${repoRoot}
+  node --experimental-transform-types ${cliPath} next --repo ${repoRoot}
 First, once, run this so that whoever changes the repository later keeps the map true. It adds a short marked
 note to the repository's AGENTS.md (creating one if there is none) and writes the rules to .codespace/README.md:
-  node --experimental-transform-types ${cli} install --repo ${root}
+  node --experimental-transform-types ${cliPath} install --repo ${repoRoot}
 Then write each batch to a JSON file and save it with:
-  node --experimental-transform-types ${cli} apply --file batch.json --repo ${root}
+  node --experimental-transform-types ${cliPath} apply --file batch.json --repo ${repoRoot}
 
 A batch is one JSON object shaped like this:
 {
   "layers": ["meta", "data", "api", "ui", "entry"],
   "files": {
     "public/main.ts": { "summary": "...", "layer": "entry", "tags": ["entry"] },
-    "public/panels/panels.ts": { "summary": "...", "layer": "ui", "tags": ["ui"] },
+    "public/panels/outliner.ts": { "summary": "...", "layer": "ui", "tags": ["ui"] },
     "public/data/repo.ts": { "summary": "...", "layer": "data", "tags": ["core", "io"] },
     "src/server/Api.ts": { "summary": "...", "layer": "api", "tags": ["orchestrate", "io"] }
   },

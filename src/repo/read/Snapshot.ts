@@ -1,4 +1,4 @@
-import { CODE_FILE, symbolsOf } from '../../../public/core/symbols.ts'
+import { CODE_FILE, SymbolsOf } from '../../../public/core/symbols.ts'
 import { Graph } from './Graph.ts'
 import type { Repo } from './Repo.ts'
 
@@ -31,12 +31,21 @@ export class Snapshot
     {
         const { files, fingerprint, stamps } = await repo.StampAsync()
         const cached = Cache.get(repo)
-        if (cached !== undefined && cached.fingerprint === fingerprint) return cached.snapshot
+        if (cached !== undefined && cached.fingerprint === fingerprint)
+        {
+            return cached.snapshot
+        }
 
         const snapshot = Snapshot.BuildAsync(repo, files, stamps, fingerprint)
         Cache.set(repo, { fingerprint, snapshot })
         // A failed read must not be remembered, or every later request would fail the same way.
-        snapshot.catch(() => { if (Cache.get(repo)?.snapshot === snapshot) Cache.delete(repo) })
+        snapshot.catch(() =>
+        {
+            if (Cache.get(repo)?.snapshot === snapshot)
+            {
+                Cache.delete(repo)
+            }
+        })
         return snapshot
     }
 
@@ -52,7 +61,10 @@ export class Snapshot
                 const path = queue[next++]!
                 // An unreadable file is simply shown, not scanned.
                 try { texts.set(path, await repo.ReadFileAsync(path)) }
-                catch { /* left out */ }
+                catch
+                {
+                    /* left out */
+                }
             }
         })
         await Promise.all(workers)
@@ -62,9 +74,12 @@ export class Snapshot
         for (const [path, text] of texts)
         {
             lines[path] = text.split('\n').length
-            const found = symbolsOf(text.slice(0, MaxScanChars))
+            const found = SymbolsOf(text.slice(0, MaxScanChars))
             const names = [...found.functions, ...found.classes, ...found.interfaces, ...found.variables].map((item) => item.name)
-            if (names.length > 0) symbols[path] = names
+            if (names.length > 0)
+            {
+                symbols[path] = names
+            }
         }
 
         const graph = await Graph.BuildAsync(repo, files, (path) => texts.has(path) ? Promise.resolve(texts.get(path)!) : repo.ReadFileAsync(path))

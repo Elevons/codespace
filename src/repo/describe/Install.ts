@@ -106,12 +106,16 @@ export async function InstallAsync(root: string): Promise<IInstalled>
     let name = 'AGENTS.md'
     for (const candidate of InstructionFiles)
     {
-        if (await Exists(join(root, candidate))) { name = candidate; break }
+        if (await ExistsAsync(join(root, candidate)))
+        {
+            name = candidate
+            break
+        }
     }
     const path = join(root, name)
 
     let note: IInstalled['note'] = 'created'
-    if (await Exists(path))
+    if (await ExistsAsync(path))
     {
         // A link that leads out of the repository is never written through.
         const real = await realpath(path)
@@ -142,8 +146,11 @@ export async function InstallAsync(root: string): Promise<IInstalled>
     return { instructions: name, note, guide: GuidePath }
 }
 
-async function Exists(path: string): Promise<boolean>
+async function ExistsAsync(path: string): Promise<boolean>
 {
     try { await lstat(path); return true }
-    catch { return false }
+    catch
+    {
+        return false
+    }
 }

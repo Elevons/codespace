@@ -1,10 +1,9 @@
 import { rm } from 'node:fs/promises'
 import { join } from 'node:path'
-import { subsystemOfPath } from '../../../public/core/subsystems.ts'
+import { SubsystemOfPath } from '../../../public/core/subsystems.ts'
 import { ArchitecturePath, CodespaceFolder, JsonStore } from '../JsonStore.ts'
-import { ApplyArchitectureUpdateAsync, CleanPath, FoldersOf, IsObject, MaxSummary, RetiredKeys } from './ArchitectureWrite.ts'
-
-export { CleanPath, MaxSummary }
+import { ApplyArchitectureUpdateAsync, CleanPath, FoldersOf, IsObject, MaxSummary, RetiredKeys,
+    type IArchitecturePatch } from './ArchitectureWrite.ts'
 
 interface IFileEntry
 {
@@ -44,24 +43,6 @@ interface IOperation
     rules: string[]
 }
 
-export interface IDataPatch
-{
-    summary?: string | null
-    layer?: string | null
-    files?: string[] | null
-    rules?: string[] | null
-}
-
-export interface IOperationPatch
-{
-    summary?: string | null
-    files?: string[] | null
-    reads?: string[] | null
-    writes?: string[] | null
-    steps?: Array<{ text: string, files?: string[] }> | null
-    rules?: string[] | null
-}
-
 export interface IArchitecture
 {
     layers: string[]
@@ -74,28 +55,10 @@ export interface IArchitecture
     error: string
 }
 
-export interface IArchitecturePatch
-{
-    layers?: string[]
-    subsystems?: Record<string, { summary?: string | null, folders?: string[] | null } | null>
-    files?: Record<string, { layer?: string | null, tags?: string[] | null, summary?: string | null,
-        notes?: Record<string, string | null> | null, replaceNotes?: boolean }>
-    folders?: Record<string, { summary?: string | null }>
-    operations?: Record<string, IOperationPatch | null>
-    data?: Record<string, IDataPatch | null>
-    renames?: Array<{ from: string, to: string }>
-    forget?: string[]
-}
-
 interface IUpdated
 {
     architecture: IArchitecture
     notes: string[]
-}
-
-export function SubsystemOf(architecture: Pick<IArchitecture, 'subsystems'>, path: string): string | undefined
-{
-    return subsystemOfPath(architecture.subsystems, path)
 }
 
 export class Architecture
@@ -117,7 +80,11 @@ export class Architecture
         // Then we parse it, and keep what is well formed.
         let data: unknown
         try { data = JSON.parse(text) }
-        catch (error) { result.error = `${ArchitecturePath} is not valid JSON: ${(error as Error).message}`; return result }
+        catch (error)
+        {
+            result.error = `${ArchitecturePath} is not valid JSON: ${(error as Error).message}`
+            return result
+        }
         if (typeof data !== 'object' || data === null || Array.isArray(data))
         {
             result.error = `${ArchitecturePath} must be a JSON object with "layers" and "files".`
@@ -142,8 +109,16 @@ export class Architecture
             for (const [rawName, rawEntry] of Object.entries(sections.subsystems))
             {
                 const name = rawName.trim()
-                if (name === '') { result.warnings.push('"subsystems" holds an empty name; it is ignored.'); continue }
-                if (!IsObject(rawEntry)) { result.warnings.push(`The subsystem "${name}" should be an object with folders.`); continue }
+                if (name === '')
+                {
+                    result.warnings.push('"subsystems" holds an empty name; it is ignored.')
+                    continue
+                }
+                if (!IsObject(rawEntry))
+                {
+                    result.warnings.push(`The subsystem "${name}" should be an object with folders.`)
+                    continue
+                }
                 const entry: ISubsystemEntry = { folders: [] }
                 if (typeof rawEntry.summary === 'string' && rawEntry.summary.trim() !== '') entry.summary = rawEntry.summary.trim().slice(0, MaxSummary)
                 else if (rawEntry.summary !== undefined) result.warnings.push(`The subsystem "${name}" should have a text summary.`)
@@ -152,9 +127,17 @@ export class Architecture
                     for (const item of rawEntry.folders)
                     {
                         const folder = typeof item === 'string' ? CleanPath(item) : ''
-                        if (folder === '') { result.warnings.push(`The subsystem "${name}" lists a folder that is not a path.`); continue }
+                        if (folder === '')
+                        {
+                            result.warnings.push(`The subsystem "${name}" lists a folder that is not a path.`)
+                            continue
+                        }
                         const other = claimed.get(folder)
-                        if (other !== undefined) { result.warnings.push(`The folder "${folder}" is listed by the subsystem "${other}" and by "${name}"; only the first is kept.`); continue }
+                        if (other !== undefined)
+                        {
+                            result.warnings.push(`The folder "${folder}" is listed by the subsystem "${other}" and by "${name}"; only the first is kept.`)
+                            continue
+                        }
                         claimed.set(folder, name)
                         entry.folders.push(folder)
                     }
@@ -177,13 +160,21 @@ export class Architecture
         const exists = new Set(known)
         for (const [path, raw] of Object.entries(files))
         {
-            if (!exists.has(path)) { result.warnings.push(`"${path}" is not a file in the repository; its entry is ignored.`); continue }
-            if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) { result.warnings.push(`The entry for "${path}" should be an object.`); continue }
+            if (!exists.has(path))
+            {
+                result.warnings.push(`"${path}" is not a file in the repository; its entry is ignored.`)
+                continue
+            }
+            if (typeof raw !== 'object' || raw === null || Array.isArray(raw))
+            {
+                result.warnings.push(`The entry for "${path}" should be an object.`)
+                continue
+            }
             result.files[path] = Architecture.ReadEntry(path, raw as Record<string, unknown>, result)
         }
 
         // And each folder's summary, against the folders that exist.
-        const folders = Architecture.Folders(known)
+        const folders = FoldersOf(known)
         if (typeof sections.folders === 'object' && sections.folders !== null && !Array.isArray(sections.folders))
         {
             for (const [path, raw] of Object.entries(sections.folders as Record<string, unknown>))
@@ -212,30 +203,36 @@ export class Architecture
 
     public static UnownedFolders(subsystems: Readonly<Record<string, ISubsystemEntry>>, known: readonly string[]): string[]
     {
-        const declared = Object.values(subsystems).flatMap((entry) => entry.folders)
-        const direct = new Set(known.map((path) => path.slice(0, Math.max(0, path.lastIndexOf('/')))))
-        const needsOwner = (folder: string): boolean =>
-            subsystemOfPath(subsystems, folder) === undefined
-            && (direct.has(folder) || !declared.some((one) => one.startsWith(`${folder}/`)))
-        return [...Architecture.Folders(known)]
-            .filter((folder) => needsOwner(folder))
-            .filter((folder) => { for (let cut = folder.lastIndexOf('/'); cut > 0; cut = folder.lastIndexOf('/', cut - 1)) if (needsOwner(folder.slice(0, cut))) return false; return true })
+        const declaredFolders = Object.values(subsystems).flatMap((entry) => entry.folders)
+        const directFolders = new Set(known.map((path) => path.slice(0, Math.max(0, path.lastIndexOf('/')))))
+        const NeedsOwner = (folder: string): boolean =>
+        {
+            return SubsystemOfPath(subsystems, folder) === undefined
+                && (directFolders.has(folder) || !declaredFolders.some((one) => one.startsWith(`${folder}/`)))
+        }
+        return [...FoldersOf(known)]
+            .filter((folder) => NeedsOwner(folder))
+            .filter((folder) => { for (let cutIndex = folder.lastIndexOf('/'); cutIndex > 0; cutIndex = folder.lastIndexOf('/', cutIndex - 1)) if (NeedsOwner(folder.slice(0, cutIndex))) return false; return true })
             .sort()
     }
 
     private static ReadDesign(raw: Record<string, unknown>, exists: ReadonlySet<string>, result: IArchitecture): void
     {
-        const summaryOf = (entry: Record<string, unknown>, what: string): string | undefined =>
+        const SummaryOf = (entry: Record<string, unknown>, what: string): string | undefined =>
         {
             if (typeof entry.summary === 'string' && entry.summary.trim() !== '') return entry.summary.trim().slice(0, MaxSummary)
             if (entry.summary !== undefined) result.warnings.push(`${what} should have a text summary.`)
             return undefined
         }
-        const textList = (entry: Record<string, unknown>, key: string, what: string): string[] =>
+        const TextList = (entry: Record<string, unknown>, key: string, what: string): string[] =>
         {
             const value = entry[key]
             if (value === undefined) return []
-            if (!Array.isArray(value)) { result.warnings.push(`${what} should list its ${key} as text.`); return [] }
+            if (!Array.isArray(value))
+            {
+                result.warnings.push(`${what} should list its ${key} as text.`)
+                return []
+            }
             return value.filter((item): item is string => typeof item === 'string' && item.trim() !== '').map((item) => item.trim().slice(0, MaxSummary))
         }
 
@@ -244,9 +241,13 @@ export class Architecture
         for (const [rawName, entry] of Object.entries(data))
         {
             const name = rawName.trim()
-            if (name === '' || !IsObject(entry)) { result.warnings.push(`The data "${rawName}" should be an object with a summary.`); continue }
+            if (name === '' || !IsObject(entry))
+            {
+                result.warnings.push(`The data "${rawName}" should be an object with a summary.`)
+                continue
+            }
             const datum: IDataEntry = {}
-            const summary = summaryOf(entry, `The data "${name}"`)
+            const summary = SummaryOf(entry, `The data "${name}"`)
             if (summary !== undefined) datum.summary = summary
             if (typeof entry.layer === 'string' && entry.layer.trim() !== '')
             {
@@ -260,13 +261,17 @@ export class Architecture
                 for (const item of entry.files)
                 {
                     if (typeof item !== 'string') continue
-                    if (!exists.has(item)) { result.warnings.push(`The data "${name}" names "${item}", which is not a file in the repository.`); continue }
+                    if (!exists.has(item))
+                    {
+                        result.warnings.push(`The data "${name}" names "${item}", which is not a file in the repository.`)
+                        continue
+                    }
                     if (!held.includes(item)) held.push(item)
                 }
                 if (held.length > 0) datum.files = held
             }
             else if (entry.files !== undefined) result.warnings.push(`The data "${name}" should list its files.`)
-            const rules = textList(entry, 'rules', `The data "${name}"`)
+            const rules = TextList(entry, 'rules', `The data "${name}"`)
             if (rules.length > 0) datum.rules = rules
             result.data[name] = datum
         }
@@ -276,33 +281,57 @@ export class Architecture
         for (const [rawName, entry] of Object.entries(operations))
         {
             const name = rawName.trim()
-            if (name === '' || !IsObject(entry)) { result.warnings.push(`The operation "${rawName}" should be an object.`); continue }
-            const list = (key: 'files' | 'reads' | 'writes'): string[] =>
+            if (name === '' || !IsObject(entry))
+            {
+                result.warnings.push(`The operation "${rawName}" should be an object.`)
+                continue
+            }
+            const ListOf = (key: 'files' | 'reads' | 'writes'): string[] =>
             {
                 const value = entry[key]
                 if (value === undefined) return []
-                if (!Array.isArray(value)) { result.warnings.push(`The operation "${name}" should list its ${key}.`); return [] }
+                if (!Array.isArray(value))
+                {
+                    result.warnings.push(`The operation "${name}" should list its ${key}.`)
+                    return []
+                }
                 const kept: string[] = []
                 for (const item of value)
                 {
                     if (typeof item !== 'string') continue
-                    if (key === 'files' && !exists.has(item)) { result.warnings.push(`The operation "${name}" names "${item}", which is not a file in the repository.`); continue }
-                    if (key !== 'files' && result.data[item] === undefined) { result.warnings.push(`The operation "${name}" ${key} "${item}", which is not declared data.`); continue }
+                    if (key === 'files' && !exists.has(item))
+                    {
+                        result.warnings.push(`The operation "${name}" names "${item}", which is not a file in the repository.`)
+                        continue
+                    }
+                    if (key !== 'files' && result.data[item] === undefined)
+                    {
+                        result.warnings.push(`The operation "${name}" ${key} "${item}", which is not declared data.`)
+                        continue
+                    }
                     if (!kept.includes(item)) kept.push(item)
                 }
                 return kept
             }
-            const operation: IOperation = { files: list('files'), reads: list('reads'), writes: list('writes'), steps: [], rules: textList(entry, 'rules', `The operation "${name}"`) }
+            const operation: IOperation = { files: ListOf('files'), reads: ListOf('reads'), writes: ListOf('writes'), steps: [], rules: TextList(entry, 'rules', `The operation "${name}"`) }
             if (Array.isArray(entry.steps))
             {
                 for (const step of entry.steps)
                 {
-                    if (!IsObject(step) || typeof step.text !== 'string' || step.text.trim() === '') { result.warnings.push(`A step of the operation "${name}" should be an object with text.`); continue }
+                    if (!IsObject(step) || typeof step.text !== 'string' || step.text.trim() === '')
+                    {
+                        result.warnings.push(`A step of the operation "${name}" should be an object with text.`)
+                        continue
+                    }
                     const stepFiles: string[] = []
                     for (const item of Array.isArray(step.files) ? step.files : [])
                     {
                         if (typeof item !== 'string') continue
-                        if (!exists.has(item)) { result.warnings.push(`A step of the operation "${name}" names "${item}", which is not a file in the repository.`); continue }
+                        if (!exists.has(item))
+                        {
+                            result.warnings.push(`A step of the operation "${name}" names "${item}", which is not a file in the repository.`)
+                            continue
+                        }
                         if (!stepFiles.includes(item)) stepFiles.push(item)
                     }
                     operation.steps.push({ text: step.text.trim().slice(0, MaxSummary), files: stepFiles })
@@ -311,7 +340,7 @@ export class Architecture
                 }
             }
             else if (entry.steps !== undefined) result.warnings.push(`The operation "${name}" should list its steps.`)
-            const summary = summaryOf(entry, `The operation "${name}"`)
+            const summary = SummaryOf(entry, `The operation "${name}"`)
             if (summary !== undefined) operation.summary = summary
             result.operations[name] = operation
         }
@@ -334,11 +363,14 @@ export class Architecture
             const text = await JsonStore.ReadAsync(root, ArchitecturePath)
             if (text === null) return stale
             const parsed = JSON.parse(text) as { files?: unknown, folders?: unknown } | null
-            const exists = new Set(known), folders = Architecture.Folders(known)
+            const exists = new Set(known), folders = FoldersOf(known)
             if (typeof parsed?.files === 'object' && parsed.files !== null) stale.files = Object.keys(parsed.files).filter((path) => !exists.has(path)).sort()
             if (typeof parsed?.folders === 'object' && parsed.folders !== null) stale.folders = Object.keys(parsed.folders).filter((path) => !folders.has(path)).sort()
         }
-        catch { /* No readable file means nothing is stale. */ }
+        catch
+        {
+            /* No readable file means nothing is stale. */
+        }
         return stale
     }
 
@@ -350,11 +382,6 @@ export class Architecture
             // so this can never delete through it.
             await rm(join(root, CodespaceFolder), { recursive: true, force: true })
         })
-    }
-
-    public static Folders(known: readonly string[]): Set<string>
-    {
-        return FoldersOf(known)
     }
 
     public static Lacks(architecture: IArchitecture, path: string): string[]

@@ -6,6 +6,8 @@ export const DefaultBaseUrl = 'https://openrouter.ai/api/v1'
 export const DefaultModel = 'deepseek/deepseek-v4.1-flash'
 
 const DefaultKeyName = 'MODEL_API_KEY'
+const DefaultContextWindow = 131_072
+const DefaultMaxTokens = 16_384
 
 export interface IModelSettings
 {
@@ -24,28 +26,28 @@ export function ReadModelSettings(env: Readonly<Record<string, string | undefine
         model: Trimmed(env.CODESPACE_MODEL) ?? DefaultModel,
         apiKey: undefined,
         keySource: 'none',
-        contextWindow: PositiveNumber(env.CODESPACE_MODEL_CONTEXT) ?? 131_072,
-        maxTokens: PositiveNumber(env.CODESPACE_MODEL_MAX_TOKENS) ?? 16_384,
+        contextWindow: PositiveNumber(env.CODESPACE_MODEL_CONTEXT) ?? DefaultContextWindow,
+        maxTokens: PositiveNumber(env.CODESPACE_MODEL_MAX_TOKENS) ?? DefaultMaxTokens,
     }
 
-    const direct = Trimmed(env.CODESPACE_MODEL_API_KEY)
-    const file = Trimmed(env.CODESPACE_MODEL_KEY_FILE)
-    if (direct !== undefined)
+    const directKey = Trimmed(env.CODESPACE_MODEL_API_KEY)
+    const keyFilePath = Trimmed(env.CODESPACE_MODEL_KEY_FILE)
+    if (directKey !== undefined)
     {
-        settings.apiKey = direct
+        settings.apiKey = directKey
         settings.keySource = 'CODESPACE_MODEL_API_KEY'
     }
-    else if (file !== undefined)
+    else if (keyFilePath !== undefined)
     {
-        const name = Trimmed(env.CODESPACE_MODEL_KEY_NAME) ?? DefaultKeyName
+        const keyName = Trimmed(env.CODESPACE_MODEL_KEY_NAME) ?? DefaultKeyName
         try
         {
-            settings.apiKey = Trimmed(parseEnv(readText(file))[name])
-            settings.keySource = settings.apiKey === undefined ? `${name} is not set in ${file}` : `${name} from ${file}`
+            settings.apiKey = Trimmed(parseEnv(readText(keyFilePath))[keyName])
+            settings.keySource = settings.apiKey === undefined ? `${keyName} is not set in ${keyFilePath}` : `${keyName} from ${keyFilePath}`
         }
         catch (error)
         {
-            settings.keySource = `${file} could not be read: ${(error as Error).message}`
+            settings.keySource = `${keyFilePath} could not be read: ${(error as Error).message}`
         }
     }
     return settings
@@ -53,12 +55,12 @@ export function ReadModelSettings(env: Readonly<Record<string, string | undefine
 
 function Trimmed(value: string | undefined): string | undefined
 {
-    const trimmed = value?.trim()
-    return trimmed === undefined || trimmed === '' ? undefined : trimmed
+    const trimmedValue = value?.trim()
+    return trimmedValue === undefined || trimmedValue === '' ? undefined : trimmedValue
 }
 
 function PositiveNumber(value: string | undefined): number | undefined
 {
-    const number = Number(value)
-    return Number.isInteger(number) && number > 0 ? number : undefined
+    const parsedNumber = Number(value)
+    return Number.isInteger(parsedNumber) && parsedNumber > 0 ? parsedNumber : undefined
 }

@@ -38,18 +38,27 @@ export async function git(root: string, ...args: string[]): Promise<void>
 
 export async function hasGit(): Promise<boolean>
 {
-    try { await Run('git', ['--version'], { env: GitEnv }); return true }
-    catch { return false }
+    try
+    {
+        await Run('git', ['--version'], { env: GitEnv })
+        return true
+    }
+    catch
+    {
+        return false
+    }
 }
 
 export async function makeRepo(files: Record<string, string>, prefix = 'codespace-repo-'): Promise<string>
 {
     const root = await makeTemp(prefix)
-    for (const [path, text] of Object.entries(files))
+
+    for (const [filePath, text] of Object.entries(files))
     {
-        await mkdir(dirname(join(root, path)), { recursive: true })
-        await writeFile(join(root, path), text)
+        await mkdir(dirname(join(root, filePath)), { recursive: true })
+        await writeFile(join(root, filePath), text)
     }
+
     return root
 }
 
@@ -66,14 +75,26 @@ export async function startApi(root: string, options: { allowWrites?: boolean, c
     const workspace = await Workspace.OpenAsync(root)
     const workspaces = new Workspaces(workspace)
     const api = new Api(options.allowWrites ?? false, options.cli ?? 'src/cli/Cli.ts', options.chat ?? null)
-    const server: Server = createServer((req, res) =>
+    const server: Server = createServer((incomingRequest, serverResponse) =>
     {
-        const url = new URL(req.url!, 'http://localhost')
-        workspaces.ForAsync(url.searchParams.get('repo'))
-            .then((chosen) => api.HandleAsync(req, res, url, chosen))
-            .then((handled) => { if (!handled) { res.writeHead(404); res.end() } })
-            .catch((error) => { res.writeHead(500); res.end(String(error)) })
+        const requestUrl = new URL(incomingRequest.url!, 'http://localhost')
+        workspaces.ForAsync(requestUrl.searchParams.get('repo'))
+            .then((chosen) => api.HandleAsync(incomingRequest, serverResponse, requestUrl, chosen))
+            .then((handled) =>
+            {
+                if (!handled)
+                {
+                    serverResponse.writeHead(404)
+                    serverResponse.end()
+                }
+            })
+            .catch((error) =>
+            {
+                serverResponse.writeHead(500)
+                serverResponse.end(String(error))
+            })
     })
+
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done))
     const port = (server.address() as AddressInfo).port
     return { port, workspace, api, stop: () => new Promise((done) => { server.closeAllConnections(); server.close(() => done()); workspaces.Close() }) }
@@ -91,6 +112,7 @@ export async function startServer(repoRoot: string, publicRoot: string, options:
     const workspace = await Workspace.OpenAsync(repoRoot)
     const agentDir = options.withChat === true ? await makeTemp('codespace-agent-') : undefined
     const { http } = await CodespaceServer.CreateAsync(workspace, publicRoot, options.allowWrites ?? false, options.mapUrl ?? 'http://localhost:5190', options.withChat ?? false, agentDir)
+
     await new Promise<void>((done) => http.listen(0, '127.0.0.1', done))
     const port = (http.address() as AddressInfo).port
     return { port, workspace, stop: () => new Promise((done) => { http.closeAllConnections(); http.close(() => { (agentDir === undefined ? Promise.resolve() : removeTemp(agentDir)).then(() => done()) }); workspace.Close() }) }
@@ -109,19 +131,20 @@ export function request(port: number, method: string, path: string, body?: unkno
     return new Promise((done, fail) =>
     {
         const text = body === undefined ? undefined : JSON.stringify(body)
-        const req = httpRequest({ host: '127.0.0.1', port, method, path, headers: { ...(text !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers } }, (res) =>
+        const clientRequest = httpRequest({ host: '127.0.0.1', port, method, path, headers: { ...(text !== undefined ? { 'Content-Type': 'application/json' } : {}), ...headers } }, (response) =>
         {
             const chunks: Buffer[] = []
-            res.on('data', (chunk) => chunks.push(chunk as Buffer))
-            res.on('end', () =>
+            response.on('data', (chunk) => chunks.push(chunk as Buffer))
+            response.on('end', () =>
             {
                 const raw = Buffer.concat(chunks).toString('utf8')
-                const json = (res.headers['content-type'] ?? '').includes('application/json')
-                done({ status: res.statusCode!, headers: res.headers, body: json && raw !== '' ? JSON.parse(raw) : null, text: raw })
+                const json = (response.headers['content-type'] ?? '').includes('application/json')
+                done({ status: response.statusCode!, headers: response.headers, body: json && raw !== '' ? JSON.parse(raw) : null, text: raw })
             })
         })
-        req.on('error', fail)
-        req.end(text)
+
+        clientRequest.on('error', fail)
+        clientRequest.end(text)
     })
 }
 
@@ -134,22 +157,23 @@ export function raw(port: number, path: string, headers: Record<string, string> 
 {
     return new Promise((done, fail) =>
     {
-        const req = httpRequest({ host: '127.0.0.1', port, method: 'GET', path, headers }, (res) =>
+        const clientRequest = httpRequest({ host: '127.0.0.1', port, method: 'GET', path, headers }, (response) =>
         {
             const chunks: Buffer[] = []
-            res.on('data', (chunk) => chunks.push(chunk as Buffer))
-            res.on('end', () => done({ status: res.statusCode!, headers: res.headers, body: Buffer.concat(chunks) }))
+            response.on('data', (chunk) => chunks.push(chunk as Buffer))
+            response.on('end', () => done({ status: response.statusCode!, headers: response.headers, body: Buffer.concat(chunks) }))
         })
-        req.on('error', fail)
-        req.end()
+
+        clientRequest.on('error', fail)
+        clientRequest.end()
     })
 }
 
 export function watchStream(port: number, path: string, messages: string[]): ClientRequest
 {
-    const req = httpRequest({ host: '127.0.0.1', port, path }, (res) => res.on('data', (chunk) => messages.push(String(chunk))))
-    req.on('error', () => undefined)
-    return req
+    const clientRequest = httpRequest({ host: '127.0.0.1', port, path }, (response) => response.on('data', (chunk) => messages.push(String(chunk))))
+    clientRequest.on('error', () => undefined)
+    return clientRequest
 }
 
 export const ChatSettings = { baseUrl: 'http://model.test', model: 'test', apiKey: 'key', keySource: 'test', contextWindow: 1000, maxTokens: 100 }
@@ -158,10 +182,48 @@ export const ChatStateKeys = ['busy', 'chats', 'current', 'lines', 'model', 'pro
 
 export async function waitFor(check: () => boolean, timeoutMs = 3000): Promise<void>
 {
-    const start = Date.now()
+    const startedAt = Date.now()
+
     while (!check())
     {
-        if (Date.now() - start > timeoutMs) throw new Error('Timed out waiting for the stream')
+        if (Date.now() - startedAt > timeoutMs)
+        {
+            throw new Error('Timed out waiting for the stream')
+        }
+
         await new Promise((done) => setTimeout(done, 10))
     }
+}
+
+// A stand-in for the pi agent session the chat opens, so a test can drive the chat without a model.
+export interface IFakeSession
+{
+    sessionId: string
+    messages: readonly unknown[]
+    prompts: string[]
+    aborted: boolean
+    disposed: boolean
+    prompt: (text: string) => Promise<void>
+    abort: () => Promise<void>
+    dispose: () => void
+    subscribe: () => undefined
+    agent: { state: { errorMessage: string | undefined } }
+}
+
+export function FakeSession(prompt: () => Promise<void>, messages: readonly unknown[] = []): IFakeSession
+{
+    const prompts: string[] = []
+    const result: IFakeSession = {
+        sessionId: 'test-session',
+        messages,
+        prompts,
+        aborted: false,
+        disposed: false,
+        prompt: async (text: string) => { prompts.push(text); await prompt() },
+        abort: async () => { result.aborted = true },
+        dispose: () => { result.disposed = true },
+        subscribe: () => undefined,
+        agent: { state: { errorMessage: undefined as string | undefined } },
+    }
+    return result
 }

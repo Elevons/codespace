@@ -1,7 +1,7 @@
 import { S } from "../core/state.js";
-import { spreadOfFiles, type ISubsystemSpread } from "../core/subsystems.js";
+import { SpreadOfFiles, type ISubsystemSpread } from "../core/subsystems.js";
 import { SlateHex } from "../core/tags.js";
-import type { MapLens } from "../data/flows.js";
+import { MapLenses, type MapLens } from "../data/flows.js";
 
 // The pure half of the campus state — the shapes, the tints, the lookups, and the campus registry — with
 // no DOM and no Babylon, so a test can import this file under Node. designstate.ts keeps the Babylon
@@ -16,6 +16,9 @@ export const GreyTint = SlateHex;
 // so it takes a low number: at the default it can land after the projection's own floor markings and paint
 // its 0.88 over them, which is what makes a step's dotted lines go faint.
 export const TrayOrder = 1;
+
+// A spot that has sunk this far is set into its tray: a tap falls through it to what stands behind.
+export const SpotSinkLimit = 0.985;
 
 // Milliseconds the pointer may cross empty ground between buildings before a map hover clears, so a sweep
 // over several does not flash the whole campus dim and bright again.
@@ -32,30 +35,38 @@ export type DatumLook = "unlit" | "lit" | "ghost";
 export type Choice = { kind: "op" | "datum"; name: string } | null;
 
 export type Lens = MapLens;
-export const Lenses: [Lens, string][] = [["design", "Design"], ["folders", "Folders"], ["churn", "Churn"]];
+// The lens bar reads from MapLenses, so a lens added to the one source appears as a button with no other edit.
+const LensLabels: Record<Lens, string> = { design: "Design", folders: "Folders", churn: "Churn" };
+export const Lenses: [Lens, string][] = MapLenses.map((lens) => [lens, LensLabels[lens]]);
 
 export const trail: { subsystem: string | null; operation: string | null } = { subsystem: null, operation: null };
 
-export const hasOperations = (): boolean => Object.keys(S.DESIGN.operations).length > 0;
+export const HasOperations = (): boolean => Object.keys(S.DESIGN.operations).length > 0;
+
 let spreads: { design: typeof S.DESIGN; defs: typeof S.SUBSYSTEM_DEFS; byName: Map<string, ISubsystemSpread> } | null = null;
-export function spreadOf(name: string): ISubsystemSpread
+
+export function SpreadOf(name: string): ISubsystemSpread
 {
-  if (spreads === null || spreads.design !== S.DESIGN || spreads.defs !== S.SUBSYSTEM_DEFS) spreads = { design: S.DESIGN, defs: S.SUBSYSTEM_DEFS, byName: new Map() };
-  let spread = spreads.byName.get(name);
-  if (!spread)
+  if (spreads === null || spreads.design !== S.DESIGN || spreads.defs !== S.SUBSYSTEM_DEFS)
   {
-    spread = spreadOfFiles(S.SUBSYSTEM_DEFS, operationFiles(name));
+    spreads = { design: S.DESIGN, defs: S.SUBSYSTEM_DEFS, byName: new Map() };
+  }
+  let spread = spreads.byName.get(name);
+  if (spread === undefined)
+  {
+    spread = SpreadOfFiles(S.SUBSYSTEM_DEFS, OperationFiles(name));
     spreads.byName.set(name, spread);
   }
   return spread;
 }
-// The tray an operation stands on: the subsystem owning most of its files, or null when none owns any.
-export const subsystemOf = (name: string): string | null => spreadOf(name).principal ?? null;
 
-export function operationFiles(name: string): string[]
+// The tray an operation stands on: the subsystem owning most of its files, or null when none owns any.
+export const SubsystemOf = (name: string): string | null => SpreadOf(name).principal ?? null;
+
+export function OperationFiles(name: string): string[]
 {
-  const op = S.DESIGN.operations[name];
-  return op ? [...new Set([...op.files, ...op.steps.flatMap((step) => step.files)])] : [];
+  const operation = S.DESIGN.operations[name];
+  return operation ? [...new Set([...operation.files, ...operation.steps.flatMap((step) => step.files)])] : [];
 }
 
-export const isChanged = (path: string): boolean => (S.FILE_CHANGES.get(path) ?? 0) > 0;
+export const IsChanged = (path: string): boolean => (S.FILE_CHANGES.get(path) ?? 0) > 0;

@@ -1,21 +1,33 @@
-import { S, colorFor, colorForSubsystem } from "../core/state.js";
-import { escapeHtml } from "./code.js";
+import { S, ColorFor, ColorForSubsystem } from "../core/state.js";
+import { EscapeHtml } from "./code.js";
 
 const helpPanel = document.getElementById("help") as HTMLElement;
-function setHelp(open: boolean): void
+
+function SetHelp(shouldOpen: boolean): void
 {
-  if (open) setLegend(false);
-  helpPanel.hidden = !open;
-  document.body.classList.toggle("help-open", open);
+  if (shouldOpen)
+  {
+    SetLegend(false);
+  }
+  helpPanel.hidden = !shouldOpen;
+  document.body.classList.toggle("help-open", shouldOpen);
 }
-function toggleHelp(): void { setHelp(helpPanel.hidden); }
-document.getElementById("help-btn")!.addEventListener("click", toggleHelp);
+
+function ToggleHelp(): void
+{
+  SetHelp(helpPanel.hidden);
+}
+
+document.getElementById("help-btn")!.addEventListener("click", ToggleHelp);
 // The card closes from its own button, or a tap or click anywhere outside it, since a phone has no Escape key.
-document.getElementById("help-close")!.addEventListener("click", () => setHelp(false));
+document.getElementById("help-close")!.addEventListener("click", () => SetHelp(false));
 document.addEventListener("pointerdown", (event) =>
 {
   const target = event.target as Node;
-  if (!helpPanel.hidden && !helpPanel.contains(target) && !document.getElementById("help-btn")!.contains(target)) setHelp(false);
+  if (!helpPanel.hidden && !helpPanel.contains(target) && !document.getElementById("help-btn")!.contains(target))
+  {
+    SetHelp(false);
+  }
 });
 
 /* ------------------------------------------------------------ legend ---- */
@@ -26,78 +38,95 @@ const legendPanel = document.getElementById("legend") as HTMLElement;
 const legendBody = document.getElementById("legend-body") as HTMLElement;
 
 // One row per subsystem: its colour, its name, what it is for, and the folders it owns.
-function legendSubsystems(): string
+function LegendSubsystems(): string
 {
-  if (S.SUBSYSTEMS.length === 0) return '<p class="hint">This repository declares no subsystems, so the map draws one undivided city.</p>';
+  if (S.SUBSYSTEMS.length === 0)
+  {
+    return '<p class="hint">This repository declares no subsystems, so the map draws one undivided city.</p>';
+  }
   const counts = new Map<string, number>();
-  for (const name of S.FILE_SUBSYSTEMS.values()) counts.set(name, (counts.get(name) ?? 0) + 1);
+  for (const name of S.FILE_SUBSYSTEMS.values())
+  {
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+  }
   const rows = S.SUBSYSTEMS.map((name) =>
   {
-    const def = S.SUBSYSTEM_DEFS[name];
-    const files = counts.get(name) ?? 0;
-    const detail = [def?.folders?.join(" · ") ?? "", files > 0 ? files + (files === 1 ? " file" : " files") : ""].filter((part) => part !== "").join(" · ");
-    return '<li><i class="dot" style="background:' + colorForSubsystem(name) + '"></i><span><b>' + escapeHtml(name) + "</b>" +
-      (def?.summary ? " — " + escapeHtml(def.summary) : "") +
-      (detail !== "" ? '<br><span class="lg-small">' + escapeHtml(detail) + "</span>" : "") + "</span></li>";
+    const definition = S.SUBSYSTEM_DEFS[name];
+    const fileCount = counts.get(name) ?? 0;
+    const detail = [definition?.folders?.join(" · ") ?? "", fileCount > 0 ? fileCount + (fileCount === 1 ? " file" : " files") : ""].filter((part) => part !== "").join(" · ");
+    return '<li><i class="dot" style="background:' + ColorForSubsystem(name) + '"></i><span><b>' + EscapeHtml(name) + "</b>" +
+      (definition?.summary ? " — " + EscapeHtml(definition.summary) : "") +
+      (detail !== "" ? '<br><span class="lg-small">' + EscapeHtml(detail) + "</span>" : "") + "</span></li>";
   });
   return '<ul class="lg-list">' + rows.join("") + "</ul>";
 }
 
 // The layer ladder, bottom plane first, so what a file may import reads top to bottom.
-function legendLayers(): string
+function LegendLayers(): string
 {
-  if (S.LAYERS.length === 0) return '<p class="hint">This repository declares no layers yet.</p>';
-  const rows = S.LAYERS.map((name) => '<li><i class="dot" style="background:' + colorFor(name) + '"></i><span>' + escapeHtml(name) + "</span></li>");
+  if (S.LAYERS.length === 0)
+  {
+    return '<p class="hint">This repository declares no layers yet.</p>';
+  }
+  const rows = S.LAYERS.map((name) => '<li><i class="dot" style="background:' + ColorFor(name) + '"></i><span>' + EscapeHtml(name) + "</span></li>");
   return '<p class="hint">A file may import its own layer or a lower one, never a higher one.</p><ul class="lg-list lg-layers">' + rows.join("") + "</ul>";
 }
 
 // The model's rows: what nests in what, and what each thing is drawn as.
-function legendRow(level: number, name: string, what: string, mark: string): string
+function LegendRow(level: number, name: string, what: string, mark: string): string
 {
-  return '<div class="lg-row lv' + level + '"><span class="name">' + escapeHtml(name) + "</span>" +
-    '<span class="what">' + escapeHtml(what) + "</span>" +
-    (mark !== "" ? '<span class="mark">' + escapeHtml(mark) + "</span>" : "") + "</div>";
+  return '<div class="lg-row lv' + level + '"><span class="name">' + EscapeHtml(name) + "</span>" +
+    '<span class="what">' + EscapeHtml(what) + "</span>" +
+    (mark !== "" ? '<span class="mark">' + EscapeHtml(mark) + "</span>" : "") + "</div>";
 }
 
 // The conceptual map: the parts of the model, how they nest, and the mark each one has on the map.
-function legendModel(): string
+function LegendModel(): string
 {
   return '<div class="lg-model">' +
-    legendRow(0, "Repository", "the codebase this map draws", "") +
-    legendRow(1, "Subsystem", "a bundle of folders", "tray") +
-    legendRow(2, "Folder", "where that subsystem's files sit", "district") +
-    legendRow(3, "File", "one text file", "box") +
-    legendRow(1, "Layer", "a file's job in the stack", "plane") +
-    legendRow(2, "Rule", "a file imports its own layer or a lower one", "") +
-    legendRow(1, "Operation", "one thing the software does", "building") +
-    legendRow(2, "Step", "the files that do that step", "slabs") +
-    legendRow(1, "Data", "what is kept or passed", "hexagon") +
-    legendRow(2, "Use", "an operation reads it or writes it", "dashed · solid") +
+    LegendRow(0, "Repository", "the codebase this map draws", "") +
+    LegendRow(1, "Subsystem", "a bundle of folders", "tray") +
+    LegendRow(2, "Folder", "where that subsystem's files sit", "district") +
+    LegendRow(3, "File", "one text file", "box") +
+    LegendRow(1, "Layer", "a file's job in the stack", "plane") +
+    LegendRow(2, "Rule", "a file imports its own layer or a lower one", "") +
+    LegendRow(1, "Operation", "one thing the software does", "building") +
+    LegendRow(2, "Step", "the files that do that step", "slabs") +
+    LegendRow(1, "Data", "what is kept or passed", "hexagon") +
+    LegendRow(2, "Use", "an operation reads it or writes it", "dashed · solid") +
     "</div>" +
     '<p class="hint">A file belongs to the subsystem whose folder is the longest prefix of its path, so a file is only ever reached through its subsystem. A layer is a file\'s job, not its folder: one subsystem\'s files sit on several layers.</p>';
 }
 
-function renderLegend(): void
+function RenderLegend(): void
 {
   legendBody.innerHTML =
     '<p class="hint">How this repository is drawn.</p>' +
-    "<h3>The model</h3>" + legendModel() +
-    "<h3>Subsystems</h3>" + legendSubsystems() +
-    "<h3>Layers</h3>" + legendLayers();
+    "<h3>The model</h3>" + LegendModel() +
+    "<h3>Subsystems</h3>" + LegendSubsystems() +
+    "<h3>Layers</h3>" + LegendLayers();
 }
 
-function setLegend(open: boolean): void
+function SetLegend(shouldOpen: boolean): void
 {
-  if (open) { renderLegend(); setHelp(false); }
-  legendPanel.hidden = !open;
-  document.body.classList.toggle("legend-open", open);
+  if (shouldOpen)
+  {
+    RenderLegend();
+    SetHelp(false);
+  }
+  legendPanel.hidden = !shouldOpen;
+  document.body.classList.toggle("legend-open", shouldOpen);
 }
-document.getElementById("legend-btn")!.addEventListener("click", () => setLegend(legendPanel.hidden));
-document.getElementById("legend-close")!.addEventListener("click", () => setLegend(false));
+
+document.getElementById("legend-btn")!.addEventListener("click", () => SetLegend(legendPanel.hidden));
+document.getElementById("legend-close")!.addEventListener("click", () => SetLegend(false));
 document.addEventListener("pointerdown", (event) =>
 {
   const target = event.target as Node;
-  if (!legendPanel.hidden && !legendPanel.contains(target) && !document.getElementById("legend-btn")!.contains(target)) setLegend(false);
+  if (!legendPanel.hidden && !legendPanel.contains(target) && !document.getElementById("legend-btn")!.contains(target))
+  {
+    SetLegend(false);
+  }
 });
 
-export { setHelp, toggleHelp };
+export { SetHelp, ToggleHelp };

@@ -43,7 +43,10 @@ test('Snapshot reads lines, declarations, and imports once, and reuses them unti
         assert.notEqual(second.stamps['src/b.ts'], first.stamps['src/b.ts'])
         assert.equal(second.stamps['src/a.ts'], first.stamps['src/a.ts'])
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })
 
 test('Graph narrows imports to the ones touching a folder', () =>

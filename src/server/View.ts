@@ -60,11 +60,23 @@ export class View
 
     public Design(): IFlowView | null
     {
-        const view: IFlowView = {}
-        if (this.lens !== null) view.lens = this.lens
-        if (this.open !== null) view.open = { kind: this.open.kind, name: this.open.name }
-        if (this.filter !== null) view.filter = { subsystems: [...this.filter.subsystems], layers: [...this.filter.layers] }
-        return Object.keys(view).length > 0 ? view : null
+        const designView: IFlowView = {}
+        if (this.lens !== null)
+        {
+            designView.lens = this.lens
+        }
+
+        if (this.open !== null)
+        {
+            designView.open = { kind: this.open.kind, name: this.open.name }
+        }
+
+        if (this.filter !== null)
+        {
+            designView.filter = { subsystems: [...this.filter.subsystems], layers: [...this.filter.layers] }
+        }
+
+        return Object.keys(designView).length > 0 ? designView : null
     }
 
     public ResetDesign(): void
@@ -136,19 +148,45 @@ export class View
 
     public Activity(activity: IActivity): boolean
     {
-        if (IsEmptyActivity(activity)) return false
+        if (IsEmptyActivity(activity))
+        {
+            return false
+        }
+
         if (activity.kind === 'say')
         {
-            if (this.lastSay.get(activity.agent) === activity.text) return false
+            if (this.lastSay.get(activity.agent) === activity.text)
+            {
+                return false
+            }
+
             this.lastSay.set(activity.agent, activity.text)
         }
-        else if (activity.kind === 'end') this.lastSay.delete(activity.agent)
+        else if (activity.kind === 'end')
+        {
+            this.lastSay.delete(activity.agent)
+        }
+
         for (let index = this.trail.length - 1; index >= 0 && activity.at - this.trail[index]!.at <= DuplicateWindow; index--)
-            if (IsDuplicate(this.trail[index]!, activity)) return false
-        if (this.agents.get(activity.agent)?.ended === true && activity.kind !== 'end') this.trail = this.trail.filter((one) => one.agent !== activity.agent)
+        {
+            if (IsDuplicate(this.trail[index]!, activity))
+            {
+                return false
+            }
+        }
+
+        if (this.agents.get(activity.agent)?.ended === true && activity.kind !== 'end')
+        {
+            this.trail = this.trail.filter((trailEntry) => trailEntry.agent !== activity.agent)
+        }
+
         NoteAgentRow(this.agents, activity)
         this.trail.push(activity)
-        if (this.trail.length > MaxTrail) this.trail.splice(0, this.trail.length - MaxTrail)
+        if (this.trail.length > MaxTrail)
+        {
+            this.trail.splice(0, this.trail.length - MaxTrail)
+        }
+
         this.Broadcast({ type: 'activity', activity }, true)
         return true
     }
@@ -156,10 +194,10 @@ export class View
     public Trail(now = Date.now(), agent: string | null = null): IActivityAnswer
     {
         const rows = SortedAgentRows(this.agents.values()).map((row) => ({ ...row }))
-        const mine = rows.filter((row) => agent === null || row.agent === agent)
+        const myRows = rows.filter((row) => agent === null || row.agent === agent)
         return {
-            trail: this.trail.filter((one) => agent === null || one.agent === agent),
-            live: mine.some((row) => AgentIsLive(row, now)),
+            trail: this.trail.filter((trailEntry) => agent === null || trailEntry.agent === agent),
+            live: myRows.some((row) => AgentIsLive(row, now)),
             agents: rows,
         }
     }
@@ -174,20 +212,57 @@ export class View
         response.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache', Connection: 'keep-alive' })
         this.clients.set(response, local)
         const timer = setInterval(() => response.write(': keepalive\n\n'), KeepAliveInterval)
-        response.on('close', () => { clearInterval(timer); this.clients.delete(response) })
-        if (this.shown !== null) response.write(`data: ${JSON.stringify({ type: 'show', shown: this.shown } satisfies ViewEvent)}\n\n`)
-        if (this.isolated !== null) response.write(`data: ${JSON.stringify({ type: 'isolate', files: this.isolated } satisfies ViewEvent)}\n\n`)
-        if (this.selected !== null) response.write(`data: ${JSON.stringify({ type: 'select', files: this.selected } satisfies ViewEvent)}\n\n`)
+        response.on('close', () =>
+        {
+            clearInterval(timer)
+            this.clients.delete(response)
+        })
+        if (this.shown !== null)
+        {
+            response.write(`data: ${JSON.stringify({ type: 'show', shown: this.shown } satisfies ViewEvent)}\n\n`)
+        }
+
+        if (this.isolated !== null)
+        {
+            response.write(`data: ${JSON.stringify({ type: 'isolate', files: this.isolated } satisfies ViewEvent)}\n\n`)
+        }
+
+        if (this.selected !== null)
+        {
+            response.write(`data: ${JSON.stringify({ type: 'select', files: this.selected } satisfies ViewEvent)}\n\n`)
+        }
+
         // A page that connects late is told the design view too, so a reload keeps what the map is opening.
-        if (this.open !== null) response.write(`data: ${JSON.stringify({ type: 'open', kind: this.open.kind, name: this.open.name } satisfies ViewEvent)}\n\n`)
-        if (this.lens !== null) response.write(`data: ${JSON.stringify({ type: 'lens', lens: this.lens } satisfies ViewEvent)}\n\n`)
-        if (this.filter !== null) response.write(`data: ${JSON.stringify({ type: 'filter', subsystems: this.filter.subsystems, layers: this.filter.layers } satisfies ViewEvent)}\n\n`)
-        if (this.shown === null && this.isolated === null && this.selected === null && this.open === null && this.lens === null && this.filter === null) response.write(': connected\n\n')
+        if (this.open !== null)
+        {
+            response.write(`data: ${JSON.stringify({ type: 'open', kind: this.open.kind, name: this.open.name } satisfies ViewEvent)}\n\n`)
+        }
+
+        if (this.lens !== null)
+        {
+            response.write(`data: ${JSON.stringify({ type: 'lens', lens: this.lens } satisfies ViewEvent)}\n\n`)
+        }
+
+        if (this.filter !== null)
+        {
+            response.write(`data: ${JSON.stringify({ type: 'filter', subsystems: this.filter.subsystems, layers: this.filter.layers } satisfies ViewEvent)}\n\n`)
+        }
+
+        if (this.shown === null && this.isolated === null && this.selected === null && this.open === null && this.lens === null && this.filter === null)
+        {
+            response.write(': connected\n\n')
+        }
     }
 
     private Broadcast(event: ViewEvent, localOnly = false): void
     {
-        const line = `data: ${JSON.stringify(event)}\n\n`
-        for (const [client, local] of this.clients) if (local || !localOnly) client.write(line)
+        const eventLine = `data: ${JSON.stringify(event)}\n\n`
+        for (const [client, local] of this.clients)
+        {
+            if (local || !localOnly)
+            {
+                client.write(eventLine)
+            }
+        }
     }
 }

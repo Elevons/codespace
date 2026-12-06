@@ -1,8 +1,10 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Chat } from '../agent/Chat.ts'
-import { Architecture, CleanPath, type IArchitecture, type IArchitecturePatch } from '../repo/describe/Architecture.ts'
+import { Architecture, type IArchitecture } from '../repo/describe/Architecture.ts'
+import { CleanPath, type IArchitecturePatch } from '../repo/describe/ArchitectureWrite.ts'
 import { DesignGuide } from '../repo/describe/DesignGuide.ts'
-import { DesignDriftAsync, DesignLeft, DesignNextAsync, DefaultDesignSize, ReadPage, RecordAppliedAsync } from '../repo/describe/Design.ts'
+import { DesignDriftAsync, DesignLeft, DesignNextAsync, ReadPage, RecordAppliedAsync } from '../repo/describe/Design.ts'
+import { DefaultDesignSize } from '../repo/describe/DesignReview.ts'
 import { DescribeGuide } from '../repo/describe/DescribeGuide.ts'
 import { DraftTour, NormaliseFlow, ReadFlowsAsync, WriteFlowsAsync } from '../repo/report/Flows.ts'
 import { Graph } from '../repo/read/Graph.ts'
@@ -125,7 +127,11 @@ export class Api
         {
             const snapshot = await Snapshot.ReadAsync(workspace.repo)
             const file = url.searchParams.get('path') ?? ''
-            if (!snapshot.files.includes(file)) { SendJson(response, 400, { error: `"${file}" is not a file in the repository.` }); return true }
+            if (!snapshot.files.includes(file))
+            {
+                SendJson(response, 400, { error: `"${file}" is not a file in the repository.` })
+                return true
+            }
             const depth = ClampNeighbourDepth(url.searchParams.get('depth'))
             const neighbours = Neighbours(snapshot.edges, file, depth)
             SendJson(response, 200, { ok: true, path: file, depth, paths: neighbours.map((item) => item.path), neighbours })
@@ -144,14 +150,21 @@ export class Api
                 }
                 else SendJson(response, 200, { ok: true, flows: await ReadFlowsAsync(repo.Root) })
             }
-            catch (error) { SendJson(response, 400, { error: (error as Error).message }) }
+            catch (error)
+            {
+                SendJson(response, 400, { error: (error as Error).message })
+            }
         }
         else if (path === '/api/view' && reading) SendJson(response, 200, { shown: view.Shown, isolated: view.Isolated, selected: view.Selected })
         else if (path === '/api/activity' && reading)
         {
             // What the agent says and reads can be private, so like the chat it is kept to this machine.
             const refusal = RefuseOutside(request, this.allowWrites)
-            if (refusal !== null) { SendJson(response, 403, { error: refusal }); return true }
+            if (refusal !== null)
+            {
+                SendJson(response, 403, { error: refusal })
+                return true
+            }
             SendJson(response, 200, view.Trail(Date.now(), url.searchParams.get('agent')))
         }
         else if (path === '/api/view/events' && reading) view.Subscribe(response, RefuseOutside(request, this.allowWrites) === null)
@@ -161,19 +174,42 @@ export class Api
             const chat = this.chat!
             // The chat runs commands in the repository, so even reading it is kept to this machine.
             const refusal = reading ? RefuseOutside(request, this.allowWrites) : RefuseWrite(request, this.allowWrites)
-            if (refusal !== null) { SendJson(response, 403, { error: refusal }); return true }
-            if (reading) { SendJson(response, 200, await chat.StateAsync()); return true }
-            if (request.method !== 'POST') { SendJson(response, 405, { error: 'The chat takes GET or POST.' }); return true }
+            if (refusal !== null)
+            {
+                SendJson(response, 403, { error: refusal })
+                return true
+            }
+            if (reading)
+            {
+                SendJson(response, 200, await chat.StateAsync())
+                return true
+            }
+            if (request.method !== 'POST')
+            {
+                SendJson(response, 405, { error: 'The chat takes GET or POST.' })
+                return true
+            }
             try { await this.ChangeChatAsync(chat, await ReadJsonAsync(request)); SendJson(response, 200, { ok: true }) }
-            catch (error) { SendJson(response, 400, { error: (error as Error).message }) }
+            catch (error)
+            {
+                SendJson(response, 400, { error: (error as Error).message })
+            }
         }
         else if ((path === '/api/architecture' || path === '/api/view' || path === '/api/flows' || path === '/api/ingest/next' || path === '/api/design' || path === '/api/activity') && request.method === 'POST')
         {
             const refusal = RefuseWrite(request, this.allowWrites)
-            if (refusal !== null) { SendJson(response, 403, { error: refusal }); return true }
+            if (refusal !== null)
+            {
+                SendJson(response, 403, { error: refusal })
+                return true
+            }
             let body: Record<string, unknown>
             try { body = await ReadJsonAsync(request) }
-            catch (error) { SendJson(response, 400, { error: (error as Error).message }); return true }
+            catch (error)
+            {
+                SendJson(response, 400, { error: (error as Error).message })
+                return true
+            }
             try
             {
                 if (path === '/api/architecture') await this.UpdateArchitectureAsync(response, body, workspace)
@@ -183,12 +219,19 @@ export class Api
                 else if (path === '/api/activity') await this.AddActivityAsync(response, body, workspace)
                 else await this.ChangeViewAsync(response, body, workspace)
             }
-            catch (error) { SendJson(response, 400, { error: (error as Error).message }) }
+            catch (error)
+            {
+                SendJson(response, 400, { error: (error as Error).message })
+            }
         }
         else if (path === '/api/architecture' && request.method === 'DELETE')
         {
             const refusal = RefuseOutside(request, this.allowWrites)
-            if (refusal !== null) { SendJson(response, 403, { error: refusal }); return true }
+            if (refusal !== null)
+            {
+                SendJson(response, 403, { error: refusal })
+                return true
+            }
             try
             {
                 await Architecture.DeleteAsync(workspace.repo.Root)
@@ -196,76 +239,79 @@ export class Api
                 const repo = workspace.repo
                 SendJson(response, 200, await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync()))
             }
-            catch (error) { SendJson(response, 400, { error: (error as Error).message }) }
+            catch (error)
+            {
+                SendJson(response, 400, { error: (error as Error).message })
+            }
         }
         else return false
         return true
     }
 
-    private async UpdateArchitectureAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
+    private async UpdateArchitectureAsync(response: ServerResponse, requestBody: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
-        const updated = await Architecture.UpdateAsync(repo.Root, await repo.ListFilesAsync(), body as IArchitecturePatch)
-        await RecordAppliedAsync(repo, body as IArchitecturePatch, updated.architecture)
+        const updated = await Architecture.UpdateAsync(repo.Root, await repo.ListFilesAsync(), requestBody as IArchitecturePatch)
+        await RecordAppliedAsync(repo, requestBody as IArchitecturePatch, updated.architecture)
         workspace.view.ArchitectureChanged()
         SendJson(response, 200, updated)
     }
 
-    private async SendNextAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
+    private async SendNextAsync(response: ServerResponse, requestBody: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
-        const batch = await TakeNextAsync(repo, ClampSize(body.size, DefaultBatch))
+        const batch = await TakeNextAsync(repo, ClampSize(requestBody.size, DefaultBatch))
         workspace.view.ArchitectureChanged()
         SendJson(response, 200, { name: repo.Name, root: repo.Root, ...batch })
     }
 
-    private async AddActivityAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
+    private async AddActivityAsync(response: ServerResponse, requestBody: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
-        const { activity, unknown, skip } = ParseActivity(body, repo.Root, await workspace.KnownFiles(), Date.now())
+        const { activity, unknown, skip } = ParseActivity(requestBody, repo.Root, await workspace.KnownFiles(), Date.now())
         const kept = skip === undefined && workspace.view.Activity(activity)
         SendJson(response, 200, { ok: true, kind: skip === undefined ? activity.kind : null, paths: activity.paths.length, folders: activity.paths.filter(IsFolderPath).length, unknown, ...(kept ? {} : { dropped: true }) })
     }
 
-    private async ChangeFlowsAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
+    private async ChangeFlowsAsync(response: ServerResponse, requestBody: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
-        const name = typeof body.name === 'string' ? body.name.trim() : ''
-        if (body.action === 'save')
+        const name = typeof requestBody.name === 'string' ? requestBody.name.trim() : ''
+        if (requestBody.action === 'save')
         {
-            const flow = NormaliseFlow(Api.WithDesign(body.flow, workspace.view.Design()), new Set(await repo.ListFilesAsync()))
+            const flow = NormaliseFlow(Api.WithDesign(requestBody.flow, workspace.view.Design()), new Set(await repo.ListFilesAsync()))
             const flows = await JsonStore.RunAsync(repo.Root, async () =>
             {
-                const current = await ReadFlowsAsync(repo.Root)
-                const next = [...current.filter((item) => item.name.toLowerCase() !== flow.name.toLowerCase()), flow]
-                if (next.length > MaxFlows) throw new Error(`A repository keeps at most ${MaxFlows} flows; delete one first.`)
-                await WriteFlowsAsync(repo.Root, next)
-                return next
+                const currentFlows = await ReadFlowsAsync(repo.Root)
+                const updatedFlows = [...currentFlows.filter((item) => item.name.toLowerCase() !== flow.name.toLowerCase()), flow]
+                if (updatedFlows.length > MaxFlows) throw new Error(`A repository keeps at most ${MaxFlows} flows; delete one first.`)
+                await WriteFlowsAsync(repo.Root, updatedFlows)
+                return updatedFlows
             })
             SendJson(response, 200, { ok: true, saved: flow.name, flows })
         }
-        else if (body.action === 'delete')
+        else if (requestBody.action === 'delete')
         {
             if (name === '') throw new Error('Give the flow to delete as "name".')
             const result = await JsonStore.RunAsync(repo.Root, async () =>
             {
-                const current = await ReadFlowsAsync(repo.Root)
-                const next = current.filter((item) => item.name.toLowerCase() !== name.toLowerCase())
-                const removed = next.length !== current.length
-                if (removed) await WriteFlowsAsync(repo.Root, next)
-                return { flows: next, removed }
+                const currentFlows = await ReadFlowsAsync(repo.Root)
+                const updatedFlows = currentFlows.filter((item) => item.name.toLowerCase() !== name.toLowerCase())
+                const removed = updatedFlows.length !== currentFlows.length
+                if (removed) await WriteFlowsAsync(repo.Root, updatedFlows)
+                return { flows: updatedFlows, removed }
             })
             SendJson(response, 200, { ok: true, deleted: result.removed, flows: result.flows })
         }
-        else if (body.action === 'show')
+        else if (requestBody.action === 'show')
         {
             if (name === '') throw new Error('Give the flow to show as "name".')
             const flows = await ReadFlowsAsync(repo.Root)
             const flow = flows.find((item) => item.name.toLowerCase() === name.toLowerCase())
             if (flow === undefined) throw new Error(`There is no flow named "${name}".`)
-            const known = await repo.ListFilesAsync()
-            const checked = NormaliseFlow(flow, new Set(known))
-            await Api.ApplyDesign(workspace, checked.view, repo.Root, known)
+            const knownFiles = await repo.ListFilesAsync()
+            const checked = NormaliseFlow(flow, new Set(knownFiles))
+            await Api.ApplyDesign(workspace, checked.view, repo.Root, knownFiles)
             if (checked.files.length > 0) workspace.view.Show({ files: checked.files, trace: checked.trace, title: checked.title, note: checked.note })
             SendJson(response, 200, { ok: true, shown: checked.files.length, unknown: [] })
         }
@@ -279,61 +325,84 @@ export class Api
     }
 
     // The design view a shown flow reopens.
-    private static async ApplyDesign(workspace: Workspace, design: IFlowView | undefined, root: string, known: readonly string[]): Promise<void>
+    private static async ApplyDesign(workspace: Workspace, design: IFlowView | undefined, root: string, knownFiles: readonly string[]): Promise<void>
     {
         if (design === undefined) return
+        // Check the named open first, so a stale flow cannot change the lens on every page and then fail.
+        if (design.open !== undefined) await Api.CheckOpenAsync(root, knownFiles, design.open.kind, design.open.name)
         if (design.lens !== undefined) workspace.view.Lens(design.lens)
-        if (design.open !== undefined) await Api.OpenCheckedAsync(workspace.view, root, known, design.open.kind, design.open.name)
+        if (design.open !== undefined) workspace.view.Open(design.open.kind, design.open.name)
         if (design.filter !== undefined) workspace.view.Filter(design.filter.subsystems, design.filter.layers)
     }
 
     // A named open is checked against the architecture, whether it comes from a shown flow or a page's
     // open action, so a name the architecture no longer declares is refused, not pushed to every page.
-    private static async OpenCheckedAsync(view: View, root: string, known: readonly string[], kind: OpenKind, name: string): Promise<void>
+    private static async OpenCheckedAsync(view: View, root: string, knownFiles: readonly string[], kind: OpenKind, name: string): Promise<void>
     {
-        if (kind !== 'root')
-        {
-            const architecture = await Architecture.ReadAsync(root, [...known])
-            const names = kind === 'operation' ? Object.keys(architecture.operations) : kind === 'datum' ? Object.keys(architecture.data) : Object.keys(architecture.subsystems)
-            if (!names.includes(name)) throw new Error(`The architecture file declares no ${kind} called "${name}".`)
-        }
+        await Api.CheckOpenAsync(root, knownFiles, kind, name)
         view.Open(kind, name)
     }
 
-    private async ChangeChatAsync(chat: Chat, body: Record<string, unknown>): Promise<void>
+    private static async CheckOpenAsync(root: string, knownFiles: readonly string[], kind: OpenKind, name: string): Promise<void>
     {
-        if (body.action === 'send') await chat.SendAsync(typeof body.text === 'string' ? body.text : '')
-        else if (body.action === 'stop') await chat.StopAsync()
-        else if (body.action === 'new') await chat.NewAsync()
-        else if (body.action === 'describe') await chat.DescribeAsync()
-        else if (body.action === 'refine') await chat.RefineAsync()
-        else if (body.action === 'open' && typeof body.id === 'string') await chat.ResumeAsync(body.id)
+        if (kind !== 'root')
+        {
+            const architecture = await Architecture.ReadAsync(root, [...knownFiles])
+            let names: string[]
+            if (kind === 'operation') names = Object.keys(architecture.operations)
+            else if (kind === 'datum') names = Object.keys(architecture.data)
+            else names = Object.keys(architecture.subsystems)
+            if (!names.includes(name)) throw new Error(`The architecture file declares no ${kind} called "${name}".`)
+        }
+    }
+
+    private async ChangeChatAsync(chat: Chat, requestBody: Record<string, unknown>): Promise<void>
+    {
+        if (requestBody.action === 'send') await chat.SendAsync(typeof requestBody.text === 'string' ? requestBody.text : '')
+        else if (requestBody.action === 'stop') await chat.StopAsync()
+        else if (requestBody.action === 'new') await chat.NewAsync()
+        else if (requestBody.action === 'describe') await chat.DescribeAsync()
+        else if (requestBody.action === 'refine') await chat.RefineAsync()
+        else if (requestBody.action === 'open' && typeof requestBody.id === 'string') await chat.ResumeAsync(requestBody.id)
         else throw new Error('action must be "send", "stop", "new", "describe", "refine", or "open".')
     }
 
-    private static KnownRequests(value: unknown, known: ReadonlySet<string>): { files: string[], unknown: string[] }
+    private static KnownRequests(requestValue: unknown, knownFiles: ReadonlySet<string>): { files: string[], unknown: string[] }
     {
-        const listed = Array.isArray(value) ? value.slice(0, MaxShown) : []
-        const requested = listed.map((item) => typeof item === 'string' ? item : (item as { path?: unknown })?.path).filter((path): path is string => typeof path === 'string')
+        const listed = Array.isArray(requestValue) ? requestValue.slice(0, MaxShown) : []
+        const requested = listed.map((item) => typeof item === 'string' ? item : (item as { path?: unknown })?.path).filter((requestedPath): requestedPath is string => typeof requestedPath === 'string')
         const files: string[] = []
         const unknown: string[] = []
-        for (const path of requested) if (known.has(path)) { if (!files.includes(path)) files.push(path) } else unknown.push(path)
+        for (const filePath of requested)
+        {
+            if (knownFiles.has(filePath))
+            {
+                if (!files.includes(filePath))
+                {
+                    files.push(filePath)
+                }
+            }
+            else
+            {
+                unknown.push(filePath)
+            }
+        }
         return { files, unknown }
     }
 
-    private async ChangeViewAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
+    private async ChangeViewAsync(response: ServerResponse, requestBody: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const view = workspace.view
-        const known = new Set(await workspace.repo.ListFilesAsync())
+        const knownFiles = new Set(await workspace.repo.ListFilesAsync())
 
-        if (body.action === 'clear')
+        if (requestBody.action === 'clear')
         {
             view.Clear()
             SendJson(response, 200, { ok: true })
         }
-        else if (body.action === 'isolate')
+        else if (requestBody.action === 'isolate')
         {
-            const { files, unknown } = Api.KnownRequests(body.files, known)
+            const { files, unknown } = Api.KnownRequests(requestBody.files, knownFiles)
             if (files.length === 0 && unknown.length === 0)
             {
                 view.Isolate(null)
@@ -344,47 +413,47 @@ export class Api
             view.Isolate(files)
             SendJson(response, 200, { ok: true, isolated: files.length, unknown })
         }
-        else if (body.action === 'select')
+        else if (requestBody.action === 'select')
         {
-            const { files, unknown } = Api.KnownRequests(body.files, known)
+            const { files, unknown } = Api.KnownRequests(requestBody.files, knownFiles)
             if (files.length === 0) throw new Error('None of those paths are files in the repository.')
             // The selection draws its own import wires, so a route the map was showing steps aside.
             view.Clear()
             view.Select(files)
             SendJson(response, 200, { ok: true, selected: files.length, unknown })
         }
-        else if (body.action === 'focus')
+        else if (requestBody.action === 'focus')
         {
-            const path = typeof body.path === 'string' ? CleanPath(body.path) : ''
-            const isFolder = path === '' || [...known].some((file) => file.startsWith(path + '/'))
-            if (!known.has(path) && !isFolder) throw new Error(`"${path}" is not a file or folder in the repository.`)
-            view.Focus(path)
+            const filePath = typeof requestBody.path === 'string' ? CleanPath(requestBody.path) : ''
+            const isFolder = filePath === '' || [...knownFiles].some((file) => file.startsWith(filePath + '/'))
+            if (!knownFiles.has(filePath) && !isFolder) throw new Error(`"${filePath}" is not a file or folder in the repository.`)
+            view.Focus(filePath)
             SendJson(response, 200, { ok: true })
         }
-        else if (body.action === 'show')
+        else if (requestBody.action === 'show')
         {
             const files: IShownFile[] = []
             const unknown: string[] = []
-            for (const item of Array.isArray(body.files) ? body.files.slice(0, MaxShown) : [])
+            for (const item of Array.isArray(requestBody.files) ? requestBody.files.slice(0, MaxShown) : [])
             {
-                const path = typeof item === 'string' ? item : (item as { path?: unknown })?.path
+                const filePath = typeof item === 'string' ? item : (item as { path?: unknown })?.path
                 const note = typeof item === 'object' && item !== null && typeof (item as { note?: unknown }).note === 'string' ? (item as { note: string }).note : ''
-                if (typeof path !== 'string') continue
-                if (known.has(path)) files.push({ path, note: note.slice(0, MaxFileNote) })
-                else unknown.push(path)
+                if (typeof filePath !== 'string') continue
+                if (knownFiles.has(filePath)) files.push({ path: filePath, note: note.slice(0, MaxFileNote) })
+                else unknown.push(filePath)
             }
             if (files.length === 0) throw new Error('None of those paths are files in the repository.')
             view.Show({
-                files, trace: body.trace === true,
-                title: typeof body.title === 'string' ? body.title.slice(0, MaxTitle) : '',
-                note: typeof body.note === 'string' ? body.note.slice(0, MaxNote) : '',
+                files, trace: requestBody.trace === true,
+                title: typeof requestBody.title === 'string' ? requestBody.title.slice(0, MaxTitle) : '',
+                note: typeof requestBody.note === 'string' ? requestBody.note.slice(0, MaxNote) : '',
             })
             SendJson(response, 200, { ok: true, shown: files.length, unknown })
         }
-        else if (body.action === 'open')
+        else if (requestBody.action === 'open')
         {
-            const kind = body.kind
-            const name = typeof body.name === 'string' ? body.name.trim() : ''
+            const kind = requestBody.kind
+            const name = typeof requestBody.name === 'string' ? requestBody.name.trim() : ''
             if (typeof kind !== 'string' || !(OpenKinds as readonly string[]).includes(kind)) throw new Error('kind must be "operation", "subsystem", "datum", or "root".')
             if (kind === 'root')
             {
@@ -393,93 +462,102 @@ export class Api
                 return
             }
             if (name === '') throw new Error(`Opening a ${kind} needs its name.`)
-            await Api.OpenCheckedAsync(view, workspace.repo.Root, [...known], kind as OpenKind, name)
+            await Api.OpenCheckedAsync(view, workspace.repo.Root, [...knownFiles], kind as OpenKind, name)
             SendJson(response, 200, { ok: true, open: { kind, name } })
         }
-        else if (body.action === 'lens')
+        else if (requestBody.action === 'lens')
         {
-            const lens = body.lens
+            const lens = requestBody.lens
             if (typeof lens !== 'string' || !(MapLenses as readonly string[]).includes(lens)) throw new Error('lens must be "design", "folders", or "churn".')
             view.Lens(lens as MapLens)
             SendJson(response, 200, { ok: true, lens })
         }
-        else if (body.action === 'filter')
+        else if (requestBody.action === 'filter')
         {
-            const architecture = await Architecture.ReadAsync(workspace.repo.Root, [...known])
-            const subsystems = Api.PickNames(body.subsystems, Object.keys(architecture.subsystems))
-            const layers = Api.PickNames(body.layers, architecture.layers)
+            const architecture = await Architecture.ReadAsync(workspace.repo.Root, [...knownFiles])
+            const subsystems = Api.PickNames(requestBody.subsystems, Object.keys(architecture.subsystems))
+            const layers = Api.PickNames(requestBody.layers, architecture.layers)
             view.Filter(subsystems.keep, layers.keep)
             SendJson(response, 200, { ok: true, subsystems: subsystems.keep, layers: layers.keep, unknown: [...subsystems.unknown, ...layers.unknown] })
         }
         else throw new Error('action must be "show", "isolate", "select", "focus", "open", "lens", "filter", or "clear".')
     }
 
-    private static PickNames(value: unknown, allowed: string[]): { keep: string[], unknown: string[] }
+    private static PickNames(requestValue: unknown, allowedNames: string[]): { keep: string[], unknown: string[] }
     {
         const keep: string[] = []
         const unknown: string[] = []
-        for (const item of Array.isArray(value) ? value : [])
+        for (const item of Array.isArray(requestValue) ? requestValue : [])
         {
             if (typeof item !== 'string' || item === '') continue
-            if (!allowed.includes(item)) { unknown.push(item); continue }
+            if (!allowedNames.includes(item))
+            {
+                unknown.push(item)
+                continue
+            }
             if (!keep.includes(item)) keep.push(item)
         }
         return { keep, unknown }
     }
 
-    private async ChangeDesignAsync(response: ServerResponse, body: Record<string, unknown>, workspace: Workspace): Promise<void>
+    private async ChangeDesignAsync(response: ServerResponse, requestBody: Record<string, unknown>, workspace: Workspace): Promise<void>
     {
         const repo = workspace.repo
         const files = await repo.ListFilesAsync()
-        const kind = body.kind
+        const kind = requestBody.kind
         if (kind !== 'operation' && kind !== 'data' && kind !== 'subsystem') throw new Error('kind must be "operation", "data", or "subsystem".')
-        const name = typeof body.name === 'string' ? body.name.trim() : ''
+        const name = typeof requestBody.name === 'string' ? requestBody.name.trim() : ''
         if (name === '') throw new Error('A name is needed.')
 
         let patch: IArchitecturePatch
-        if (body.remove === true)
+        if (requestBody.remove === true)
         {
-            patch = kind === 'operation' ? { operations: { [name]: null } } : kind === 'data' ? { data: { [name]: null } } : { subsystems: { [name]: null } }
+            if (kind === 'operation') patch = { operations: { [name]: null } }
+            else if (kind === 'data') patch = { data: { [name]: null } }
+            else patch = { subsystems: { [name]: null } }
         }
         else
         {
             const architecture = await Architecture.ReadAsync(repo.Root, files)
-            if (kind === 'operation') patch = { operations: { [name]: Api.OperationEntry(body, architecture, files) } }
-            else if (kind === 'data') patch = { data: { [name]: Api.DataEntry(body, architecture, files) } }
-            else patch = { subsystems: { [name]: Api.SubsystemEntry(body, architecture, files) } }
+            if (kind === 'operation') patch = { operations: { [name]: Api.OperationEntry(requestBody, architecture, files) } }
+            else if (kind === 'data') patch = { data: { [name]: Api.DataEntry(requestBody, architecture, files) } }
+            else patch = { subsystems: { [name]: Api.SubsystemEntry(requestBody, architecture, files) } }
         }
 
         const updated = await Architecture.UpdateAsync(repo.Root, files, patch)
         await RecordAppliedAsync(repo, patch, updated.architecture)
         workspace.view.ArchitectureChanged()
-        const entry = kind === 'operation' ? updated.architecture.operations[name] : kind === 'data' ? updated.architecture.data[name] : updated.architecture.subsystems[name]
-        SendJson(response, 200, { ok: true, kind, name, removed: body.remove === true || undefined, entry: entry ?? null, notes: updated.notes })
+        let entry: unknown
+        if (kind === 'operation') entry = updated.architecture.operations[name]
+        else if (kind === 'data') entry = updated.architecture.data[name]
+        else entry = updated.architecture.subsystems[name]
+        SendJson(response, 200, { ok: true, kind, name, removed: requestBody.remove === true || undefined, entry: entry ?? null, notes: updated.notes })
     }
 
-    private static EntryList(value: unknown, what: string): string[]
+    private static EntryList(requestValue: unknown, fieldLabel: string): string[]
     {
-        if (value === undefined || value === null) return []
-        if (!Array.isArray(value)) throw new Error(`${what} must be a list.`)
-        return value.map((item) =>
+        if (requestValue === undefined || requestValue === null) return []
+        if (!Array.isArray(requestValue)) throw new Error(`${fieldLabel} must be a list.`)
+        return requestValue.map((item) =>
         {
-            if (typeof item !== 'string' || item.trim() === '') throw new Error(`${what} must be non-empty strings.`)
+            if (typeof item !== 'string' || item.trim() === '') throw new Error(`${fieldLabel} must be non-empty strings.`)
             return item.trim()
         })
     }
 
-    private static EntryPaths(value: unknown, what: string, files: string[]): string[]
+    private static EntryPaths(requestValue: unknown, fieldLabel: string, files: string[]): string[]
     {
         const known = new Set(files)
-        const named = Api.EntryList(value, what)
-        for (const path of named) if (!known.has(path)) throw new Error(`"${path}" is not a file in the repository, so ${what} cannot name it.`)
+        const named = Api.EntryList(requestValue, fieldLabel)
+        for (const filePath of named) if (!known.has(filePath)) throw new Error(`"${filePath}" is not a file in the repository, so ${fieldLabel} cannot name it.`)
         return named
     }
 
-    private static EntryText(value: unknown, what: string): string | undefined
+    private static EntryText(requestValue: unknown, fieldLabel: string): string | undefined
     {
-        if (value === undefined || value === null) return undefined
-        if (typeof value !== 'string') throw new Error(`${what} must be a sentence.`)
-        return value.trim()
+        if (requestValue === undefined || requestValue === null) return undefined
+        if (typeof requestValue !== 'string') throw new Error(`${fieldLabel} must be a sentence.`)
+        return requestValue.trim()
     }
 
     // The table of contents: subsystems, operations, and data with their summaries, and no per-file entries.
@@ -491,41 +569,41 @@ export class Api
         return { layers: architecture.layers, subsystems, operations, data }
     }
 
-    private static OperationEntry(body: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
+    private static OperationEntry(requestBody: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
     {
-        const reads = body.reads === undefined ? undefined : Api.EntryList(body.reads, 'reads')
-        const writes = body.writes === undefined ? undefined : Api.EntryList(body.writes, 'writes')
-        for (const datum of [...(reads ?? []), ...(writes ?? [])]) if (architecture.data[datum] === undefined) throw new Error(`"${datum}" is not a data entry the architecture file declares.`)
-        const steps = body.steps === undefined ? undefined : Api.EntryListRaw(body.steps).map((step) =>
+        const reads = requestBody.reads === undefined ? undefined : Api.EntryList(requestBody.reads, 'reads')
+        const writes = requestBody.writes === undefined ? undefined : Api.EntryList(requestBody.writes, 'writes')
+        for (const datumName of [...(reads ?? []), ...(writes ?? [])]) if (architecture.data[datumName] === undefined) throw new Error(`"${datumName}" is not a data entry the architecture file declares.`)
+        const steps = requestBody.steps === undefined ? undefined : Api.EntryListRaw(requestBody.steps).map((step) =>
         {
-            const one = step as { text?: unknown, files?: unknown }
-            const words = Api.EntryText(one.text, 'a step')
+            const stepEntry = step as { text?: unknown, files?: unknown }
+            const words = Api.EntryText(stepEntry.text, 'a step')
             if (words === undefined || words === '') throw new Error('Every step needs its text.')
-            return { text: words, files: Api.EntryPaths(one.files, 'a step', files) }
+            return { text: words, files: Api.EntryPaths(stepEntry.files, 'a step', files) }
         })
         return {
-            summary: Api.EntryText(body.summary, 'summary'),
-            files: body.files === undefined ? undefined : Api.EntryPaths(body.files, 'files', files),
+            summary: Api.EntryText(requestBody.summary, 'summary'),
+            files: requestBody.files === undefined ? undefined : Api.EntryPaths(requestBody.files, 'files', files),
             reads, writes, steps,
-            rules: body.rules === undefined ? undefined : Api.EntryList(body.rules, 'rules'),
+            rules: requestBody.rules === undefined ? undefined : Api.EntryList(requestBody.rules, 'rules'),
         }
     }
 
-    private static DataEntry(body: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
+    private static DataEntry(requestBody: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
     {
-        const layer = Api.EntryText(body.layer, 'layer')
+        const layer = Api.EntryText(requestBody.layer, 'layer')
         if (layer !== undefined && layer !== '' && !architecture.layers.includes(layer)) throw new Error(`"${layer}" is not a layer the architecture file declares.`)
         return {
-            summary: Api.EntryText(body.summary, 'summary'), layer,
-            files: body.files === undefined ? undefined : Api.EntryPaths(body.files, 'files', files),
-            rules: body.rules === undefined ? undefined : Api.EntryList(body.rules, 'rules'),
+            summary: Api.EntryText(requestBody.summary, 'summary'), layer,
+            files: requestBody.files === undefined ? undefined : Api.EntryPaths(requestBody.files, 'files', files),
+            rules: requestBody.rules === undefined ? undefined : Api.EntryList(requestBody.rules, 'rules'),
         }
     }
 
-    private static SubsystemEntry(body: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
+    private static SubsystemEntry(requestBody: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
     {
-        const name = typeof body.name === 'string' ? body.name.trim() : ''
-        const folders = body.folders === undefined ? undefined : Api.EntryList(body.folders, 'folders').map(CleanPath)
+        const name = typeof requestBody.name === 'string' ? requestBody.name.trim() : ''
+        const folders = requestBody.folders === undefined ? undefined : Api.EntryList(requestBody.folders, 'folders').map(CleanPath)
         for (const folder of folders ?? [])
         {
             if (folder === '' || !files.some((file) => file.startsWith(folder + '/'))) throw new Error(`"${folder}" holds no file, so it is not a folder in the repository.`)
@@ -534,12 +612,12 @@ export class Api
                 if (other !== name && (entry.folders ?? []).includes(folder)) throw new Error(`"${folder}" already belongs to the subsystem "${other}": a folder belongs to one subsystem only.`)
             }
         }
-        return { summary: Api.EntryText(body.summary, 'summary'), folders }
+        return { summary: Api.EntryText(requestBody.summary, 'summary'), folders }
     }
 
-    private static EntryListRaw(value: unknown): unknown[]
+    private static EntryListRaw(requestValue: unknown): unknown[]
     {
-        if (!Array.isArray(value)) throw new Error('steps must be a list.')
-        return value
+        if (!Array.isArray(requestValue)) throw new Error('steps must be a list.')
+        return requestValue
     }
 }

@@ -1,9 +1,9 @@
-import { S } from "../core/state.js";
+import { S, IsPhone } from "../core/state.js";
 import { V3, scene, camera, canvas } from "./scene.js";
-import { agentAnchorWorld, agentCaptionText, agentPointerGroups, AGENT_COLORS } from "./agent.js";
+import { AgentAnchorWorld, AgentCaptionText, AgentPointerGroups, AGENT_COLORS } from "./agent.js";
 import { NowVerb } from "../data/activity.js";
-import { layoutCallouts, pointerTitle, type ICalloutInput, type IPointerGroup, type ISafeArea } from "../core/pointers.js";
-import { bottomReserve, openSpan } from "./labels.js";
+import { LayoutCallouts, PointerTitle, type ICalloutInput, type IPointerGroup, type ISafeArea } from "../core/pointers.js";
+import { BottomReserve, OpenSpan } from "./overlays.js";
 
 // The agent's pointers: a callout for each place it worked, joined by a leader line to the file, folder
 // header, building, or tray it stands on. They are placed every frame from where that thing is now, so they
@@ -35,7 +35,7 @@ let safe: ISafeArea = { left: 0, top: 0, right: 0, bottom: 0 };
 let safeFor = "";
 let frames = 0;
 
-function build(): void
+function Build(): void
 {
   layer = document.createElement("div");
   layer.id = "agent-pointers";
@@ -67,43 +67,64 @@ function build(): void
   document.body.appendChild(layer);
 }
 
-function visible(element: HTMLElement | null): DOMRect | null
+function Visible(element: HTMLElement | null): DOMRect | null
 {
-  if (element === null || element.offsetHeight === 0) return null;
+  if (element === null || element.offsetHeight === 0)
+  {
+    return null;
+  }
   const rect = element.getBoundingClientRect();
   return rect.height > 0 ? rect : null;
 }
 
-function safeArea(width: number, height: number): ISafeArea
+function SafeArea(width: number, height: number): ISafeArea
 {
   const key = width + "x" + height + "|" + document.body.className;
-  if (key === safeFor && frames % 20 !== 0) return safe;
+  if (key === safeFor && frames % 20 !== 0)
+  {
+    return safe;
+  }
   safeFor = key;
-  const [left, right] = openSpan(width);
-  let top = (visible(document.getElementById("topbar"))?.bottom ?? 0) + 8;
-  const hud = visible(document.getElementById("agent-hud"));
-  if (hud !== null && hud.top < height * 0.4) top = Math.max(top, hud.bottom + 8);
-  let bottom = height - bottomReserve();
+  const [left, right] = OpenSpan(width);
+  let top = (Visible(document.getElementById("topbar"))?.bottom ?? 0) + 8;
+  const hud = Visible(document.getElementById("agent-hud"));
+  if (hud !== null && hud.top < height * 0.4)
+  {
+    top = Math.max(top, hud.bottom + 8);
+  }
+  let bottom = height - BottomReserve();
   for (const id of Avoid)
   {
-    const rect = visible(document.getElementById(id));
-    if (rect !== null && rect.top > height * 0.4) bottom = Math.min(bottom, rect.top - 8);
+    const rect = Visible(document.getElementById(id));
+    if (rect !== null && rect.top > height * 0.4)
+    {
+      bottom = Math.min(bottom, rect.top - 8);
+    }
   }
-  if (document.body.classList.contains("phone"))
+  if (IsPhone())
   {
-    const rect = visible(document.getElementById("design-list"));
-    if (rect !== null && rect.top > height * 0.3) bottom = Math.min(bottom, rect.top - 8);
+    const rect = Visible(document.getElementById("design-list"));
+    if (rect !== null && rect.top > height * 0.3)
+    {
+      bottom = Math.min(bottom, rect.top - 8);
+    }
   }
   safe = { left: left + 8, right: right - 8, top, bottom: Math.max(top + 90, bottom) };
-  if (safe.right - safe.left < 120) safe = { left: 8, right: width - 8, top: safe.top, bottom: safe.bottom };
+  if (safe.right - safe.left < 120)
+  {
+    safe = { left: 8, right: width - 8, top: safe.top, bottom: safe.bottom };
+  }
   return safe;
 }
 
-function describe(slot: ISlot, group: IPointerGroup, caption: string): void
+function Describe(slot: ISlot, group: IPointerGroup, caption: string): void
 {
-  const title = pointerTitle(S.agentWho, group, NowVerb(group.kind));
+  const title = PointerTitle(S.agentWho, group, NowVerb(group.kind));
   const key = [title.who, title.what, title.where, caption, S.agentNarrateLeft > 0 ? "n" : "", group.cursor ? "c" : ""].join("|");
-  if (key === slot.key) return;
+  if (key === slot.key)
+  {
+    return;
+  }
   slot.key = key;
   slot.size = null;
   slot.who.textContent = title.who;
@@ -115,9 +136,9 @@ function describe(slot: ISlot, group: IPointerGroup, caption: string): void
   slot.box.classList.toggle("pinned", group.cursor && S.agentNarrateLeft > 0);
 }
 
-function hideFrom(from: number): void
+function HideFrom(firstIndex: number): void
 {
-  for (let index = from; index < slots.length; index++)
+  for (let index = firstIndex; index < slots.length; index++)
   {
     const slot = slots[index];
     slot.box.style.visibility = "hidden";
@@ -128,13 +149,16 @@ function hideFrom(from: number): void
   }
 }
 
-export function placeAgentPointers(): void
+export function PlaceAgentPointers(): void
 {
-  const groups = S.agentOn ? agentPointerGroups() : [];
+  const groups = S.agentOn ? AgentPointerGroups() : [];
   if (layer === null)
   {
-    if (groups.length === 0) return;
-    build();
+    if (groups.length === 0)
+    {
+      return;
+    }
+    Build();
   }
   frames++;
   const width = canvas.clientWidth, height = canvas.clientHeight;
@@ -143,29 +167,39 @@ export function placeAgentPointers(): void
   const shown: { group: IPointerGroup; x: number; y: number; behind: boolean }[] = [];
   for (const group of groups)
   {
-    const world = agentAnchorWorld(group.anchor);
-    if (world === null) continue;
-    const p = V3.Project(world, BABYLON.Matrix.IdentityReadOnly, transform, viewport);
-    shown.push({ group, x: p.x, y: p.y, behind: p.z < 0 || p.z > 1 });
+    const world = AgentAnchorWorld(group.anchor);
+    if (world === null)
+    {
+      continue;
+    }
+    const projected = V3.Project(world, BABYLON.Matrix.IdentityReadOnly, transform, viewport);
+    shown.push({ group, x: projected.x, y: projected.y, behind: projected.z < 0 || projected.z > 1 });
   }
-  if (shown.length === 0) { hideFrom(0); return; }
-  const area = safeArea(width, height);
-  const caption = agentCaptionText();
+  if (shown.length === 0)
+  {
+    HideFrom(0);
+    return;
+  }
+  const area = SafeArea(width, height);
+  const caption = AgentCaptionText();
   const inputs: ICalloutInput[] = [];
-  shown.forEach((one, index) =>
+  for (const [index, entry] of shown.entries())
   {
     const slot = slots[index];
-    describe(slot, one.group, one.group.cursor ? caption : "");
+    Describe(slot, entry.group, entry.group.cursor ? caption : "");
     slot.box.style.visibility = "hidden";
-    if (slot.size === null) slot.size = { w: slot.box.offsetWidth, h: slot.box.offsetHeight };
-    inputs.push({ id: String(index), x: one.x, y: one.y, behind: one.behind, w: slot.size.w, h: slot.size.h });
-  });
-  const places = layoutCallouts(inputs, area);
-  places.forEach((place, index) =>
+    if (slot.size === null)
+    {
+      slot.size = { w: slot.box.offsetWidth, h: slot.box.offsetHeight };
+    }
+    inputs.push({ id: String(index), x: entry.x, y: entry.y, behind: entry.behind, w: slot.size.w, h: slot.size.h });
+  }
+  const places = LayoutCallouts(inputs, area);
+  for (const [index, place] of places.entries())
   {
-    const slot = slots[index], one = shown[index];
-    const color = AGENT_COLORS[one.group.kind] ?? AGENT_COLORS.read;
-    const opacity = one.group.cursor ? 1 : 0.35 + 0.65 * one.group.weight;
+    const slot = slots[index], entry = shown[index];
+    const color = AGENT_COLORS[entry.group.kind] ?? AGENT_COLORS.read;
+    const opacity = entry.group.cursor ? 1 : 0.35 + 0.65 * entry.group.weight;
     const size = slot.size as { w: number; h: number };
     slot.box.style.visibility = "";
     slot.box.style.opacity = opacity.toFixed(2);
@@ -175,18 +209,18 @@ export function placeAgentPointers(): void
     if (place.onScreen)
     {
       // The leader leaves the callout from the point of its outline nearest the anchor.
-      const sx = Math.max(place.x, Math.min(place.x + size.w, one.x)), sy = Math.max(place.y, Math.min(place.y + size.h, one.y));
-      const same = Math.abs(sx - one.x) < 1 && Math.abs(sy - one.y) < 1;
+      const anchorX = Math.max(place.x, Math.min(place.x + size.w, entry.x)), anchorY = Math.max(place.y, Math.min(place.y + size.h, entry.y));
+      const same = Math.abs(anchorX - entry.x) < 1 && Math.abs(anchorY - entry.y) < 1;
       slot.line.style.display = same ? "none" : "";
-      slot.line.setAttribute("x1", sx.toFixed(1));
-      slot.line.setAttribute("y1", sy.toFixed(1));
-      slot.line.setAttribute("x2", one.x.toFixed(1));
-      slot.line.setAttribute("y2", one.y.toFixed(1));
+      slot.line.setAttribute("x1", anchorX.toFixed(1));
+      slot.line.setAttribute("y1", anchorY.toFixed(1));
+      slot.line.setAttribute("x2", entry.x.toFixed(1));
+      slot.line.setAttribute("y2", entry.y.toFixed(1));
       slot.line.setAttribute("stroke", color);
       slot.line.setAttribute("opacity", opacity.toFixed(2));
       slot.dot.style.display = "";
-      slot.dot.setAttribute("cx", one.x.toFixed(1));
-      slot.dot.setAttribute("cy", one.y.toFixed(1));
+      slot.dot.setAttribute("cx", entry.x.toFixed(1));
+      slot.dot.setAttribute("cy", entry.y.toFixed(1));
       slot.dot.setAttribute("fill", color);
       slot.dot.setAttribute("opacity", opacity.toFixed(2));
       slot.arrow.style.visibility = "hidden";
@@ -204,6 +238,6 @@ export function placeAgentPointers(): void
         slot.arrow.style.transform = "translate(" + edge.x.toFixed(1) + "px," + edge.y.toFixed(1) + "px) translate(-50%,-50%) rotate(" + edge.angle.toFixed(1) + "deg)";
       }
     }
-  });
-  hideFrom(shown.length);
+  }
+  HideFrom(shown.length);
 }

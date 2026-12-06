@@ -4,10 +4,27 @@
 
 const pinnedRepo: string | null = new URLSearchParams(location.search).get("repo") || null;
 
-export function api(path: string, query: Record<string, string> = {}): string
+export function Api(path: string, query: Record<string, string | readonly string[]> = {}): string
 {
-  const params = new URLSearchParams(query);
-  if (pinnedRepo !== null) params.set("repo", pinnedRepo);
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query))
+  {
+    if (typeof value === "string")
+    {
+      params.set(key, value);
+    }
+    else
+    {
+      for (const each of value)
+      {
+        params.append(key, each);
+      }
+    }
+  }
+  if (pinnedRepo !== null)
+  {
+    params.set("repo", pinnedRepo);
+  }
   const text = params.toString();
   return "api/" + path + (text === "" ? "" : "?" + text);
 }

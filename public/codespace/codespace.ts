@@ -15,7 +15,7 @@ export interface ICodespaceLayout
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
 }
 
-function buildingHeight(files: number): number
+function BuildingHeight(files: number): number
 {
   return Math.min(3.2, Math.max(1.6, 1.6 + files * 0.08));
 }
@@ -28,160 +28,197 @@ interface ITrayPlan
   cells: { name: string; dx: number; dz: number; width: number; depth: number; height: number }[];
 }
 
-function planTray(subsystem: string | null, members: { name: string; files: number }[], input: ICodespaceInput, box: number, gap: number, pad: number): ITrayPlan
+function PlanTray(subsystem: string | null, members: { name: string; files: number }[], input: ICodespaceInput, box: number, gap: number, trayPad: number): ITrayPlan
 {
-  const cols = Math.ceil(Math.sqrt(members.length));
-  const rows = Math.ceil(members.length / cols);
-  const sizes = members.map((one) => (input.open && input.open.name === one.name ? { width: input.open.width, depth: input.open.depth } : { width: box, depth: box }));
-  const colWidth = new Array<number>(cols).fill(0);
-  const rowDepth = new Array<number>(rows).fill(0);
-  sizes.forEach((size, i) =>
+  const open = input.open ?? null;
+  const columnCount = Math.ceil(Math.sqrt(members.length));
+  const rowCount = Math.ceil(members.length / columnCount);
+  const sizes = members.map((member) => (open !== null && open.name === member.name ? { width: open.width, depth: open.depth } : { width: box, depth: box }));
+  const columnWidths = new Array<number>(columnCount).fill(0);
+  const rowDepths = new Array<number>(rowCount).fill(0);
+
+  for (let index = 0; index < sizes.length; index++)
   {
-    const c = i % cols;
-    const r = Math.floor(i / cols);
-    colWidth[c] = Math.max(colWidth[c], size.width);
-    rowDepth[r] = Math.max(rowDepth[r], size.depth);
-  });
-  const colStart: number[] = [];
-  let x = pad;
-  for (const w of colWidth)
-  {
-    colStart.push(x);
-    x += w + gap;
+    const columnIndex = index % columnCount;
+    const rowIndex = Math.floor(index / columnCount);
+    columnWidths[columnIndex] = Math.max(columnWidths[columnIndex], sizes[index].width);
+    rowDepths[rowIndex] = Math.max(rowDepths[rowIndex], sizes[index].depth);
   }
-  const rowStart: number[] = [];
-  let z = pad;
-  for (const d of rowDepth)
+
+  const columnStarts: number[] = [];
+  let x = trayPad;
+  for (const width of columnWidths)
   {
-    rowStart.push(z);
-    z += d + gap;
+    columnStarts.push(x);
+    x += width + gap;
   }
-  const width = colWidth.reduce((a, b) => a + b, 0) + gap * (cols - 1) + pad * 2;
-  const depth = rowDepth.reduce((a, b) => a + b, 0) + gap * (rows - 1) + pad * 2;
-  const cells = members.map((one, i) =>
+
+  const rowStarts: number[] = [];
+  let z = trayPad;
+  for (const depth of rowDepths)
   {
-    const c = i % cols;
-    const r = Math.floor(i / cols);
+    rowStarts.push(z);
+    z += depth + gap;
+  }
+
+  const width = columnWidths.reduce((sum, value) => sum + value, 0) + gap * (columnCount - 1) + trayPad * 2;
+  const depth = rowDepths.reduce((sum, value) => sum + value, 0) + gap * (rowCount - 1) + trayPad * 2;
+  const cells = members.map((member, index) =>
+  {
+    const columnIndex = index % columnCount;
+    const rowIndex = Math.floor(index / columnCount);
     return {
-      name: one.name,
-      dx: colStart[c] + colWidth[c] / 2,
-      dz: rowStart[r] + rowDepth[r] / 2,
-      width: sizes[i].width,
-      depth: sizes[i].depth,
-      height: buildingHeight(one.files)
+      name: member.name,
+      dx: columnStarts[columnIndex] + columnWidths[columnIndex] / 2,
+      dz: rowStarts[rowIndex] + rowDepths[rowIndex] / 2,
+      width: sizes[index].width,
+      depth: sizes[index].depth,
+      height: BuildingHeight(member.files)
     };
   });
+
   return { subsystem, width, depth, cells };
 }
 
-export function codespaceLayout(input: ICodespaceInput): ICodespaceLayout
+export function CodespaceLayout(input: ICodespaceInput): ICodespaceLayout
 {
   const box = input.box ?? 2.6;
   const gap = input.gap ?? 0.9;
-  const pad = input.trayPad ?? 0.8;
+  const trayPad = input.trayPad ?? 0.8;
   const trayGap = input.trayGap ?? 2.4;
 
   // An operation with no subsystem stands alone on its own tray; the others share the tray of their subsystem.
   const order: string[] = [];
   const bySubsystem = new Map<string, { subsystem: string | null; members: { name: string; files: number }[] }>();
-  for (const op of input.operations)
+  for (const operation of input.operations)
   {
-    const key = op.subsystem === null ? "\u0000" + op.name : op.subsystem;
+    const key = operation.subsystem === null ? "\u0000" + operation.name : operation.subsystem;
     let entry = bySubsystem.get(key);
-    if (!entry)
+    if (entry === undefined)
     {
-      entry = { subsystem: op.subsystem, members: [] };
+      entry = { subsystem: operation.subsystem, members: [] };
       bySubsystem.set(key, entry);
       order.push(key);
     }
-    entry.members.push({ name: op.name, files: op.files });
+    entry.members.push({ name: operation.name, files: operation.files });
   }
-  const plans = order.map((key) => { const entry = bySubsystem.get(key)!; return planTray(entry.subsystem, entry.members, input, box, gap, pad); });
 
-  const cols = Math.max(1, Math.ceil(Math.sqrt(plans.length)));
-  const rows = Math.ceil(plans.length / cols);
-  const colWidth = new Array<number>(cols).fill(0);
-  const rowDepth = new Array<number>(rows).fill(0);
-  plans.forEach((plan, i) =>
+  const plans = order.map((key) =>
   {
-    colWidth[i % cols] = Math.max(colWidth[i % cols], plan.width);
-    rowDepth[Math.floor(i / cols)] = Math.max(rowDepth[Math.floor(i / cols)], plan.depth);
+    const entry = bySubsystem.get(key)!;
+    return PlanTray(entry.subsystem, entry.members, input, box, gap, trayPad);
   });
-  const colStart: number[] = [];
+
+  const columnCount = Math.max(1, Math.ceil(Math.sqrt(plans.length)));
+  const rowCount = Math.ceil(plans.length / columnCount);
+  const columnWidths = new Array<number>(columnCount).fill(0);
+  const rowDepths = new Array<number>(rowCount).fill(0);
+
+  for (let index = 0; index < plans.length; index++)
+  {
+    const plan = plans[index];
+    const columnIndex = index % columnCount;
+    const rowIndex = Math.floor(index / columnCount);
+    columnWidths[columnIndex] = Math.max(columnWidths[columnIndex], plan.width);
+    rowDepths[rowIndex] = Math.max(rowDepths[rowIndex], plan.depth);
+  }
+
+  const columnStarts: number[] = [];
   let x = 0;
-  for (const w of colWidth)
+  for (const width of columnWidths)
   {
-    colStart.push(x);
-    x += w + trayGap;
+    columnStarts.push(x);
+    x += width + trayGap;
   }
-  const rowStart: number[] = [];
+
+  const rowStarts: number[] = [];
   let z = 0;
-  for (const d of rowDepth)
+  for (const depth of rowDepths)
   {
-    rowStart.push(z);
-    z += d + trayGap;
+    rowStarts.push(z);
+    z += depth + trayGap;
   }
-  const totalWidth = plans.length ? x - trayGap : 0;
-  const totalDepth = plans.length ? z - trayGap : 0;
+
+  const totalWidth = plans.length > 0 ? x - trayGap : 0;
+  const totalDepth = plans.length > 0 ? z - trayGap : 0;
 
   const trays: ICodespaceLayout['trays'] = [];
   const buildings: ICodespaceLayout['buildings'] = new Map();
-  plans.forEach((plan, i) =>
+  for (let index = 0; index < plans.length; index++)
   {
-    const left = colStart[i % cols] + (colWidth[i % cols] - plan.width) / 2 - totalWidth / 2;
-    const front = rowStart[Math.floor(i / cols)] + (rowDepth[Math.floor(i / cols)] - plan.depth) / 2 - totalDepth / 2;
+    const plan = plans[index];
+    const columnIndex = index % columnCount;
+    const rowIndex = Math.floor(index / columnCount);
+    const left = columnStarts[columnIndex] + (columnWidths[columnIndex] - plan.width) / 2 - totalWidth / 2;
+    const front = rowStarts[rowIndex] + (rowDepths[rowIndex] - plan.depth) / 2 - totalDepth / 2;
     trays.push({ subsystem: plan.subsystem, x: left + plan.width / 2, z: front + plan.depth / 2, width: plan.width, depth: plan.depth });
     for (const cell of plan.cells)
     {
       buildings.set(cell.name, { x: left + cell.dx, z: front + cell.dz, width: cell.width, depth: cell.depth, height: cell.height });
     }
-  });
+  }
 
   return {
     trays,
     buildings,
-    bounds: { minX: -totalWidth / 2, maxX: totalWidth / 2, minZ: plans.length ? -totalDepth / 2 : 0, maxZ: totalDepth / 2 }
+    bounds: { minX: -totalWidth / 2, maxX: totalWidth / 2, minZ: plans.length > 0 ? -totalDepth / 2 : 0, maxZ: totalDepth / 2 }
   };
 }
 
-export interface IDataEntry { name: string; users: { x: number; z: number }[] }
+export interface IDataEntry
+{
+  name: string;
+  users: { x: number; z: number }[];
+}
 
 export const DATA_SPACING = 1.6;
 const DATA_GAP = 2.4;
 
-export function dataCells(bounds: ICodespaceLayout['bounds'], entries: readonly IDataEntry[]): { cells: { name: string; x: number; z: number }[]; bounds: ICodespaceLayout['bounds'] }
+export function DataCells(bounds: ICodespaceLayout['bounds'], entries: readonly IDataEntry[]): { cells: { name: string; x: number; z: number }[]; bounds: ICodespaceLayout['bounds'] }
 {
   const count = entries.length;
-  if (count === 0) return { cells: [], bounds };
-  const cols = Math.ceil(Math.sqrt(count));
-  const rows = Math.ceil(count / cols);
+  if (count === 0)
+  {
+    return { cells: [], bounds };
+  }
+
+  const columnCount = Math.ceil(Math.sqrt(count));
+  const rowCount = Math.ceil(count / columnCount);
   const pitch = DATA_SPACING * Math.sqrt(3) / 2;
   const centreX = (bounds.minX + bounds.maxX) / 2;
   const raw: { x: number; z: number }[] = [];
-  for (let i = 0; i < count; i++)
+
+  for (let index = 0; index < count; index++)
   {
-    const r = Math.floor(i / cols), c = i % cols;
-    raw.push({ x: (c - (cols - 1) / 2) * DATA_SPACING + (r % 2 ? DATA_SPACING / 2 : 0), z: bounds.minZ - DATA_GAP - r * pitch });
+    const rowIndex = Math.floor(index / columnCount);
+    const columnIndex = index % columnCount;
+    raw.push({ x: (columnIndex - (columnCount - 1) / 2) * DATA_SPACING + (rowIndex % 2 ? DATA_SPACING / 2 : 0), z: bounds.minZ - DATA_GAP - rowIndex * pitch });
   }
+
   const shift = centreX - raw.reduce((sum, cell) => sum + cell.x, 0) / count;
   const cells = raw.map((cell) => ({ x: cell.x + shift, z: cell.z }));
   // Column by column, nearest the trays first, so neighbours in a column share operations that sit near one another.
-  const slots = cells.map((_cell, i) => i).sort((a, b) => cells[a].x - cells[b].x || cells[b].z - cells[a].z || a - b);
-  const meanOf = (entry: IDataEntry): number => entry.users.reduce((sum, user) => sum + user.x, 0) / entry.users.length;
-  const order = entries.map((_entry, i) => i).sort((a, b) =>
+  const slots = cells.map((_cell, index) => index).sort((a, b) => cells[a].x - cells[b].x || cells[b].z - cells[a].z || a - b);
+  const MeanUserX = (entry: IDataEntry): number => entry.users.reduce((sum, user) => sum + user.x, 0) / entry.users.length;
+  const order = entries.map((_entry, index) => index).sort((a, b) =>
   {
-    const ea = entries[a], eb = entries[b];
-    if ((ea.users.length === 0) !== (eb.users.length === 0)) return ea.users.length === 0 ? 1 : -1;
-    return (ea.users.length ? meanOf(ea) - meanOf(eb) : 0) || a - b;
+    const entryA = entries[a], entryB = entries[b];
+    if ((entryA.users.length === 0) !== (entryB.users.length === 0))
+    {
+      return entryA.users.length === 0 ? 1 : -1;
+    }
+    return (entryA.users.length ? MeanUserX(entryA) - MeanUserX(entryB) : 0) || a - b;
   });
-  const placed = order.map((entryIndex, k) => ({ name: entries[entryIndex].name, x: cells[slots[k]].x, z: cells[slots[k]].z }));
+
+  const placed = order.map((entryIndex, position) => ({ name: entries[entryIndex].name, x: cells[slots[position]].x, z: cells[slots[position]].z }));
   const half = DATA_SPACING / 2;
+
   return {
     cells: placed,
     bounds: {
       minX: Math.min(bounds.minX, ...cells.map((cell) => cell.x - half)),
       maxX: Math.max(bounds.maxX, ...cells.map((cell) => cell.x + half)),
-      minZ: bounds.minZ - DATA_GAP - (rows - 1) * pitch - half,
+      minZ: bounds.minZ - DATA_GAP - (rowCount - 1) * pitch - half,
       maxZ: bounds.maxZ
     }
   };

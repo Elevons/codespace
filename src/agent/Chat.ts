@@ -101,12 +101,18 @@ export class Chat
 
     public async SendAsync(text: string): Promise<void>
     {
-        if (this.busy) throw new Error('A reply is still under way; stop it or wait.')
-        if (text.trim() === '') throw new Error('The message is empty.')
+        if (this.busy)
+        {
+            throw new Error('A reply is still under way; stop it or wait.')
+        }
+        if (text.trim() === '')
+        {
+            throw new Error('The message is empty.')
+        }
+        this.ForgetOtherRepo()
         this.busy = true
         try
         {
-            this.ForgetOtherRepo()
             this.session ??= await this.openSession(SessionManager.create(this.root(), this.ChatDir()))
         }
         catch (error)
@@ -124,7 +130,10 @@ export class Chat
 
     public async DescribeAsync(): Promise<void>
     {
-        if (this.busy) throw new Error('The chat is busy; stop its reply or wait, then try again.')
+        if (this.busy)
+        {
+            throw new Error('The chat is busy; stop its reply or wait, then try again.')
+        }
         await this.CloseAsync()
         this.notify({ kind: 'changed' })
         await this.SendAsync(DescribePrompt)
@@ -132,7 +141,10 @@ export class Chat
 
     public async RefineAsync(): Promise<void>
     {
-        if (this.busy) throw new Error('The chat is busy; stop its reply or wait, then try again.')
+        if (this.busy)
+        {
+            throw new Error('The chat is busy; stop its reply or wait, then try again.')
+        }
         await this.CloseAsync()
         this.notify({ kind: 'changed' })
         await this.SendAsync(RefinePrompt)
@@ -152,11 +164,20 @@ export class Chat
     public async ResumeAsync(id: string): Promise<void>
     {
         const found = (await SessionManager.list(this.root(), this.ChatDir())).find((chat) => chat.id === id)
-        if (found === undefined) throw new Error('That chat is not one of this repository\'s.')
+        if (found === undefined)
+        {
+            throw new Error('That chat is not one of this repository\'s.')
+        }
         await this.CloseAsync()
         this.busy = true
-        try { this.session = await this.openSession(SessionManager.open(found.path, this.ChatDir(), this.root())) }
-        finally { this.busy = false }
+        try
+        {
+            this.session = await this.openSession(SessionManager.open(found.path, this.ChatDir(), this.root()))
+        }
+        finally
+        {
+            this.busy = false
+        }
         this.notify({ kind: 'changed' })
     }
 
@@ -173,7 +194,10 @@ export class Chat
 
     private ForgetOtherRepo(): void
     {
-        if (this.session === null || this.sessionRoot === this.root() || this.busy) return
+        if (this.session === null || this.sessionRoot === this.root() || this.busy)
+        {
+            return
+        }
         this.session.dispose()
         this.session = null
     }
@@ -181,7 +205,10 @@ export class Chat
     private async OpenAsync(sessions: SessionManager): Promise<AgentSession>
     {
         const settings = this.readSettings()
-        if (settings.apiKey === undefined) throw new Error(`No model key: ${settings.keySource}.`)
+        if (settings.apiKey === undefined)
+        {
+            throw new Error(`No model key: ${settings.keySource}.`)
+        }
         const root = this.root()
 
         this.runtime ??= await ModelRuntime.create({
@@ -202,7 +229,10 @@ export class Chat
             }],
         })
         const model = this.runtime.getModel(ProviderId, settings.model)
-        if (model === undefined) throw new Error(`The model ${settings.model} could not be registered.`)
+        if (model === undefined)
+        {
+            throw new Error(`The model ${settings.model} could not be registered.`)
+        }
 
         // The repository's own AGENTS.md is still read; the person's pi extensions and skills are not.
         const settingsManager = SettingsManager.inMemory({ compaction: { enabled: true }, retry: { enabled: true, maxRetries: 2 } })
@@ -225,9 +255,18 @@ export class Chat
     private Relay(event: AgentSessionEvent): void
     {
         this.activity?.Handle(event)
-        if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta') this.notify({ kind: 'text', delta: event.assistantMessageEvent.delta })
-        else if (event.type === 'tool_execution_start') this.notify({ kind: 'tool', name: event.toolName, detail: ToolDetail(event.toolName, event.args) })
-        else if (event.type === 'tool_execution_end') this.notify({ kind: 'tool-end', name: event.toolName, error: event.isError })
+        if (event.type === 'message_update' && event.assistantMessageEvent.type === 'text_delta')
+        {
+            this.notify({ kind: 'text', delta: event.assistantMessageEvent.delta })
+        }
+        else if (event.type === 'tool_execution_start')
+        {
+            this.notify({ kind: 'tool', name: event.toolName, detail: ToolDetail(event.toolName, event.args) })
+        }
+        else if (event.type === 'tool_execution_end')
+        {
+            this.notify({ kind: 'tool-end', name: event.toolName, error: event.isError })
+        }
     }
 
     private Finish(error: string | undefined): void
@@ -244,11 +283,14 @@ export class Chat
             const chats = await SessionManager.list(this.root(), this.ChatDir())
             return chats
                 .filter((chat) => chat.messageCount > 0)
-                .sort((a, b) => b.modified.getTime() - a.modified.getTime())
+                .sort((leftChat, rightChat) => rightChat.modified.getTime() - leftChat.modified.getTime())
                 .slice(0, MaxChats)
                 .map((chat) => ({ id: chat.id, title: Clip(chat.name ?? chat.firstMessage, 70) || 'Untitled' }))
         }
-        catch { return [] }
+        catch
+        {
+            return []
+        }
     }
 
     private ChatDir(): string
@@ -266,26 +308,41 @@ export function ChatLines(messages: readonly unknown[]): IChatLine[]
         if (message.role === 'user')
         {
             const text = TextOf(message.content)
-            if (text !== '') lines.push({ role: 'user', text })
+            if (text !== '')
+            {
+                lines.push({ role: 'user', text })
+            }
         }
         else if (message.role === 'assistant' && Array.isArray(message.content))
         {
             for (const part of message.content as Array<{ type?: string, text?: string, name?: string, id?: string, arguments?: unknown }>)
             {
-                if (part.type === 'text' && part.text?.trim()) lines.push({ role: 'assistant', text: part.text.trim() })
-                else if (part.type === 'toolCall' && part.name)
+                if (part.type === 'text' && part.text !== undefined && part.text.trim() !== '')
+                {
+                    lines.push({ role: 'assistant', text: part.text.trim() })
+                }
+                else if (part.type === 'toolCall' && part.name !== undefined && part.name !== '')
                 {
                     const line: IChatLine = { role: 'tool', tool: part.name, text: ToolDetail(part.name, part.arguments) }
                     lines.push(line)
-                    if (part.id) toolLines.set(part.id, line)
+                    if (part.id !== undefined && part.id !== '')
+                    {
+                        toolLines.set(part.id, line)
+                    }
                 }
             }
-            if (message.errorMessage) lines.push({ role: 'error', text: message.errorMessage })
+            if (message.errorMessage !== undefined && message.errorMessage !== '')
+            {
+                lines.push({ role: 'error', text: message.errorMessage })
+            }
         }
         else if (message.role === 'toolResult' && message.isError && message.toolCallId)
         {
             const line = toolLines.get(message.toolCallId)
-            if (line) line.role = 'error'
+            if (line)
+            {
+                line.role = 'error'
+            }
         }
     }
     return lines
@@ -294,14 +351,23 @@ export function ChatLines(messages: readonly unknown[]): IChatLine[]
 export function ToolDetail(name: string, args: unknown): string
 {
     const given = (typeof args === 'object' && args !== null ? args : {}) as Record<string, unknown>
-    const main = given.command ?? given.path ?? given.pattern ?? given.file_path
-    if (typeof main === 'string') return Clip(main, MaxDetail) || name
+    const mainArgument = given.command ?? given.path ?? given.pattern ?? given.file_path
+    if (typeof mainArgument === 'string')
+    {
+        return Clip(mainArgument, MaxDetail) || name
+    }
     return Object.keys(given).length === 0 ? name : Clip(JSON.stringify(given), MaxDetail)
 }
 
 function TextOf(content: unknown): string
 {
-    if (typeof content === 'string') return content.trim()
-    if (!Array.isArray(content)) return ''
+    if (typeof content === 'string')
+    {
+        return content.trim()
+    }
+    if (!Array.isArray(content))
+    {
+        return ''
+    }
     return content.filter((part) => part?.type === 'text').map((part) => String(part.text)).join('\n').trim()
 }

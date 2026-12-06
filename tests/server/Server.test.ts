@@ -49,8 +49,13 @@ test('Server answers a whole page load from one bootstrap request, and only the 
         'src/a.ts': "import { b } from './b.ts'\nexport function a() { return b }\n",
         'src/b.ts': 'export const b = 1\n',
     }
+
     // Enough files that the answer is worth compressing.
-    for (let i = 0; i < 40; i++) files[`src/extra-${i}.ts`] = `export const value${i} = ${i}\n`
+    for (let index = 0; index < 40; index++)
+    {
+        files[`src/extra-${index}.ts`] = `export const value${index} = ${index}\n`
+    }
+
     const repoRoot = await makeRepo(files, 'codespace-boot-repo-')
     const publicRoot = await makePublicRoot('codespace-boot-public-', '<!doctype html><title>Map</title>'.repeat(100))
     try
@@ -131,12 +136,17 @@ test('The page loads Babylon from the one installed build, and reaches the serve
 {
     const html = await readFile(join(import.meta.dirname, '..', '..', 'public', 'index.html'), 'utf8')
     assert.ok(html.includes('src="vendor/babylon.js"'), 'index.html must load vendor/babylon.js, relative to the page')
+
     // A proxy may serve the map under a path of its own, so no address may start at the site's root.
     assert.doesNotMatch(html, /(src|href)="\/|fetch\("\//)
     const pageRoot = join(import.meta.dirname, '..', '..', 'public')
     for (const name of await readdir(pageRoot, { recursive: true }))
     {
-        if (!name.endsWith('.ts') || name.endsWith('.d.ts')) continue
+        if (!name.endsWith('.ts') || name.endsWith('.d.ts'))
+        {
+            continue
+        }
+
         const text = await readFile(join(pageRoot, name), 'utf8')
         assert.doesNotMatch(text, /["'`]\/api\//, `${name} reaches the server through endpoint.ts`)
     }
@@ -173,7 +183,12 @@ test('The repository endpoint lists the current repository and switches to anoth
 
 test('Changes counts the lines a git checkout has changed, and is empty outside git', async (t) =>
 {
-    if (!(await hasGit())) { t.skip('git is not available'); return }
+    if (!(await hasGit()))
+    {
+        t.skip('git is not available')
+        return
+    }
+
     const repoRoot = await makeRepo({ 'a.ts': 'export const a = 1\n' }, 'codespace-changes-')
     const publicRoot = await makeTemp('codespace-changes-public-')
     try
@@ -197,8 +212,9 @@ test('Changes counts the lines a git checkout has changed, and is empty outside 
             assert.match(diff.body.files[0].diff, /^\+export const b = 2$/m)
             assert.equal(diff.body.files[0].truncated, false)
             assert.deepEqual(diff.body.unknown, ['nope.ts'])
-            assert.equal((await send(port, '/api/diff?paths=a.ts')).body.files.length, 1)
+            assert.equal((await send(port, '/api/diff?path=a.ts&path=a.ts')).body.files.length, 1)
             assert.equal((await send(port, '/api/diff')).status, 400)
+            assert.equal((await send(port, '/api/diff?paths=a.ts')).status, 400)
         }
         finally { await stop() }
     }
@@ -217,7 +233,12 @@ test('Changes counts the lines a git checkout has changed, and is empty outside 
 
 test('Changes in a folder inside a larger checkout are that folder\'s own, by the map\'s paths', async (t) =>
 {
-    if (!(await hasGit())) { t.skip('git is not available'); return }
+    if (!(await hasGit()))
+    {
+        t.skip('git is not available')
+        return
+    }
+
     const checkout = await makeRepo({ 'app/a.ts': 'export const a = 1\n', 'other.ts': 'export const o = 1\n' }, 'codespace-changes-sub-')
     const publicRoot = await makeTemp('codespace-changes-sub-public-')
     try

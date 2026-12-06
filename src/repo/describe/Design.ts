@@ -1,13 +1,13 @@
 import { dirname } from 'node:path'
-import { SubsystemOf, type IArchitecture, type IArchitecturePatch } from './Architecture.ts'
+import { SubsystemOfPath } from '../../../public/core/subsystems.ts'
+import { type IArchitecture } from './Architecture.ts'
+import type { IArchitecturePatch } from './ArchitectureWrite.ts'
 import { DesignGuide } from './DesignGuide.ts'
-import { BuildGraphIndex, DataUsage, DefaultDesignSize, DesignFiles, OperationFiles, ReviewDesign, type IDesignReview } from './DesignReview.ts'
+import { BuildGraphIndex, DataUsage, DesignFiles, OperationFiles, ReviewDesign, type IDesignReview } from './DesignReview.ts'
 import { Graph } from '../read/Graph.ts'
-import { SkippedSummary } from './Ingest.ts'
+import { SkippedSummary } from '../../../public/data/folders.ts'
 import { Ledger } from './Ledger.ts'
 import type { Repo } from '../read/Repo.ts'
-
-export { DefaultDesignSize, ReviewDesign }
 
 // Budgets keep every response comfortably under host tool caps (e.g. 40 KB) even on large repos;
 // the overview is paged rather than trimmed, so the agent always sees every file.
@@ -113,7 +113,10 @@ interface IDesignBatch
 
 export function ReadPage(value: string | null | undefined): number | undefined
 {
-    if (value === null || value === undefined || value.trim() === '') return undefined
+    if (value === null || value === undefined || value.trim() === '')
+    {
+        return undefined
+    }
     const page = Number.parseInt(value, 10)
     return Number.isFinite(page) && page >= 1 ? page : undefined
 }
@@ -127,25 +130,52 @@ function FilesToPlace(architecture: IArchitecture): string[]
 function PlacedFiles(architecture: IArchitecture): Set<string>
 {
     const placed = new Set<string>()
-    for (const datum of Object.values(architecture.data)) for (const path of datum.files ?? []) placed.add(path)
-    for (const op of Object.values(architecture.operations)) for (const path of OperationFiles(op)) placed.add(path)
+    for (const datum of Object.values(architecture.data))
+    {
+        for (const path of datum.files ?? [])
+        {
+            placed.add(path)
+        }
+    }
+    for (const op of Object.values(architecture.operations))
+    {
+        for (const path of OperationFiles(op))
+        {
+            placed.add(path)
+        }
+    }
     return placed
 }
 
 function DataMissing(datum: { layer?: string, files?: string[] }): string[]
 {
     const missing: string[] = []
-    if (datum.layer === undefined) missing.push('layer')
-    if ((datum.files ?? []).length === 0) missing.push('files')
+    if (datum.layer === undefined)
+    {
+        missing.push('layer')
+    }
+    if ((datum.files ?? []).length === 0)
+    {
+        missing.push('files')
+    }
     return missing
 }
 
 function OperationMissing(operation: { steps: Array<{ files: unknown[] }>, reads: unknown[], writes: unknown[] }): string[]
 {
     const missing: string[] = []
-    if (operation.steps.length === 0) missing.push('steps')
-    else if (operation.steps.every((step) => step.files.length === 0)) missing.push('step files')
-    if (operation.reads.length === 0 && operation.writes.length === 0) missing.push('reads or writes')
+    if (operation.steps.length === 0)
+    {
+        missing.push('steps')
+    }
+    else if (operation.steps.every((step) => step.files.length === 0))
+    {
+        missing.push('step files')
+    }
+    if (operation.reads.length === 0 && operation.writes.length === 0)
+    {
+        missing.push('reads or writes')
+    }
     return missing
 }
 
@@ -173,23 +203,45 @@ export async function DesignDriftAsync(repo: Repo, architecture: IArchitecture):
     const stamps = await Ledger.ReadDesignAsync(repo.Root)
     const wanted = new Set<string>()
     for (const kind of ['operations', 'data'] as const)
+    {
         for (const name of Object.keys(kind === 'operations' ? architecture.operations : architecture.data))
-            for (const path of Object.keys(stamps[kind][name] ?? {})) wanted.add(path)
-    if (wanted.size === 0) return NoDrift
+        {
+            for (const path of Object.keys(stamps[kind][name] ?? {}))
+            {
+                wanted.add(path)
+            }
+        }
+    }
+    if (wanted.size === 0)
+    {
+        return NoDrift
+    }
     const hashes = await Ledger.HashesAsync(repo, wanted)
-    const drifted = (recorded: Record<string, string> | undefined, named: readonly string[]): string[] =>
-        recorded === undefined ? [] : named.filter((path) => recorded[path] !== undefined && hashes.has(path) && hashes.get(path) !== recorded[path]).sort()
+    const Drifted = (recorded: Record<string, string> | undefined, named: readonly string[]): string[] =>
+    {
+        if (recorded === undefined)
+        {
+            return []
+        }
+        return named.filter((path) => recorded[path] !== undefined && hashes.has(path) && hashes.get(path) !== recorded[path]).sort()
+    }
     const operations: IDesignDrift['operations'] = []
     for (const [name, operation] of Object.entries(architecture.operations))
     {
-        const changedFiles = drifted(stamps.operations[name], OperationFiles(operation))
-        if (changedFiles.length > 0) operations.push({ name, changedFiles })
+        const changedFiles = Drifted(stamps.operations[name], OperationFiles(operation))
+        if (changedFiles.length > 0)
+        {
+            operations.push({ name, changedFiles })
+        }
     }
     const data: IDesignDrift['data'] = []
     for (const [name, datum] of Object.entries(architecture.data))
     {
-        const changedFiles = drifted(stamps.data[name], datum.files ?? [])
-        if (changedFiles.length > 0) data.push({ name, changedFiles })
+        const changedFiles = Drifted(stamps.data[name], datum.files ?? [])
+        if (changedFiles.length > 0)
+        {
+            data.push({ name, changedFiles })
+        }
     }
     return { operations, data }
 }
@@ -198,24 +250,45 @@ export async function DesignDriftAsync(repo: Repo, architecture: IArchitecture):
 export async function RecordAppliedAsync(repo: Repo, patch: IArchitecturePatch, architecture: IArchitecture): Promise<void>
 {
     await Ledger.RecordAsync(repo, Object.keys(patch.files ?? {}))
-    const names = (section: unknown): string[] => typeof section === 'object' && section !== null ? Object.keys(section) : []
+    const Names = (section: unknown): string[] => typeof section === 'object' && section !== null ? Object.keys(section) : []
     const entries: Array<{ kind: 'operations' | 'data', name: string, files: string[] }> = []
     const removed: Record<'operations' | 'data', string[]> = { operations: [], data: [] }
-    for (const name of names(patch.data))
+    for (const name of Names(patch.data))
     {
         const datum = architecture.data[name]
-        if (datum === undefined) removed.data.push(name)
-        else entries.push({ kind: 'data', name, files: datum.files ?? [] })
+        if (datum === undefined)
+        {
+            removed.data.push(name)
+        }
+        else
+        {
+            entries.push({ kind: 'data', name, files: datum.files ?? [] })
+        }
     }
-    for (const name of names(patch.operations))
+    for (const name of Names(patch.operations))
     {
         const operation = architecture.operations[name]
-        if (operation === undefined) removed.operations.push(name)
-        else entries.push({ kind: 'operations', name, files: OperationFiles(operation) })
+        if (operation === undefined)
+        {
+            removed.operations.push(name)
+        }
+        else
+        {
+            entries.push({ kind: 'operations', name, files: OperationFiles(operation) })
+        }
     }
-    if (entries.length > 0) await Ledger.RecordDesignAsync(repo, entries)
-    if (removed.data.length > 0) await Ledger.ForgetDesignAsync(repo.Root, 'data', removed.data)
-    if (removed.operations.length > 0) await Ledger.ForgetDesignAsync(repo.Root, 'operations', removed.operations)
+    if (entries.length > 0)
+    {
+        await Ledger.RecordDesignAsync(repo, entries)
+    }
+    if (removed.data.length > 0)
+    {
+        await Ledger.ForgetDesignAsync(repo.Root, 'data', removed.data)
+    }
+    if (removed.operations.length > 0)
+    {
+        await Ledger.ForgetDesignAsync(repo.Root, 'operations', removed.operations)
+    }
 }
 
 export function DesignLeft(architecture: IArchitecture, drift: IDesignDrift = NoDrift): IDesignLeft
@@ -233,7 +306,7 @@ function OverviewFile(path: string, architecture: IArchitecture, imports: Readon
     const entry = architecture.files[path]
     return {
         path,
-        subsystem: SubsystemOf(architecture, path) ?? '',
+        subsystem: SubsystemOfPath(architecture.subsystems, path) ?? '',
         layer: entry?.layer ?? '',
         tags: entry?.tags ?? [],
         summary: entry?.summary ?? '',
@@ -261,21 +334,34 @@ function BuildOverview(architecture: IArchitecture, files: readonly string[], im
         if (row.subsystem !== '' && subsystems[row.subsystem])
         {
             subsystems[row.subsystem]!.files++
-            if (row.layer !== '') subsystemLayers.get(row.subsystem)!.add(row.layer)
+            if (row.layer !== '')
+            {
+                subsystemLayers.get(row.subsystem)!.add(row.layer)
+            }
         }
         const folder = dirname(path) === '.' ? '' : dirname(path)
-        if (folder !== '') folderCounts.set(folder, (folderCounts.get(folder) ?? 0) + 1)
+        if (folder !== '')
+        {
+            folderCounts.set(folder, (folderCounts.get(folder) ?? 0) + 1)
+        }
     }
-    for (const [name, layers] of subsystemLayers) subsystems[name]!.layers = architecture.layers.filter((layer) => layers.has(layer))
+    for (const [name, layers] of subsystemLayers)
+    {
+        subsystems[name]!.layers = architecture.layers.filter((layer) => layers.has(layer))
+    }
 
     const pages: IDesignOverviewFile[][] = [[]]
-    let size = 0
+    let pageChars = 0
     for (const row of rows)
     {
         const cost = JSON.stringify(row).length + 1
-        if (size + cost > MaxOverviewPageChars && pages[pages.length - 1]!.length > 0) { pages.push([]); size = 0 }
+        if (pageChars + cost > MaxOverviewPageChars && pages[pages.length - 1]!.length > 0)
+        {
+            pages.push([])
+            pageChars = 0
+        }
         pages[pages.length - 1]!.push(row)
-        size += cost
+        pageChars += cost
     }
     const index = Math.min(Math.max(1, page), pages.length)
     const first = index === 1
@@ -290,25 +376,25 @@ function BuildOverview(architecture: IArchitecture, files: readonly string[], im
 }
 
 // page: which page of the overview to return; given, it is returned whatever stage the pass is at.
-export async function DesignNextAsync(repo: Repo, architecture: IArchitecture, graph: Graph, size: number, cli: string, page?: number): Promise<IDesignBatch>
+export async function DesignNextAsync(repo: Repo, architecture: IArchitecture, graph: Graph, size: number, cliPath: string, page?: number): Promise<IDesignBatch>
 {
     const known = await repo.ListFilesAsync()
     const files = DesignFiles(known)
     const inDesign = new Set(files)
     const { imports, usedBy } = BuildGraphIndex(graph, inDesign)
 
-    const describe = async (path: string, cap: number): Promise<IDesignFile> =>
+    const DescribeFile = async (path: string, sourceCap: number): Promise<IDesignFile> =>
     {
-        const full = await repo.ReadFileAsync(path).catch(() => '')
+        const fullSource = await repo.ReadFileAsync(path).catch(() => '')
         const entry = architecture.files[path]
         return {
             path,
             summary: entry?.summary ?? '',
             layer: entry?.layer ?? '',
-            subsystem: SubsystemOf(architecture, path) ?? '',
+            subsystem: SubsystemOfPath(architecture.subsystems, path) ?? '',
             tags: entry?.tags ?? [],
-            source: full.slice(0, cap),
-            truncated: full.length > cap,
+            source: fullSource.slice(0, sourceCap),
+            truncated: fullSource.length > sourceCap,
             imports: graph.ImportsOf(path).slice(0, MaxFileLinks),
             usedBy: (usedBy.get(path) ?? []).slice(0, MaxFileLinks),
         }
@@ -317,16 +403,19 @@ export async function DesignNextAsync(repo: Repo, architecture: IArchitecture, g
     const { data, operations } = architecture
     const { readBy, writtenBy, touchedLayers } = DataUsage(architecture)
 
-    const dataRows = Object.entries(data).map(([name, datum]) => ({
-        name,
-        summary: datum.summary,
-        layer: datum.layer,
-        files: datum.files ?? [],
-        missing: DataMissing(datum),
-        readBy: readBy.get(name) ?? [],
-        writtenBy: writtenBy.get(name) ?? [],
-        suggestedLayers: architecture.layers.filter((layer) => touchedLayers.get(name)?.has(layer)),
-    }))
+    const dataRows = Object.entries(data).map(([name, datum]) =>
+    {
+        return {
+            name,
+            summary: datum.summary,
+            layer: datum.layer,
+            files: datum.files ?? [],
+            missing: DataMissing(datum),
+            readBy: readBy.get(name) ?? [],
+            writtenBy: writtenBy.get(name) ?? [],
+            suggestedLayers: architecture.layers.filter((layer) => touchedLayers.get(name)?.has(layer)),
+        }
+    })
     const operationRows = Object.entries(operations).map(([name, operation]) => ({ name, operation, missing: OperationMissing(operation) }))
     const operationsLeft = operationRows.filter((row) => row.missing.length > 0)
     const dataLeft = dataRows.filter((row) => row.missing.length > 0)
@@ -341,7 +430,7 @@ export async function DesignNextAsync(repo: Repo, architecture: IArchitecture, g
     const batch: IDesignBatch = {
         mode: 'done',
         remaining,
-        guide: DesignGuide(cli, repo.Root),
+        guide: DesignGuide(cliPath, repo.Root),
         layers: architecture.layers,
         overview: page !== undefined ? BuildOverview(architecture, files, imports, usedBy, page) : undefined,
         data: dataRows,
@@ -367,30 +456,55 @@ export async function DesignNextAsync(repo: Repo, architecture: IArchitecture, g
         const perFile = totalFiles === 0
             ? MaxFileSourceChars
             : Math.max(MinFileSourceChars, Math.min(MaxFileSourceChars, Math.floor(MaxBatchSourceChars / totalFiles)))
-        for (let i = 0; i < selected.length; i++)
+        for (let index = 0; index < selected.length; index++)
         {
-            const row = selected[i]!
-            const opFileList = opFilesByRow[i]!
+            const row = selected[index]!
+            const opFileList = opFilesByRow[index]!
             const described: IDesignFile[] = []
-            for (const path of opFileList.slice(0, MaxFilesPerOperation)) described.push(await describe(path, perFile))
+            for (const path of opFileList.slice(0, MaxFilesPerOperation))
+            {
+                described.push(await DescribeFile(path, perFile))
+            }
 
             const inOp = new Set(opFileList)
             const nearbyMap = new Map<string, 'imports' | 'usedBy'>()
             for (const path of opFileList)
-                for (const target of imports.get(path) ?? []) if (!inOp.has(target) && !nearbyMap.has(target)) nearbyMap.set(target, 'imports')
+            {
+                for (const target of imports.get(path) ?? [])
+                {
+                    if (!inOp.has(target) && !nearbyMap.has(target))
+                    {
+                        nearbyMap.set(target, 'imports')
+                    }
+                }
+            }
             for (const path of opFileList)
-                for (const caller of usedBy.get(path) ?? []) if (!inOp.has(caller) && !nearbyMap.has(caller)) nearbyMap.set(caller, 'usedBy')
+            {
+                for (const caller of usedBy.get(path) ?? [])
+                {
+                    if (!inOp.has(caller) && !nearbyMap.has(caller))
+                    {
+                        nearbyMap.set(caller, 'usedBy')
+                    }
+                }
+            }
             const nearby: IDesignNearby[] = [...nearbyMap.entries()]
                 .slice(0, MaxNearby)
                 .map(([path, relation]) =>
                 {
                     const entry = architecture.files[path]
-                    return { path, relation, layer: entry?.layer ?? '', subsystem: SubsystemOf(architecture, path) ?? '', tags: entry?.tags ?? [], summary: entry?.summary ?? '' }
+                    return { path, relation, layer: entry?.layer ?? '', subsystem: SubsystemOfPath(architecture.subsystems, path) ?? '', tags: entry?.tags ?? [], summary: entry?.summary ?? '' }
                 })
 
             const optional: string[] = []
-            if (row.operation.summary === undefined) optional.push('summary')
-            if (row.operation.rules.length === 0) optional.push('rules')
+            if (row.operation.summary === undefined)
+            {
+                optional.push('summary')
+            }
+            if (row.operation.rules.length === 0)
+            {
+                optional.push('rules')
+            }
             batch.operations.push({
                 name: row.name,
                 summary: row.operation.summary,
@@ -417,18 +531,40 @@ export async function DesignNextAsync(repo: Repo, architecture: IArchitecture, g
     {
         // Each file comes with where its neighbours already sit, as a hint, never a decision.
         const homes = new Map<string, Set<string>>()
-        const addHome = (path: string, home: string): void => { const set = homes.get(path) ?? new Set(); set.add(home); homes.set(path, set) }
-        for (const [name, datum] of Object.entries(data)) for (const path of datum.files ?? []) addHome(path, `data: ${name}`)
+        const AddHome = (path: string, home: string): void =>
+        {
+            const homeSet = homes.get(path) ?? new Set<string>()
+            homeSet.add(home)
+            homes.set(path, homeSet)
+        }
+        for (const [name, datum] of Object.entries(data))
+        {
+            for (const path of datum.files ?? [])
+            {
+                AddHome(path, `data: ${name}`)
+            }
+        }
         for (const [name, op] of Object.entries(operations))
-            for (const path of OperationFiles(op)) addHome(path, `operation: ${name}`)
+        {
+            for (const path of OperationFiles(op))
+            {
+                AddHome(path, `operation: ${name}`)
+            }
+        }
         batch.mode = 'place'
         batch.unplaced = unplaced.slice(0, Math.max(size, MaxPlaceBatch)).map((path) =>
         {
             const entry = architecture.files[path]
             const near = new Set<string>()
-            for (const other of [...(imports.get(path) ?? []), ...(usedBy.get(path) ?? [])]) for (const home of homes.get(other) ?? []) near.add(home)
+            for (const other of [...(imports.get(path) ?? []), ...(usedBy.get(path) ?? [])])
+            {
+                for (const home of homes.get(other) ?? [])
+                {
+                    near.add(home)
+                }
+            }
             return {
-                path, subsystem: SubsystemOf(architecture, path) ?? '', layer: entry?.layer ?? '', tags: entry?.tags ?? [], summary: entry?.summary ?? '',
+                path, subsystem: SubsystemOfPath(architecture.subsystems, path) ?? '', layer: entry?.layer ?? '', tags: entry?.tags ?? [], summary: entry?.summary ?? '',
                 imports: (imports.get(path) ?? []).slice(0, MaxFileLinks), usedBy: (usedBy.get(path) ?? []).slice(0, MaxFileLinks),
                 near: [...near].sort().slice(0, MaxNearby),
             }
@@ -439,11 +575,14 @@ export async function DesignNextAsync(repo: Repo, architecture: IArchitecture, g
     if (drift.operations.length + drift.data.length > 0)
     {
         batch.mode = 'changed'
-        const row = (kind: 'operation' | 'data', item: { name: string, changedFiles: string[] }): IDesignChanged => ({
-            kind, name: item.name, reason: 'changed', changedFiles: item.changedFiles,
-            current: { ...(kind === 'operation' ? operations[item.name]! : data[item.name]!) },
-        })
-        batch.changed = [...drift.operations.map((item) => row('operation', item)), ...drift.data.map((item) => row('data', item))].slice(0, Math.min(size, MaxOperationsPerBatch))
+        const BuildChangedRow = (kind: 'operation' | 'data', item: { name: string, changedFiles: string[] }): IDesignChanged =>
+        {
+            return {
+                kind, name: item.name, reason: 'changed', changedFiles: item.changedFiles,
+                current: { ...(kind === 'operation' ? operations[item.name]! : data[item.name]!) },
+            }
+        }
+        batch.changed = [...drift.operations.map((item) => BuildChangedRow('operation', item)), ...drift.data.map((item) => BuildChangedRow('data', item))].slice(0, Math.min(size, MaxOperationsPerBatch))
         return batch
     }
 

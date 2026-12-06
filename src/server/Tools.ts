@@ -1,7 +1,7 @@
-import { DefaultDesignSize } from '../repo/describe/Design.ts'
+import { DefaultDesignSize } from '../repo/describe/DesignReview.ts'
 import { DefaultBatch, MaxBatchSize } from '../repo/describe/Ingest.ts'
 import { DefaultRefineSize } from '../repo/describe/Refine.ts'
-import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
+import { BlockOutlineLimit, DiffByteLimit, DiffPathLimit, MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
 import { MaxActivityPaths, MaxActivityText } from '../../public/data/activity.ts'
 import { MapLenses, MaxFlowName, OpenKinds } from '../../public/data/flows.ts'
 import { MaxNeighbourDepth } from '../../public/data/neighbours.ts'
@@ -39,9 +39,12 @@ const NoArguments: IToolParameters = { type: 'object', properties: {}, additiona
 
 const PathArgument = (description: string): Record<string, unknown> => ({ type: 'string', description })
 
-const SizeArgument = (fallback: number): Record<string, unknown> => ({
-    type: 'integer', minimum: 1, maximum: MaxBatchSize, description: `The number of items to return. The default is ${fallback}. The maximum is ${MaxBatchSize}.`,
-})
+const SizeArgument = (fallback: number): Record<string, unknown> =>
+{
+    return {
+        type: 'integer', minimum: 1, maximum: MaxBatchSize, description: `The number of items to return. The default is ${fallback}. The maximum is ${MaxBatchSize}.`,
+    }
+}
 
 const DesignEntry = { type: ['object', 'null'] }
 
@@ -63,7 +66,7 @@ const FileEntry = {
         layer: { type: ['string', 'null'], description: 'A layer that the layers list declares. A layer is the level or role of the file in the stack.' },
         tags: { type: ['array', 'null'], items: { type: 'string' }, description: `Tags from this list: ${TAG_VOCABULARY.join(', ')}.` },
         notes: {
-            type: ['object', 'null'], additionalProperties: { type: ['string', 'null'], maxLength: 2000 },
+            type: ['object', 'null'], additionalProperties: { type: ['string', 'null'], maxLength: MaxNote },
             description: 'What the declarations in the file are for, by name: "Name" for a class or function, "Class.member" for a member, and "Name:1", "Name:2" for the steps of a function in order. These notes replace comments in the code. A note set to null is removed. The notes are merged with the notes that the file has.',
         },
         replaceNotes: { type: 'boolean', description: 'When true, the notes given replace all of the old notes of the file.' },
@@ -110,7 +113,7 @@ export const MapTools: readonly IMapTool[] = [
     },
     {
         name: 'block_outline', method: 'GET', path: '/api/blocks/outline', writes: false,
-        description: 'Returns, for up to 64 files at once, the top-level blocks of each as a kind and a line range, with no summaries and no model call. Use it to see the shape of several files cheaply.',
+        description: `Returns, for up to ${BlockOutlineLimit} files at once, the top-level blocks of each as a kind and a line range, with no summaries and no model call. Use it to see the shape of several files cheaply.`,
         parameters: { type: 'object', properties: { path: PathArgument('A file path, relative to the repository root. May be repeated, up to 64 paths in all.') }, required: ['path'], additionalProperties: false },
     },
     {
@@ -119,8 +122,8 @@ export const MapTools: readonly IMapTool[] = [
     },
     {
         name: 'diff', method: 'GET', path: '/api/diff', writes: false,
-        description: 'Returns the text of the change since the last commit (git diff against HEAD) for up to 64 files, as files with a path, a diff, and a truncated flag (a diff over 200 KB is cut). A file with no change has an empty diff. Paths that are not files of the repository come back in unknown. Outside git every diff is empty.',
-        parameters: { type: 'object', properties: { path: PathArgument('One file path, relative to the repository root. May be repeated.'), paths: PathArgument('Several file paths, separated by commas, instead of path.') }, additionalProperties: false },
+        description: `Returns the text of the change since the last commit (git diff against HEAD) for up to ${DiffPathLimit} files, as files with a path, a diff, and a truncated flag (a diff over ${DiffByteLimit / 1024} KB is cut). A file with no change has an empty diff. Paths that are not files of the repository come back in unknown. Outside git every diff is empty.`,
+        parameters: { type: 'object', properties: { path: PathArgument('One file path, relative to the repository root. May be repeated, up to 64 paths in all.') }, required: ['path'], additionalProperties: false },
     },
     {
         name: 'history', method: 'GET', path: '/api/history', writes: false, parameters: NoArguments,

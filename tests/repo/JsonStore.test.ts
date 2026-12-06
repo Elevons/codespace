@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { readdir, readFile, symlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { JsonStore } from '../../src/repo/JsonStore.ts'
@@ -12,8 +13,8 @@ test('WriteAsync writes whole and leaves no temporary file behind', async () =>
     {
         await JsonStore.WriteAsync(root, '.codespace/record.json', '{"a":1}\n')
         assert.equal(await readFile(join(root, '.codespace', 'record.json'), 'utf8'), '{"a":1}\n')
-        const left = (await readdir(join(root, '.codespace'))).filter((name) => name.endsWith('.tmp'))
-        assert.deepEqual(left, [])
+        const leftoverFiles = (await readdir(join(root, '.codespace'))).filter((name) => name.endsWith('.tmp'))
+        assert.deepEqual(leftoverFiles, [])
     }
     finally { await removeTemp(root) }
 })
@@ -54,7 +55,7 @@ test('A lock left by a process that died is reclaimed', async () =>
     const root = await makeRepo({}, 'codespace-lock-')
     try
     {
-        await writeFile(join(root, '.codespace.lock'), '999999')
+        await writeFile(join(root, '.codespace.lock'), String(await DeadPidAsync()))
         let ran = false
         await JsonStore.RunAsync(root, async () => { ran = true })
         assert.equal(ran, true)
@@ -62,3 +63,13 @@ test('A lock left by a process that died is reclaimed', async () =>
     }
     finally { await removeTemp(root) }
 })
+
+// A pid that is certainly not running: a child this test starts and lets finish, so the lock owner
+// reads as dead on any machine instead of depending on where the process table happens to wrap.
+async function DeadPidAsync(): Promise<number>
+{
+    const child = spawn(process.execPath, ['-e', ''])
+    const pid = child.pid!
+    await new Promise((resolve) => child.once('exit', resolve))
+    return pid
+}

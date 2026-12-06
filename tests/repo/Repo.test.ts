@@ -134,7 +134,10 @@ test('Repo always hides the machine-local ledger, even when .gitignore does not 
         assert.deepEqual(await repo.ListFilesAsync(), ['a.ts'])
         assert.equal(repo.IsAllowed('.codespace/ingested.json'), false)
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })
 
 test('Repo obeys nested .gitignore files and ancestor directory rules', async () =>
@@ -155,5 +158,8 @@ test('Repo obeys nested .gitignore files and ancestor directory rules', async ()
         await assert.rejects(repo.ReadFileAsync('gen/sub/b.ts'), /Forbidden/)
         await assert.rejects(repo.ReadFileAsync('.trail/cache/card.md'), /Forbidden/)
     }
-    finally { await removeTemp(root) }
+    finally
+    {
+        await removeTemp(root)
+    }
 })

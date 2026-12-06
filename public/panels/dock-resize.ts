@@ -1,3 +1,5 @@
+import { IsPhone } from "../core/state.js";
+
 // The left panels that can be dragged to resize, which includes the always-on Insights panel.
 const ResizablePanels = ["info", "showing", "insight"];
 
@@ -10,167 +12,214 @@ const toolsBar = document.getElementById("tools");
 const LeftWidthKey = "codespace.dock.leftWidth";
 const RightWidthKey = "codespace.dock.rightWidth";
 
-function maxDockWidth(): number
+function MaxDockWidth(): number
 {
   return Math.max(280, Math.min(620, Math.floor(window.innerWidth * 0.46)));
 }
 
-function loadDockWidth(key: string, cssVar: string, min: number): void
+function LoadDockWidth(storageKey: string, cssVariable: string, minimumWidth: number): void
 {
   try
   {
-    const raw = localStorage.getItem(key);
-    if (!raw) return;
-    const width = Number(raw);
-    if (Number.isFinite(width) && width >= min)
-      document.documentElement.style.setProperty(cssVar, Math.min(maxDockWidth(), Math.round(width)) + "px");
+    const rawWidth = localStorage.getItem(storageKey);
+    if (rawWidth === null)
+    {
+      return;
+    }
+    const width = Number(rawWidth);
+    if (Number.isFinite(width) && width >= minimumWidth)
+    {
+      document.documentElement.style.setProperty(cssVariable, Math.min(MaxDockWidth(), Math.round(width)) + "px");
+    }
   }
-  catch { /* storage can be off */ }
+  catch
+  {
+    // storage can be off
+  }
 }
 
-function bindWidthResize(handle: HTMLElement, dock: HTMLElement, side: "left" | "right"): void
+function BindWidthResize(handleElement: HTMLElement, dockElement: HTMLElement, side: "left" | "right"): void
 {
-  const cssVar = side === "left" ? "--user-left-w" : "--user-right-w";
+  const cssVariable = side === "left" ? "--user-left-w" : "--user-right-w";
   const storageKey = side === "left" ? LeftWidthKey : RightWidthKey;
-  const minWidth = side === "left" ? 220 : 260;
+  const minimumWidth = side === "left" ? 220 : 260;
   let dragging = false;
   let startX = 0;
-  let startW = 0;
-  let lastW = 0;
+  let startWidth = 0;
+  let lastWidth = 0;
 
-  const stop = (event: PointerEvent): void =>
+  const StopDragging = (event: PointerEvent): void =>
   {
-    if (!dragging) return;
+    if (!dragging)
+    {
+      return;
+    }
     dragging = false;
     document.body.classList.remove("resizing-x");
-    handle.classList.remove("active");
-    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
-    try { localStorage.setItem(storageKey, String(Math.round(lastW))); }
-    catch { /* storage can be off */ }
+    handleElement.classList.remove("active");
+    if (handleElement.hasPointerCapture(event.pointerId))
+    {
+      handleElement.releasePointerCapture(event.pointerId);
+    }
+    try
+    {
+      localStorage.setItem(storageKey, String(Math.round(lastWidth)));
+    }
+    catch
+    {
+      // storage can be off
+    }
   };
 
-  handle.addEventListener("pointerdown", (event) =>
+  handleElement.addEventListener("pointerdown", (event) =>
   {
-    if (event.button !== 0 || document.body.classList.contains("phone")) return;
+    if (event.button !== 0 || IsPhone())
+    {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     dragging = true;
     startX = event.clientX;
-    startW = dock.getBoundingClientRect().width;
-    lastW = startW;
-    handle.setPointerCapture(event.pointerId);
+    startWidth = dockElement.getBoundingClientRect().width;
+    lastWidth = startWidth;
+    handleElement.setPointerCapture(event.pointerId);
     document.body.classList.add("resizing-x");
-    handle.classList.add("active");
+    handleElement.classList.add("active");
   });
 
-  handle.addEventListener("pointermove", (event) =>
+  handleElement.addEventListener("pointermove", (event) =>
   {
-    if (!dragging) return;
+    if (!dragging)
+    {
+      return;
+    }
     const delta = side === "left" ? event.clientX - startX : startX - event.clientX;
-    lastW = Math.max(minWidth, Math.min(maxDockWidth(), startW + delta));
-    document.documentElement.style.setProperty(cssVar, Math.round(lastW) + "px");
+    lastWidth = Math.max(minimumWidth, Math.min(MaxDockWidth(), startWidth + delta));
+    document.documentElement.style.setProperty(cssVariable, Math.round(lastWidth) + "px");
   });
 
-  handle.addEventListener("pointerup", stop);
-  handle.addEventListener("pointercancel", stop);
-  handle.addEventListener("dblclick", (event) =>
+  handleElement.addEventListener("pointerup", StopDragging);
+  handleElement.addEventListener("pointercancel", StopDragging);
+  handleElement.addEventListener("dblclick", (event) =>
   {
     event.stopPropagation();
-    document.documentElement.style.removeProperty(cssVar);
-    try { localStorage.removeItem(storageKey); }
-    catch { /* storage can be off */ }
+    document.documentElement.style.removeProperty(cssVariable);
+    try
+    {
+      localStorage.removeItem(storageKey);
+    }
+    catch
+    {
+      // storage can be off
+    }
   });
 }
 
-function bindHeightResize(panel: HTMLElement, dockLeft: HTMLElement): void
+function BindHeightResize(panelElement: HTMLElement, dockLeftElement: HTMLElement): void
 {
-  const handle = document.createElement("div");
-  handle.className = "panel-resize-y";
-  handle.title = "Drag to resize height · Double-click to reset";
-  panel.appendChild(handle);
+  const handleElement = document.createElement("div");
+  handleElement.className = "panel-resize-y";
+  handleElement.title = "Drag to resize height · Double-click to reset";
+  panelElement.appendChild(handleElement);
   let dragging = false;
   let startY = 0;
-  let startH = 0;
+  let startHeight = 0;
 
-  const stop = (event: PointerEvent): void =>
+  const StopDragging = (event: PointerEvent): void =>
   {
-    if (!dragging) return;
+    if (!dragging)
+    {
+      return;
+    }
     dragging = false;
     document.body.classList.remove("resizing-y");
-    handle.classList.remove("active");
-    if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
+    handleElement.classList.remove("active");
+    if (handleElement.hasPointerCapture(event.pointerId))
+    {
+      handleElement.releasePointerCapture(event.pointerId);
+    }
   };
 
-  handle.addEventListener("pointerdown", (event) =>
+  handleElement.addEventListener("pointerdown", (event) =>
   {
-    if (event.button !== 0 || document.body.classList.contains("phone") || panel.classList.contains("collapsed")) return;
+    if (event.button !== 0 || IsPhone() || panelElement.classList.contains("collapsed"))
+    {
+      return;
+    }
     event.preventDefault();
     event.stopPropagation();
     dragging = true;
     startY = event.clientY;
-    startH = panel.getBoundingClientRect().height;
-    handle.setPointerCapture(event.pointerId);
+    startHeight = panelElement.getBoundingClientRect().height;
+    handleElement.setPointerCapture(event.pointerId);
     document.body.classList.add("resizing-y");
-    handle.classList.add("active");
+    handleElement.classList.add("active");
   });
 
-  handle.addEventListener("pointermove", (event) =>
+  handleElement.addEventListener("pointermove", (event) =>
   {
-    if (!dragging) return;
-    const maxH = Math.max(140, dockLeft.clientHeight - (toolsBar?.offsetHeight ?? 0) - 24);
-    const nextH = Math.max(100, Math.min(maxH, startH + (event.clientY - startY)));
-    panel.style.height = Math.round(nextH) + "px";
-    panel.style.maxHeight = "none";
-    panel.style.flex = "0 0 auto";
+    if (!dragging)
+    {
+      return;
+    }
+    const maxHeight = Math.max(140, dockLeftElement.clientHeight - (toolsBar?.offsetHeight ?? 0) - 24);
+    const nextHeight = Math.max(100, Math.min(maxHeight, startHeight + (event.clientY - startY)));
+    panelElement.style.height = Math.round(nextHeight) + "px";
+    panelElement.style.maxHeight = "none";
+    panelElement.style.flex = "0 0 auto";
   });
 
-  handle.addEventListener("pointerup", stop);
-  handle.addEventListener("pointercancel", stop);
-  handle.addEventListener("dblclick", (event) =>
+  handleElement.addEventListener("pointerup", StopDragging);
+  handleElement.addEventListener("pointercancel", StopDragging);
+  handleElement.addEventListener("dblclick", (event) =>
   {
     event.stopPropagation();
-    panel.style.height = "";
-    panel.style.maxHeight = "";
-    panel.style.flex = "";
+    panelElement.style.height = "";
+    panelElement.style.maxHeight = "";
+    panelElement.style.flex = "";
   });
 }
 
-function setupDockResize(): void
+function SetupDockResize(): void
 {
-  loadDockWidth(LeftWidthKey, "--user-left-w", 220);
-  loadDockWidth(RightWidthKey, "--user-right-w", 260);
-  const dockLeft = document.getElementById("dock-left");
-  const dockRight = document.getElementById("dock-right");
-  if (dockLeft)
+  LoadDockWidth(LeftWidthKey, "--user-left-w", 220);
+  LoadDockWidth(RightWidthKey, "--user-right-w", 260);
+  const dockLeftElement = document.getElementById("dock-left");
+  const dockRightElement = document.getElementById("dock-right");
+  if (dockLeftElement !== null)
   {
-    if (toolsBar)
+    if (toolsBar !== null)
     {
-      const handle = document.createElement("div");
-      handle.className = "dock-resize-x right";
-      handle.title = "Drag to resize · Double-click to reset";
-      toolsBar.appendChild(handle);
-      bindWidthResize(handle, dockLeft, "left");
+      const handleElement = document.createElement("div");
+      handleElement.className = "dock-resize-x right";
+      handleElement.title = "Drag to resize · Double-click to reset";
+      toolsBar.appendChild(handleElement);
+      BindWidthResize(handleElement, dockLeftElement, "left");
     }
-    for (const id of ResizablePanels)
+    for (const panelId of ResizablePanels)
     {
-      const panel = document.getElementById(id);
-      if (!panel) continue;
-      const handle = document.createElement("div");
-      handle.className = "dock-resize-x right";
-      handle.title = "Drag to resize · Double-click to reset";
-      panel.appendChild(handle);
-      bindWidthResize(handle, dockLeft, "left");
-      bindHeightResize(panel, dockLeft);
+      const panelElement = document.getElementById(panelId);
+      if (panelElement === null)
+      {
+        continue;
+      }
+      const handleElement = document.createElement("div");
+      handleElement.className = "dock-resize-x right";
+      handleElement.title = "Drag to resize · Double-click to reset";
+      panelElement.appendChild(handleElement);
+      BindWidthResize(handleElement, dockLeftElement, "left");
+      BindHeightResize(panelElement, dockLeftElement);
     }
   }
-  if (dockRight)
+  if (dockRightElement !== null)
   {
-    const handle = document.createElement("div");
-    handle.className = "dock-resize-x left";
-    handle.title = "Drag to resize · Double-click to reset";
-    dockRight.appendChild(handle);
-    bindWidthResize(handle, dockRight, "right");
+    const handleElement = document.createElement("div");
+    handleElement.className = "dock-resize-x left";
+    handleElement.title = "Drag to resize · Double-click to reset";
+    dockRightElement.appendChild(handleElement);
+    BindWidthResize(handleElement, dockRightElement, "right");
   }
 }
 
-setupDockResize();
+SetupDockResize();

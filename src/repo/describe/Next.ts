@@ -15,8 +15,8 @@ export async function TakeNextAsync(repo: Repo, size: number): Promise<IIngestBa
     // Generated files are settled here, so the agent never spends a read on them.
     if (batch.skipped.length > 0)
     {
-        const files = Object.fromEntries(batch.skipped.map((item) => [item.path, { summary: item.summary }]))
-        await Architecture.UpdateAsync(repo.Root, known, { files })
+        const skippedFiles = Object.fromEntries(batch.skipped.map((item) => [item.path, { summary: item.summary }]))
+        await Architecture.UpdateAsync(repo.Root, known, { files: skippedFiles })
     }
     return batch
 }

@@ -39,11 +39,23 @@ export async function SummarizeBlocksAsync(requests: IBlockRequest[], settings: 
     {
         const key = CacheKey(request)
         const known = Cache.get(key)
-        if (known !== undefined) answers[request.id] = known
-        else wanted.push(request)
+        if (known !== undefined)
+        {
+            answers[request.id] = known
+        }
+        else
+        {
+            wanted.push(request)
+        }
     }
-    if (wanted.length === 0) return answers
-    if (settings.apiKey === undefined) throw new Error('No model is configured for the block summaries.')
+    if (wanted.length === 0)
+    {
+        return answers
+    }
+    if (settings.apiKey === undefined)
+    {
+        throw new Error('No model is configured for the block summaries.')
+    }
 
     const body = {
         model: settings.model,
@@ -67,17 +79,29 @@ export async function SummarizeBlocksAsync(requests: IBlockRequest[], settings: 
 
     // A model that answers in prose, or in a different shape, simply leaves the blocks as they were.
     const parsed = ExtractObject(text)
-    if (parsed === null || Array.isArray(parsed.summaries) === false) return answers
+    if (parsed === null || Array.isArray(parsed.summaries) === false)
+    {
+        return answers
+    }
     const byId = new Map(wanted.map((request) => [request.id, request]))
     for (const item of parsed.summaries)
     {
-        if (typeof item !== 'object' || item === null) continue
+        if (typeof item !== 'object' || item === null)
+        {
+            continue
+        }
         const id = (item as { id?: unknown }).id
         const summary = (item as { summary?: unknown }).summary
-        if (typeof id !== 'string' || typeof summary !== 'string') continue
+        if (typeof id !== 'string' || typeof summary !== 'string')
+        {
+            continue
+        }
         const request = byId.get(id)
         const clean = summary.replace(/\s+/g, ' ').trim().slice(0, MaxSummaryChars)
-        if (request === undefined || clean === '') continue
+        if (request === undefined || clean === '')
+        {
+            continue
+        }
         answers[id] = clean
         Remember(CacheKey(request), clean)
     }
@@ -91,29 +115,50 @@ function CacheKey(request: IBlockRequest): string
 
 function Remember(key: string, summary: string): void
 {
-    if (Cache.size >= MaxCached) Cache.delete(Cache.keys().next().value!)
+    if (Cache.size >= MaxCached)
+    {
+        Cache.delete(Cache.keys().next().value!)
+    }
     Cache.set(key, summary)
 }
 
 function ExtractObject(text: string): { summaries?: unknown } | null
 {
     const start = text.indexOf('{'), end = text.lastIndexOf('}')
-    if (start < 0 || end <= start) return null
-    try { return JSON.parse(text.slice(start, end + 1)) as { summaries?: unknown } }
-    catch { return null }
+    if (start < 0 || end <= start)
+    {
+        return null
+    }
+    try
+    {
+        return JSON.parse(text.slice(start, end + 1)) as { summaries?: unknown }
+    }
+    catch
+    {
+        return null
+    }
 }
 
 async function PostJsonAsync(url: string, body: unknown, headers: Record<string, string>): Promise<string>
 {
     const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: AbortSignal.timeout(Timeout) })
-    if (response.ok === false) throw new Error(`The model answered ${response.status}.`)
+    if (response.ok === false)
+    {
+        throw new Error(`The model answered ${response.status}.`)
+    }
     const text = await response.text()
     try
     {
         const reply = JSON.parse(text) as { choices?: Array<{ message?: { content?: string } }> }
         const content = reply.choices?.[0]?.message?.content
-        if (typeof content === 'string') return content
+        if (typeof content === 'string')
+        {
+            return content
+        }
     }
-    catch { /* the text is answered as it is, so a plain reply can still be read */ }
+    catch
+    {
+        /* the text is answered as it is, so a plain reply can still be read */
+    }
     return text
 }

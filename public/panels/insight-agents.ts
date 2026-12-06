@@ -1,10 +1,11 @@
-import { pathIndex } from "../core/state.js";
-import { escapeHtml } from "./code.js";
+import { On } from "../core/events.js";
+import { PathIndex } from "../core/state.js";
+import { EscapeHtml } from "./code.js";
 import { MaxFlowName } from "../data/flows.js";
-import { AgentIsLive, ActivityVerbs, TouchesFiles, NoteAgentRow, SortedAgentRows, TrailSteps, type IActivity, type IActivityAnswer, type IAgentRow, type ITrailStep } from "../data/activity.js";
-import { baseName } from "../core/pointers.js";
+import { AgentIsLive, ActivityVerbs, TouchesFiles, NoteAgentRow, SortedAgentRows, TrailSteps, type IActivityAnswer, type IAgentRow, type ITrailStep } from "../data/activity.js";
+import { BaseName } from "../core/pointers.js";
 import { focusPath } from "./view.js";
-import { body, draw, getJson, insight, panel, post, setHtml } from "./insight-common.js";
+import { body, DrawAsync, GetJsonAsync, insight, panel, PostAsync, SetHtml } from "./insight-common.js";
 
 /* ---- agents ---- */
 
@@ -15,22 +16,28 @@ let agentChosen: string | null = null;
 let agentNote = "";
 let agentClock: number | null = null;
 
-function stopAgentClock(): void
+function StopAgentClock(): void
 {
-  if (agentClock !== null) { clearInterval(agentClock); agentClock = null; }
+  if (agentClock !== null)
+  {
+    clearInterval(agentClock);
+    agentClock = null;
+  }
 }
 
-function agentsShown(): boolean
+function AgentsShown(): boolean
 {
   return insight.tab === "agents" && !panel.classList.contains("collapsed");
 }
 
-
 // Paints only what changed: a row keeps its button while its text is the same, so a click that is
 // pressed as an activity arrives still lands.
-function paintAgents(): void
+function PaintAgents(): void
 {
-  if (!agentsShown()) return;
+  if (!AgentsShown())
+  {
+    return;
+  }
   const rows = SortedAgentRows(agentRows.values());
   if (rows.length === 0)
   {
@@ -44,9 +51,15 @@ function paintAgents(): void
     list = body.querySelector<HTMLElement>("#agent-list")!;
   }
   const now = Date.now();
-  const wanted = new Set(rows.map((row) => row.agent));
-  for (const old of [...list.children] as HTMLElement[]) if (!wanted.has(old.dataset.agent ?? "")) old.remove();
-  rows.forEach((row, index) =>
+  const wantedAgents = new Set(rows.map((row) => row.agent));
+  for (const old of [...list!.children] as HTMLElement[])
+  {
+    if (!wantedAgents.has(old.dataset.agent ?? ""))
+    {
+      old.remove();
+    }
+  }
+  for (const [index, row] of rows.entries())
   {
     let button = [...list!.children].find((one) => (one as HTMLElement).dataset.agent === row.agent) as HTMLButtonElement | undefined;
     if (button === undefined)
@@ -57,83 +70,144 @@ function paintAgents(): void
     }
     const live = AgentIsLive(row, now);
     const verb = row.kind === null || !TouchesFiles(row.kind) ? "" : ActivityVerbs[row.kind].past.replace(/ on$/, "");
-    const what = row.path === null ? (live ? "working" : "idle") : (verb === "" ? "" : verb + " ") + baseName(row.path);
+    let activityText: string;
+    if (row.path === null)
+    {
+      activityText = live ? "working" : "idle";
+    }
+    else if (verb === "")
+    {
+      activityText = BaseName(row.path);
+    }
+    else
+    {
+      activityText = verb + " " + BaseName(row.path);
+    }
     button.className = "irow arow" + (row.agent === agentChosen ? " on" : "");
-    setHtml(button,
+    SetHtml(button,
       '<span class="adot' + (live ? " live" : "") + '" aria-label="' + (live ? "working" : "idle") + '"></span>' +
-      '<span class="iname">' + escapeHtml(row.agent) + '</span><span class="awhat">' + escapeHtml(what) + "</span>" +
-      (row.caption !== "" ? '<span class="acap">' + escapeHtml(row.caption) + "</span>" : ""));
-    if (list!.children[index] !== button) list!.insertBefore(button, list!.children[index] ?? null);
-  });
+      '<span class="iname">' + EscapeHtml(row.agent) + '</span><span class="awhat">' + EscapeHtml(activityText) + "</span>" +
+      (row.caption !== "" ? '<span class="acap">' + EscapeHtml(row.caption) + "</span>" : ""));
+    if (list!.children[index] !== button)
+    {
+      list!.insertBefore(button, list!.children[index] ?? null);
+    }
+  }
   const chosen = agentChosen !== null && agentRows.has(agentChosen);
-  setHtml(body.querySelector<HTMLElement>("#agent-acts")!, chosen
+  SetHtml(body.querySelector<HTMLElement>("#agent-acts")!, chosen
     ? '<div class="iacts"><button type="button" class="iact" data-act="agent-replay">Replay on map</button><button type="button" class="iact" data-act="agent-save">Save as flow</button></div>'
     : '<p class="hint">Choose an agent to focus its file, replay its trail, or keep it as a flow.</p>');
-  setHtml(body.querySelector<HTMLElement>("#agent-note")!, agentNote !== "" ? '<p class="hint">' + escapeHtml(agentNote) + "</p>" : "");
-  if (agentClock === null) agentClock = window.setInterval(paintAgents, 2000);
+  SetHtml(body.querySelector<HTMLElement>("#agent-note")!, agentNote !== "" ? '<p class="hint">' + EscapeHtml(agentNote) + "</p>" : "");
+  if (agentClock === null)
+  {
+    agentClock = window.setInterval(PaintAgents, 2000);
+  }
 }
 
-async function renderAgents(mine: number): Promise<void>
+async function RenderAgentsAsync(requestId: number): Promise<void>
 {
-  const answer = (await getJson("activity")) as IActivityAnswer;
-  if (mine !== insight.wanted) return;
+  const answer = (await GetJsonAsync("activity")) as IActivityAnswer;
+  if (requestId !== insight.wanted)
+  {
+    return;
+  }
   agentRows.clear();
-  for (const row of answer.agents) agentRows.set(row.agent, row);
-  if (agentChosen !== null && !agentRows.has(agentChosen)) agentChosen = null;
-  paintAgents();
+  for (const row of answer.agents)
+  {
+    agentRows.set(row.agent, row);
+  }
+  if (agentChosen !== null && !agentRows.has(agentChosen))
+  {
+    agentChosen = null;
+  }
+  PaintAgents();
 }
 
-function chooseAgent(name: string): void
+function ChooseAgent(agentName: string): void
 {
-  agentChosen = name;
+  agentChosen = agentName;
   agentNote = "";
-  paintAgents();
-  const row = agentRows.get(name);
-  if (row?.path != null) focusPath(row.path.replace(/\/+$/, ""));
+  PaintAgents();
+  const row = agentRows.get(agentName);
+  if (row !== undefined && row.path !== null)
+  {
+    focusPath(row.path.replace(/\/+$/, ""));
+  }
 }
 
 // The trail is read when a button is pressed, so it holds what the agent did up to now, not up to the click on its row.
-async function agentTrail(): Promise<ITrailStep[] | null>
+async function AgentTrailAsync(): Promise<ITrailStep[] | null>
 {
-  const name = agentChosen;
-  if (name === null) return null;
+  const agentName = agentChosen;
+  if (agentName === null)
+  {
+    return null;
+  }
   try
   {
-    const answer = (await getJson("activity", { agent: name })) as IActivityAnswer;
-    return agentChosen === name ? TrailSteps(answer.trail) : null;
+    const answer = (await GetJsonAsync("activity", { agent: agentName })) as IActivityAnswer;
+    return agentChosen === agentName ? TrailSteps(answer.trail) : null;
   }
-  catch (error) { agentNote = (error as Error).message; paintAgents(); return null; }
+  catch (error)
+  {
+    agentNote = (error as Error).message;
+    PaintAgents();
+    return null;
+  }
 }
 
-async function replayAgent(): Promise<void>
+async function ReplayAgentAsync(): Promise<void>
 {
-  const steps = await agentTrail();
-  if (steps === null) return;
-  const files = steps.filter((step) => pathIndex().files.has(step.path));
-  if (files.length === 0) { agentNote = "None of those files are on the map."; paintAgents(); return; }
-  await draw("What " + agentChosen + " did", files, true, "The files " + agentChosen + " touched in its turn, in the order it touched them.");
+  const steps = await AgentTrailAsync();
+  if (steps === null)
+  {
+    return;
+  }
+  const files = steps.filter((step) => PathIndex().files.has(step.path));
+  if (files.length === 0)
+  {
+    agentNote = "None of those files are on the map.";
+    PaintAgents();
+    return;
+  }
+  await DrawAsync("What " + agentChosen + " did", files, true, "The files " + agentChosen + " touched in its turn, in the order it touched them.");
 }
 
-async function saveAgent(): Promise<void>
+async function SaveAgentAsync(): Promise<void>
 {
-  const steps = await agentTrail();
-  if (steps === null) return;
-  if (steps.length === 0) { agentNote = "This agent has touched no files yet."; paintAgents(); return; }
+  const steps = await AgentTrailAsync();
+  if (steps === null)
+  {
+    return;
+  }
+  if (steps.length === 0)
+  {
+    agentNote = "This agent has touched no files yet.";
+    PaintAgents();
+    return;
+  }
   const now = new Date();
-  const pad = (n: number): string => String(n).padStart(2, "0");
-  const stamp = now.getFullYear() + "-" + pad(now.getMonth() + 1) + "-" + pad(now.getDate()) + "-" + pad(now.getHours()) + pad(now.getMinutes());
+  const PadNumber = (value: number): string => String(value).padStart(2, "0");
+  const stamp = now.getFullYear() + "-" + PadNumber(now.getMonth() + 1) + "-" + PadNumber(now.getDate()) + "-" + PadNumber(now.getHours()) + PadNumber(now.getMinutes());
   const who = (agentChosen ?? "agent").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, MaxFlowName - 22);
   const name = "agent-" + (who === "" ? "" : who + "-") + stamp;
   const flow = { name, title: "What " + agentChosen + " did", note: "The files " + agentChosen + " touched in one turn, in order.", trace: true, files: steps };
-  try { await post("flows", { action: "save", flow }); agentNote = "Saved as the flow " + name + "."; }
-  catch (error) { agentNote = (error as Error).message; }
-  paintAgents();
+  try
+  {
+    await PostAsync("flows", { action: "save", flow });
+    agentNote = "Saved as the flow " + name + ".";
+  }
+  catch (error)
+  {
+    agentNote = (error as Error).message;
+  }
+  PaintAgents();
 }
 
-window.addEventListener("codespace:activity", (event) =>
+On("codespace:activity", (activity) =>
 {
-  NoteAgentRow(agentRows, (event as CustomEvent<IActivity>).detail);
-  paintAgents();
+  NoteAgentRow(agentRows, activity);
+  PaintAgents();
 });
 
-export { stopAgentClock, renderAgents, chooseAgent, replayAgent, saveAgent };
+export { StopAgentClock, RenderAgentsAsync, ChooseAgent, ReplayAgentAsync, SaveAgentAsync };

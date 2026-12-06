@@ -1,8 +1,10 @@
 import ts from 'typescript'
 import { TS_JS_FILE } from '../../../public/core/symbols.ts'
-import { shortSummary, type BlockInfo, type BlockKind, type IBlocksReport } from '../../../public/core/blocks.ts'
+import { ShortSummary, type IBlockInfo, type BlockKind, type IBlocksReport } from '../../../public/core/blocks.ts'
 
 const MaxRefs = 8
+
+const MaxCommentSummary = 200
 
 const GenericName = /^\d+ (constants|types)$/
 
@@ -34,26 +36,47 @@ function EndLineOf(source: ts.SourceFile, node: ts.Node): number
 
 function Family(node: ts.Statement): 'import' | 'constant' | 'type' | null
 {
-    if (ts.isImportDeclaration(node) || ts.isImportEqualsDeclaration(node)) return 'import'
-    if (ts.isVariableStatement(node)) return 'constant'
-    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node)) return 'type'
+    if (ts.isImportDeclaration(node) || ts.isImportEqualsDeclaration(node))
+    {
+        return 'import'
+    }
+    if (ts.isVariableStatement(node))
+    {
+        return 'constant'
+    }
+    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node))
+    {
+        return 'type'
+    }
     return null
 }
 
 function NamesOf(node: ts.Statement, source: ts.SourceFile): string[]
 {
-    if (ts.isImportDeclaration(node)) return [node.moduleSpecifier.getText(source).replace(/^['"]|['"]$/g, '')]
-    if (ts.isImportEqualsDeclaration(node)) return [node.name.text]
-    if (ts.isVariableStatement(node)) return node.declarationList.declarations.map((declaration) => declaration.name.getText(source))
-    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node)) return [node.name.text]
+    if (ts.isImportDeclaration(node))
+    {
+        return [node.moduleSpecifier.getText(source).replace(/^['"]|['"]$/g, '')]
+    }
+    if (ts.isImportEqualsDeclaration(node))
+    {
+        return [node.name.text]
+    }
+    if (ts.isVariableStatement(node))
+    {
+        return node.declarationList.declarations.map((declaration) => declaration.name.getText(source))
+    }
+    if (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node) || ts.isEnumDeclaration(node))
+    {
+        return [node.name.text]
+    }
     return []
 }
 
-function ScriptBlocks(text: string, path: string, resolve: (specifier: string) => string | null): BlockInfo[]
+function ScriptBlocks(text: string, path: string, resolve: (specifier: string) => string | null): IBlockInfo[]
 {
     const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true)
     const statements = [...source.statements]
-    const blocks: BlockInfo[] = []
+    const blocks: IBlockInfo[] = []
     let index = 0
 
     while (index < statements.length)
@@ -65,28 +88,15 @@ function ScriptBlocks(text: string, path: string, resolve: (specifier: string) =
         // are one floor, not four slivers.
         if (family !== null)
         {
-            const group: ts.Statement[] = [node]
-            let next = index + 1
-            while (next < statements.length && Family(statements[next]) === family) group.push(statements[next++])
-            blocks.push(GroupBlock(text, source, group, family))
+            const { block, next } = TakeGroup(text, source, statements, index, family)
+            blocks.push(block)
             index = next
             continue
         }
 
         if ((ts.isFunctionDeclaration(node) || ts.isClassDeclaration(node)) && node.name !== undefined)
         {
-            const name = node.name.text
-            const line = LineOf(source, node.getStart(source))
-            const endLine = EndLineOf(source, node)
-            const kind: BlockKind = ts.isClassDeclaration(node) ? 'class' : 'function'
-            const written = CommentAbove(text, line)
-            blocks.push({
-                name, kind, line, endLine,
-                summary: written.summary !== '' ? written.summary : FallbackSummary(kind, name, endLine - line + 1),
-                fromComment: written.summary !== '',
-                exported: HasExport(node),
-                refs: [],
-            })
+            blocks.push(DeclarationBlock(text, source, node))
         }
 
         index++
@@ -96,83 +106,177 @@ function ScriptBlocks(text: string, path: string, resolve: (specifier: string) =
     return blocks
 }
 
+function TakeGroup(
+    text: string,
+    source: ts.SourceFile,
+    statements: ts.Statement[],
+    start: number,
+    family: 'import' | 'constant' | 'type',
+): { block: IBlockInfo, next: number }
+{
+    const group: ts.Statement[] = [statements[start]]
+    let next = start + 1
+    while (next < statements.length && Family(statements[next]) === family)
+    {
+        group.push(statements[next])
+        next++
+    }
+    return { block: GroupBlock(text, source, group, family), next }
+}
+
+function DeclarationBlock(text: string, source: ts.SourceFile, node: ts.FunctionDeclaration | ts.ClassDeclaration): IBlockInfo
+{
+    const name = node.name!.text
+    const line = LineOf(source, node.getStart(source))
+    const endLine = EndLineOf(source, node)
+    const kind: BlockKind = ts.isClassDeclaration(node) ? 'class' : 'function'
+    const written = CommentAbove(text, line)
+    return {
+        name, kind, line, endLine,
+        summary: written.summary !== '' ? written.summary : FallbackSummary(kind, name, endLine - line + 1),
+        fromComment: written.summary !== '',
+        exported: HasExport(node),
+        refs: [],
+    }
+}
+
 interface IImportBindings
 {
-    local: Map<string, string>
-    all: Set<string>
+    localNames: Map<string, string>
+    specifiers: Set<string>
 }
 
 function ImportBindings(source: ts.SourceFile): IImportBindings
 {
-    const local = new Map<string, string>(), all = new Set<string>()
+    const localNames = new Map<string, string>()
+    const specifiers = new Set<string>()
     for (const statement of source.statements)
     {
         if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier))
         {
             const specifier = statement.moduleSpecifier.text
-            all.add(specifier)
+            specifiers.add(specifier)
             const clause = statement.importClause
-            if (clause === undefined) continue
-            if (clause.name !== undefined) local.set(clause.name.text, specifier)
-            if (clause.namedBindings === undefined) continue
-            if (ts.isNamespaceImport(clause.namedBindings)) local.set(clause.namedBindings.name.text, specifier)
-            else for (const element of clause.namedBindings.elements) local.set(element.name.text, specifier)
+            if (clause === undefined)
+            {
+                continue
+            }
+            if (clause.name !== undefined)
+            {
+                localNames.set(clause.name.text, specifier)
+            }
+            if (clause.namedBindings === undefined)
+            {
+                continue
+            }
+            if (ts.isNamespaceImport(clause.namedBindings))
+            {
+                localNames.set(clause.namedBindings.name.text, specifier)
+            }
+            else
+            {
+                for (const element of clause.namedBindings.elements)
+                {
+                    localNames.set(element.name.text, specifier)
+                }
+            }
         }
         else if (ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined && ts.isStringLiteral(statement.moduleSpecifier))
         {
-            all.add(statement.moduleSpecifier.text)
+            specifiers.add(statement.moduleSpecifier.text)
         }
         else if (ts.isImportEqualsDeclaration(statement) && ts.isExternalModuleReference(statement.moduleReference))
         {
             const expression = statement.moduleReference.expression
-            if (ts.isStringLiteral(expression)) { all.add(expression.text); local.set(statement.name.text, expression.text) }
+            if (ts.isStringLiteral(expression))
+            {
+                specifiers.add(expression.text)
+                localNames.set(statement.name.text, expression.text)
+            }
         }
     }
-    return { local, all }
+    return { localNames, specifiers }
 }
 
-function AddImports(text: string, blocks: BlockInfo[], bindings: IImportBindings, resolve: (specifier: string) => string | null): void
+function AddImports(text: string, blocks: IBlockInfo[], bindings: IImportBindings, resolve: (specifier: string) => string | null): void
 {
     const lines = text.split('\n')
     for (const block of blocks)
     {
         const specs = new Set<string>()
-        if (block.kind === 'import') for (const specifier of bindings.all) specs.add(specifier)
+        if (block.kind === 'import')
+        {
+            for (const specifier of bindings.specifiers)
+            {
+                specs.add(specifier)
+            }
+        }
         else
         {
             const words = new Set(lines.slice(block.line - 1, block.endLine).join('\n').match(/[A-Za-z_$][\w$]*/g) ?? [])
-            for (const [name, specifier] of bindings.local) if (words.has(name)) specs.add(specifier)
+            for (const [name, specifier] of bindings.localNames)
+            {
+                if (words.has(name))
+                {
+                    specs.add(specifier)
+                }
+            }
         }
         const files = new Set<string>()
         for (const specifier of specs)
         {
             const file = resolve(specifier)
-            if (file !== null) files.add(file)
+            if (file !== null)
+            {
+                files.add(file)
+            }
         }
-        if (files.size > 0) block.imports = [...files].sort()
+        if (files.size > 0)
+        {
+            block.imports = [...files].sort()
+        }
     }
 }
 
-function GroupBlock(text: string, source: ts.SourceFile, group: ts.Statement[], family: 'import' | 'constant' | 'type'): BlockInfo
+function GroupBlock(text: string, source: ts.SourceFile, group: ts.Statement[], family: 'import' | 'constant' | 'type'): IBlockInfo
 {
     const names = group.flatMap((node) => NamesOf(node, source))
     const line = LineOf(source, group[0].getStart(source))
     const endLine = EndLineOf(source, group[group.length - 1])
     const kind: BlockKind = family
-    const name = family === 'import' ? 'imports' : names.length === 1 ? names[0] : `${names.length} ${family === 'constant' ? 'constants' : 'types'}`
+    let name = 'imports'
+    if (family !== 'import')
+    {
+        const noun = family === 'constant' ? 'constants' : 'types'
+        name = names.length === 1 ? names[0] : `${names.length} ${noun}`
+    }
     const written = CommentAbove(text, line)
-    const summary = written.summary !== ''
-        ? written.summary
-        : family === 'import'
-            ? `The ${names.length === 1 ? 'module' : names.length + ' modules'} this file uses.`
-            : `${family === 'constant' ? 'Constants' : 'Types'}: ${names.join(', ')}.`
+    let summary: string
+    if (written.summary !== '')
+    {
+        summary = written.summary
+    }
+    else if (family === 'import')
+    {
+        summary = `The ${names.length === 1 ? 'module' : names.length + ' modules'} this file uses.`
+    }
+    else
+    {
+        summary = `${family === 'constant' ? 'Constants' : 'Types'}: ${names.join(', ')}.`
+    }
     return { name, kind, line, endLine, summary, fromComment: written.summary !== '', members: names, exported: group.some(HasExport), refs: [] }
 }
 
 function FallbackSummary(kind: BlockKind, name: string, lines: number): string
 {
-    if (kind === 'function') return `${name}: a function of ${lines} lines.`
-    if (kind === 'class') return `${name}: a class of ${lines} lines.`
+    if (kind === 'function')
+    {
+        return `${name}: a function of ${lines} lines.`
+    }
+    if (kind === 'class')
+    {
+        return `${name}: a class of ${lines} lines.`
+    }
     return `${name}: ${lines} lines.`
 }
 
@@ -183,7 +287,10 @@ function CommentAbove(text: string, line: number): { lines: number, summary: str
     for (let at = line - 2; at >= 0; at--)
     {
         const trimmed = all[at].trim()
-        if (trimmed === '' || IsComment(trimmed) === false) break
+        if (trimmed === '' || IsComment(trimmed) === false)
+        {
+            break
+        }
         gathered.unshift(trimmed)
     }
     return { lines: gathered.length, summary: CleanComment(gathered) }
@@ -207,30 +314,60 @@ function CleanComment(lines: string[]): string
             .replace(/^\*+\s?/, '')
             .trim()
         // JSDoc tags such as @param describe the code below; the sentence comes before them.
-        if (/^@\w/.test(part)) break
-        if (part !== '') kept.push(part)
+        if (/^@\w/.test(part))
+        {
+            break
+        }
+        if (part !== '')
+        {
+            kept.push(part)
+        }
     }
-    return shortSummary(kept.join(' '), 200)
+    return ShortSummary(kept.join(' '), MaxCommentSummary)
 }
 
 const LineDeclaration = /^(?:export\s+)?(?:public\s+|private\s+|protected\s+|internal\s+|static\s+|async\s+|override\s+)*(function\*?|class|interface|struct|enum|impl|trait|func|fn|def|module|namespace|type)\s+([A-Za-z_$][\w$]*)|^(const|let|var)\s+([A-Za-z_$][\w$]*)|^([A-Z][A-Z0-9_]*)\s*=/
 
-function LineBlocks(text: string, path: string): BlockInfo[]
+interface ILineStart
+{
+    line: number
+    name: string
+    kind: BlockKind
+    exported: boolean
+}
+
+function LineBlocks(text: string, path: string): IBlockInfo[]
 {
     const lines = text.split('\n')
-    const starts: { line: number, name: string, kind: BlockKind, exported: boolean }[] = []
-    lines.forEach((raw, at) =>
+    const starts: ILineStart[] = []
+    for (const [at, raw] of lines.entries())
     {
-        if (/^\s/.test(raw) || raw.trim() === '') return
+        if (/^\s/.test(raw) || raw.trim() === '')
+        {
+            continue
+        }
         const match = LineDeclaration.exec(raw)
-        if (match === null) return
-        const keyword = match[1] ?? '', name = match[2] ?? match[4] ?? match[5] ?? ''
-        const kind: BlockKind = keyword === '' ? 'constant'
-            : /^(function|func|fn|def)$/.test(keyword) ? 'function'
-            : /^(class|interface|struct|enum|impl|trait)$/.test(keyword) ? 'type'
-            : 'declaration'
+        if (match === null)
+        {
+            continue
+        }
+        const keyword = match[1] ?? ''
+        const name = match[2] ?? match[4] ?? match[5] ?? ''
+        let kind: BlockKind = 'declaration'
+        if (keyword === '')
+        {
+            kind = 'constant'
+        }
+        else if (/^(function|func|fn|def)$/.test(keyword))
+        {
+            kind = 'function'
+        }
+        else if (/^(class|interface|struct|enum|impl|trait)$/.test(keyword))
+        {
+            kind = 'type'
+        }
         starts.push({ line: at + 1, name, kind, exported: /^(?:export|public)\b/.test(raw.trim()) })
-    })
+    }
 
     if (starts.length === 0)
     {
@@ -254,15 +391,30 @@ function LineBlocks(text: string, path: string): BlockInfo[]
     })
 }
 
-function AddNotes(blocks: BlockInfo[], notes: Record<string, string>): void
+// The notes under one name: the members ("Name.member") and steps ("Name:1") it holds.
+// Inside a block of one declaration the name is dropped; in a group it is kept, to say whose they are.
+function NotesUnder(keys: string[], notes: Record<string, string>, name: string, whole: boolean): { name: string, note: string }[]
+{
+    const memberName = (key: string): string =>
+    {
+        if (whole)
+        {
+            return key
+        }
+        return key[name.length] === ':' ? key.slice(name.length) : key.slice(name.length + 1)
+    }
+    return keys
+        .filter((key) => key.startsWith(name + '.') || key.startsWith(name + ':'))
+        .map((key) => ({ name: memberName(key), note: notes[key]! }))
+}
+
+function AddNotes(blocks: IBlockInfo[], notes: Record<string, string>): void
 {
     const keys = Object.keys(notes)
-    if (keys.length === 0) return
-    // The notes under one name: the members ("Name.member") and steps ("Name:1") it holds.
-    // Inside a block of one declaration the name is dropped; in a group it is kept, to say whose they are.
-    const under = (name: string, whole = false): { name: string, note: string }[] => keys
-        .filter((key) => key.startsWith(name + '.') || key.startsWith(name + ':'))
-        .map((key) => ({ name: whole ? key : key[name.length] === ':' ? key.slice(name.length) : key.slice(name.length + 1), note: notes[key]! }))
+    if (keys.length === 0)
+    {
+        return
+    }
     for (const block of blocks)
     {
         const members = block.members !== undefined && GenericName.test(block.name) ? block.members : [block.name]
@@ -274,17 +426,29 @@ function AddNotes(blocks: BlockInfo[], notes: Record<string, string>): void
             block.fromNotes = true
         }
         const details: { name: string, note: string }[] = []
-        if (members.length === 1) details.push(...under(members[0]!))
-        else for (const member of members)
+        if (members.length === 1)
         {
-            if (notes[member] !== undefined) details.push({ name: member, note: notes[member]! })
-            details.push(...under(member, true))
+            details.push(...NotesUnder(keys, notes, members[0]!, false))
         }
-        if (details.length > 0) block.details = details
+        else
+        {
+            for (const member of members)
+            {
+                if (notes[member] !== undefined)
+                {
+                    details.push({ name: member, note: notes[member]! })
+                }
+                details.push(...NotesUnder(keys, notes, member, true))
+            }
+        }
+        if (details.length > 0)
+        {
+            block.details = details
+        }
     }
 }
 
-function AddReferences(text: string, blocks: BlockInfo[]): void
+function AddReferences(text: string, blocks: IBlockInfo[]): void
 {
     const lines = text.split('\n')
     for (const block of blocks)
@@ -293,12 +457,24 @@ function AddReferences(text: string, blocks: BlockInfo[]): void
         const refs: string[] = []
         for (const other of blocks)
         {
-            if (other === block || other.kind === 'import') continue
+            if (other === block || other.kind === 'import')
+            {
+                continue
+            }
             const names = other.members !== undefined && GenericName.test(other.name) ? other.members : [other.name]
             const hit = names.find((name) => words.has(name))
-            if (hit === undefined) continue
-            if (refs.includes(hit) === false) refs.push(hit)
-            if (refs.length >= MaxRefs) break
+            if (hit === undefined)
+            {
+                continue
+            }
+            if (refs.includes(hit) === false)
+            {
+                refs.push(hit)
+            }
+            if (refs.length >= MaxRefs)
+            {
+                break
+            }
         }
         block.refs = refs
     }

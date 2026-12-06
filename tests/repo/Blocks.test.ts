@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { Blocks } from '../../src/repo/read/Blocks.ts'
-import { previewSlabs, stackLayout, type BlockInfo } from '../../public/core/blocks.ts'
+import { PreviewSlabs, StackLayout, type IBlockInfo } from '../../public/core/blocks.ts'
 
 const Source = [
     "import { Helper } from './Helper.ts'",
@@ -41,33 +41,33 @@ test('Blocks groups declarations and keeps each function whole', () =>
     const blocks = report.blocks
     assert.equal(report.lines, 29)
 
-    const [imports, constants, types, look] = blocks
-    assert.equal(imports.kind, 'import')
-    assert.equal(imports.name, 'imports')
-    assert.deepEqual(imports.members, ['./Helper.ts'])
-    assert.equal(constants.kind, 'constant')
-    assert.equal(constants.name, 'Limit')
-    assert.equal(constants.summary, 'The most items to list.')
-    assert.equal(constants.fromComment, true)
-    assert.equal(types.kind, 'type')
-    assert.equal(types.name, 'IThing')
-    assert.equal(look.kind, 'function')
-    assert.equal(look.name, 'Look')
-    assert.equal(look.line, 16)
-    assert.equal(look.endLine, 29)
-    assert.equal(look.summary, 'Looks at the things and returns what it found.')
-    assert.equal(look.fromComment, true)
+    const [importsBlock, constantsBlock, typesBlock, lookBlock] = blocks
+    assert.equal(importsBlock.kind, 'import')
+    assert.equal(importsBlock.name, 'imports')
+    assert.deepEqual(importsBlock.members, ['./Helper.ts'])
+    assert.equal(constantsBlock.kind, 'constant')
+    assert.equal(constantsBlock.name, 'Limit')
+    assert.equal(constantsBlock.summary, 'The most items to list.')
+    assert.equal(constantsBlock.fromComment, true)
+    assert.equal(typesBlock.kind, 'type')
+    assert.equal(typesBlock.name, 'IThing')
+    assert.equal(lookBlock.kind, 'function')
+    assert.equal(lookBlock.name, 'Look')
+    assert.equal(lookBlock.line, 16)
+    assert.equal(lookBlock.endLine, 29)
+    assert.equal(lookBlock.summary, 'Looks at the things and returns what it found.')
+    assert.equal(lookBlock.fromComment, true)
     // The function names the interface it takes, so its refs list it.
-    assert.deepEqual(look.refs, ['IThing'])
+    assert.deepEqual(lookBlock.refs, ['IThing'])
     // The function's text uses Helper, so its own wire to Helper.ts is attributed to it;
     // the imports block owns every module the file names.
-    assert.deepEqual(look.imports, ['src/Helper.ts'])
-    assert.deepEqual(imports.imports, ['src/Helper.ts'])
-    assert.equal(constants.imports, undefined)
+    assert.deepEqual(lookBlock.imports, ['src/Helper.ts'])
+    assert.deepEqual(importsBlock.imports, ['src/Helper.ts'])
+    assert.equal(constantsBlock.imports, undefined)
     // The function and the constant are exported; the interface is not.
-    assert.equal(look.exported, true)
-    assert.equal(constants.exported, true)
-    assert.equal(types.exported, false)
+    assert.equal(lookBlock.exported, true)
+    assert.equal(constantsBlock.exported, true)
+    assert.equal(typesBlock.exported, false)
 })
 
 test('A function of more than 40 lines stays one block, however many comments it holds', () =>
@@ -201,36 +201,36 @@ test('A text file with no declarations is one block of the whole file', () =>
 
 test('Stack layout gives every block a slab, in reading order', () =>
 {
-    const blocks: BlockInfo[] = [
+    const blocks: IBlockInfo[] = [
         { name: 'imports', kind: 'import', line: 1, endLine: 1, summary: '', fromComment: false, refs: [] },
         { name: 'Work', kind: 'function', line: 3, endLine: 60, summary: '', fromComment: false, refs: [] },
         { name: '¶1', kind: 'section', line: 4, endLine: 30, summary: '', fromComment: false, refs: [] },
         { name: '¶2', kind: 'section', line: 31, endLine: 60, summary: '', fromComment: false, refs: [] },
     ]
-    const floors = stackLayout(blocks, 10)
+    const floors = StackLayout(blocks, 10)
     assert.equal(floors.length, 4)
     // Reading order runs top to bottom: the last block sits at the foot of the stack.
     assert.equal(floors[0].block.name, '¶2')
     assert.equal(floors[3].block.name, 'imports')
     assert.ok(Math.abs(floors.reduce((sum, floor) => sum + floor.thickness, 0) - 10) < 1e-9)
-    assert.deepEqual(stackLayout([], 10), [])
+    assert.deepEqual(StackLayout([], 10), [])
 })
 
-function previewBlock(kind: BlockInfo['kind'], line: number, endLine: number): BlockInfo
+function MakePreviewBlock(kind: IBlockInfo['kind'], line: number, endLine: number): IBlockInfo
 {
     return { name: kind + line, kind, line, endLine, summary: '', fromComment: false, refs: [] }
 }
 
 test('previewSlabs merges the thinnest neighbours down to the limit, keeps order, and leaves gaps', () =>
 {
-    const blocks = [previewBlock('import', 1, 2), previewBlock('constant', 3, 4), previewBlock('type', 5, 30), previewBlock('function', 31, 60), previewBlock('function', 61, 61), previewBlock('class', 62, 100), previewBlock('function', 101, 140), previewBlock('function', 141, 142)]
-    const slabs = previewSlabs(blocks, 3, 4)
+    const blocks = [MakePreviewBlock('import', 1, 2), MakePreviewBlock('constant', 3, 4), MakePreviewBlock('type', 5, 30), MakePreviewBlock('function', 31, 60), MakePreviewBlock('function', 61, 61), MakePreviewBlock('class', 62, 100), MakePreviewBlock('function', 101, 140), MakePreviewBlock('function', 141, 142)]
+    const slabs = PreviewSlabs(blocks, 3, 4)
     assert.equal(slabs.length, 4)
-    assert.deepEqual(previewSlabs(blocks, 3, 20).length, blocks.length)
-    for (let i = 1; i < slabs.length; i++) assert.ok(slabs[i].y > slabs[i - 1].y + slabs[i - 1].h, 'a gap separates each slab from the one below')
+    assert.deepEqual(PreviewSlabs(blocks, 3, 20).length, blocks.length)
+    for (let index = 1; index < slabs.length; index++) assert.ok(slabs[index].y > slabs[index - 1].y + slabs[index - 1].h, 'a gap separates each slab from the one below')
     assert.ok(slabs[slabs.length - 1].y + slabs[slabs.length - 1].h <= 3)
-    const single = previewSlabs(blocks.slice(0, 1), 2)
+    const single = PreviewSlabs(blocks.slice(0, 1), 2)
     assert.equal(single.length, 1)
     assert.equal(single[0].kind, 'import')
-    assert.deepEqual(previewSlabs([], 2), [])
+    assert.deepEqual(PreviewSlabs([], 2), [])
 })

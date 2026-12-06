@@ -11,7 +11,7 @@ const BLOCK_COLORS: Record<BlockKind, string> = {
   declaration: "#8a93a2",
 };
 
-export interface BlockInfo
+export interface IBlockInfo
 {
   name: string;
   kind: BlockKind;
@@ -32,12 +32,12 @@ export interface IBlocksReport
 {
   path: string;
   lines: number;
-  blocks: BlockInfo[];
+  blocks: IBlockInfo[];
 }
 
 export interface IFloor
 {
-  block: BlockInfo;
+  block: IBlockInfo;
   thickness: number;
   center: number;
 }
@@ -45,35 +45,37 @@ export interface IFloor
 export const STACK_SCALE = 1.5;
 
 const MaxFloorLines = 60;
+const MAX_SUMMARY_LENGTH = 160;
+const MAX_PREVIEW_SLABS = 6;
 
-function floorWeight(block: BlockInfo): number
+function FloorWeight(block: IBlockInfo): number
 {
   return Math.sqrt(Math.max(1, Math.min(MaxFloorLines, block.endLine - block.line + 1)));
 }
 
-export function stackLayout(blocks: ReadonlyArray<BlockInfo>, height: number): IFloor[]
+export function StackLayout(blocks: ReadonlyArray<IBlockInfo>, height: number): IFloor[]
 {
   if (blocks.length === 0 || height <= 0) return [];
-  const lifts = blocks.map((block) => ({ block, weight: floorWeight(block) }));
+  const lifts = blocks.map((block) => ({ block, weight: FloorWeight(block) }));
   const total = lifts.reduce((sum, lift) => sum + lift.weight, 0);
   const scale = height / total;
   const floors: IFloor[] = [];
   let bottom = 0;
-  for (let i = lifts.length - 1; i >= 0; i--)
+  for (let index = lifts.length - 1; index >= 0; index--)
   {
-    const thickness = lifts[i].weight * scale;
-    floors.push({ block: lifts[i].block, thickness, center: bottom + thickness / 2 });
+    const thickness = lifts[index].weight * scale;
+    floors.push({ block: lifts[index].block, thickness, center: bottom + thickness / 2 });
     bottom += thickness;
   }
   return floors;
 }
 
-export function blockColor(kind: BlockKind): string
+export function BlockColor(kind: BlockKind): string
 {
   return BLOCK_COLORS[kind] ?? BLOCK_COLORS.declaration;
 }
 
-export function shortSummary(text: string, length = 160): string
+export function ShortSummary(text: string, length = MAX_SUMMARY_LENGTH): string
 {
   const one = text.replace(/\s+/g, " ").trim();
   if (one.length <= length) return one;
@@ -91,13 +93,13 @@ interface IPreviewSlab
 
 const PreviewGap = 0.04;
 
-export function previewSlabs(blocks: ReadonlyArray<BlockInfo>, height: number, maxSlabs = 6): IPreviewSlab[]
+export function PreviewSlabs(blocks: ReadonlyArray<IBlockInfo>, height: number, maxSlabs = MAX_PREVIEW_SLABS): IPreviewSlab[]
 {
-  const parts = stackLayout(blocks, height).map((floor) => ({ h: floor.thickness, kind: floor.block.kind }));
+  const parts = StackLayout(blocks, height).map((floor) => ({ h: floor.thickness, kind: floor.block.kind }));
   while (parts.length > Math.max(1, maxSlabs))
   {
     let at = 0;
-    for (let i = 1; i < parts.length - 1; i++) if (parts[i].h + parts[i + 1].h < parts[at].h + parts[at + 1].h) at = i;
+    for (let index = 1; index < parts.length - 1; index++) if (parts[index].h + parts[index + 1].h < parts[at].h + parts[at + 1].h) at = index;
     const a = parts[at], b = parts[at + 1];
     parts.splice(at, 2, { h: a.h + b.h, kind: a.h >= b.h ? a.kind : b.kind });
   }

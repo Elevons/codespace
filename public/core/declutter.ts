@@ -9,19 +9,22 @@ export interface ICandidate
   depth: number;
 }
 
-export function boxesOverlap(a: IScreenBox, b: IScreenBox): boolean
+export function BoxesOverlap(first: IScreenBox, second: IScreenBox): boolean
 {
-  return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+  return first.left < second.right && first.right > second.left && first.top < second.bottom && first.bottom > second.top;
 }
 
-export function claimBoxes(candidates: ICandidate[], taken: IScreenBox[]): Set<string>
+export function ClaimBoxes(candidates: ICandidate[], taken: IScreenBox[]): Set<string>
 {
-  const order = [...candidates].sort((a, b) => a.tier - b.tier || Number(b.shown) - Number(a.shown) || a.depth - b.depth);
+  const order = [...candidates].sort((first, second) => first.tier - second.tier || Number(second.shown) - Number(first.shown) || first.depth - second.depth);
   const kept = new Set<string>();
   const claimed = [...taken];
   for (const one of order)
   {
-    if (claimed.some((box) => boxesOverlap(box, one.box))) continue;
+    if (claimed.some((box) => BoxesOverlap(box, one.box)))
+    {
+      continue;
+    }
     claimed.push(one.box);
     kept.add(one.key);
   }
@@ -29,21 +32,29 @@ export function claimBoxes(candidates: ICandidate[], taken: IScreenBox[]): Set<s
 }
 
 // Remembers the last answer, so a frame whose boxes sit where they did (within a pixel) costs a compare and not a sort.
-export function stableClaimer(): (candidates: ICandidate[], taken: IScreenBox[]) => Set<string>
+export function StableClaimer(): (candidates: ICandidate[], taken: IScreenBox[]) => Set<string>
 {
   let lastCandidates: ICandidate[] = [];
   let lastTaken: IScreenBox[] = [];
   let lastKept = new Set<string>();
-  const near = (a: IScreenBox, b: IScreenBox): boolean => Math.abs(a.left - b.left) < 1 && Math.abs(a.top - b.top) < 1 && Math.abs(a.right - b.right) < 1 && Math.abs(a.bottom - b.bottom) < 1;
-  return (candidates, taken) =>
+  const IsNear = (first: IScreenBox, second: IScreenBox): boolean =>
+    Math.abs(first.left - second.left) < 1 && Math.abs(first.top - second.top) < 1 && Math.abs(first.right - second.right) < 1 && Math.abs(first.bottom - second.bottom) < 1;
+  return (candidates, taken): Set<string> =>
   {
     const same = candidates.length === lastCandidates.length && taken.length === lastTaken.length
-      && candidates.every((one, i) => { const was = lastCandidates[i]; return one.key === was.key && one.tier === was.tier && one.shown === was.shown && Math.abs(one.depth - was.depth) < 0.001 && near(one.box, was.box); })
-      && taken.every((one, i) => near(one, lastTaken[i]));
-    if (same) return lastKept;
+      && candidates.every((one, index) =>
+      {
+        const previous = lastCandidates[index];
+        return one.key === previous.key && one.tier === previous.tier && one.shown === previous.shown && Math.abs(one.depth - previous.depth) < 0.001 && IsNear(one.box, previous.box);
+      })
+      && taken.every((one, index) => IsNear(one, lastTaken[index]));
+    if (same)
+    {
+      return lastKept;
+    }
     lastCandidates = candidates;
     lastTaken = taken;
-    lastKept = claimBoxes(candidates, taken);
+    lastKept = ClaimBoxes(candidates, taken);
     return lastKept;
   };
 }

@@ -1,23 +1,27 @@
 import { S } from "../core/state.js";
-import { V3, scene, glow } from "../render/scene.js";
+import { TrayBaseHex } from "../core/tags.js";
+import { V3, scene, glow, FlatMaterial } from "../render/scene.js";
 import { Batch } from "../render/batch.js";
-import { trayOperations } from "./drill.js";
-import { codespaceLayout } from "./codespace.js";
-import { Box, BuildingGap, DatumLook, GreyTint, SpotLook, TrayOrder, TrayTints, operationFiles, subsystemOf } from "./designconst.js";
-import { Amber, Codespace, D, Datum, EdgeBase, Field, Gold, RoofColor, SideColor, Spot, Tray, el, overlay, pin } from "./designstate.js";
-import { choose, clearHovered, setHovered } from "./choice.js";
-import { disposeBoard } from "./boards.js";
-import { clearOpPulses } from "./pulses.js";
+import { TrayOperations } from "./drill.js";
+import { CodespaceLayout } from "./codespace.js";
+import { Box, BuildingGap, DatumLook, GreyTint, OperationFiles, SpotLook, SubsystemOf, TrayOrder, TrayTints } from "./designconst.js";
+import { Amber, D, EdgeBase, El, Gold, ICodespace, IDatum, IField, ISpot, ITray, Pin, RoofColor, SideColor, overlay } from "./designstate.js";
+import { Choose, ClearHovered, SetHovered } from "./choice.js";
+import { DisposeBoard } from "./boards.js";
+import { ClearOpPulses } from "./pulses.js";
 import { litTrays } from "./agenthost.js";
 
-export function paintBuilding(mesh: BABYLON.Mesh, side: BABYLON.Color3, roof: BABYLON.Color3): void
+export function PaintBuilding(mesh: BABYLON.Mesh, side: BABYLON.Color3, roof: BABYLON.Color3): void
 {
   const normals = mesh.getVerticesData("normal");
-  if (!normals) return;
-  const colors: number[] = [];
-  for (let i = 0; i < normals.length / 3; i++)
+  if (!normals)
   {
-    const nx = normals[i * 3], ny = normals[i * 3 + 1];
+    return;
+  }
+  const colors: number[] = [];
+  for (let index = 0; index < normals.length / 3; index++)
+  {
+    const nx = normals[index * 3], ny = normals[index * 3 + 1];
     const base = ny > 0.5 ? roof : side;
     const shade = ny > 0.5 ? 1 : Math.abs(nx) > 0.5 ? (nx > 0 ? 1 : 0.78) : 0.9;
     colors.push(base.r * shade, base.g * shade, base.b * shade, 1);
@@ -28,62 +32,41 @@ export function paintBuilding(mesh: BABYLON.Mesh, side: BABYLON.Color3, roof: BA
 let signedDesign: typeof S.DESIGN | null = null;
 let signedDefs: typeof S.SUBSYSTEM_DEFS | null = null;
 let signedText = "";
-export function designSignature(): string
+export function DesignSignature(): string
 {
-  if (signedDesign === S.DESIGN && signedDefs === S.SUBSYSTEM_DEFS) return signedText;
+  if (signedDesign === S.DESIGN && signedDefs === S.SUBSYSTEM_DEFS)
+  {
+    return signedText;
+  }
   signedDesign = S.DESIGN;
   signedDefs = S.SUBSYSTEM_DEFS;
-  signedText = designText();
+  signedText = DesignText();
   return signedText;
 }
 
-function designText(): string
+function DesignText(): string
 {
-  const ops = Object.entries(S.DESIGN.operations).map(([name, op]) => name + ":" + (subsystemOf(name) ?? "") + ":" + op.files.length);
-  return ops.join("|") + "#" + Object.keys(S.DESIGN.data).join("|");
+  const operations = Object.entries(S.DESIGN.operations).map(([name, operation]) => name + ":" + (SubsystemOf(name) ?? "") + ":" + operation.files.length);
+  return operations.join("|") + "#" + Object.keys(S.DESIGN.data).join("|");
 }
 
-export function buildCodespace(): Codespace | null
+function KeepMesh(meshes: BABYLON.Mesh[], materials: BABYLON.Material[], mesh: BABYLON.Mesh, material: BABYLON.Material, glowing = false): void
 {
-  const names = Object.keys(S.DESIGN.operations);
-  if (names.length === 0) return null;
-  const meshes: BABYLON.Mesh[] = [];
-  const materials: BABYLON.Material[] = [];
-  const keep = (mesh: BABYLON.Mesh, material: BABYLON.Material, glowing = false): void =>
+  mesh.material = material;
+  mesh.isPickable = false;
+  if (!glowing)
   {
-    mesh.material = material;
-    mesh.isPickable = false;
-    if (!glowing) glow.addExcludedMesh(mesh);
-    meshes.push(mesh);
-    materials.push(material);
-  };
-  const flat = (name: string, color: BABYLON.Color3, alpha: number): BABYLON.StandardMaterial =>
-  {
-    const material = new BABYLON.StandardMaterial(name, scene);
-    material.diffuseColor = BABYLON.Color3.Black();
-    material.emissiveColor = color;
-    material.specularColor = BABYLON.Color3.Black();
-    material.disableLighting = true;
-    material.alpha = alpha;
-    material.backFaceCulling = false;
-    return material;
-  };
+    glow.addExcludedMesh(mesh);
+  }
+  meshes.push(mesh);
+  materials.push(material);
+}
 
-  const trayKeys = trayOperations(names, subsystemOf);
-  const named = trayKeys.map((entry) => entry.subsystem).filter((subsystem) => subsystem !== null);
-  const tintOf = (subsystem: string | null): string => subsystem === null ? GreyTint : TrayTints[named.indexOf(subsystem) % TrayTints.length];
-
-  const initial = codespaceLayout({
-    operations: names.map((name) => ({ name, subsystem: subsystemOf(name), files: S.DESIGN.operations[name].files.length })),
-    box: Box,
-    gap: BuildingGap,
-  });
-
-  const half = Math.max(initial.bounds.maxX - initial.bounds.minX, initial.bounds.maxZ - initial.bounds.minZ) / 2 + 22;
-  const cx = (initial.bounds.minX + initial.bounds.maxX) / 2, cz = (initial.bounds.minZ + initial.bounds.maxZ) / 2;
+function BuildFloor(meshes: BABYLON.Mesh[], materials: BABYLON.Material[], cx: number, cz: number, half: number): void
+{
   const floor = BABYLON.MeshBuilder.CreateGround("codespace-floor", { width: half * 2, height: half * 2 }, scene);
   floor.position.set(cx, -0.04, cz);
-  keep(floor, flat("codespace-floor", BABYLON.Color3.FromHexString("#0a1220"), 1));
+  KeepMesh(meshes, materials, floor, FlatMaterial(scene, "codespace-floor", BABYLON.Color3.FromHexString("#0a1220"), 1, true));
   const gridLines: BABYLON.Vector3[][] = [], gridColors: BABYLON.Color4[][] = [];
   const gridColor = new BABYLON.Color4(0.5, 0.68, 1, 0.07);
   for (let offset = -half; offset <= half; offset += 2)
@@ -94,75 +77,96 @@ export function buildCodespace(): Codespace | null
   const grid = BABYLON.MeshBuilder.CreateLineSystem("codespace-grid", { lines: gridLines, colors: gridColors, useVertexAlpha: true }, scene);
   grid.isPickable = false;
   meshes.push(grid);
+}
 
-  // One prototype and one buffer for each look a building wears, so a campus of any size is four draws.
-  // The outline is what tells them apart, and an instance cannot carry an outline colour of its own.
-  const buildings = new Map<SpotLook, Field>();
-  const buildingField = (look: SpotLook, edges: BABYLON.Color4, width: number): Field =>
+// One prototype and one buffer for each look a building wears, so a campus of any size is four draws.
+// The outline is what tells them apart, and an instance cannot carry an outline colour of its own.
+// The material a campus building wears: its vertex colours carry the paint, so it is unlit and white.
+export function BuildingMaterial(name: string): BABYLON.StandardMaterial
+{
+  const material = new BABYLON.StandardMaterial(name, scene);
+  material.disableLighting = true;
+  material.emissiveColor = BABYLON.Color3.White();
+  material.diffuseColor = BABYLON.Color3.Black();
+  material.specularColor = BABYLON.Color3.Black();
+  return material;
+}
+
+function BuildBuildingFields(buildings: Map<SpotLook, IField>, meshes: BABYLON.Mesh[], materials: BABYLON.Material[], count: number): void
+{
+  const MakeField = (look: SpotLook, edges: BABYLON.Color4, width: number): IField =>
   {
     const name = "codespace-building-" + look;
     const mesh = BABYLON.MeshBuilder.CreateBox(name, { size: 1 }, scene);
-    const material = new BABYLON.StandardMaterial(name, scene);
-    material.disableLighting = true;
-    material.emissiveColor = BABYLON.Color3.White();
-    material.diffuseColor = BABYLON.Color3.Black();
-    material.specularColor = BABYLON.Color3.Black();
+    const material = BuildingMaterial(name);
     mesh.material = material;
     mesh.metadata = { field: "spot", look };
-    paintBuilding(mesh, SideColor, RoofColor);
+    PaintBuilding(mesh, SideColor, RoofColor);
     mesh.enableEdgesRendering();
     mesh.edgesWidth = width;
     mesh.edgesColor = new BABYLON.Color4(edges.r, edges.g, edges.b, edges.a);
     glow.addExcludedMesh(mesh);
     meshes.push(mesh);
     materials.push(material);
-    const field: Field = { mesh, material, batch: new Batch(mesh, { plain: true, pickable: true }) };
-    field.batch.resize(names.length);
-    buildings.set(look, field);
-    return field;
+    const built: IField = { mesh, material, batch: new Batch(mesh, { plain: true, pickable: true }) };
+    built.batch.Resize(count);
+    buildings.set(look, built);
+    return built;
   };
-  buildingField("plain", EdgeBase, 5);
-  buildingField("changed", Amber, 5);
-  buildingField("dim", new BABYLON.Color4(EdgeBase.r, EdgeBase.g, EdgeBase.b, 0.34), 5);
+  MakeField("plain", EdgeBase, 5);
+  MakeField("changed", Amber, 5);
+  MakeField("dim", new BABYLON.Color4(EdgeBase.r, EdgeBase.g, EdgeBase.b, 0.34), 5);
+}
 
-  const owner = new Map<string, Spot>();
-  const spots: Spot[] = names.map((name, slot) =>
+function BuildSpots(names: string[], owner: Map<string, ISpot>): ISpot[]
+{
+  const spots: ISpot[] = names.map((name, slot) =>
   {
-    const roof = el("button", name, "cp-roof");
+    const roof = El("button", name, "cp-roof");
     roof.classList.add("quiet");
     roof.type = "button";
     roof.title = S.DESIGN.operations[name].summary ?? "";
-    roof.addEventListener("pointerenter", () => { D.hover.hoverFromMap = false; setHovered({ kind: "op", name }); });
-    roof.addEventListener("pointerleave", () => clearHovered("op", name));
-    roof.addEventListener("click", (event) => { event.stopPropagation(); choose("op", name); });
-    const badge = el("div", "", "cp-badge");
-    const spot: Spot = { name, subsystem: subsystemOf(name), files: operationFiles(name), count: S.DESIGN.operations[name].files.length, goalX: 0, goalZ: 0, x: 0, z: 0, height: 1.6, sink: 0, sinkGoal: 0, slot, look: null, worn: null, roof, badge, changed: 0 };
-    for (const path of spot.files) if (!owner.has(path)) owner.set(path, spot);
+    roof.addEventListener("pointerenter", () => { D.hover.hoverFromMap = false; SetHovered({ kind: "op", name }); });
+    roof.addEventListener("pointerleave", () => ClearHovered("op", name));
+    roof.addEventListener("click", (event) => { event.stopPropagation(); Choose("op", name); });
+    const badge = El("div", "", "cp-badge");
+    const spot: ISpot = { name, subsystem: SubsystemOf(name), files: OperationFiles(name), count: S.DESIGN.operations[name].files.length, goalX: 0, goalZ: 0, x: 0, z: 0, height: 1.6, sink: 0, sinkGoal: 0, slot, look: null, worn: null, roof, badge, changed: 0 };
+    for (const path of spot.files)
+    {
+      if (!owner.has(path))
+      {
+        owner.set(path, spot);
+      }
+    }
     return spot;
   });
   for (const spot of spots)
   {
-    pin(spot.roof, () => spot.sink > 0.6 ? null : new V3(spot.x, 0.05 + spot.height * (1 - spot.sink), spot.z));
-    pin(spot.badge, () => spot.changed === 0 || spot.sink > 0.3 ? null : new V3(spot.x, 0.05 + spot.height * 0.42, spot.z - Box / 2));
+    Pin(spot.roof, () => spot.sink > 0.6 ? null : new V3(spot.x, 0.05 + spot.height * (1 - spot.sink), spot.z));
+    Pin(spot.badge, () => spot.changed === 0 || spot.sink > 0.3 ? null : new V3(spot.x, 0.05 + spot.height * 0.42, spot.z - Box / 2));
   }
+  return spots;
+}
 
-  const trays: Tray[] = trayKeys.map(({ subsystem }) =>
+function BuildTrays(trayKeys: { subsystem: string | null; names: string[] }[], TintOf: (subsystem: string | null) => string, meshes: BABYLON.Mesh[], materials: BABYLON.Material[]): ITray[]
+{
+  return trayKeys.map(({ subsystem }) =>
   {
-    const tint = BABYLON.Color3.FromHexString(tintOf(subsystem));
+    const tint = BABYLON.Color3.FromHexString(TintOf(subsystem));
     const plate = BABYLON.MeshBuilder.CreateGround("codespace-tray", { width: 1, height: 1 }, scene);
-    const material = flat("codespace-tray", BABYLON.Color3.FromHexString("#0d1726"), 0.88);
-    keep(plate, material);
+    const material = FlatMaterial(scene, "codespace-tray", BABYLON.Color3.FromHexString(TrayBaseHex), 0.88, true);
+    KeepMesh(meshes, materials, plate, material);
     plate.alphaIndex = TrayOrder;
     const loop = [new V3(-0.5, 0, -0.5), new V3(0.5, 0, -0.5), new V3(0.5, 0, 0.5), new V3(-0.5, 0, 0.5), new V3(-0.5, 0, -0.5)];
     const edge = BABYLON.MeshBuilder.CreateLineSystem("codespace-tray-edge", { lines: [loop], colors: [loop.map(() => new BABYLON.Color4(tint.r, tint.g, tint.b, 0.85))], useVertexAlpha: true }, scene);
     edge.isPickable = false;
     meshes.push(edge);
-    const tray: Tray = { subsystem, tint: tintOf(subsystem), goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag: null, blocker: null };
+    const tray: ITray = { subsystem, tint: TintOf(subsystem), goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag: null, blocker: null };
     if (subsystem !== null)
     {
       // The tray's name is a plain label: a tap over the tray is answered by the wall below it, so
       // an HTML label never swallows a tap meant for a building or for the wall itself.
-      const tag = el("div", subsystem, "cp-tray");
+      const tag = El("div", subsystem, "cp-tray");
       tag.title = subsystem;
       tag.style.setProperty("--c", tray.tint);
       tray.tag = tag;
@@ -184,7 +188,7 @@ export function buildCodespace(): Codespace | null
       materials.push(wallMaterial);
       tray.blocker = wall;
       const front = (): BABYLON.Vector3 => new V3(tray.x - tray.w / 2 - 0.55, 0.05, tray.z);
-      pin(tag, front, "-50%,-50%", (project) =>
+      Pin(tag, front, "-50%,-50%", (project) =>
       {
         const a = project(new V3(tray.x - tray.w / 2 - 0.55, 0.05, tray.z + tray.d / 2)), b = project(new V3(tray.x - tray.w / 2 - 0.55, 0.05, tray.z - tray.d / 2));
         const angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
@@ -193,11 +197,13 @@ export function buildCodespace(): Codespace | null
     }
     return tray;
   });
+}
 
-  // A hexagon's alpha is most of its reading and an instance cannot carry one, so it gets one mesh per
-  // level: the quiet resting one, the one a chosen operation lights, and the ghost a filter leaves.
-  const dataFields = new Map<DatumLook, Field>();
-  const datumField = (look: DatumLook, alpha: number): Field =>
+// A hexagon's alpha is most of its reading and an instance cannot carry one, so it gets one mesh per
+// level: the quiet resting one, the one a chosen operation lights, and the ghost a filter leaves.
+function BuildDataFields(dataFields: Map<DatumLook, IField>, meshes: BABYLON.Mesh[], materials: BABYLON.Material[]): void
+{
+  const MakeField = (look: DatumLook, alpha: number): IField =>
   {
     const name = "codespace-data-" + look;
     const mesh = BABYLON.MeshBuilder.CreateCylinder(name, { height: 0.3, diameter: 1.3, tessellation: 6 }, scene);
@@ -210,40 +216,90 @@ export function buildCodespace(): Codespace | null
     mesh.metadata = { field: "datum" };
     meshes.push(mesh);
     materials.push(material);
-    const field: Field = { mesh, material, batch: new Batch(mesh, { plain: true, pickable: true }) };
-    field.batch.resize(Object.keys(S.DESIGN.data).length);
-    dataFields.set(look, field);
-    return field;
+    const built: IField = { mesh, material, batch: new Batch(mesh, { plain: true, pickable: true }) };
+    built.batch.Resize(Object.keys(S.DESIGN.data).length);
+    dataFields.set(look, built);
+    return built;
   };
-  datumField("unlit", 0.35);
-  datumField("lit", 1);
-  datumField("ghost", 0.1);
+  MakeField("unlit", 0.35);
+  MakeField("lit", 1);
+  MakeField("ghost", 0.1);
+}
 
-  const data: Datum[] = Object.keys(S.DESIGN.data).map((name, slot) =>
+function BuildDatums(): IDatum[]
+{
+  return Object.keys(S.DESIGN.data).map((name, slot) =>
   {
-    const tag = el("button", name, "cp-data");
+    const tag = El("button", name, "cp-data");
     tag.classList.add("quiet");
     tag.type = "button";
     tag.title = S.DESIGN.data[name]?.summary ?? "";
-    tag.addEventListener("pointerenter", () => { D.hover.hoverFromMap = false; setHovered({ kind: "datum", name }); });
-    tag.addEventListener("pointerleave", () => clearHovered("datum", name));
-    tag.addEventListener("click", (event) => { event.stopPropagation(); choose("datum", name); });
-    const datum: Datum = { name, goalX: 0, goalZ: 0, x: 0, z: 0, slot, look: null, tag };
-    pin(tag, () => new V3(datum.x, 0.1, datum.z), "-50%,16px").datum = name;
+    tag.addEventListener("pointerenter", () => { D.hover.hoverFromMap = false; SetHovered({ kind: "datum", name }); });
+    tag.addEventListener("pointerleave", () => ClearHovered("datum", name));
+    tag.addEventListener("click", (event) => { event.stopPropagation(); Choose("datum", name); });
+    const datum: IDatum = { name, goalX: 0, goalZ: 0, x: 0, z: 0, slot, look: null, tag };
+    Pin(tag, () => new V3(datum.x, 0.1, datum.z), "-50%,16px").datum = name;
     return datum;
   });
+}
 
-  const made: Codespace = { spots, trays, data, owner, buildings, pool: [], dataFields, meshes, materials, bounds: initial.bounds, version: 0 };
+export function BuildCodespace(): ICodespace | null
+{
+  const names = Object.keys(S.DESIGN.operations);
+  if (names.length === 0)
+  {
+    return null;
+  }
+  const meshes: BABYLON.Mesh[] = [];
+  const materials: BABYLON.Material[] = [];
+
+  const trayKeys = TrayOperations(names, SubsystemOf);
+  const named = trayKeys.map((entry) => entry.subsystem).filter((subsystem) => subsystem !== null);
+  const TintOf = (subsystem: string | null): string => subsystem === null ? GreyTint : TrayTints[named.indexOf(subsystem) % TrayTints.length];
+
+  const initial = CodespaceLayout({
+    operations: names.map((name) => ({ name, subsystem: SubsystemOf(name), files: S.DESIGN.operations[name].files.length })),
+    box: Box,
+    gap: BuildingGap,
+  });
+
+  const half = Math.max(initial.bounds.maxX - initial.bounds.minX, initial.bounds.maxZ - initial.bounds.minZ) / 2 + 22;
+  const cx = (initial.bounds.minX + initial.bounds.maxX) / 2, cz = (initial.bounds.minZ + initial.bounds.maxZ) / 2;
+  BuildFloor(meshes, materials, cx, cz, half);
+
+  const buildings = new Map<SpotLook, IField>();
+  BuildBuildingFields(buildings, meshes, materials, names.length);
+
+  const owner = new Map<string, ISpot>();
+  const spots = BuildSpots(names, owner);
+
+  const trays = BuildTrays(trayKeys, TintOf, meshes, materials);
+
+  const dataFields = new Map<DatumLook, IField>();
+  BuildDataFields(dataFields, meshes, materials);
+
+  const data = BuildDatums();
+
+  const made: ICodespace = { spots, trays, data, owner, buildings, pool: [], dataFields, meshes, materials, bounds: initial.bounds, version: 0 };
   return made;
 }
 
-export function disposeCodespace(): void
+export function DisposeCodespace(): void
 {
-  disposeBoard();
-  clearOpPulses();
-  if (!D.view.codespace) return;
-  for (const mesh of D.view.codespace.meshes) mesh.dispose();
-  for (const material of D.view.codespace.materials) material.dispose();
+  DisposeBoard();
+  ClearOpPulses();
+  if (D.view.codespace === null)
+  {
+    return;
+  }
+  for (const mesh of D.view.codespace.meshes)
+  {
+    mesh.dispose();
+  }
+  for (const material of D.view.codespace.materials)
+  {
+    material.dispose();
+  }
   overlay.replaceChildren();
   D.agent.agentShown = "";
   litTrays.clear();

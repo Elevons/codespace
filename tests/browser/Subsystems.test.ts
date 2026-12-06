@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { spreadOfFiles, subsystemOfPath } from '../../public/core/subsystems.ts'
+import { SpreadOfFiles, SubsystemOfPath } from '../../public/core/subsystems.ts'
 
 const subsystems = {
     repo: { folders: ['src/repo'] },
@@ -11,28 +11,28 @@ const subsystems = {
 
 test('A path belongs to the subsystem whose folder is its longest prefix', () =>
 {
-    assert.equal(subsystemOfPath(subsystems, 'src/repo/Repo.ts'), 'repo')
-    assert.equal(subsystemOfPath(subsystems, 'src/repo/describe/Ingest.ts'), 'describe')
-    assert.equal(subsystemOfPath(subsystems, 'public/main.ts'), 'page')
+    assert.equal(SubsystemOfPath(subsystems, 'src/repo/Repo.ts'), 'repo')
+    assert.equal(SubsystemOfPath(subsystems, 'src/repo/describe/Ingest.ts'), 'describe')
+    assert.equal(SubsystemOfPath(subsystems, 'public/main.ts'), 'page')
 })
 
 test('A folder matches by whole path segments, not by characters', () =>
 {
-    assert.equal(subsystemOfPath(subsystems, 'src/repository/x.ts'), undefined)
-    assert.equal(subsystemOfPath(subsystems, 'src/serverless/x.ts'), 'server')
-    assert.equal(subsystemOfPath(subsystems, 'src/servers/x.ts'), undefined)
-    assert.equal(subsystemOfPath(subsystems, 'README.md'), undefined)
+    assert.equal(SubsystemOfPath(subsystems, 'src/repository/x.ts'), undefined)
+    assert.equal(SubsystemOfPath(subsystems, 'src/serverless/x.ts'), 'server')
+    assert.equal(SubsystemOfPath(subsystems, 'src/servers/x.ts'), undefined)
+    assert.equal(SubsystemOfPath(subsystems, 'README.md'), undefined)
 })
 
 test('An operation stands on the subsystem owning most of its files, ties to the first name', () =>
 {
-    const many = spreadOfFiles(subsystems, ['src/repo/a.ts', 'src/repo/b.ts', 'public/main.ts', 'src/server/Api.ts', 'README.md'])
+    const many = SpreadOfFiles(subsystems, ['src/repo/a.ts', 'src/repo/b.ts', 'public/main.ts', 'src/server/Api.ts', 'README.md'])
     assert.equal(many.principal, 'repo')
     assert.deepEqual(many.others, ['page', 'server'])
-    const tie = spreadOfFiles(subsystems, ['public/main.ts', 'src/server/Api.ts'])
+    const tie = SpreadOfFiles(subsystems, ['public/main.ts', 'src/server/Api.ts'])
     assert.equal(tie.principal, 'page')
     assert.deepEqual(tie.others, ['server'])
-    const none = spreadOfFiles(subsystems, ['README.md'])
+    const none = SpreadOfFiles(subsystems, ['README.md'])
     assert.equal(none.principal, undefined)
     assert.deepEqual(none.others, [])
 })

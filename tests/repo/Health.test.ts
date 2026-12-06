@@ -4,7 +4,7 @@ import type { IArchitecture } from '../../src/repo/describe/Architecture.ts'
 import { OversizedLines, ScanSecretsAsync, SecretsIn, ShippedPath, Survey } from '../../src/repo/report/Health.ts'
 import { makeRepo, removeTemp, send, startApi } from '../support.ts'
 
-function architecture(): IArchitecture
+function BuildArchitecture(): IArchitecture
 {
     return {
         layers: ['base', 'ui'],
@@ -24,7 +24,7 @@ test('A survey counts the codebase and names what is worth a look', () =>
 {
     const edges: Array<[string, string]> = [['src/base.ts', 'src/ui.ts'], ['src/ui.ts', 'src/base.ts']]
     const lines = { 'src/base.ts': OversizedLines + 100, 'src/ui.ts': 20, 'src/orphan.ts': 10 }
-    const report = Survey(architecture(), edges, lines, ['src/base.ts', 'src/ui.ts', 'src/orphan.ts', 'README.md', 'package-lock.json'])
+    const report = Survey(BuildArchitecture(), edges, lines, ['src/base.ts', 'src/ui.ts', 'src/orphan.ts', 'README.md', 'package-lock.json'])
 
     assert.equal(report.files, 5)
     assert.equal(report.codeFiles, 3)
@@ -43,7 +43,7 @@ test('A survey counts the codebase and names what is worth a look', () =>
 
 test('A survey of a tidy repository has nothing oversized and no breaks', () =>
 {
-    const report = Survey(architecture(), [['src/ui.ts', 'src/base.ts']], { 'src/base.ts': 10, 'src/ui.ts': 12 }, ['src/base.ts', 'src/ui.ts', 'src/orphan.ts'])
+    const report = Survey(BuildArchitecture(), [['src/ui.ts', 'src/base.ts']], { 'src/base.ts': 10, 'src/ui.ts': 12 }, ['src/base.ts', 'src/ui.ts', 'src/orphan.ts'])
     assert.equal(report.layerBreaks, 0)
     assert.deepEqual(report.oversized, [])
     assert.deepEqual(report.breakGroups, [])
@@ -81,7 +81,10 @@ test('A scan reads the shipped files it can, and says how many it read', async (
     const files = ['public/app.js', 'src/server.ts', 'public/missing.js']
     const scan = await ScanSecretsAsync(files, async (path) =>
     {
-        if (path === 'public/missing.js') throw new Error('Forbidden')
+        if (path === 'public/missing.js')
+        {
+            throw new Error('Forbidden')
+        }
         return 'const api_key = "abcdefghij"\n'
     })
     assert.equal(scan.scanned, 1)

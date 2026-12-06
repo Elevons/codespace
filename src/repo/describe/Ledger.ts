@@ -50,7 +50,13 @@ export class Ledger
 
     public static ForgetDesignAsync(root: string, kind: 'operations' | 'data', names: readonly string[]): Promise<void>
     {
-        return Ledger.ChangeAsync(root, async (ledger) => { for (const name of names) delete ledger.design[kind][name] })
+        return Ledger.ChangeAsync(root, async (ledger) =>
+        {
+            for (const name of names)
+            {
+                delete ledger.design[kind][name]
+            }
+        })
     }
 
     public static async HashesAsync(repo: Repo, paths: Iterable<string>): Promise<Map<string, string>>
@@ -77,7 +83,10 @@ export class Ledger
                 for (const [path, raw] of Object.entries(files))
                 {
                     const stamp = raw as Partial<IStamp> | null
-                    if (typeof stamp?.hash === 'string') result.files[path] = { hash: stamp.hash }
+                    if (typeof stamp?.hash === 'string') result.files[path] =
+                    {
+                        hash: stamp.hash
+                    }
                 }
             const design = parsed?.design as Record<string, unknown> | null | undefined
             for (const kind of ['operations', 'data'] as const)
@@ -94,7 +103,10 @@ export class Ledger
             }
             return result
         }
-        catch { return result }
+        catch
+        {
+            return result
+        }
     }
 
     public static RecordAsync(repo: Repo, paths: readonly string[]): Promise<void>
@@ -113,14 +125,36 @@ export class Ledger
     {
         return Ledger.ChangeAsync(root, async ({ files, design }) =>
         {
-            for (const { from, to } of moves) if (files[from] !== undefined) { files[to] = files[from]!; delete files[from] }
-            for (const path of forget) delete files[path]
+            for (const { from, to } of moves)
+            {
+                if (files[from] !== undefined)
+                {
+                    files[to] = files[from]!
+                    delete files[from]
+                }
+            }
+            for (const path of forget)
+            {
+                delete files[path]
+            }
             for (const section of [design.operations, design.data])
+            {
                 for (const stamps of Object.values(section))
                 {
-                    for (const { from, to } of moves) if (stamps[from] !== undefined) { stamps[to] = stamps[from]!; delete stamps[from] }
-                    for (const path of forget) delete stamps[path]
+                    for (const { from, to } of moves)
+                    {
+                        if (stamps[from] !== undefined)
+                        {
+                            stamps[to] = stamps[from]!
+                            delete stamps[from]
+                        }
+                    }
+                    for (const path of forget)
+                    {
+                        delete stamps[path]
+                    }
                 }
+            }
         })
     }
 
@@ -144,7 +178,10 @@ export class Ledger
             const text = await repo.ReadFileAsync(path)
             return { hash: createHash('sha1').update(text).digest('hex') }
         }
-        catch { return null }
+        catch
+        {
+            return null
+        }
     }
 
     private static ChangeAsync(root: string, change: (ledger: ILedger) => Promise<void>): Promise<void>

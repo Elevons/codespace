@@ -18,7 +18,7 @@ Node 22.19 or newer is required. Run `npm run build` after touching any `public/
 
 1. **Keep `.codespace/architecture.json` true in the same change.** When you add, move, rename, delete, or repurpose a file, update `.codespace/architecture.json` (by editing it or via `src/cli/Cli.ts apply` — all-or-nothing validation).
    - **Layers** (bottom plane first): `docs`, `config`, `model`, `data`, `repo`, `api`, `render`, `panels`, `shell`, `entry`, `tests`. Layers are shared across subsystems.
-   - **Subsystems**: named bundles of folders (`summary`, `folders`). A file has no `subsystem` field; it belongs to the longest-prefix folder (`SubsystemOf` in `src/repo/describe/Architecture.ts`, `subsystemOfPath` in `public/core/subsystems.ts`).
+   - **Subsystems**: named bundles of folders (`summary`, `folders`). A file has no `subsystem` field; it belongs to the longest-prefix folder (`SubsystemOfPath` in `public/core/subsystems.ts`).
    - **Tags**: `entry`, `orchestrate`, `core`, `data`, `io`, `ui`, `config`, `test` (canonical colors in `public/core/tags.ts`). Unknown tags draw grey.
    - **Notes, not source comments**: put declaration and step explanations in `files[path].notes` (`Name`, `Class.member`, `Name:1`). Do **not** add JSDoc (`/** … */`) or `//>` step comments to source files; keep code comments to a short *why*. Max 2000 chars per summary or note.
    - **Operations & data**: keep every described non-skipped file placed in an operation step or data entry, keep `files` on each operation matching its `steps[].files`, and use plain words (no filenames) in `step.text`. See `docs/architecture.md` for full schema and UI rules.
@@ -27,8 +27,8 @@ Node 22.19 or newer is required. Run `npm run build` after touching any `public/
    - When exposing or changing an agent endpoint, update `src/server/Tools.ts` (`MapTools`) in the same change (`tests/server/Tools.test.ts` runs every tool live).
    - When changing CLI commands or chat map usage, update `src/agent/Instructions.ts` as well.
 3. **Browser & cross-runtime rules.**
-   - Twelve pure files under `public/{core,data,chat}/` are imported by `src/` and compiled by both tsconfigs; run `npm run build`, `npm run typecheck`, and `npm test` after editing any of them.
-   - Never hardcode `"/api/"` in `public/**/*.ts`; use `api(...)` from `public/net/endpoint.ts` so `?repo=` and reverse-proxy subpaths work (`tests/server/Server.test.ts` enforces this).
+   - Thirteen pure files under `public/{core,data,chat}/` are imported by `src/` and compiled by both tsconfigs; run `npm run build`, `npm run typecheck`, and `npm test` after editing any of them.
+   - Never hardcode `"/api/"` in `public/**/*.ts`; use `Api(...)` from `public/net/endpoint.ts` so `?repo=` and reverse-proxy subpaths work (`tests/server/Server.test.ts` enforces this).
    - Keep code modules focused and below `600` lines (`OversizedLines` in `src/repo/report/Health.ts`; see `docs/review-rubric.md`).
 4. **House style — TypeScript written in C#-inspired conventions.**
    - Interfaces take an `I` prefix (`IArchitecture`, `IFileEntry`); an asynchronous function or method takes an `Async` suffix (`ReadAsync`, `UpdateAsync`).

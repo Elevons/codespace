@@ -19,11 +19,23 @@ export interface IFlowStep
     note: string
 }
 
+interface IFlowOpen
+{
+    kind: OpenKind
+    name: string
+}
+
+interface IFlowFilter
+{
+    subsystems: string[]
+    layers: string[]
+}
+
 export interface IFlowView
 {
     lens?: MapLens
-    open?: { kind: OpenKind; name: string }
-    filter?: { subsystems: string[]; layers: string[] }
+    open?: IFlowOpen
+    filter?: IFlowFilter
 }
 
 export interface IFlow

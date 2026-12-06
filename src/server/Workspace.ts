@@ -61,7 +61,13 @@ export class Workspace
         if (this.known === null || this.known.root !== root || now - this.known.at > KnownFilesTtl)
         {
             const files = this.repo.ListFilesAsync().then((list) => new Set(list) as ReadonlySet<string>)
-            files.catch(() => { if (this.known?.files === files) this.known = null })
+            files.catch(() =>
+            {
+                if (this.known?.files === files)
+                {
+                    this.known = null
+                }
+            })
             this.known = { root, at: now, files }
         }
         return this.known.files
@@ -74,22 +80,31 @@ export class Workspace
 
     public async SwitchAsync(path: string): Promise<IWorkspaceInfo>
     {
-        if (this.pinned) throw new Error('This page reads the repository it was opened with (?repo=), so it cannot switch.')
-        const repo = await Repo.OpenAsync(Workspace.ResolvePath(path))
-        this.repo = repo
+        if (this.pinned)
+        {
+            throw new Error('This page reads the repository it was opened with (?repo=), so it cannot switch.')
+        }
+
+        const openedRepo = await Repo.OpenAsync(Workspace.ResolvePath(path))
+        this.repo = openedRepo
         this.Watch()
         this.view.Clear()
         this.view.Isolate(null)
         this.view.Select(null)
         this.view.ResetDesign()
-        this.Remember(repo)
+        this.Remember(openedRepo)
         this.view.RepoChanged()
         return this.Info
     }
 
     public Close(): void
     {
-        if (this.watchTimer !== null) { clearTimeout(this.watchTimer); this.watchTimer = null }
+        if (this.watchTimer !== null)
+        {
+            clearTimeout(this.watchTimer)
+            this.watchTimer = null
+        }
+
         this.watcher?.close()
         this.watcher = null
     }
@@ -103,12 +118,23 @@ export class Workspace
             this.watcher = watch(join(this.repo.Root, CodespaceFolder), { persistent: false }, (_event, name) =>
             {
                 // A write or a rename into place names the file; a change below the folder leaves it unnamed.
-                if (name !== null && String(name) !== basename(ArchitecturePath)) return
+                if (name !== null && String(name) !== basename(ArchitecturePath))
+                {
+                    return
+                }
+
                 this.Changed()
             })
-            this.watcher.on('error', () => { this.watcher?.close(); this.watcher = null })
+            this.watcher.on('error', () =>
+            {
+                this.watcher?.close()
+                this.watcher = null
+            })
         }
-        catch { this.WatchForFolder() }
+        catch
+        {
+            this.WatchForFolder()
+        }
     }
 
     // The repository has not been described yet, so .codespace does not exist and watching inside it
@@ -121,16 +147,30 @@ export class Workspace
         {
             this.watcher = watch(this.repo.Root, { persistent: false }, () =>
             {
-                if (existsSync(join(this.repo.Root, CodespaceFolder))) this.Watch()
+                if (existsSync(join(this.repo.Root, CodespaceFolder)))
+                {
+                    this.Watch()
+                }
             })
-            this.watcher.on('error', () => { this.watcher?.close(); this.watcher = null })
+            this.watcher.on('error', () =>
+            {
+                this.watcher?.close()
+                this.watcher = null
+            })
         }
-        catch { this.watcher = null }
+        catch
+        {
+            this.watcher = null
+        }
     }
 
     private Changed(): void
     {
-        if (this.watchTimer !== null) return
+        if (this.watchTimer !== null)
+        {
+            return
+        }
+
         this.watchTimer = setTimeout(() =>
         {
             this.watchTimer = null
@@ -142,8 +182,16 @@ export class Workspace
     public static ResolvePath(path: string): string
     {
         const trimmed = path.trim()
-        if (trimmed === '~') return homedir()
-        if (trimmed.startsWith('~/')) return resolve(homedir(), trimmed.slice(2))
+        if (trimmed === '~')
+        {
+            return homedir()
+        }
+
+        if (trimmed.startsWith('~/'))
+        {
+            return resolve(homedir(), trimmed.slice(2))
+        }
+
         return resolve(trimmed)
     }
 
@@ -175,33 +223,52 @@ export class Workspaces
     public Close(): void
     {
         this.main.Close()
-        for (const workspace of this.pinned.values()) workspace.Close()
+        for (const workspace of this.pinned.values())
+        {
+            workspace.Close()
+        }
+
         this.pinned.clear()
     }
 
     public async ForAsync(repo: string | null): Promise<Workspace>
     {
-        if (repo === null || repo.trim() === '') return this.main
+        if (repo === null || repo.trim() === '')
+        {
+            return this.main
+        }
+
         const root = Workspace.ResolvePath(repo)
-        if (root === this.main.repo.Root) return this.main
-        const held = this.pinned.get(root)
-        if (held !== undefined)
+        if (root === this.main.repo.Root)
+        {
+            return this.main
+        }
+
+        const cachedWorkspace = this.pinned.get(root)
+        if (cachedWorkspace !== undefined)
         {
             this.pinned.delete(root)
-            this.pinned.set(root, held)
-            return held
+            this.pinned.set(root, cachedWorkspace)
+            return cachedWorkspace
         }
-        const opened = await Workspace.OpenAsync(root, true)
+
+        const openedWorkspace = await Workspace.OpenAsync(root, true)
         // A path that is a link to an open repository reads that one.
-        const known = this.pinned.get(opened.repo.Root)
-        if (known !== undefined) { opened.Close(); return known }
-        this.pinned.set(opened.repo.Root, opened)
+        const aliasWorkspace = this.pinned.get(openedWorkspace.repo.Root)
+        if (aliasWorkspace !== undefined)
+        {
+            openedWorkspace.Close()
+            return aliasWorkspace
+        }
+
+        this.pinned.set(openedWorkspace.repo.Root, openedWorkspace)
         while (this.pinned.size > MaxPinned)
         {
-            const oldest = this.pinned.keys().next().value!
-            this.pinned.get(oldest)?.Close()
-            this.pinned.delete(oldest)
+            const oldestRoot = this.pinned.keys().next().value!
+            this.pinned.get(oldestRoot)?.Close()
+            this.pinned.delete(oldestRoot)
         }
-        return opened
+
+        return openedWorkspace
     }
 }

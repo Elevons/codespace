@@ -1,7 +1,7 @@
-export function RefineGuide(cli: string, root: string): string
+export function RefineGuide(cliPath: string, root: string): string
 {
     return `Second pass: refine the layers and subsystems. Once "status" reports "remaining": 0, check what you wrote against the repository's imports:
-  node --experimental-transform-types ${cli} refine --repo ${root}
+  node --experimental-transform-types ${cliPath} refine --repo ${root}
 It prints JSON, and decides nothing itself. It is a list of questions to ask of the code:
 - "breaks": imports where a lower layer uses a higher one, which the map draws as red lines. Grouped by pair of layers, with "count", "ordinary" (imports between the same two layers that point the right way, for scale), and a few "examples" with what each file is for ("typeOnly": true when the import brings in only types). "breakCount" counts all of them.
 - "moves": files that would sit in fewer breaks on another layer ("suggestLayer", "breaksNow" to "breaksIfMoved"). This holds every other file still, so a suggestion is a candidate, not a verdict: a move can lower the count while misnaming the file's job.

@@ -3,12 +3,12 @@ interface ISubsystemFolders
     folders: readonly string[];
 }
 
-function insideFolder(path: string, folder: string): boolean
+function InsideFolder(path: string, folder: string): boolean
 {
     return path === folder || path.startsWith(`${folder}/`);
 }
 
-export function subsystemOfPath(subsystems: Readonly<Record<string, ISubsystemFolders>>, path: string): string | undefined
+export function SubsystemOfPath(subsystems: Readonly<Record<string, ISubsystemFolders>>, path: string): string | undefined
 {
     let owner: string | undefined;
     let longest = -1;
@@ -16,7 +16,11 @@ export function subsystemOfPath(subsystems: Readonly<Record<string, ISubsystemFo
     {
         for (const folder of entry.folders)
         {
-            if (folder.length > longest && insideFolder(path, folder)) { owner = name; longest = folder.length; }
+            if (folder.length > longest && InsideFolder(path, folder))
+            {
+                owner = name;
+                longest = folder.length;
+            }
         }
     }
     return owner;
@@ -28,15 +32,18 @@ export interface ISubsystemSpread
     others: string[];
 }
 
-export function spreadOfFiles(subsystems: Readonly<Record<string, ISubsystemFolders>>, files: readonly string[]): ISubsystemSpread
+export function SpreadOfFiles(subsystems: Readonly<Record<string, ISubsystemFolders>>, files: readonly string[]): ISubsystemSpread
 {
     const counts = new Map<string, number>();
     for (const path of new Set(files))
     {
-        const owner = subsystemOfPath(subsystems, path);
-        if (owner !== undefined) counts.set(owner, (counts.get(owner) ?? 0) + 1);
+        const owner = SubsystemOfPath(subsystems, path);
+        if (owner !== undefined)
+        {
+            counts.set(owner, (counts.get(owner) ?? 0) + 1);
+        }
     }
-    const ranked = [...counts.entries()].sort(([a, countA], [b, countB]) => countB - countA || (a < b ? -1 : 1));
+    const ranked = [...counts.entries()].sort(([firstName, firstCount], [secondName, secondCount]) => secondCount - firstCount || (firstName < secondName ? -1 : 1));
     const principal = ranked[0]?.[0];
     return { principal, others: ranked.slice(1).map(([name]) => name).sort() };
 }

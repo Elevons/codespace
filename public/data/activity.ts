@@ -45,7 +45,7 @@ export interface ITrailStep
 
 export const FILE_ACTIVITY_KINDS = ['read', 'search', 'edit', 'run'] as const
 
-export type FileActivityKind = typeof FILE_ACTIVITY_KINDS[number]
+type FileActivityKind = typeof FILE_ACTIVITY_KINDS[number]
 
 // The one verb table: `now` while the agent works, `past` once it is done.
 export const ActivityVerbs: Record<FileActivityKind, { now: string, past: string }> = {
@@ -79,15 +79,30 @@ export function TrailSteps(activities: readonly IActivity[], limit = MaxTrail): 
     {
         if (activity.kind === 'say' || activity.kind === 'narrate')
         {
-            if (activity.text !== '') caption = activity.text
+            if (activity.text !== '')
+            {
+                caption = activity.text
+            }
             continue
         }
-        if (!TouchesFiles(activity.kind)) continue
+        if (!TouchesFiles(activity.kind))
+        {
+            continue
+        }
         for (const path of activity.paths)
         {
-            if (IsFolderPath(path)) continue
-            if (previous !== null && previous.path === path && previous.kind === activity.kind) continue
-            if (steps.length >= limit) return steps
+            if (IsFolderPath(path))
+            {
+                continue
+            }
+            if (previous !== null && previous.path === path && previous.kind === activity.kind)
+            {
+                continue
+            }
+            if (steps.length >= limit)
+            {
+                return steps
+            }
             const verb = ActivityVerbs[activity.kind].past
             steps.push({ path, note: caption !== '' ? caption : verb })
             caption = ''
@@ -109,8 +124,14 @@ export function NoteAgentRow(rows: Map<string, IAgentRow>, activity: IActivity):
     }
     else if (activity.kind === 'say' || activity.kind === 'narrate')
     {
-        if (activity.text !== '') row.caption = activity.text
-        if (activity.paths.length > 0) row.path = activity.paths[activity.paths.length - 1]!
+        if (activity.text !== '')
+        {
+            row.caption = activity.text
+        }
+        if (activity.paths.length > 0)
+        {
+            row.path = activity.paths[activity.paths.length - 1]!
+        }
     }
     rows.set(activity.agent, row)
 }
@@ -122,5 +143,5 @@ export function AgentIsLive(row: IAgentRow, now: number): boolean
 
 export function SortedAgentRows(rows: Iterable<IAgentRow>): IAgentRow[]
 {
-    return [...rows].sort((a, b) => b.at - a.at || a.agent.localeCompare(b.agent))
+    return [...rows].sort((left, right) => right.at - left.at || left.agent.localeCompare(right.agent))
 }

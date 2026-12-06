@@ -57,30 +57,31 @@ test('A workspace tells its pages when the architecture file changes, and watche
     const first = await makeRepo({ '.codespace/architecture.json': '{}\n' }, 'codespace-watch-a-')
     const second = await makeRepo({ '.codespace/architecture.json': '{}\n' }, 'codespace-watch-b-')
     const workspace = await Workspace.OpenAsync(first)
-    const told: string[] = []
-    workspace.view.ArchitectureChanged = () => { told.push(workspace.repo.Root) }
+    const toldRoots: string[] = []
+    workspace.view.ArchitectureChanged = () => { toldRoots.push(workspace.repo.Root) }
     try
     {
         // A watch may report one write as several callbacks, and the server coalesces them, so a write
         // is checked by the root it names, not by how many callbacks it took.
-        let seen = told.length
+        let seenCount = toldRoots.length
         await writeFile(join(first, '.codespace', 'architecture.json'), '{"layers": []}\n')
-        await waitFor(() => told.length > seen && told.includes(first))
+        await waitFor(() => toldRoots.length > seenCount && toldRoots.includes(first))
 
         // After a switch, the watch follows the repository the map now reads.
         await workspace.SwitchAsync(second)
-        seen = told.length
+        seenCount = toldRoots.length
         await writeFile(join(second, '.codespace', 'architecture.json'), '{"layers": ["config"]}\n')
-        await waitFor(() => told.length > seen && told.includes(second))
+        await waitFor(() => toldRoots.length > seenCount && toldRoots.includes(second))
 
         // A change elsewhere in the folder is not the architecture file, and is not announced.
         await writeFile(join(second, '.codespace', 'ingested.json'), '{}\n')
+
         // The architecture file written after it is announced too; every write was seen, and the roots
         // told are the two repositories in order, however the watcher coalesced the callbacks.
-        seen = told.length
+        seenCount = toldRoots.length
         await writeFile(join(second, '.codespace', 'architecture.json'), '{"layers": ["docs"]}\n')
-        await waitFor(() => told.length > seen)
-        assert.deepEqual([...new Set(told)], [first, second])
+        await waitFor(() => toldRoots.length > seenCount)
+        assert.deepEqual([...new Set(toldRoots)], [first, second])
     }
     finally
     {

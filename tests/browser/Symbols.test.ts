@@ -1,10 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CODE_FILE, symbolsOf } from '../../public/core/symbols.ts'
+import { CODE_FILE, SymbolsOf } from '../../public/core/symbols.ts'
 
 test('symbolsOf lists top-level declarations and class members with their source', () =>
 {
-    const found = symbolsOf([
+    const found = SymbolsOf([
         'export function foo() {',
         '  return 1',
         '}',
@@ -30,7 +30,7 @@ test('symbolsOf lists top-level declarations and class members with their source
 
 test('symbolsOf reads arrows, async and generic declarations, and default exports', () =>
 {
-    const found = symbolsOf([
+    const found = SymbolsOf([
         'export async function fetchAll() {',
         '  return 1',
         '}',
@@ -53,7 +53,7 @@ test('symbolsOf reads arrows, async and generic declarations, and default export
 
 test('symbolsOf treats an enum as a class, and an interface member as a function or a variable', () =>
 {
-    const found = symbolsOf([
+    const found = SymbolsOf([
         'export enum Color {',
         '  Red,',
         '  Green',

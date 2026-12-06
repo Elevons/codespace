@@ -1,7 +1,11 @@
-export function ReadOption(args: readonly string[], name: string): string | undefined
+export function ReadOption(args: readonly string[], optionName: string): string | undefined
 {
-    const withEquals = args.find((arg) => arg.startsWith(name + '='))
-    if (withEquals !== undefined) return withEquals.slice(name.length + 1)
-    const index = args.indexOf(name)
+    const equalsArgument = args.find((argument) => argument.startsWith(optionName + '='))
+    if (equalsArgument !== undefined)
+    {
+        return equalsArgument.slice(optionName.length + 1)
+    }
+
+    const index = args.indexOf(optionName)
     return index >= 0 ? args[index + 1] : undefined
 }

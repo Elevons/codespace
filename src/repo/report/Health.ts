@@ -1,4 +1,4 @@
-import { SkippedSummary } from '../describe/Ingest.ts'
+import { SkippedSummary } from '../../../public/data/folders.ts'
 import { Refine } from '../describe/Refine.ts'
 import type { IHealthReport, ISecretFinding } from '../../../public/data/health.ts'
 import type { IArchitecture } from '../describe/Architecture.ts'
@@ -9,6 +9,7 @@ const MaxFindings = 12
 
 const MaxScannedFiles = 400
 const MaxScannedChars = 200_000
+const MaxScannedLine = 500
 
 const ScanLimit = 8
 
@@ -35,13 +36,19 @@ export function SecretsIn(path: string, text: string): ISecretFinding[]
 {
     const found: ISecretFinding[] = []
     const lines = text.split('\n')
-    lines.forEach((line, index) =>
+    for (const [index, line] of lines.entries())
     {
-        if (line.length > 500) return
+        if (line.length > MaxScannedLine)
+        {
+            continue
+        }
         const seen = new Set<string>()
         const take = (key: string, value: string): void =>
         {
-            if (Placeholder.test(value) || seen.has(key)) return
+            if (Placeholder.test(value) || seen.has(key))
+            {
+                return
+            }
             seen.add(key)
             const hint = value.length <= 4 ? '…' : value.slice(0, 4) + '… (' + value.length + ' characters)'
             found.push({ path, line: index + 1, key, hint })
@@ -53,17 +60,32 @@ export function SecretsIn(path: string, text: string): ISecretFinding[]
             while ((match = shape.exec(line)) !== null)
             {
                 const [, key, , value] = match
-                if (value === undefined) continue
+                if (value === undefined)
+                {
+                    continue
+                }
                 // A name that ends in "key" must also hold something that is not only a word.
-                if (shape === EndedKey && (StructuralKey.test(key!) || !HasVariety.test(value))) continue
+                if (shape === EndedKey && (StructuralKey.test(key!) || !HasVariety.test(value)))
+                {
+                    continue
+                }
                 take(key!, value)
             }
         }
-    })
+    }
     return found
 }
 
-export async function ScanSecretsAsync(files: readonly string[], read: (path: string) => Promise<string>): Promise<{ findings: ISecretFinding[], scanned: number }>
+function CompareFindings(first: ISecretFinding, second: ISecretFinding): number
+{
+    if (first.path !== second.path)
+    {
+        return first.path < second.path ? -1 : 1
+    }
+    return first.line - second.line
+}
+
+export async function ScanSecretsAsync(files: readonly string[], readFileAsync: (path: string) => Promise<string>): Promise<{ findings: ISecretFinding[], scanned: number }>
 {
     const candidates = files.filter(ShippedPath).slice(0, MaxScannedFiles)
     const findings: ISecretFinding[] = []
@@ -75,19 +97,28 @@ export async function ScanSecretsAsync(files: readonly string[], read: (path: st
         {
             const path = candidates[next++]!
             let text: string
-            try { text = await read(path) }
-            catch { continue }
+            try { text = await readFileAsync(path) }
+            catch
+            {
+                continue
+            }
             scanned++
-            if (findings.length >= MaxFindings) continue
+            if (findings.length >= MaxFindings)
+            {
+                continue
+            }
             for (const finding of SecretsIn(path, text.slice(0, MaxScannedChars)))
             {
-                if (findings.length >= MaxFindings) break
+                if (findings.length >= MaxFindings)
+                {
+                    break
+                }
                 findings.push(finding)
             }
         }
     })
     await Promise.all(workers)
-    findings.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - b.line))
+    findings.sort(CompareFindings)
     return { findings: findings.slice(0, MaxFindings), scanned }
 }
 
@@ -101,7 +132,7 @@ export function Survey(architecture: IArchitecture, edges: ReadonlyArray<readonl
     const oversized = Object.entries(lines)
         .filter(([path, count]) => count >= OversizedLines && SkippedSummary(path) === null)
         .map(([path, count]) => ({ path, lines: count }))
-        .sort((a, b) => b.lines - a.lines || (a.path < b.path ? -1 : 1))
+        .sort((first, second) => second.lines - first.lines || (first.path < second.path ? -1 : 1))
         .slice(0, MaxFindings)
     const total = Object.values(lines).reduce((sum, count) => sum + count, 0)
 

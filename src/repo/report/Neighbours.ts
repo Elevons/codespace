@@ -1,39 +1,53 @@
-import { ClampNeighbourDepth, MaxNeighbourhood, type INeighbour } from '../../../public/data/neighbours.ts'
+import { ClampNeighbourDepth, DefaultNeighbourDepth, MaxNeighbourhood, type INeighbour } from '../../../public/data/neighbours.ts'
 
-export function Neighbours(edges: ReadonlyArray<readonly [string, string]>, path: string, depth = 1): INeighbour[]
+export function Neighbours(edges: ReadonlyArray<readonly [string, string]>, path: string, depth = DefaultNeighbourDepth): INeighbour[]
 {
-    const steps = ClampNeighbourDepth(depth)
-    const around = new Map<string, Set<string>>()
-    const link = (a: string, b: string): void =>
+    const stepCount = ClampNeighbourDepth(depth)
+    const neighboursByPath = new Map<string, Set<string>>()
+    const link = (fromPath: string, toPath: string): void =>
     {
-        if (a === b) return
-        const set = around.get(a) ?? new Set<string>()
-        set.add(b)
-        around.set(a, set)
+        if (fromPath === toPath)
+        {
+            return
+        }
+
+        const neighbours = neighboursByPath.get(fromPath) ?? new Set<string>()
+        neighbours.add(toPath)
+        neighboursByPath.set(fromPath, neighbours)
     }
-    for (const [from, to] of edges) { link(from, to); link(to, from) }
+
+    for (const [fromPath, toPath] of edges)
+    {
+        link(fromPath, toPath)
+        link(toPath, fromPath)
+    }
 
     const found: INeighbour[] = [{ path, depth: 0 }]
-    const seen = new Set([path])
-    let frontier = [path]
-    for (let step = 1; step <= steps && frontier.length > 0; step++)
+    const seenPaths = new Set([path])
+    let frontierPaths = [path]
+    for (let distance = 1; distance <= stepCount && frontierPaths.length > 0; distance++)
     {
-        const next = new Set<string>()
-        for (const at of frontier)
+        const nextFrontier = new Set<string>()
+        for (const currentPath of frontierPaths)
         {
-            for (const other of around.get(at) ?? [])
+            for (const neighbourPath of neighboursByPath.get(currentPath) ?? [])
             {
-                if (seen.has(other)) continue
-                seen.add(other)
-                found.push({ path: other, depth: step })
-                next.add(other)
+                if (seenPaths.has(neighbourPath))
+                {
+                    continue
+                }
+
+                seenPaths.add(neighbourPath)
+                found.push({ path: neighbourPath, depth: distance })
+                nextFrontier.add(neighbourPath)
             }
         }
-        frontier = [...next].sort()
+
+        frontierPaths = [...nextFrontier].sort()
     }
 
     // The list is ordered by distance, then by name, so two calls agree.
     return found
-        .sort((a, b) => a.depth - b.depth || (a.path < b.path ? -1 : 1))
+        .sort((first, second) => first.depth - second.depth || (first.path < second.path ? -1 : 1))
         .slice(0, MaxNeighbourhood)
 }

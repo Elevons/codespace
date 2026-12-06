@@ -1,7 +1,19 @@
 import type { ChatEvent } from "../chat/chatwire.js";
 import type { IActivity } from "../data/activity.js";
 import type { MapLens, OpenKind } from "../data/flows.js";
-import type { ViewChange } from "../net/viewcall.js";
+import type { IShown } from "../data/shown.js";
+
+// One way for the page's own buttons to change the view. A view call normally goes to the server, so
+// every open page follows it. A host that serves the map read only, such as Bartleby's framed board,
+// refuses that write, so the change is then made in this page alone instead of being lost.
+export type ViewChange =
+  | { type: "show"; shown: IShown }
+  | { type: "isolate"; files: string[] | null }
+  | { type: "select"; files: string[] | null }
+  | { type: "clear" }
+  | { type: "open"; kind: OpenKind; name: string }
+  | { type: "lens"; lens: MapLens }
+  | { type: "filter"; subsystems: string[]; layers: string[] };
 
 interface ICodespaceEvents
 {
@@ -16,6 +28,7 @@ interface ICodespaceEvents
   "codespace:panel-open": string;
   "codespace:panel-closed": string;
   "codespace:panels-changed": void;
+  "codespace:phone": boolean;
   "codespace:right-tab": "design" | "outliner";
   "codespace:close-repo": void;
   "codespace:open-chat": void;
@@ -28,7 +41,7 @@ interface ICodespaceEvents
   "codespace:design-filter": { subsystems: string[]; layers: string[] };
 }
 
-export function emit<K extends keyof ICodespaceEvents>(
+export function Emit<K extends keyof ICodespaceEvents>(
   name: K,
   ...args: ICodespaceEvents[K] extends void ? [] : [detail: ICodespaceEvents[K]]
 ): void
@@ -39,7 +52,7 @@ export function emit<K extends keyof ICodespaceEvents>(
   window.dispatchEvent(event);
 }
 
-export function on<K extends keyof ICodespaceEvents>(
+export function On<K extends keyof ICodespaceEvents>(
   name: K,
   handler: (detail: ICodespaceEvents[K]) => void,
   options?: AddEventListenerOptions,

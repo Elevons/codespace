@@ -1,13 +1,14 @@
-import { S, MIN_LAYER_GAP, render, isDesign } from "../core/state.js";
+import { Emit, On } from "../core/events.js";
+import { S, MIN_LAYER_GAP, Render, IsDesign } from "../core/state.js";
 import { glow } from "../render/scene.js";
-import { build, restack } from "../render/city.js";
-import { centerView, recenterTarget } from "../render/meshes.js";
-import { setAgentFollow, setAgentOn } from "../render/agent.js";
+import { Build, Restack } from "../render/city.js";
+import { CenterView, RecenterTarget } from "../render/meshes.js";
+import { SetAgentFollow, SetAgentOn } from "../render/agent.js";
 import type { ColorBy } from "../core/types.js";
-import { refreshGraph } from "./live.js";
-import { renderOutliner } from "./outliner.js";
-import { resetView } from "./shortcuts.js";
-import { setToggleText } from "./toggle.js";
+import { RefreshGraphAsync } from "./live.js";
+import { RenderOutliner } from "./outliner.js";
+import { ResetView } from "./shortcuts.js";
+import { SetToggleText } from "./toggle.js";
 
 // The spread slider: the gap between layer planes. It only shows when the repository has layers.
 // Only heights move with the gap, so it re-stacks the boxes in place instead of rebuilding the
@@ -19,13 +20,19 @@ spreadSlider.addEventListener("input", () =>
 {
   S.layerGap = Number(spreadSlider.value);
   // The design view reads the gap on its own each frame, so there is no city to re-stack here.
-  if (isDesign()) return;
-  if (spreadFrame !== 0) return;
+  if (IsDesign())
+  {
+    return;
+  }
+  if (spreadFrame !== 0)
+  {
+    return;
+  }
   spreadFrame = requestAnimationFrame(() =>
   {
     spreadFrame = 0;
-    restack();
-    recenterTarget();
+    Restack();
+    RecenterTarget();
   });
 });
 
@@ -38,24 +45,24 @@ colorSelect.addEventListener("change", () =>
   if (colorSelect.value === "history")
   {
     colorSelect.value = S.colorBy;
-    window.dispatchEvent(new Event("codespace:open-history"));
+    Emit("codespace:open-history");
     return;
   }
   S.colorBy = colorSelect.value as ColorBy;
-  render();
+  Render();
 });
 
 // Bloom is the page's only post-processing pass; switching it off removes its cost entirely.
 // A software renderer starts with it off, and the button still lets that be changed.
 const glowButton = document.getElementById("glow") as HTMLButtonElement;
-function setGlow(on: boolean): void
+function SetGlow(on: boolean): void
 {
   glow.isEnabled = on;
-  setToggleText(glowButton, "Glow", on ? "on" : "off");
+  SetToggleText(glowButton, "Glow", on ? "on" : "off");
   glowButton.classList.toggle("on", on);
 }
-glowButton.addEventListener("click", () => setGlow(!glow.isEnabled));
-setGlow(glow.isEnabled);
+glowButton.addEventListener("click", () => SetGlow(!glow.isEnabled));
+SetGlow(glow.isEnabled);
 
 // The two view toggles that used to live in the bottom bar.
 const extrasBox = document.getElementById("opt-extras") as HTMLInputElement;
@@ -63,16 +70,16 @@ extrasBox.addEventListener("change", () =>
 {
   S.extrasShown = extrasBox.checked;
   S.outliner.shownExtraFolders.clear();
-  build();
-  centerView(false);
-  renderOutliner();
+  Build();
+  CenterView(false);
+  RenderOutliner();
 });
 const ingestedBox = document.getElementById("opt-ingested") as HTMLInputElement;
 ingestedBox.addEventListener("change", () =>
 {
   S.ingestOnly = ingestedBox.checked;
-  applyIngestToggle();
-  void refreshGraph(true);
+  ApplyIngestToggle();
+  void RefreshGraphAsync(true);
 });
 
 // Whether the map may glide the camera to what is chosen. Off by default, since a map that moves
@@ -82,42 +89,45 @@ try { followBox.checked = S.followCamera = localStorage.getItem("codespace.camer
 followBox.addEventListener("change", () =>
 {
   S.followCamera = followBox.checked;
-  if (!followBox.checked) S.camGoal = null;
+  if (!followBox.checked)
+  {
+    S.camGoal = null;
+  }
   try { localStorage.setItem("codespace.camera-follow", followBox.checked ? "1" : "0"); } catch { /* a private window keeps the choice for this page only */ }
 });
 
 const viewAgentOn = document.getElementById("view-agent-on") as HTMLInputElement;
 const viewAgentFollow = document.getElementById("view-agent-follow") as HTMLInputElement;
-function syncAgentRow(): void
+function SyncAgentRow(): void
 {
   viewAgentFollow.disabled = !S.agentOn;
   viewAgentFollow.parentElement!.style.opacity = S.agentOn ? "" : "0.5";
 }
 viewAgentOn.checked = S.agentOn;
 viewAgentFollow.checked = S.agentFollow;
-viewAgentOn.addEventListener("change", () => { setAgentOn(viewAgentOn.checked); syncAgentRow(); });
-viewAgentFollow.addEventListener("change", () => setAgentFollow(viewAgentFollow.checked));
-syncAgentRow();
+viewAgentOn.addEventListener("change", () => { SetAgentOn(viewAgentOn.checked); SyncAgentRow(); });
+viewAgentFollow.addEventListener("change", () => SetAgentFollow(viewAgentFollow.checked));
+SyncAgentRow();
 
-function setSpin(on: boolean): void
+function SetSpin(on: boolean): void
 {
   S.autoSpin = on;
-  const b = document.getElementById("spin") as HTMLButtonElement;
-  setToggleText(b, "Spin", on ? "on" : "off");
-  b.classList.toggle("on", on);
+  const spinButton = document.getElementById("spin") as HTMLButtonElement;
+  SetToggleText(spinButton, "Spin", on ? "on" : "off");
+  spinButton.classList.toggle("on", on);
 }
-document.getElementById("spin")!.addEventListener("click", () => setSpin(!S.autoSpin));
-document.getElementById("reset")!.addEventListener("click", resetView);
+document.getElementById("spin")!.addEventListener("click", () => SetSpin(!S.autoSpin));
+document.getElementById("reset")!.addEventListener("click", ResetView);
 // Choosing something on the map stops the spin, so the page's button stays truthful.
-window.addEventListener("codespace:spin", () => setSpin(S.autoSpin));
+On("codespace:spin", () => SetSpin(S.autoSpin));
 
 // While a big repository is only partly described, only the described files are drawn, so the
 // map stays quick. This shows everything, or goes back to the described files.
-function applyIngestToggle(): void
+function ApplyIngestToggle(): void
 {
   ingestedBox.checked = S.ingestOnly;
 }
-window.addEventListener("codespace:built", applyIngestToggle);
-applyIngestToggle();
+On("codespace:built", ApplyIngestToggle);
+ApplyIngestToggle();
 
-export { setSpin };
+export { SetSpin };

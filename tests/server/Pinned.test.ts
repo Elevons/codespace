@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { makePublicRoot, makeRepo, removeTemp, request, send, startServer, waitFor, watchStream } from '../support.ts'
 
-async function setup(): Promise<{ main: string, other: string, publicRoot: string }>
+async function Setup(): Promise<{ main: string, other: string, publicRoot: string }>
 {
     const main = await makeRepo({ 'main.ts': 'export const main = 1\n' }, 'codespace-pinned-main-')
     const other = await makeRepo({ 'src/other.ts': 'export const other = 1\n' }, 'codespace-pinned-other-')
@@ -10,44 +10,45 @@ async function setup(): Promise<{ main: string, other: string, publicRoot: strin
     return { main, other, publicRoot }
 }
 
-function watch(port: number, path: string): { messages: string[], stop: () => void }
+function Watch(port: number, path: string): { messages: string[], stop: () => void }
 {
     const messages: string[] = []
-    const req = watchStream(port, path, messages)
-    req.end()
-    return { messages, stop: () => req.destroy() }
+    const watchRequest = watchStream(port, path, messages)
+    watchRequest.end()
+    return { messages, stop: () => watchRequest.destroy() }
 }
 
 test('?repo= reads another repository beside the server\'s own, each with its own map', async () =>
 {
-    const { main, other, publicRoot } = await setup()
+    const { main, other, publicRoot } = await Setup()
     const { port, stop } = await startServer(main, publicRoot, { withChat: true })
-    const repo = `repo=${encodeURIComponent(other)}`
+    const repoQuery = `repo=${encodeURIComponent(other)}`
     try
     {
         assert.deepEqual((await send(port, '/api/files')).body.files, ['main.ts'])
-        assert.deepEqual((await send(port, `/api/files?${repo}`)).body.files, ['src/other.ts'])
+        assert.deepEqual((await send(port, `/api/files?${repoQuery}`)).body.files, ['src/other.ts'])
 
-        const pinned = (await send(port, `/api/bootstrap?${repo}`)).body.repo
+        const pinned = (await send(port, `/api/bootstrap?${repoQuery}`)).body.repo
         assert.equal(pinned.pinned, true)
         assert.equal(pinned.chat, false, 'the chat stays with the server\'s own repository')
         assert.deepEqual(pinned.recent, [])
         assert.equal((await send(port, '/api/repo')).body.chat, true)
 
         // A show on one repository reaches only the pages watching that one.
-        const mainPage = watch(port, '/api/view/events')
-        const otherPage = watch(port, `/api/view/events?${repo}`)
+        const mainPage = Watch(port, '/api/view/events')
+        const otherPage = Watch(port, `/api/view/events?${repoQuery}`)
         await waitFor(() => mainPage.messages.length > 0 && otherPage.messages.length > 0)
-        const shown = await request(port, 'POST', `/api/view?${repo}`, { action: 'show', files: ['src/other.ts'] })
+        const shown = await request(port, 'POST', `/api/view?${repoQuery}`, { action: 'show', files: ['src/other.ts'] })
         assert.equal(shown.status, 200)
         await waitFor(() => /"type":"show"/.test(otherPage.messages.join('')))
         assert.doesNotMatch(mainPage.messages.join(''), /"type":"show"/)
         assert.equal((await send(port, '/api/view')).body.shown, null)
-        mainPage.stop(); otherPage.stop()
+        mainPage.stop()
+        otherPage.stop()
 
         // A page on a pinned repository cannot switch it, and the server's own is untouched.
-        assert.equal((await request(port, 'POST', `/api/repo?${repo}`, { path: main })).status, 409)
-        assert.equal((await request(port, 'GET', `/api/chat?${repo}`)).status, 404)
+        assert.equal((await request(port, 'POST', `/api/repo?${repoQuery}`, { path: main })).status, 409)
+        assert.equal((await request(port, 'GET', `/api/chat?${repoQuery}`)).status, 404)
         assert.equal((await send(port, `/api/repo?repo=${encodeURIComponent(main)}`)).body.pinned, false)
     }
     finally { await stop(); await removeTemp(main, other, publicRoot) }
@@ -55,15 +56,15 @@ test('?repo= reads another repository beside the server\'s own, each with its ow
 
 test('Only this machine opens a repository with ?repo=, but a repository already open reads as the server\'s own does', async () =>
 {
-    const { main, other, publicRoot } = await setup()
+    const { main, other, publicRoot } = await Setup()
     const { port, stop } = await startServer(main, publicRoot)
-    const repo = `repo=${encodeURIComponent(other)}`
+    const repoQuery = `repo=${encodeURIComponent(other)}`
     try
     {
         const outside = { Host: 'example.com' }
-        assert.equal((await send(port, `/api/files?${repo}`, outside)).status, 403)
-        assert.equal((await send(port, `/api/files?${repo}`)).status, 200)
-        assert.deepEqual((await send(port, `/api/files?${repo}`, outside)).body.files, ['src/other.ts'])
+        assert.equal((await send(port, `/api/files?${repoQuery}`, outside)).status, 403)
+        assert.equal((await send(port, `/api/files?${repoQuery}`)).status, 200)
+        assert.deepEqual((await send(port, `/api/files?${repoQuery}`, outside)).body.files, ['src/other.ts'])
         assert.equal((await send(port, '/api/files?repo=/no/such/folder')).status, 400)
     }
     finally { await stop(); await removeTemp(main, other, publicRoot) }
@@ -71,7 +72,7 @@ test('Only this machine opens a repository with ?repo=, but a repository already
 
 test('A server started without the chat says so, and the page is told', async () =>
 {
-    const { main, other, publicRoot } = await setup()
+    const { main, other, publicRoot } = await Setup()
     const { port, stop } = await startServer(main, publicRoot)
     try
     {

@@ -8,7 +8,7 @@ import { Repo } from '../../src/repo/read/Repo.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../../src/repo/ShowLimits.ts'
 import { makeRepo, makeTemp, removeTemp, request, send, startApi, waitFor, watchStream, ChatSettings, ChatStateKeys } from '../support.ts'
 
-function repo(): Promise<string>
+function BuildRepoAsync(): Promise<string>
 {
     return makeRepo({
         'src/a.ts': "import { b } from './b.ts'\nexport const a = b\n",
@@ -23,7 +23,7 @@ function repo(): Promise<string>
 
 test('The API reads the architecture and the import graph', async () =>
 {
-    const root = await repo()
+    const root = await BuildRepoAsync()
     const { port, stop } = await startApi(root)
     try
     {
@@ -36,7 +36,11 @@ test('The API reads the architecture and the import graph', async () =>
         assert.deepEqual(graph.body.edges, [['src/a.ts', 'src/b.ts']])
         assert.deepEqual((await send(port, '/api/graph?folder=docs')).body.edges, [])
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })
 
 test('A design view is replayed to a page that connects late, and a flow keeps and restores it', async () =>
@@ -76,12 +80,16 @@ test('A design view is replayed to a page that connects late, and a flow keeps a
         assert.equal((await request(port, 'POST', '/api/flows', { action: 'show', name: 'Reader campus' })).status, 200)
         assert.deepEqual(workspace.view.Design(), { lens: 'design', open: { kind: 'subsystem', name: 'reader' }, filter: { subsystems: ['reader'], layers: [] } })
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })
 
 test('Changes are refused from another host, another site, or without JSON', async () =>
 {
-    const root = await repo()
+    const root = await BuildRepoAsync()
     const { port, stop } = await startApi(root)
     try
     {
@@ -98,15 +106,19 @@ test('Changes are refused from another host, another site, or without JSON', asy
         const ledger = JSON.parse(await readFile(join(root, '.codespace', 'ingested.json'), 'utf8'))
         assert.ok(ledger.files['src/a.ts'], 'the applied file is recorded')
         await writeFile(join(root, 'src', 'a.ts'), "import { b } from './b.ts'\nexport const a = b + 1\n")
-        const repo = await Repo.OpenAsync(root)
-        assert.deepEqual(await Ledger.ChangedAsync(repo, await Ledger.ReadAsync(repo.Root), ['src/a.ts']), ['src/a.ts'])
+        const openedRepo = await Repo.OpenAsync(root)
+        assert.deepEqual(await Ledger.ChangedAsync(openedRepo, await Ledger.ReadAsync(openedRepo.Root), ['src/a.ts']), ['src/a.ts'])
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })
 
 test('A bad architecture change is a 400 with the reasons, and writes nothing', async () =>
 {
-    const root = await repo()
+    const root = await BuildRepoAsync()
     const { port, stop } = await startApi(root)
     const before = await readFile(join(root, '.codespace', 'architecture.json'), 'utf8')
     try
@@ -117,12 +129,16 @@ test('A bad architecture change is a 400 with the reasons, and writes nothing', 
         assert.match(result.body.error, /"nope\.ts" is not a file/)
         assert.equal(await readFile(join(root, '.codespace', 'architecture.json'), 'utf8'), before)
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })
 
 test('The view shows files, replays to a late page, and rejects unknown paths', async () =>
 {
-    const root = await repo()
+    const root = await BuildRepoAsync()
     const { port, stop } = await startApi(root)
     try
     {
@@ -147,12 +163,16 @@ test('The view shows files, replays to a late page, and rejects unknown paths', 
         assert.equal((await request(port, 'POST', '/api/view', { action: 'focus', path: 'src/ghost' })).status, 400)
         assert.equal((await request(port, 'POST', '/api/view', { action: 'jump' })).status, 400)
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })
 
 test('The view isolates an ad-hoc set of files, replays it, and clears it', async () =>
 {
-    const root = await repo()
+    const root = await BuildRepoAsync()
     const { port, stop } = await startApi(root)
     try
     {
@@ -172,13 +192,20 @@ test('The view isolates an ad-hoc set of files, replays it, and clears it', asyn
         assert.deepEqual((await request(port, 'POST', '/api/view', { action: 'isolate', files: [] })).body, { ok: true, isolated: 0, unknown: [] })
         assert.equal((await send(port, '/api/view')).body.isolated, null)
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })
 
 test('A show request is capped, and its title, note, and file notes are cut to their limits', async () =>
 {
     const files: Record<string, string> = {}
-    for (let i = 0; i < MaxShown + 1; i++) files[`src/f${i}.ts`] = `export const f${i} = ${i}\n`
+    for (let index = 0; index < MaxShown + 1; index++)
+    {
+        files[`src/f${index}.ts`] = `export const f${index} = ${index}\n`
+    }
     const root = await makeRepo(files)
     const { port, stop } = await startApi(root)
     try
@@ -194,12 +221,16 @@ test('A show request is capped, and its title, note, and file notes are cut to t
         assert.equal(view.title.length, 120)
         assert.equal(view.note.length, MaxNote)
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })
 
 test('Changing the architecture tells watching pages to read it again', async () =>
 {
-    const root = await repo()
+    const root = await BuildRepoAsync()
     const { port, stop } = await startApi(root)
     try
     {
@@ -212,12 +243,16 @@ test('Changing the architecture tells watching pages to read it again', async ()
         await waitFor(() => /"type":"architecture"/.test(messages.join('')))
         stream.destroy()
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })
 
 test('Deleting the architecture removes the folder, and is refused from another host', async () =>
 {
-    const root = await repo()
+    const root = await BuildRepoAsync()
     const { port, stop } = await startApi(root)
     try
     {
@@ -229,12 +264,16 @@ test('Deleting the architecture removes the folder, and is refused from another 
         assert.deepEqual(result.body.layers, [])
         await assert.rejects(readFile(join(root, '.codespace', 'architecture.json'), 'utf8'), /ENOENT/)
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })
 
 test('The agent prompt names the CLI, the repository, the commands, and the four required fields', async () =>
 {
-    const root = await repo()
+    const root = await BuildRepoAsync()
     const { port, stop } = await startApi(root)
     try
     {
@@ -243,12 +282,16 @@ test('The agent prompt names the CLI, the repository, the commands, and the four
         assert.ok(prompt.includes('src/cli/Cli.ts'), 'the prompt names the CLI')
         assert.ok(prompt.includes(root), 'the prompt names this repository')
         for (const command of ['status', 'next', 'apply', 'install', 'refine', 'design'])
+        {
             assert.ok(prompt.includes(command), `the prompt names the ${command} command`)
+        }
         // The design pass rides along with the ingest, so the copied prompt carries its guide too.
         assert.match(prompt, /An operation is one thing the software does/)
         assert.deepEqual(status.design, { started: false, operations: 0, data: 0, unplaced: 0, changedOperations: 0, changedData: 0 })
         for (const field of ['"summary"', '"subsystems"', '"layer"', '"tags"'])
+        {
             assert.ok(prompt.includes(field), `the prompt names the ${field} field`)
+        }
 
         // The rules that keep a description honest, not just the command words.
         assert.match(prompt, /a folder belongs to one subsystem only/)
@@ -257,12 +300,16 @@ test('The agent prompt names the CLI, the repository, the commands, and the four
         assert.match(prompt, /a "tests" layer goes above everything it imports,\s+at the top of the ladder/)
         assert.match(prompt, /generated and vendored files are already settled for you/)
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })
 
 test('The chat stays on this machine, reads its state, and validates its actions', async () =>
 {
-    const root = await repo()
+    const root = await BuildRepoAsync()
     const agentDir = await makeTemp('codespace-chat-')
     const chat = new Chat(() => root, { mapUrl: 'http://localhost:5199', cli: 'src/cli/Cli.ts' }, () => undefined, () => ChatSettings, { agentDir })
     const { port, stop } = await startApi(root, { chat })
@@ -284,12 +331,16 @@ test('The chat stays on this machine, reads its state, and validates its actions
         assert.equal((await request(port, 'POST', '/api/chat', { action: 'send', text: '   ' })).status, 400)
         assert.equal((await request(port, 'POST', '/api/chat', { action: 'stop' })).status, 200)
     }
-    finally { await stop(); await removeTemp(root, agentDir) }
+    finally
+    {
+        await stop()
+        await removeTemp(root, agentDir)
+    }
 })
 
 test('POST /api/design preserves omitted fields on an existing operation and datum', async () =>
 {
-    const root = await repo()
+    const root = await BuildRepoAsync()
     const { port, stop } = await startApi(root)
     try
     {
@@ -310,5 +361,9 @@ test('POST /api/design preserves omitted fields on an existing operation and dat
         assert.deepEqual(opUpdate.body.entry.reads, ['Source'])
         assert.deepEqual(opUpdate.body.entry.rules, ['Never leaves root.'])
     }
-    finally { await stop(); await removeTemp(root) }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
 })

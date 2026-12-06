@@ -14,7 +14,7 @@ interface IBatchOptions
 }
 
 // A batch's shared look: white copies tinted per slot, with a quiet glow and the one alpha.
-export function batchOf(mesh: BABYLON.Mesh, emissive: number, alpha: number): Batch
+export function BatchOf(mesh: BABYLON.Mesh, emissive: number, alpha: number): Batch
 {
   const material = new BABYLON.StandardMaterial(mesh.name, scene);
   material.diffuseColor = BABYLON.Color3.White();
@@ -27,17 +27,21 @@ export function batchOf(mesh: BABYLON.Mesh, emissive: number, alpha: number): Ba
 
 // Parsed colours, kept: a repaint touches every file, and parsing hex each time adds up.
 const parsedColors = new Map<string, BABYLON.Color3>();
-export function colorOf(hex: string): BABYLON.Color3
+export function ColorOf(hex: string): BABYLON.Color3
 {
   let color = parsedColors.get(hex);
-  if (!color) { color = BABYLON.Color3.FromHexString(hex); parsedColors.set(hex, color); }
+  if (color === undefined)
+  {
+    color = BABYLON.Color3.FromHexString(hex);
+    parsedColors.set(hex, color);
+  }
   return color;
 }
 
 // The colour a copy wears until it is given one of its own: the quiet grey a file box takes when it is
 // stepped back, so a copy that slips past the highlight pass reads as part of the map, never as a print
 // of the batch's plain white box.
-const QuietColor = colorOf(QuietHex);
+const QuietColor = ColorOf(QuietHex);
 const Quiet = { r: QuietColor.r, g: QuietColor.g, b: QuietColor.b };
 
 export class Batch
@@ -58,29 +62,38 @@ export class Batch
     this.plain = options.plain === true;
     this.bounds = options.pickable === true;
     mesh.isPickable = this.bounds;
-    if (this.bounds) mesh.thinInstanceEnablePicking = true;
+    if (this.bounds)
+    {
+      mesh.thinInstanceEnablePicking = true;
+    }
     // The copies move every frame while they glide, so skip culling entirely; a batch a tap has to
     // find keeps its bounds in step with its copies instead, which picking tests.
     mesh.alwaysSelectAsActiveMesh = true;
     mesh.doNotSyncBoundingInfo = !this.bounds;
     // One hidden copy from the start, so the bare prototype is never drawn before the first resize.
-    this.resize(0);
+    this.Resize(0);
   }
 
   // Puts the batch's bounding box back around where its copies now stand, so a thin-instance tap
   // finds them; a batch nothing picks skips it, as its bounds are never asked for.
-  refreshBounds(): void
+  public RefreshBounds(): void
   {
-    if (this.bounds) this.mesh.thinInstanceRefreshBoundingInfo();
+    if (this.bounds)
+    {
+      this.mesh.thinInstanceRefreshBoundingInfo();
+    }
   }
 
   // Makes room for exactly `count` slots, every one hidden until it is placed. A slot never given a
   // colour of its own wears the batch's resting colour rather than the raw prototype's, and colours
   // already chosen survive the resizing. With no slots at all one hidden copy is kept, so the mesh
   // itself is not drawn either.
-  resize(count: number): void
+  public Resize(count: number): void
   {
-    if (count === this.count && this.matrices.length > 0) return;
+    if (count === this.count && this.matrices.length > 0)
+    {
+      return;
+    }
     const wasColors = this.colors, wasPainted = this.painted;
     this.count = count;
     const slots = Math.max(1, count);
@@ -89,9 +102,12 @@ export class Batch
     const rest = this.plain ? 1 : Quiet.r;
     this.matrices = new Float32Array(slots * 16);
     this.colors = new Float32Array(slots * 4);
-    for (let i = 0; i < this.colors.length; i += 4)
+    for (let offset = 0; offset < this.colors.length; offset += 4)
     {
-      this.colors[i] = rest; this.colors[i + 1] = rest; this.colors[i + 2] = rest; this.colors[i + 3] = 1;
+      this.colors[offset] = rest;
+      this.colors[offset + 1] = rest;
+      this.colors[offset + 2] = rest;
+      this.colors[offset + 3] = 1;
     }
     this.painted = new Uint8Array(slots);
     this.colors.set(wasColors.subarray(0, Math.min(wasColors.length, this.colors.length)));
@@ -103,50 +119,70 @@ export class Batch
   }
 
   // Puts one slot at a spot and size; a slot with no size is not drawn.
-  place(slot: number, x: number, y: number, z: number, sx: number, sy: number, sz: number): void
+  public Place(slot: number, positionX: number, positionY: number, positionZ: number, scaleX: number, scaleY: number, scaleZ: number): void
   {
     // A city copy that reaches the screen without a colour of its own wears the quiet grey, so it can
     // never appear as the batch's plain white prototype.
-    if (!this.plain && slot < this.painted.length && this.painted[slot] === 0) this.paint(slot, Quiet.r, Quiet.g, Quiet.b);
-    const m = this.matrices, o = slot * 16;
-    m[o] = sx; m[o + 1] = 0; m[o + 2] = 0; m[o + 3] = 0;
-    m[o + 4] = 0; m[o + 5] = sy; m[o + 6] = 0; m[o + 7] = 0;
-    m[o + 8] = 0; m[o + 9] = 0; m[o + 10] = sz; m[o + 11] = 0;
-    m[o + 12] = x; m[o + 13] = y; m[o + 14] = z; m[o + 15] = 1;
+    if (!this.plain && slot < this.painted.length && this.painted[slot] === 0)
+    {
+      this.Paint(slot, Quiet.r, Quiet.g, Quiet.b);
+    }
+    const matrix = this.matrices;
+    const offset = slot * 16;
+    matrix[offset] = scaleX; matrix[offset + 1] = 0; matrix[offset + 2] = 0; matrix[offset + 3] = 0;
+    matrix[offset + 4] = 0; matrix[offset + 5] = scaleY; matrix[offset + 6] = 0; matrix[offset + 7] = 0;
+    matrix[offset + 8] = 0; matrix[offset + 9] = 0; matrix[offset + 10] = scaleZ; matrix[offset + 11] = 0;
+    matrix[offset + 12] = positionX; matrix[offset + 13] = positionY; matrix[offset + 14] = positionZ; matrix[offset + 15] = 1;
     this.matricesDirty = true;
   }
 
-  hide(slot: number): void
+  public Hide(slot: number): void
   {
     this.matrices.fill(0, slot * 16, slot * 16 + 16);
     this.matricesDirty = true;
   }
 
-  paint(slot: number, r: number, g: number, b: number): void
+  public Paint(slot: number, red: number, green: number, blue: number): void
   {
-    if (slot >= this.painted.length) return;
+    if (slot >= this.painted.length)
+    {
+      return;
+    }
     this.painted[slot] = 1;
     // No city copy is ever drawn in the batch's plain white prototype colour. Its colour buffer starts
     // white and a copy painted before its colour was worked out would show as a solid white box — the
     // city's palettes never use white, so a white there is always that forgotten copy and takes the
     // quiet grey. A campus copy passes white on purpose, so it keeps it.
-    const blank = !this.plain && r > 0.98 && g > 0.98 && b > 0.98;
-    const c = this.colors, o = slot * 4;
-    c[o] = blank ? Quiet.r : r; c[o + 1] = blank ? Quiet.g : g; c[o + 2] = blank ? Quiet.b : b; c[o + 3] = 1;
+    const blank = !this.plain && red > 0.98 && green > 0.98 && blue > 0.98;
+    const colors = this.colors;
+    const offset = slot * 4;
+    colors[offset] = blank ? Quiet.r : red;
+    colors[offset + 1] = blank ? Quiet.g : green;
+    colors[offset + 2] = blank ? Quiet.b : blue;
+    colors[offset + 3] = 1;
     this.colorsDirty = true;
   }
 
   // Sends what changed this frame to the GPU, once.
-  flush(): void
+  public Flush(): void
   {
-    if (this.count === 0) return;
-    if (this.matricesDirty) this.mesh.thinInstanceBufferUpdated("matrix");
-    if (this.colorsDirty) this.mesh.thinInstanceBufferUpdated("color");
+    if (this.count === 0)
+    {
+      return;
+    }
+    if (this.matricesDirty)
+    {
+      this.mesh.thinInstanceBufferUpdated("matrix");
+    }
+    if (this.colorsDirty)
+    {
+      this.mesh.thinInstanceBufferUpdated("color");
+    }
     this.matricesDirty = this.colorsDirty = false;
   }
 }
 
-export class PairedBatch
+class PairedBatch
 {
   private readonly bright: Batch;
   private readonly faint: Batch;
@@ -157,41 +193,41 @@ export class PairedBatch
     this.faint = faint;
   }
 
-  resize(count: number): void
+  public Resize(count: number): void
   {
-    this.bright.resize(count);
-    this.faint.resize(count);
+    this.bright.Resize(count);
+    this.faint.Resize(count);
   }
 
-  hide(slot: number): void
+  public Hide(slot: number): void
   {
-    this.bright.hide(slot);
-    this.faint.hide(slot);
+    this.bright.Hide(slot);
+    this.faint.Hide(slot);
   }
 
-  place(slot: number, lit: boolean, x: number, y: number, z: number, sx: number, sy: number, sz: number): void
+  public Place(slot: number, lit: boolean, positionX: number, positionY: number, positionZ: number, scaleX: number, scaleY: number, scaleZ: number): void
   {
     const into = lit ? this.bright : this.faint;
-    (lit ? this.faint : this.bright).hide(slot);
-    into.place(slot, x, y, z, sx, sy, sz);
+    (lit ? this.faint : this.bright).Hide(slot);
+    into.Place(slot, positionX, positionY, positionZ, scaleX, scaleY, scaleZ);
   }
 
-  paint(slot: number, color: BABYLON.Color3): void
+  public Paint(slot: number, color: BABYLON.Color3): void
   {
-    this.bright.paint(slot, color.r, color.g, color.b);
-    this.faint.paint(slot, color.r, color.g, color.b);
+    this.bright.Paint(slot, color.r, color.g, color.b);
+    this.faint.Paint(slot, color.r, color.g, color.b);
   }
 
-  flush(): void
+  public Flush(): void
   {
-    this.bright.flush();
-    this.faint.flush();
+    this.bright.Flush();
+    this.faint.Flush();
   }
 }
 
 // One name and alpha for each copy of a pair, so a caller names its bright copy and its faint twin
 // without repeating the shape's emissive twice.
-export interface IBatchName
+interface IBatchName
 {
   name: string;
   alpha: number;
@@ -200,30 +236,33 @@ export interface IBatchName
 // One lazily-made pair of batches: a bright copy and its faint twin share one mesh shape and glow and
 // differ only in alpha, so a whole family of copies costs two draws however many stand in it. Both
 // copies are built together, the first time the pair is asked for, and kept.
-export interface LazyPair
+interface ILazyPair
 {
   // The pair, built on the first call and reused after.
-  pair(): PairedBatch;
+  Pair(): PairedBatch;
   // The pair only if it has already been built, so a flush can skip a family nobody drew.
-  made(): PairedBatch | null;
+  Made(): PairedBatch | null;
 }
 
 // Builds a pair-builder from the mesh it draws: the callback makes one mesh by name, and the two names
 // and alphas give the bright copy and its faint twin. The pair is made once, on the first call.
-export function lazyPair(mesh: (name: string) => BABYLON.Mesh, emissive: number, bright: IBatchName, faint: IBatchName): LazyPair
+export function LazyPair(createMesh: (name: string) => BABYLON.Mesh, emissive: number, bright: IBatchName, faint: IBatchName): ILazyPair
 {
   let pair: PairedBatch | null = null;
   return {
-    pair(): PairedBatch
+    Pair(): PairedBatch
     {
-      if (!pair)
+      if (pair === null)
       {
         pair = new PairedBatch(
-          batchOf(mesh(bright.name), emissive, bright.alpha),
-          batchOf(mesh(faint.name), emissive, faint.alpha));
+          BatchOf(createMesh(bright.name), emissive, bright.alpha),
+          BatchOf(createMesh(faint.name), emissive, faint.alpha));
       }
       return pair;
     },
-    made(): PairedBatch | null { return pair; }
+    Made(): PairedBatch | null
+    {
+      return pair;
+    }
   };
 }

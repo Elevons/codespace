@@ -60,16 +60,15 @@ Run these through the CLI and follow the "guide" each one returns:
   node --experimental-transform-types ${cli} confirm --repo ${root} --paths a,b   (a changed file whose entry is still true)`
 }
 
-
 function ToolReference(mapUrl: string): string
 {
     return MapTools.map((tool) =>
     {
-        const fixed = tool.fixed === undefined ? '' : ` ${JSON.stringify(tool.fixed)}`
+        const fixedArguments = tool.fixed === undefined ? '' : ` ${JSON.stringify(tool.fixed)}`
         const required = new Set(tool.parameters.required ?? [])
-        const names = Object.keys(tool.parameters.properties).map((name) => required.has(name) ? name : `${name}?`)
-        const takes = names.length === 0 ? '' : ` takes ${names.join(', ')}.`
+        const parameterNames = Object.keys(tool.parameters.properties).map((name) => required.has(name) ? name : `${name}?`)
+        const takesClause = parameterNames.length === 0 ? '' : ` takes ${parameterNames.join(', ')}.`
         const description = tool.description.replace(/\s*\n\s*/g, ' ')
-        return `- ${tool.method} ${mapUrl}${tool.path}${fixed} (${tool.name})${takes} ${description}`
+        return `- ${tool.method} ${mapUrl}${tool.path}${fixedArguments} (${tool.name})${takesClause} ${description}`
     }).join('\n')
 }

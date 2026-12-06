@@ -5,10 +5,11 @@ import { makeRepo, removeTemp } from '../support.ts'
 import { join } from 'node:path'
 import { Architecture } from '../../src/repo/describe/Architecture.ts'
 import { Graph } from '../../src/repo/read/Graph.ts'
-import { NextBatchAsync, SkippedSummary, StatusAsync } from '../../src/repo/describe/Ingest.ts'
+import { NextBatchAsync, StatusAsync } from '../../src/repo/describe/Ingest.ts'
+import { SkippedSummary } from '../../public/data/folders.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 
-function makeSmallRepo(): Promise<string>
+function MakeSmallRepoAsync(): Promise<string>
 {
     return makeRepo({
         'src/a.ts': "import { b } from './b.ts'\nexport const a = b\n",
@@ -29,7 +30,7 @@ test('SkippedSummary settles generated and vendored files, and leaves real code 
 
 test('The first batch is files, with their source and imports, and the generated files settled', async () =>
 {
-    const root = await makeSmallRepo()
+    const root = await MakeSmallRepoAsync()
     try
     {
         const repo = await Repo.OpenAsync(root)
@@ -46,13 +47,13 @@ test('The first batch is files, with their source and imports, and the generated
         assert.deepEqual(batch.subsystems, {})
         assert.deepEqual(await StatusAsync(repo, architecture), { files: 3, incomplete: 0, changed: 0, stale: 0, folders: 2, remaining: 5 })
 
-        const a = batch.files.find((file) => file.path === 'src/a.ts')!
-        assert.deepEqual(a.missing, ['summary', 'layer', 'tags'])
-        assert.equal(a.reason, 'new')
-        assert.deepEqual(a.current, {})
-        assert.match(a.source, /export const a/)
-        assert.deepEqual(a.imports, ['src/b.ts'])
-        assert.deepEqual(a.usedBy, [])
+        const fileA = batch.files.find((file) => file.path === 'src/a.ts')!
+        assert.deepEqual(fileA.missing, ['summary', 'layer', 'tags'])
+        assert.equal(fileA.reason, 'new')
+        assert.deepEqual(fileA.current, {})
+        assert.match(fileA.source, /export const a/)
+        assert.deepEqual(fileA.imports, ['src/b.ts'])
+        assert.deepEqual(fileA.usedBy, [])
         assert.deepEqual(batch.files.find((file) => file.path === 'src/b.ts')!.usedBy, ['src/a.ts'])
     }
     finally { await removeTemp(root) }
@@ -60,22 +61,25 @@ test('The first batch is files, with their source and imports, and the generated
 
 test('Once files are summarized, folders come deepest first with their contents described, then nothing', async () =>
 {
-    const root = await makeSmallRepo()
+    const root = await MakeSmallRepoAsync()
     try
     {
         const repo = await Repo.OpenAsync(root)
 
         // A batch settles the generated files it lists, the way the CLI does.
-        const take = async () =>
+        const TakeBatchAsync = async (): Promise<{ batch: Awaited<ReturnType<typeof NextBatchAsync>>, known: string[] }> =>
         {
             const listed = await repo.ListFilesAsync()
             const batch = await NextBatchAsync(repo, await Architecture.ReadAsync(repo.Root, listed), await Graph.BuildAsync(repo), 12)
-            if (batch.skipped.length > 0) await Architecture.UpdateAsync(repo.Root, listed, { files: Object.fromEntries(batch.skipped.map((item) => [item.path, { summary: item.summary }])) })
+            if (batch.skipped.length > 0)
+            {
+                await Architecture.UpdateAsync(repo.Root, listed, { files: Object.fromEntries(batch.skipped.map((item) => [item.path, { summary: item.summary }])) })
+            }
             return { batch, known: listed }
         }
         const known = await repo.ListFilesAsync()
 
-        assert.deepEqual((await take()).batch.files.map((file) => file.path), ['src/a.ts', 'src/b.ts', 'src/deep/c.ts'])
+        assert.deepEqual((await TakeBatchAsync()).batch.files.map((file) => file.path), ['src/a.ts', 'src/b.ts', 'src/deep/c.ts'])
         await Architecture.UpdateAsync(repo.Root, known, {
             layers: ['base'],
             subsystems: { server: { summary: 'The server.', folders: ['src'] } },
@@ -87,7 +91,7 @@ test('Once files are summarized, folders come deepest first with their contents 
         })
 
         // Summarized but without a layer or tags: the same files come back for a second pass.
-        const second = (await take()).batch
+        const second = (await TakeBatchAsync()).batch
         assert.deepEqual(second.files.map((file) => file.path).sort(), ['src/a.ts', 'src/b.ts', 'src/deep/c.ts'])
         assert.deepEqual(second.files[0]!.missing.sort(), ['layer', 'tags'])
         assert.deepEqual(second.layers, ['base'])
@@ -100,13 +104,13 @@ test('Once files are summarized, folders come deepest first with their contents 
             },
         })
 
-        const inner = (await take()).batch
+        const inner = (await TakeBatchAsync()).batch
         assert.deepEqual(inner.files, [])
         assert.deepEqual(inner.folders.map((folder) => folder.path).filter((path) => path.startsWith('src')), ['src/deep'])
         assert.deepEqual(inner.folders[0]!.children, [{ path: 'src/deep/c.ts', summary: 'C.' }])
 
         await Architecture.UpdateAsync(repo.Root, known, { folders: { 'src/deep': { summary: 'Deep helpers.' } } })
-        const outer = (await take()).batch
+        const outer = (await TakeBatchAsync()).batch
         assert.deepEqual(outer.folders.map((folder) => folder.path).filter((path) => path.startsWith('src')), ['src'])
         assert.deepEqual(outer.folders.find((folder) => folder.path === 'src')!.children, [
             { path: 'src/a.ts', summary: 'A.' },
@@ -115,7 +119,7 @@ test('Once files are summarized, folders come deepest first with their contents 
         ])
 
         await Architecture.UpdateAsync(repo.Root, await repo.ListFilesAsync(), { folders: { src: { summary: 'The source.' }, '.codespace': { summary: 'Meta.' } } })
-        const done = (await take()).batch
+        const done = (await TakeBatchAsync()).batch
         assert.deepEqual([done.files, done.folders.filter((folder) => folder.path.startsWith('src')), done.remaining], [[], [], 0])
     }
     finally { await removeTemp(root) }
@@ -123,7 +127,7 @@ test('Once files are summarized, folders come deepest first with their contents 
 
 test('A summarized file with no layer comes back as incomplete, and next reports the declared subsystems', async () =>
 {
-    const root = await makeSmallRepo()
+    const root = await MakeSmallRepoAsync()
     try
     {
         const repo = await Repo.OpenAsync(root)
@@ -138,8 +142,8 @@ test('A summarized file with no layer comes back as incomplete, and next reports
         assert.deepEqual(await StatusAsync(repo, architecture), { files: 2, incomplete: 1, changed: 0, stale: 0, folders: 3, remaining: 6 })
 
         const batch = await NextBatchAsync(repo, architecture, await Graph.BuildAsync(repo), 12)
-        const a = batch.files.find((file) => file.path === 'src/a.ts')!
-        assert.deepEqual(a.missing, ['layer'])
+        const fileA = batch.files.find((file) => file.path === 'src/a.ts')!
+        assert.deepEqual(fileA.missing, ['layer'])
         assert.deepEqual(batch.subsystems, { server: ['src'] })
     }
     finally { await removeTemp(root) }
@@ -147,7 +151,7 @@ test('A summarized file with no layer comes back as incomplete, and next reports
 
 test('A file naming a layer the architecture does not declare counts as incomplete', async () =>
 {
-    const root = await makeSmallRepo()
+    const root = await MakeSmallRepoAsync()
     try
     {
         const repo = await Repo.OpenAsync(root)
