@@ -3,7 +3,9 @@
 // panel copies the command prompt for an agent outside, and the Chat panel (chat.ts) runs one inside.
 
 import { api } from "../net/endpoint.js";
+import { emit, on } from "../core/events.js";
 import { copyText } from "../core/state.js";
+import { requiredById } from "./dom.js";
 import type { IIngestStatus } from "../data/ingest.js";
 
 interface IRepoInfo
@@ -29,28 +31,28 @@ interface IBrowse
   folders: IBrowseEntry[];
 }
 
-const button = byId<HTMLButtonElement>("repo");
-const panel = byId<HTMLDivElement>("repo-panel");
-const form = byId<HTMLFormElement>("repo-form");
-const pathInput = byId<HTMLInputElement>("repo-path");
+const button = requiredById<HTMLButtonElement>("repo");
+const panel = requiredById<HTMLDivElement>("repo-panel");
+const form = requiredById<HTMLFormElement>("repo-form");
+const pathInput = requiredById<HTMLInputElement>("repo-path");
 const openButton = form.querySelector("button")!;
-const errorNote = byId<HTMLParagraphElement>("repo-error");
-const ingest = byId<HTMLDivElement>("repo-ingest");
-const ingestNote = byId<HTMLParagraphElement>("repo-ingest-note");
-const copyButton = byId<HTMLButtonElement>("repo-ingest-copy");
-const runButton = byId<HTMLButtonElement>("repo-ingest-run");
-const refineButton = byId<HTMLButtonElement>("repo-ingest-refine");
-const promptBox = byId<HTMLTextAreaElement>("repo-prompt");
-const savedNote = byId<HTMLParagraphElement>("repo-ingest-saved");
-const recent = byId<HTMLDivElement>("repo-recent");
-const upButton = byId<HTMLButtonElement>("repo-up");
-const browsePath = byId<HTMLParagraphElement>("repo-browse-path");
-const browseList = byId<HTMLDivElement>("repo-browse-list");
-const deleteButton = byId<HTMLButtonElement>("repo-delete-architecture");
-const deleteConfirm = byId<HTMLDivElement>("repo-delete-confirm");
-const deleteQuestion = byId<HTMLParagraphElement>("repo-delete-question");
-const deleteYes = byId<HTMLButtonElement>("repo-delete-yes");
-const deleteCancel = byId<HTMLButtonElement>("repo-delete-cancel");
+const errorNote = requiredById<HTMLParagraphElement>("repo-error");
+const ingest = requiredById<HTMLDivElement>("repo-ingest");
+const ingestNote = requiredById<HTMLParagraphElement>("repo-ingest-note");
+const copyButton = requiredById<HTMLButtonElement>("repo-ingest-copy");
+const runButton = requiredById<HTMLButtonElement>("repo-ingest-run");
+const refineButton = requiredById<HTMLButtonElement>("repo-ingest-refine");
+const promptBox = requiredById<HTMLTextAreaElement>("repo-prompt");
+const savedNote = requiredById<HTMLParagraphElement>("repo-ingest-saved");
+const recent = requiredById<HTMLDivElement>("repo-recent");
+const upButton = requiredById<HTMLButtonElement>("repo-up");
+const browsePath = requiredById<HTMLParagraphElement>("repo-browse-path");
+const browseList = requiredById<HTMLDivElement>("repo-browse-list");
+const deleteButton = requiredById<HTMLButtonElement>("repo-delete-architecture");
+const deleteConfirm = requiredById<HTMLDivElement>("repo-delete-confirm");
+const deleteQuestion = requiredById<HTMLParagraphElement>("repo-delete-question");
+const deleteYes = requiredById<HTMLButtonElement>("repo-delete-yes");
+const deleteCancel = requiredById<HTMLButtonElement>("repo-delete-cancel");
 
 let ingestPrompt = "";
 
@@ -61,13 +63,6 @@ let statusTimer: number | null = null;
 let browsing: string | null = null;
 
 let browsingParent: string | null = null;
-
-function byId<T extends HTMLElement>(id: string): T
-{
-  const element = document.getElementById(id);
-  if (!element) throw new Error(`The page is missing #${id}.`);
-  return element as T;
-}
 
 async function refreshStatus(): Promise<void>
 {
@@ -155,7 +150,7 @@ async function browse(path: string | null): Promise<void>
   }
 }
 
-function renderRecent(): void
+function renderRecentRepos(): void
 {
   recent.replaceChildren();
   for (const entry of info?.recent ?? [])
@@ -182,7 +177,7 @@ async function refreshInfo(): Promise<void>
   button.replaceChildren("Repo", name);
   button.title = info!.root + (info!.pinned ? "" : " — click to open another repository");
   pathInput.placeholder = info!.root;
-  renderRecent();
+  renderRecentRepos();
 }
 
 async function open(path: string): Promise<void>
@@ -265,7 +260,7 @@ button.addEventListener("click", (event) =>
 });
 
 // The code panel and the repository picker share the middle of the screen, so one closes the other.
-window.addEventListener("codespace:close-repo", () => { if (!panel.hidden) hidePanel(); });
+on("codespace:close-repo", () => { if (!panel.hidden) hidePanel(); });
 
 form.addEventListener("submit", (event) =>
 {
@@ -299,7 +294,7 @@ async function startChat(action: "describe" | "refine", from: HTMLButtonElement)
     const response = await fetch(api("chat"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
     if (!response.ok) throw new Error(((await response.json().catch(() => ({}))) as { error?: string }).error ?? "The chat could not start.");
     hidePanel();
-    window.dispatchEvent(new Event("codespace:open-chat"));
+    emit("codespace:open-chat");
   }
   catch (error)
   {
@@ -341,6 +336,6 @@ document.addEventListener("keydown", (event) =>
 });
 
 // Describing the codebase happens while the page is open, so the count follows along.
-window.addEventListener("codespace:architecture", () => { if (!panel.hidden) void refreshStatus(); });
+on("codespace:architecture", () => { if (!panel.hidden) void refreshStatus(); });
 
 void refreshInfo().catch(() => { button.textContent = "Repo: unavailable"; });

@@ -1,5 +1,6 @@
 import { QuietHex } from "../core/tags.js";
-import { S, isLitRecord, inSpotLayer, materialFor, fileColor, historyMark, changeWeight } from "../core/state.js";
+import { S, isLitRecord, inSpotLayer, fileColor, historyMark, changeWeight, isDesign } from "../core/state.js";
+import { materialFor } from "./scene.js";
 import { placeBox, paintBox, releaseAccents, accent, retireAccents } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { agentLight, agentLit } from "./agent.js";
@@ -35,7 +36,7 @@ function applyHighlight(): void
     // of one keeps its colour and its brightness wherever the spotlight is.
     const stepped = spotlight && light === 0 && !chosen && !hovered && !shown && !emphasise;
     // A file off the layer picked from the legend goes grey as well as faint.
-    const hex = agent !== null && agent.weight >= Math.max(flash, mark, change) ? agent.hex : stepped || !inSpotLayer(rec.path) ? QuietHex : S.designZoom && (S.FILE_CHANGES.get(rec.path) ?? 0) > 0 ? CHANGED_AMBER : fileColor(rec.path);
+    const hex = agent !== null && agent.weight >= Math.max(flash, mark, change) ? agent.hex : stepped || !inSpotLayer(rec.path) ? QuietHex : isDesign() && (S.FILE_CHANGES.get(rec.path) ?? 0) > 0 ? CHANGED_AMBER : fileColor(rec.path);
     rec.lit = lit && !stepped;
     if (chosen || emphasise || shown || hovered || light > 0)
     {

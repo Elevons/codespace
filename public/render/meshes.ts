@@ -1,4 +1,5 @@
-import { S, V3, scene, camera, engine, CODESPACE_ALPHA, DEFAULT_BETA, colorFor, materialFor, fileColor } from "../core/state.js";
+import { S, CODESPACE_ALPHA, DEFAULT_BETA, colorFor, fileColor, isDesign } from "../core/state.js";
+import { V3, scene, camera, engine, materialFor } from "./scene.js";
 import { resizeBoxes, paintBox, flushBoxes } from "./boxes.js";
 import { colorOf } from "./batch.js";
 import { resizePads } from "./pads.js";
@@ -121,7 +122,7 @@ function buildLayerPlanes(): void
     border.isPickable = false;
     plane.metadata = { layer: name, rank: index, border };
     // The map keeps the planes only so the gauge can list the layers; they are not drawn.
-    plane.setEnabled(!S.designZoom);
+    plane.setEnabled(!isDesign());
     S.layerPlanes.push(plane);
   });
 }
@@ -155,14 +156,14 @@ function buildGrid(): void
 function sceneBounds(): { min: BABYLON.Vector3; max: BABYLON.Vector3 } | null
 {
   let min: BABYLON.Vector3 | null = null, max: BABYLON.Vector3 | null = null;
-  for (const rec of S.designZoom && extraBounds ? [] : S.fileRecords.values())
+  for (const rec of isDesign() && extraBounds ? [] : S.fileRecords.values())
   {
     const half = rec.targetSize.scale(0.5);
     const low = rec.target.subtract(half), high = rec.target.add(half);
     min = min ? V3.Minimize(min, low) : low;
     max = max ? V3.Maximize(max, high) : high;
   }
-  if (plateMesh && !S.designZoom)
+  if (plateMesh && !isDesign())
   {
     const info = plateMesh.getBoundingInfo().boundingBox;
     min = min ? V3.Minimize(min, info.minimumWorld) : info.minimumWorld.clone();
@@ -185,8 +186,8 @@ function centerView(instant: boolean): void
   const reach = V3.Distance(bounds.min, bounds.max) / 2;
   const aspect = engine.getAspectRatio(camera);
   const fit = Math.min(camera.fov, 2 * Math.atan(Math.tan(camera.fov / 2) * aspect));
-  const radius = Math.max(6, (reach / Math.sin(fit / 2)) * (S.designZoom ? 0.6 : 0.95));
-  S.camGoal = { target: S.designZoom ? clearOfPanel(center, radius, CODESPACE_ALPHA) : center, radius, beta: DEFAULT_BETA };
+  const radius = Math.max(6, (reach / Math.sin(fit / 2)) * (isDesign() ? 0.6 : 0.95));
+  S.camGoal = { target: isDesign() ? clearOfPanel(center, radius, CODESPACE_ALPHA) : center, radius, beta: DEFAULT_BETA };
   if (instant) settleCamera(1);
 }
 
@@ -247,7 +248,7 @@ export function pulseFile(path: string): void
   if (!rec) return;
   // In the design view the city is put away, so the ring would sit in the wrong place; the design
   // view takes the pulse and lights the operation that owns the file instead.
-  if (S.designZoom && pulseHost !== null) { pulseHost.pulse(path); return; }
+  if (isDesign() && pulseHost !== null) { pulseHost.pulse(path); return; }
   flashes.set(path, { start: -1 });
   const folder = S.NODES[rec.node];
   const y = (folder && folder.topY !== undefined ? folder.topY : rec.terrace.y) + 0.02;

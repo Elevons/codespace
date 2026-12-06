@@ -4,6 +4,7 @@ import { Graph } from '../read/Graph.ts'
 export const DefaultRefineSize = 12
 
 const ExamplesPerGroup = 3
+const HorizontalLayers = new Set(['docs', 'tests'])
 
 interface IRefineFile
 {
@@ -19,7 +20,7 @@ interface IBreakGroup
     to: string
     count: number
     ordinary: number
-    examples: Array<{ from: IRefineFile, to: IRefineFile }>
+    examples: Array<{ from: IRefineFile, to: IRefineFile, typeOnly?: true }>
 }
 
 interface IMove
@@ -50,7 +51,7 @@ interface IRefineReport
     remaining: number
 }
 
-export function Refine(architecture: IArchitecture, edges: ReadonlyArray<readonly [string, string]>, size = DefaultRefineSize): IRefineReport
+export function Refine(architecture: IArchitecture, edges: ReadonlyArray<readonly [string, string]>, size = DefaultRefineSize, typeOnly: ReadonlySet<string> = new Set()): IRefineReport
 {
     const { layers, files } = architecture
     const rank = new Map(layers.map((layer, index) => [layer, index]))
@@ -74,7 +75,7 @@ export function Refine(architecture: IArchitecture, edges: ReadonlyArray<readonl
             const key = `${lower}\u0000${upper}`
             const group = groups.get(key) ?? { from: lower, to: upper, count: 0, ordinary: 0, examples: [] }
             group.count++
-            if (group.examples.length < ExamplesPerGroup) group.examples.push({ from: describe(from), to: describe(to) })
+            if (group.examples.length < ExamplesPerGroup) group.examples.push({ from: describe(from), to: describe(to), ...(typeOnly.has(Graph.EdgeKey(from, to)) ? { typeOnly: true as const } : {}) })
             groups.set(key, group)
         }
         else if (lower !== upper)
@@ -146,7 +147,7 @@ export function Refine(architecture: IArchitecture, edges: ReadonlyArray<readonl
         const used = Object.keys(profile.layers)
         if (profile.files === 0) issues.push(`The subsystem "${name}" owns no described files; remove it, or fix its folders.`)
         else if (profile.files === 1) issues.push(`The subsystem "${name}" has one file; it is probably part of a neighbouring subsystem.`)
-        else if (used.length === 1) issues.push(`Every file of the subsystem "${name}" is in the layer "${used[0]}"; a subsystem's files normally span several layers, so the layering is probably wrong.`)
+        else if (used.length === 1 && !HorizontalLayers.has(used[0]!)) issues.push(`Every file of the subsystem "${name}" is in the layer "${used[0]}"; a subsystem's files normally span several layers, so the layering is probably wrong.`)
         if (profile.summary === '') issues.push(`The subsystem "${name}" has no summary.`)
     }
 

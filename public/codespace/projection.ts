@@ -1,4 +1,4 @@
-import { V3, glow } from "../core/state.js";
+import { V3, glow } from "../render/scene.js";
 import type { IDrillBand, IDrillStrip } from "./drill.js";
 
 interface IProjectionBox

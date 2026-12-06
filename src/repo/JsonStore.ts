@@ -115,7 +115,14 @@ export class JsonStore
                 if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
                 // A lock left by a process that died belongs to no one: reclaim it and try again.
                 const owner = Number.parseInt(await readFile(path, 'utf8').catch(() => ''), 10)
-                if (Number.isInteger(owner) && owner !== process.pid && !IsProcessAlive(owner)) { await unlink(path).catch(() => undefined); continue }
+                if (Number.isInteger(owner) && owner !== process.pid && !IsProcessAlive(owner))
+                {
+                    // Re-read right before the unlink: another process may have reclaimed the lock after we read it,
+                    // so only the very same dead pid may be removed.
+                    const confirmed = Number.parseInt(await readFile(path, 'utf8').catch(() => ''), 10)
+                    if (confirmed === owner) await unlink(path).catch(() => undefined)
+                    continue
+                }
                 if (attempt >= LockTries) throw new Error(`Another Codespace process is writing to the repository (${LockFile}).`)
                 await new Promise((resolve) => setTimeout(resolve, LockDelay))
             }

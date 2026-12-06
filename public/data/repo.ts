@@ -57,7 +57,7 @@ function shortLabel(id: string): string
   return parts.length <= 2 ? id : parts.slice(-2).join("/");
 }
 
-// What /api/bootstrap answers: the whole repository in one response.
+// What the bootstrap read answers: the whole repository in one response.
 interface Bootstrap
 {
   fingerprint: string;

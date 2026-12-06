@@ -286,3 +286,29 @@ test('The chat stays on this machine, reads its state, and validates its actions
     }
     finally { await stop(); await removeTemp(root, agentDir) }
 })
+
+test('POST /api/design preserves omitted fields on an existing operation and datum', async () =>
+{
+    const root = await repo()
+    const { port, stop } = await startApi(root)
+    try
+    {
+        await request(port, 'POST', '/api/design', {
+            kind: 'data', name: 'Source', summary: 'Files.', layer: 'ui', files: ['src/a.ts'], rules: ['Kept on disk.'],
+        })
+        await request(port, 'POST', '/api/design', {
+            kind: 'operation', name: 'Run', summary: 'Old.', reads: ['Source'], writes: [],
+            steps: [{ text: 'Read it.', files: ['src/a.ts'] }], rules: ['Never leaves root.'],
+        })
+
+        const datumUpdate = await request(port, 'POST', '/api/design', { kind: 'data', name: 'Source', summary: 'Updated files.' })
+        assert.equal(datumUpdate.status, 200)
+        assert.deepEqual(datumUpdate.body.entry.rules, ['Kept on disk.'])
+
+        const opUpdate = await request(port, 'POST', '/api/design', { kind: 'operation', name: 'Run', summary: 'New.' })
+        assert.equal(opUpdate.status, 200)
+        assert.deepEqual(opUpdate.body.entry.reads, ['Source'])
+        assert.deepEqual(opUpdate.body.entry.rules, ['Never leaves root.'])
+    }
+    finally { await stop(); await removeTemp(root) }
+})

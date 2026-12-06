@@ -1,4 +1,4 @@
-import { S, inScene, render } from "../core/state.js";
+import { S, inScene, render, isDesign } from "../core/state.js";
 import { ActivityFade, ActivityVerbs, TouchesFiles, type ActivityKind, type IActivity } from "../data/activity.js";
 import { baseName, groupPointers, resolveAnchor, type IAnchor, type IDrawn, type IPointerGroup } from "../core/pointers.js";
 import { followStep, isPaused, newFollow, type IFollowGoal, type IFollowState, type FollowEvent } from "../core/follow.js";
@@ -60,12 +60,12 @@ export const cityDrawn: IDrawn = {
 
 function drawnNow(): IDrawn
 {
-  return S.designZoom && host !== null ? host.drawn() : cityDrawn;
+  return isDesign() && host !== null ? host.drawn() : cityDrawn;
 }
 
 function agentWhere(path: string): string
 {
-  const goal = S.designZoom && host !== null ? host.goalOf(path) : null;
+  const goal = isDesign() && host !== null ? host.goalOf(path) : null;
   if (goal !== null) return goal.name;
   return subsystemOfPath(S.SUBSYSTEM_DEFS, path.replace(/\/+$/, "")) ?? "";
 }
@@ -75,7 +75,7 @@ function feed(event: FollowEvent): void
   const held = S.selectedFile >= 0;
   const next = followStep(follow, event, { held });
   follow = next.state;
-  if (next.open !== null && host !== null && S.designZoom && S.agentFollow) host.open(next.open);
+  if (next.open !== null && host !== null && isDesign() && S.agentFollow) host.open(next.open);
 }
 
 export function setAgentFollow(on: boolean): void
@@ -96,7 +96,7 @@ function resumeFollow(): void
 
 function followPaused(): boolean
 {
-  return S.agentFollow && S.agentOn && S.designZoom && isPaused(follow, clock());
+  return S.agentFollow && S.agentOn && isDesign() && isPaused(follow, clock());
 }
 
 // Anything the person does on the map is theirs to finish, so follow rests for twenty seconds.
@@ -199,7 +199,7 @@ export function noteActivity(a: IActivity): void
       // Newest first, with a search's first file the newest.
       for (const path of a.kind === "search" ? [...a.paths].reverse() : a.paths) recent.unshift({ path, kind });
       if (recent.length > RECENT_MAX) recent.length = RECENT_MAX;
-      if (a.kind !== "narrate" && S.agentFollow && host !== null && S.designZoom)
+      if (a.kind !== "narrate" && S.agentFollow && host !== null && isDesign())
         feed({ type: "touch", goal: host.goalOf(S.agentCursor), edit: a.kind === "edit", now: clock() });
     }
     if (a.kind !== "narrate") S.agentWhat = verbFor(a) || S.agentWhat;
@@ -238,7 +238,7 @@ export function tickAgent(seconds: number): boolean
   if (!S.agentOn) return false;
   const lit = S.agentTrail.size > 0;
   S.agentIdle += seconds;
-  if (S.agentFollow && host !== null && S.designZoom && S.agentTrail.size > 0) feed({ type: "tick", now: clock() });
+  if (S.agentFollow && host !== null && isDesign() && S.agentTrail.size > 0) feed({ type: "tick", now: clock() });
   if (S.agentNarrateLeft > 0) S.agentNarrateLeft = Math.max(0, S.agentNarrateLeft - seconds);
   for (const [path, entry] of S.agentTrail)
   {
@@ -309,7 +309,7 @@ export function agentPointerGroups(): IPointerGroup[]
       return cache.get(path) ?? null;
     },
   );
-  if (S.designZoom) host?.light(groups);
+  if (isDesign()) host?.light(groups);
   return groups;
 }
 
@@ -325,5 +325,5 @@ export function agentAnchorWorld(anchor: IAnchor): BABYLON.Vector3 | null
     const rec = S.fileRecords.get(anchor.name);
     return rec === undefined ? null : new BABYLON.Vector3(rec.shape.position.x, rec.shape.position.y + rec.shape.scaling.y / 2 + 0.05, rec.shape.position.z);
   }
-  return S.designZoom && host !== null ? host.world(anchor) : null;
+  return isDesign() && host !== null ? host.world(anchor) : null;
 }

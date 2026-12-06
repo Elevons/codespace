@@ -3,6 +3,9 @@ import assert from 'node:assert/strict'
 import type { IArchitecture } from '../../src/repo/describe/Architecture.ts'
 import { Refine } from '../../src/repo/describe/Refine.ts'
 import { RefineGuide } from '../../src/repo/describe/RefineGuide.ts'
+import { Graph } from '../../src/repo/read/Graph.ts'
+import { Repo } from '../../src/repo/read/Repo.ts'
+import { makeRepo, removeTemp } from '../support.ts'
 
 function architecture(layers: string[], subsystems: Record<string, string[]>, files: Record<string, { layer: string, tags?: string[] }>): IArchitecture
 {
@@ -99,4 +102,31 @@ test('A well layered repository has nothing left to refine, and the lists are cu
 test('The guide names the command with the repository filled in', () =>
 {
     assert.match(RefineGuide('/cs/Cli.ts', '/repo'), /\/cs\/Cli\.ts refine --repo \/repo/)
+})
+
+test('Horizontal docs and tests subsystems sitting in one layer are not flagged', () =>
+{
+    const arch = architecture(['docs', 'tests'], { documentation: ['docs'], 'test-suite': ['tests'] }, {
+        'docs/a.md': { layer: 'docs' }, 'docs/b.md': { layer: 'docs' },
+        'tests/a.test.ts': { layer: 'tests' }, 'tests/b.test.ts': { layer: 'tests' },
+    })
+    assert.equal(Refine(arch, []).remaining, 0)
+})
+
+test('A type-only import is marked on its break example, and the guide says how to fix it', async () =>
+{
+    const root = await makeRepo({ 'lib/a.ts': 'export type A = 1\nexport const v = 1\n', 'app/t.ts': "import type { A } from '../lib/a.ts'\n", 'app/m.ts': "import { type A, v } from '../lib/a.ts'\n" }, 'codespace-refine-typeonly-')
+    try
+    {
+        const graph = await Graph.BuildAsync(await Repo.OpenAsync(root))
+        assert.equal(graph.IsTypeOnly('app/t.ts', 'lib/a.ts'), true)
+        assert.equal(graph.IsTypeOnly('app/m.ts', 'lib/a.ts'), false)
+        const arch = architecture(['base', 'top'], { app: ['app', 'lib'] }, { 'lib/a.ts': { layer: 'top' }, 'app/t.ts': { layer: 'base' }, 'app/m.ts': { layer: 'base' } })
+        const typeOnly = new Set(graph.Edges().filter(([f, t]) => graph.IsTypeOnly(f, t)).map(([f, t]) => Graph.EdgeKey(f, t)))
+        const examples = Refine(arch, graph.Edges(), 12, typeOnly).breaks[0]!.examples
+        assert.equal(examples.find((e) => e.from.path === 'app/t.ts')!.typeOnly, true)
+        assert.equal(examples.find((e) => e.from.path === 'app/m.ts')!.typeOnly, undefined)
+        assert.match(RefineGuide('/cs/Cli.ts', '/repo'), /type-only break is fixed by moving the type down/)
+    }
+    finally { await removeTemp(root) }
 })

@@ -90,6 +90,10 @@ export const MapTools: readonly IMapTool[] = [
         description: 'Returns the architecture file. It has the layers and the subsystems with their folders. It has the summary, layer, and tags of each file. It has the summary of each folder. It has the operations and the data.',
     },
     {
+        name: 'architecture_summary', method: 'GET', path: '/api/architecture/summary', writes: false, parameters: NoArguments,
+        description: 'Returns a short table of contents of the architecture file. It has the subsystems with their folders, and the operations and the data with their summaries. It has no per-file entries. Use it first to find where a change belongs.',
+    },
+    {
         name: 'graph', method: 'GET', path: '/api/graph', writes: false,
         description: 'Returns the imports between files as pairs of paths. Give a folder to get only the imports in that folder.',
         parameters: { type: 'object', properties: { folder: PathArgument('A folder path. If you do not give a folder, the tool returns the imports of the full repository.') }, additionalProperties: false },
@@ -107,7 +111,7 @@ export const MapTools: readonly IMapTool[] = [
     {
         name: 'block_outline', method: 'GET', path: '/api/blocks/outline', writes: false,
         description: 'Returns, for up to 64 files at once, the top-level blocks of each as a kind and a line range, with no summaries and no model call. Use it to see the shape of several files cheaply.',
-        parameters: { type: 'object', properties: { paths: PathArgument('Up to 64 repository-relative file paths, separated by commas.') }, required: ['paths'], additionalProperties: false },
+        parameters: { type: 'object', properties: { path: PathArgument('A file path, relative to the repository root. May be repeated, up to 64 paths in all.') }, required: ['path'], additionalProperties: false },
     },
     {
         name: 'changes', method: 'GET', path: '/api/changes', writes: false, parameters: NoArguments,

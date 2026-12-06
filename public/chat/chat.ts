@@ -5,13 +5,13 @@
 // what it is doing now, its steps fold into one line, and file names in a reply lead to the file.
 
 import { api } from "../net/endpoint.js";
+import { emit, on } from "../core/events.js";
 import { S } from "../core/state.js";
 import { escapeHtml } from "../panels/code.js";
 import { focusPath } from "../panels/view.js";
+import { byId } from "../panels/dom.js";
 
-import type { ChatEvent, IChatLine as ChatLine, IChatState as ChatState } from "./chatwire.js";
-
-function byId<T extends HTMLElement>(id: string): T { return document.getElementById(id) as T; }
+import type { IChatLine as ChatLine, IChatState as ChatState } from "./chatwire.js";
 
 const button = byId<HTMLButtonElement>("chat-btn");
 const panel = byId<HTMLDivElement>("chat-panel");
@@ -231,9 +231,8 @@ async function load(): Promise<void>
 /* ----------------------------------------------------------- events ---- */
 
 // The reply as it is written, passed on from the map's event stream (view.ts).
-window.addEventListener("codespace:chat", (event) =>
+on("codespace:chat", (chat) =>
 {
-  const chat = (event as CustomEvent<ChatEvent>).detail;
   if (chat.kind === "start") { busy = true; startedAt = Date.now(); doing = ""; renderControls(); }
   else if (chat.kind === "text")
   {
@@ -305,8 +304,8 @@ log.addEventListener("click", (event) =>
   const starter = target.closest(".starter");
   if (starter) { input.value = starter.textContent ?? ""; input.focus(); return; }
   const path = target.closest<HTMLElement>("code.path");
-  if (path) { focusPath(path.dataset.path!); window.dispatchEvent(new Event("codespace:see-map")); return; }
-  if (target.closest(".see")) window.dispatchEvent(new Event("codespace:see-map"));
+  if (path) { focusPath(path.dataset.path!); emit("codespace:see-map"); return; }
+  if (target.closest(".see")) emit("codespace:see-map");
 });
 
 newButton.addEventListener("click", () => { post({ action: "new" }); input.focus(); });
@@ -326,12 +325,12 @@ button.addEventListener("click", () => setOpen(panel.hidden));
 closeButton.addEventListener("click", () => setOpen(false));
 
 // Another panel can open the chat, as Ingest Codebase does; on a phone mobile.ts opens its tab instead.
-window.addEventListener("codespace:open-chat", () => { if (!document.body.classList.contains("phone")) setOpen(true); });
+on("codespace:open-chat", () => { if (!document.body.classList.contains("phone")) setOpen(true); });
 
 // On a phone the chat is a tab (mobile.ts); opening it reads the chat and clears the waiting dot.
-window.addEventListener("codespace:pane", (event) =>
+on("codespace:pane", (pane) =>
 {
-  if ((event as CustomEvent<string | null>).detail !== "chat") return;
+  if (pane !== "chat") return;
   unread = false;
   load();
 });

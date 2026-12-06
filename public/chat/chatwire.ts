@@ -10,7 +10,6 @@ export interface IChatSummary
 {
     id: string
     title: string
-    updated: string
 }
 
 export type ChatEvent =

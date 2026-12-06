@@ -1,15 +1,10 @@
 import { createHash } from 'node:crypto'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
-import { extname, join, relative, resolve, sep } from 'node:path'
+import { basename, extname, join, relative, resolve, sep } from 'node:path'
 import { IsInside } from '../JsonStore.ts'
+import { IsExcludedFolder } from '../../../public/data/folders.ts'
 
 const VcsSegments = new Set(['.git', '.hg', '.svn'])
-
-const DefaultExcluded = new Set([
-    'node_modules', 'dist', 'build', 'out', 'coverage', 'logs',
-    '.next', '.nuxt', 'target', 'vendor', '.cache', '.venv', '__pycache__', '.idea',
-    '.vscode', '.trail', '.claude', '.turbo', '.parcel-cache', '.pytest_cache', 'tmp',
-])
 
 const MachineLocalPaths = new Set(['.codespace/ingested.json'])
 
@@ -25,6 +20,9 @@ const TextExtensions = new Set([
 
 interface IIgnoreRule
 {
+    base: string
+    // The folders between this rule's .gitignore and the opened root, so an ancestor's rule matches the path as it sees it.
+    above: string
     pattern: RegExp
     byPath: boolean
     negated: boolean
@@ -54,7 +52,7 @@ function globToRegExp(glob: string): RegExp
     return new RegExp(out + '$')
 }
 
-function parseGitignore(text: string): IIgnoreRule[]
+function parseGitignore(text: string, base = '', above = ''): IIgnoreRule[]
 {
     const rules: IIgnoreRule[] = []
     for (const raw of text.split('\n'))
@@ -63,12 +61,26 @@ function parseGitignore(text: string): IIgnoreRule[]
         if (line === '' || line.startsWith('#')) continue
         let negated = false
         if (line.startsWith('!')) { negated = true; line = line.slice(1) }
-        if (line.startsWith('/')) line = line.slice(1)
+        const anchored = line.startsWith('/')
+        if (anchored) line = line.slice(1)
         if (line.endsWith('/')) line = line.slice(0, -1)
         if (line === '') continue
-        rules.push({ pattern: globToRegExp(line), byPath: line.includes('/'), negated })
+        rules.push({ base, above, pattern: globToRegExp(line), byPath: line.includes('/') || anchored, negated })
     }
     return rules
+}
+
+function ruleMatches(rule: IIgnoreRule, relativePath: string): boolean
+{
+    let sub = rule.above + relativePath
+    if (rule.base !== '')
+    {
+        if (!relativePath.startsWith(rule.base + '/')) return false
+        sub = relativePath.slice(rule.base.length + 1)
+    }
+    if (rule.byPath) return rule.pattern.test(sub)
+    const cut = sub.lastIndexOf('/')
+    return rule.pattern.test(cut === -1 ? sub : sub.slice(cut + 1))
 }
 
 export class Repo
@@ -96,11 +108,40 @@ export class Repo
         if (!info.isDirectory()) throw new Error(`${root} is not a folder`)
 
         // Then we read the repository's own ignore list, so the map shows what git keeps.
-        let ignoreRules: IIgnoreRule[] = []
-        try { ignoreRules = parseGitignore(await readFile(join(real, '.gitignore'), 'utf8')) }
-        catch { /* no .gitignore: the built-in defaults stand in */ }
+        let ignoreRules: IIgnoreRule[] = await Repo.AncestorRulesAsync(real)
+        try { ignoreRules = [...ignoreRules, ...parseGitignore(await readFile(join(real, '.gitignore'), 'utf8'))] }
+        catch { /* no .gitignore of its own: an ancestor's rules or the built-in defaults stand in */ }
 
         return new Repo(real, ignoreRules)
+    }
+
+    // A folder opened inside a git repository also obeys the .gitignore files above it, up to the git root.
+    private static async AncestorRulesAsync(real: string): Promise<IIgnoreRule[]>
+    {
+        const chain: string[] = []
+        let folder = real
+        let root: string | null = null
+        for (;;)
+        {
+            const parent = resolve(folder, '..')
+            if (parent === folder) break
+            chain.unshift(basename(folder))
+            folder = parent
+            try { await stat(join(folder, '.git')); root = folder; break }
+            catch { /* not the git root yet */ }
+        }
+        if (root === null) return []
+        // chain now lists the folders from just under the git root down to the opened folder.
+        const rules: IIgnoreRule[] = []
+        let at = root
+        for (let i = 0; i < chain.length; i++)
+        {
+            const above = chain.slice(i).join('/') + '/'
+            try { rules.push(...parseGitignore(await readFile(join(at, '.gitignore'), 'utf8'), '', above)) }
+            catch { /* no .gitignore in this ancestor */ }
+            at = join(at, chain[i]!)
+        }
+        return rules
     }
 
     public async ListFilesAsync(): Promise<string[]>
@@ -139,6 +180,10 @@ export class Repo
         // First we reject a path that would leave the repository or name an excluded subtree.
         if (!this.IsAllowed(relativePath)) throw new Error('Forbidden')
 
+        const normalized = relative(this.Root, resolve(this.Root, relativePath)).split(sep).join('/')
+        const nestedRules = await this.NestedIgnoreRulesAsync(normalized)
+        if (nestedRules.length > 0 && this.IsIgnored(normalized, [...this.ignoreRules, ...nestedRules])) throw new Error('Forbidden')
+
         // Then we resolve the file's real path, so a symlink inside the tree cannot point out of it.
         const real = await realpath(join(this.Root, relativePath))
         if (!IsInside(this.Root, real)) throw new Error('Forbidden')
@@ -161,41 +206,75 @@ export class Repo
         return TextExtensions.has(extname(resolved).toLowerCase())
     }
 
-    private IsIgnored(relativePath: string): boolean
+    private async NestedIgnoreRulesAsync(relativePath: string): Promise<IIgnoreRule[]>
+    {
+        const parts = relativePath.split('/')
+        const extra: IIgnoreRule[] = []
+        let folder = ''
+        for (let i = 0; i < parts.length - 1; i++)
+        {
+            folder = folder === '' ? parts[i]! : folder + '/' + parts[i]!
+            try
+            {
+                const text = await readFile(join(this.Root, folder, '.gitignore'), 'utf8')
+                extra.push(...parseGitignore(text, folder))
+            }
+            catch { /* no nested .gitignore in this ancestor folder */ }
+        }
+        return extra
+    }
+
+    private IsIgnored(relativePath: string, rules: readonly IIgnoreRule[] = this.ignoreRules): boolean
     {
         const parts = relativePath.split('/')
         if (parts.some((part) => VcsSegments.has(part))) return true
         if (MachineLocalPaths.has(relativePath)) return true
 
-        // With no .gitignore of its own, the repository falls back to the built-in list.
-        if (this.ignoreRules.length === 0) return parts.some((part) => DefaultExcluded.has(part))
+        // With no root .gitignore of its own, the repository falls back to the built-in list.
+        if (this.ignoreRules.length === 0 && parts.some((part) => IsExcludedFolder(part))) return true
+        if (rules.length === 0) return false
 
-        // Otherwise the repository's own rules decide, last match winning.
-        const name = parts[parts.length - 1]!
-        let ignored = false
-        for (const rule of this.ignoreRules)
+        // Check every ancestor prefix top-down, last matching rule per prefix winning.
+        let prefix = ''
+        for (const part of parts)
         {
-            const matched = rule.byPath ? rule.pattern.test(relativePath) : rule.pattern.test(name)
-            if (matched) ignored = !rule.negated
+            prefix = prefix === '' ? part : prefix + '/' + part
+            let ignored = false
+            for (const rule of rules)
+            {
+                if (ruleMatches(rule, prefix)) ignored = !rule.negated
+            }
+            if (ignored) return true
         }
-        return ignored
+        return false
     }
 
-    private async CollectAsync(absoluteDir: string, relativeDir: string, files: string[]): Promise<void>
+    private async CollectAsync(absoluteDir: string, relativeDir: string, files: string[], rules: readonly IIgnoreRule[] = this.ignoreRules): Promise<void>
     {
         // First we read the folder's entries.
         const entries = await readdir(absoluteDir, { withFileTypes: true })
+
+        let activeRules = rules
+        if (relativeDir !== '' && entries.some((entry) => entry.isFile() && entry.name === '.gitignore'))
+        {
+            try
+            {
+                const nested = parseGitignore(await readFile(join(absoluteDir, '.gitignore'), 'utf8'), relativeDir)
+                if (nested.length > 0) activeRules = [...rules, ...nested]
+            }
+            catch { /* unreadable nested .gitignore */ }
+        }
 
         // Then we walk each one.
         for (const entry of entries)
         {
             const path = relativeDir === '' ? entry.name : relativeDir + '/' + entry.name
-            if (this.IsIgnored(path)) continue
+            if (this.IsIgnored(path, activeRules)) continue
 
             // A folder is walked; a readable file is kept.
             if (entry.isDirectory())
             {
-                await this.CollectAsync(join(absoluteDir, entry.name), path, files)
+                await this.CollectAsync(join(absoluteDir, entry.name), path, files, activeRules)
                 continue
             }
 

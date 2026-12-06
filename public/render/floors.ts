@@ -1,4 +1,5 @@
-import { S, V3, camera, scene, filePath, materialFor, renderEdges, frameBlock, frameFile } from "../core/state.js";
+import { S, filePath, renderEdges } from "../core/state.js";
+import { V3, camera, scene, materialFor, frameBlock, frameFile } from "./scene.js";
 import { rayBox } from "../core/rules.js";
 import { blockColor, STACK_SCALE, stackLayout, type BlockInfo, type IBlocksReport, type IFloor } from "../core/blocks.js";
 

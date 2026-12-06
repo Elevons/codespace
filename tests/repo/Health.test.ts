@@ -82,7 +82,7 @@ test('A scan reads the shipped files it can, and says how many it read', async (
     const scan = await ScanSecretsAsync(files, async (path) =>
     {
         if (path === 'public/missing.js') throw new Error('Forbidden')
-        return path === 'public/app.js' ? 'const api_key = "abcdefghij"\n' : 'const api_key = "abcdefghij"\n'
+        return 'const api_key = "abcdefghij"\n'
     })
     assert.equal(scan.scanned, 1)
     assert.deepEqual(scan.findings.map((item) => item.path), ['public/app.js'])

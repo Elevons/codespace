@@ -19,6 +19,7 @@ import { ReadJsonAsync, RefuseOutside, RefuseWrite, SendJson } from './Guard.ts'
 import { MapTools, RepoQueryDescription, type IToolList } from './Tools.ts'
 import { Endpoints, type IEndpointList } from './Endpoints.ts'
 import type { IShownFile } from '../../public/data/shown.ts'
+import type { View } from './View.ts'
 import type { Workspace } from './Workspace.ts'
 import { MapLenses, MaxFlows, OpenKinds, type IFlowView, type MapLens, type OpenKind } from '../../public/data/flows.ts'
 import type { IHealthAnswer } from '../../public/data/health.ts'
@@ -67,6 +68,12 @@ export class Api
         {
             const repo = workspace.repo
             SendJson(response, 200, await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync()), request)
+        }
+        else if (path === '/api/architecture/summary' && reading)
+        {
+            const repo = workspace.repo
+            const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
+            SendJson(response, 200, Api.ArchitectureSummary(architecture), request)
         }
         else if (path === '/api/graph' && reading)
         {
@@ -271,23 +278,26 @@ export class Api
         return (flow as { view?: unknown }).view === undefined ? { ...(flow as Record<string, unknown>), view: design } : flow
     }
 
-    // The design view a shown flow reopens. A named open is checked against the architecture, as the
-    // open action is, so a flow that names a thing that has gone is refused, not pushed to every page.
+    // The design view a shown flow reopens.
     private static async ApplyDesign(workspace: Workspace, design: IFlowView | undefined, root: string, known: readonly string[]): Promise<void>
     {
         if (design === undefined) return
         if (design.lens !== undefined) workspace.view.Lens(design.lens)
-        if (design.open !== undefined)
-        {
-            if (design.open.kind !== 'root')
-            {
-                const architecture = await Architecture.ReadAsync(root, [...known])
-                const names = design.open.kind === 'operation' ? Object.keys(architecture.operations) : design.open.kind === 'datum' ? Object.keys(architecture.data) : Object.keys(architecture.subsystems)
-                if (!names.includes(design.open.name)) throw new Error(`The architecture file declares no ${design.open.kind} called "${design.open.name}".`)
-            }
-            workspace.view.Open(design.open.kind, design.open.name)
-        }
+        if (design.open !== undefined) await Api.OpenCheckedAsync(workspace.view, root, known, design.open.kind, design.open.name)
         if (design.filter !== undefined) workspace.view.Filter(design.filter.subsystems, design.filter.layers)
+    }
+
+    // A named open is checked against the architecture, whether it comes from a shown flow or a page's
+    // open action, so a name the architecture no longer declares is refused, not pushed to every page.
+    private static async OpenCheckedAsync(view: View, root: string, known: readonly string[], kind: OpenKind, name: string): Promise<void>
+    {
+        if (kind !== 'root')
+        {
+            const architecture = await Architecture.ReadAsync(root, [...known])
+            const names = kind === 'operation' ? Object.keys(architecture.operations) : kind === 'datum' ? Object.keys(architecture.data) : Object.keys(architecture.subsystems)
+            if (!names.includes(name)) throw new Error(`The architecture file declares no ${kind} called "${name}".`)
+        }
+        view.Open(kind, name)
     }
 
     private async ChangeChatAsync(chat: Chat, body: Record<string, unknown>): Promise<void>
@@ -383,10 +393,7 @@ export class Api
                 return
             }
             if (name === '') throw new Error(`Opening a ${kind} needs its name.`)
-            const architecture = await Architecture.ReadAsync(workspace.repo.Root, [...known])
-            const names = kind === 'operation' ? Object.keys(architecture.operations) : kind === 'datum' ? Object.keys(architecture.data) : Object.keys(architecture.subsystems)
-            if (!names.includes(name)) throw new Error(`The architecture file declares no ${kind} called "${name}".`)
-            view.Open(kind as OpenKind, name)
+            await Api.OpenCheckedAsync(view, workspace.repo.Root, [...known], kind as OpenKind, name)
             SendJson(response, 200, { ok: true, open: { kind, name } })
         }
         else if (body.action === 'lens')
@@ -475,11 +482,20 @@ export class Api
         return value.trim()
     }
 
+    // The table of contents: subsystems, operations, and data with their summaries, and no per-file entries.
+    private static ArchitectureSummary(architecture: IArchitecture): object
+    {
+        const subsystems = Object.fromEntries(Object.entries(architecture.subsystems).map(([name, entry]) => [name, { summary: entry.summary, folders: entry.folders }]))
+        const operations = Object.fromEntries(Object.entries(architecture.operations).map(([name, entry]) => [name, { summary: entry.summary, reads: entry.reads, writes: entry.writes, files: entry.files.length }]))
+        const data = Object.fromEntries(Object.entries(architecture.data).map(([name, entry]) => [name, { summary: entry.summary, layer: entry.layer, files: entry.files?.length ?? 0 }]))
+        return { layers: architecture.layers, subsystems, operations, data }
+    }
+
     private static OperationEntry(body: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
     {
-        const reads = Api.EntryList(body.reads, 'reads')
-        const writes = Api.EntryList(body.writes, 'writes')
-        for (const datum of [...reads, ...writes]) if (architecture.data[datum] === undefined) throw new Error(`"${datum}" is not a data entry the architecture file declares.`)
+        const reads = body.reads === undefined ? undefined : Api.EntryList(body.reads, 'reads')
+        const writes = body.writes === undefined ? undefined : Api.EntryList(body.writes, 'writes')
+        for (const datum of [...(reads ?? []), ...(writes ?? [])]) if (architecture.data[datum] === undefined) throw new Error(`"${datum}" is not a data entry the architecture file declares.`)
         const steps = body.steps === undefined ? undefined : Api.EntryListRaw(body.steps).map((step) =>
         {
             const one = step as { text?: unknown, files?: unknown }
@@ -490,7 +506,8 @@ export class Api
         return {
             summary: Api.EntryText(body.summary, 'summary'),
             files: body.files === undefined ? undefined : Api.EntryPaths(body.files, 'files', files),
-            reads, writes, steps, rules: Api.EntryList(body.rules, 'rules'),
+            reads, writes, steps,
+            rules: body.rules === undefined ? undefined : Api.EntryList(body.rules, 'rules'),
         }
     }
 
@@ -501,17 +518,17 @@ export class Api
         return {
             summary: Api.EntryText(body.summary, 'summary'), layer,
             files: body.files === undefined ? undefined : Api.EntryPaths(body.files, 'files', files),
-            rules: Api.EntryList(body.rules, 'rules'),
+            rules: body.rules === undefined ? undefined : Api.EntryList(body.rules, 'rules'),
         }
     }
 
     private static SubsystemEntry(body: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
     {
         const name = typeof body.name === 'string' ? body.name.trim() : ''
-        const folders = body.folders === undefined ? undefined : Api.EntryList(body.folders, 'folders')
+        const folders = body.folders === undefined ? undefined : Api.EntryList(body.folders, 'folders').map(CleanPath)
         for (const folder of folders ?? [])
         {
-            if (folder !== '' && !files.some((file) => file.startsWith(folder + '/'))) throw new Error(`"${folder}" holds no file, so it is not a folder in the repository.`)
+            if (folder === '' || !files.some((file) => file.startsWith(folder + '/'))) throw new Error(`"${folder}" holds no file, so it is not a folder in the repository.`)
             for (const [other, entry] of Object.entries(architecture.subsystems))
             {
                 if (other !== name && (entry.folders ?? []).includes(folder)) throw new Error(`"${folder}" already belongs to the subsystem "${other}": a folder belongs to one subsystem only.`)

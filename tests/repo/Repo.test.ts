@@ -136,3 +136,24 @@ test('Repo always hides the machine-local ledger, even when .gitignore does not 
     }
     finally { await removeTemp(root) }
 })
+
+test('Repo obeys nested .gitignore files and ancestor directory rules', async () =>
+{
+    const root = await makeRepo({
+        '.gitignore': 'gen/sub/\n',
+        'src/a.ts': 'export const a = 1\n',
+        'gen/sub/b.ts': 'export const b = 1\n',
+        '.trail/.gitignore': 'cache/\n',
+        '.trail/README.md': '# Trail\n',
+        '.trail/cache/card.md': '# Cached\n',
+    }, 'codespace-nested-ignore-')
+    try
+    {
+        const repo = await Repo.OpenAsync(root)
+        assert.deepEqual(await repo.ListFilesAsync(), ['.trail/README.md', 'src/a.ts'])
+        assert.equal(repo.IsAllowed('gen/sub/b.ts'), false)
+        await assert.rejects(repo.ReadFileAsync('gen/sub/b.ts'), /Forbidden/)
+        await assert.rejects(repo.ReadFileAsync('.trail/cache/card.md'), /Forbidden/)
+    }
+    finally { await removeTemp(root) }
+})

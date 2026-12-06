@@ -3,6 +3,26 @@
 
 import { ancestorFolders } from "./filter.js";
 
+// Blends two hex colours, t from 0 for the first to 1 for the second. A wire takes the answer to step back.
+export function mixHex(a: string, b: string, t: number): string
+{
+  const parse = (hex: string): [number, number, number] =>
+  {
+    const n = Number.parseInt(hex.startsWith("#") ? hex.slice(1) : hex, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  };
+  const [ar, ag, ab] = parse(a);
+  const [br, bg, bb] = parse(b);
+  const channel = (low: number, high: number) => Math.round(low + (high - low) * t).toString(16).padStart(2, "0");
+  return "#" + channel(ar, br) + channel(ag, bg) + channel(ab, bb);
+}
+
+// A cool-to-warm ramp by line count, so the big files stand out.
+export function sizeColor(lines: number): string
+{
+  return mixHex("#24476b", "#f0b03e", Math.min(1, Math.sqrt(Math.max(0, lines) / 500)));
+}
+
 interface IVectorLike
 {
   x: number

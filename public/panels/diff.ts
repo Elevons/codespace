@@ -1,4 +1,5 @@
 import { api } from "../net/endpoint.js";
+import { emit } from "../core/events.js";
 import { escapeHtml } from "./code.js";
 
 interface IDiffFile { path: string; diff: string; truncated: boolean }
@@ -30,7 +31,7 @@ function renderDiff(files: readonly IDiffFile[]): string
 export async function openDiff(paths: readonly string[]): Promise<void>
 {
   if (paths.length === 0) return;
-  window.dispatchEvent(new Event("codespace:close-repo"));
+  emit("codespace:close-repo");
   const name = document.getElementById("codeblock-name")!;
   const code = document.getElementById("symbol-code")!;
   const panel = document.getElementById("codeblock")!;

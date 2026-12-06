@@ -7,7 +7,7 @@ It prints JSON and decides nothing. It works in stages:
 - "operations": operations still missing steps, file evidence on their steps, or inputs and outputs, with their files' source and "nearby" imported neighbours not yet in the operation.
 - "data": data entries still missing a layer or their files, with the operations that read and write them and "suggestedLayers".
 - "place": described files that no operation and no data entry names yet, each with its imports, importers, and "near" (where those neighbours already sit, a hint only). Put every one somewhere: in a step of the operation it does work in, or in the "files" of the data it holds. Nothing is finished while a file is unplaced.
-- "changed": operations and data whose files changed since you wrote them. Each item has "reason": "changed", "changedFiles", and the "current" entry. Read the changed files, then apply the entry again, rewritten if it no longer fits (steps, reads, writes, files, rules); applying it restamps it. An entry written before stamps existed is treated as current.
+- "changed": operations and data whose files changed since you wrote them. Each item has "reason": "changed", "changedFiles", and the "current" entry. Read the changed files, then, if the entry is still true, run "confirm" (optionally "--paths" the changed files) to restamp it; otherwise apply it again, rewritten (steps, reads, writes, files, rules), which restamps it. An entry written before stamps existed is treated as current.
 - "review": blocking gaps — data that no operation reads or writes, or whole subsystems with no file in any operation or data entry.
 - "done": every required field and blocking check is satisfied; read "review" anyway (operations spanning subsystems, overlapping operations, oversized data, and issues) and do one polish pass if anything real is flagged.
 Every operation and every data entry must end up with files: an operation through its steps, data through "files".
@@ -26,7 +26,7 @@ How big an operation is:
 How the map draws it, so the shape of an entry matters:
 - One operation stands as one building, its height its file count. Each subsystem is a tray, and an operation stands on the tray of the subsystem that owns most of its files (ties go to the name first in the alphabet); a link joins it to every other subsystem its files touch. An operation whose files sit in no subsystem stands alone on its own tray.
 - Open an operation and its steps rise inside it: a step's "files" become the slabs lifted over a floor zoned by their folders, with the step tiles along the front. Keep a step's files to the few that do that work, and let a step span the folders it really touches.
-- Data stands in one row along the front of the map and joins an operation only while that operation is open: "reads" draws a dashed link, "writes" a solid one. Data nothing touches leaves a gap in the row.
+- Data stands in a compact honeycomb in front of the trays and joins an operation only while that operation is open: "reads" draws a dashed link, "writes" a solid one. Data nothing touches sits dimmed at the end.
 - The Folders lens shows the same operations on disk, so an operation whose files scatter over many folders reads as scattered — a sign that it is really several operations, or that one step is doing too much.
 
 How to write an operation, as a process sheet:

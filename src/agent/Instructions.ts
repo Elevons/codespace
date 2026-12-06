@@ -1,6 +1,3 @@
-import { DesignGuide } from '../repo/describe/DesignGuide.ts'
-import { DescribeGuide } from '../repo/describe/DescribeGuide.ts'
-import { RefineGuide } from '../repo/describe/RefineGuide.ts'
 import { MapTools } from '../server/Tools.ts'
 
 export interface IInstructionPlaces
@@ -55,15 +52,12 @@ ${ToolReference(mapUrl)}
 
 ## Describing the repository
 
-${DescribeGuide(cli, root)}
-
-## Refining the description
-
-${RefineGuide(cli, root)}
-
-## Writing down the design: operations and data
-
-${DesignGuide(cli, root)}`
+Run these through the CLI and follow the "guide" each one returns:
+  node --experimental-transform-types ${cli} status --repo ${root}   (what is left to describe)
+  node --experimental-transform-types ${cli} next --repo ${root}   (files to describe, with its "guide")
+  node --experimental-transform-types ${cli} refine --repo ${root}   (layers and subsystems, with its "guide")
+  node --experimental-transform-types ${cli} design --repo ${root}   (operations and data, with its "guide")
+  node --experimental-transform-types ${cli} confirm --repo ${root} --paths a,b   (a changed file whose entry is still true)`
 }
 
 

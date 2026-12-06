@@ -18,9 +18,10 @@ interface, in the code, and in a description of the map; they name one thing eac
   every function and class whole, so a file is not cut into sections today.
 - **block kind** — what a block is, which sets its colour: `import`, `constant`, `type`,
   `function`, `class`, or `declaration`.
-- **block summary** — one plain sentence about what a block is for. It has one of three sources:
+- **block summary** — one plain sentence about what a block is for. It has one of four sources:
+  - **architecture note** — the declaration's note in `.codespace/architecture.json`, used first;
   - **comment summary** — the block's own leading comment, used as it is;
-  - **model summary** — written by the configured model for a block with no comment, kept for the
+  - **model summary** — written by the configured model for a block with no note or comment, kept for the
     session;
   - **shape summary** — the plain fallback, such as `Refine: a function of 125 lines`, shown in
     italics when no model answers.
@@ -35,15 +36,14 @@ interface, in the code, and in a description of the map; they name one thing eac
   "drilled into", or "zoomed into".
 - **floor** — the slab that draws one block of an open file. Its thickness is the block's share of
   the file's height, which grows with the square root of the block's line span.
-- **projection** — the holographic box an operation, the hub, or a folder zone opens into in the design
+- **projection** — the holographic box an operation or a folder zone opens into in the design
   view: cyan walls fading out by a quarter of their height, folder strips, numbered slots, dashed layer
   frames, and its files lifted to their places.
 - **slab preview** — the few thin separated slabs a lifted file shows before it is chosen, its blocks
   merged down to a handful; choosing the file replaces them with its block stack.
-- **hub** — a file named in the steps of at least half the operations (three or more), drawn once as a low
-  block beside the data spine instead of in every column.
-- **lens** — which layout the design view uses: Design (operations as columns) or Folders (one zone per
-  top-two-level folder, each operation a bar across its zones).
+- **lens** — which layout the design view uses: `Design` (the campus of operations on subsystem trays),
+  `Folders` (one zone per top-two-level folder, each operation a bar across its zones), or `Churn`
+  (the campus tinted by recent commit activity).
 - **block stack** — every floor of an open file, standing on the file box's footprint and reaching
   1.5× its height, so small blocks stay readable. Opening shrinks the file box to the lowest block,
   which it becomes, then grows the rest of the blocks upward from its top. Closing returns the box.
@@ -60,11 +60,12 @@ interface, in the code, and in a description of the map; they name one thing eac
   it out; the file chosen first stays the one whose block rail is open, and the rest are listed
   under it. Every selected file's import traces are drawn.
 - **open a block** — show one block's lines in the code panel, numbered as they are in the file.
-- **show** and **isolate** — the two actions a tool asks the map to draw, unchanged by blocks.
+- **view actions** — `show`, `isolate`, `select`, `focus`, `clear`, `open`, `lens`, and `filter`,
+  which a tool or panel sends through `/api/view`.
 
 ## Looking from above
 
-- **insights** — the panel beside the map with three answers: recent work, flows, and the health check.
+- **insights** — the panel beside the map with five tabs: Changes, Flows, History, Health, and Agents.
 - **recent work** — the files that differ from the last commit, with how many lines changed.
 - **flow** — a saved view of the map: a name, a title, a note, and files in order with a note each,
   kept at `.codespace/flows.json` in the repository it describes. Showing a flow is a `show` like

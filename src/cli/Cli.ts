@@ -3,13 +3,15 @@ import { resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { Architecture, type IArchitecturePatch } from '../repo/describe/Architecture.ts'
 import { DesignNextAsync, DefaultDesignSize, ReadPage, RecordAppliedAsync } from '../repo/describe/Design.ts'
+import { DescribeGuide } from '../repo/describe/DescribeGuide.ts'
 import { Graph } from '../repo/read/Graph.ts'
-import { ClampSize, DefaultBatch, MaxBatchSize, StatusAsync } from '../repo/describe/Ingest.ts'
+import { ClampSize, ConfirmAsync, DefaultBatch, MaxBatchSize, StatusAsync } from '../repo/describe/Ingest.ts'
 import { InstallAsync } from '../repo/describe/Install.ts'
 import { LiftNotesAsync } from '../repo/read/LiftNotes.ts'
 import { TakeNextAsync } from '../repo/describe/Next.ts'
 import { DefaultRefineSize, Refine } from '../repo/describe/Refine.ts'
 import { SyncAsync } from '../repo/describe/Sync.ts'
+import { RefineGuide } from '../repo/describe/RefineGuide.ts'
 import { Repo } from '../repo/read/Repo.ts'
 import { ReadOption } from './Options.ts'
 
@@ -19,6 +21,8 @@ const Usage = `Usage: node src/cli/Cli.ts <command> [--repo <folder>]
   status                     how many files and folders still need a summary, have changed, or are stale
   sync                       carry entries along with moved files and drop those for files that are gone (next does this too)
   next [--size N]            the next files or folders to describe or review, with their source
+  confirm [--paths a,b]      restamp changed files (and the operations and data built on them) whose descriptions are still true,
+                             without rewriting them; every changed one when --paths is left out
   refine [--size N]          the second pass, once everything is described: the imports that point up the layers,
                              files that would sit better on another layer, and layering problems
   design [--size N] [--page N]    the design pass: every described file (paged), operations and data
@@ -70,7 +74,16 @@ export async function RunAsync(args: readonly string[]): Promise<number>
         if (command === 'next')
         {
             const batch = await TakeNextAsync(repo, ClampSize(ReadOption(rest, '--size'), DefaultBatch))
-            console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...batch }))
+            const cli = fileURLToPath(import.meta.url)
+            console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...batch, ...(batch.remaining > 0 ? { guide: DescribeGuide(cli, repo.Root) } : {}) }))
+            return 0
+        }
+
+        if (command === 'confirm')
+        {
+            const paths = ReadOption(rest, '--paths')?.split(',').map((path) => path.trim()).filter((path) => path !== '')
+            const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
+            console.log(JSON.stringify({ ok: true, ...await ConfirmAsync(repo, architecture, paths) }))
             return 0
         }
 
@@ -85,7 +98,7 @@ export async function RunAsync(args: readonly string[]): Promise<number>
             const size = ClampSize(ReadOption(rest, '--size'), DefaultRefineSize)
             const architecture = await Architecture.ReadAsync(repo.Root, await repo.ListFilesAsync())
             const graph = await Graph.BuildAsync(repo)
-            console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...Refine(architecture, graph.Edges(), size) }))
+            console.log(JSON.stringify({ name: repo.Name, root: repo.Root, ...Refine(architecture, graph.Edges(), size, new Set(graph.Edges().filter(([from, to]) => graph.IsTypeOnly(from, to)).map(([from, to]) => Graph.EdgeKey(from, to)))), guide: RefineGuide(fileURLToPath(import.meta.url), repo.Root) }))
             return 0
         }
 

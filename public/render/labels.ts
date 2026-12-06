@@ -1,5 +1,6 @@
 import { QuietHex } from "../core/tags.js";
-import { S, V3, scene, camera, canvas, labelLayer, colorFor, filePath, matchesFilters, nodeMatchesFilters, renderEdges } from "../core/state.js";
+import { S, colorFor, filePath, matchesFilters, nodeMatchesFilters, renderEdges } from "../core/state.js";
+import { V3, scene, camera, canvas, labelLayer } from "./scene.js";
 import { gaugeNames } from "../core/rules.js";
 import { labelOf, plateLabel } from "../data/repo.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";

@@ -8,7 +8,7 @@ import
 } from '@earendil-works/pi-coding-agent'
 import { Instructions, type IInstructionPlaces } from './Instructions.ts'
 import { ReadModelSettings, type IModelSettings } from './ModelSettings.ts'
-import { ActivityRelay } from './Activity.ts'
+import { ActivityRelay, Clip } from './Activity.ts'
 import type { IActivity } from '../../public/data/activity.ts'
 import type { ChatEvent, IChatLine, IChatSummary, IChatState } from '../../public/chat/chatwire.ts'
 
@@ -246,7 +246,7 @@ export class Chat
                 .filter((chat) => chat.messageCount > 0)
                 .sort((a, b) => b.modified.getTime() - a.modified.getTime())
                 .slice(0, MaxChats)
-                .map((chat) => ({ id: chat.id, title: Shorten(chat.name ?? chat.firstMessage, 70) || 'Untitled', updated: chat.modified.toISOString() }))
+                .map((chat) => ({ id: chat.id, title: Clip(chat.name ?? chat.firstMessage, 70) || 'Untitled' }))
         }
         catch { return [] }
     }
@@ -295,8 +295,8 @@ export function ToolDetail(name: string, args: unknown): string
 {
     const given = (typeof args === 'object' && args !== null ? args : {}) as Record<string, unknown>
     const main = given.command ?? given.path ?? given.pattern ?? given.file_path
-    if (typeof main === 'string') return Shorten(main, MaxDetail) || name
-    return Object.keys(given).length === 0 ? name : Shorten(JSON.stringify(given), MaxDetail)
+    if (typeof main === 'string') return Clip(main, MaxDetail) || name
+    return Object.keys(given).length === 0 ? name : Clip(JSON.stringify(given), MaxDetail)
 }
 
 function TextOf(content: unknown): string
@@ -304,10 +304,4 @@ function TextOf(content: unknown): string
     if (typeof content === 'string') return content.trim()
     if (!Array.isArray(content)) return ''
     return content.filter((part) => part?.type === 'text').map((part) => String(part.text)).join('\n').trim()
-}
-
-function Shorten(text: string, length: number): string
-{
-    const flat = text.replace(/\s+/g, ' ').trim()
-    return flat.length > length ? flat.slice(0, length - 1) + '…' : flat
 }

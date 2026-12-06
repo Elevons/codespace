@@ -1,4 +1,5 @@
-import { S, V3, scene, camera, canvas, engine, loadingNote, render } from "./core/state.js";
+import { S, render, isDesign } from "./core/state.js";
+import { V3, scene, camera, canvas, engine, loadingNote } from "./render/scene.js";
 import { settleCamera, updatePulses } from "./render/meshes.js";
 import { pickFile, placeBox, flushBoxes } from "./render/boxes.js";
 import { rayBox } from "./core/rules.js";
@@ -8,17 +9,22 @@ import { placeAgentPointers } from "./render/pointers.js";
 import { pickFloor, syncFloors } from "./render/floors.js";
 import { rebuildEdges, updateFlow } from "./render/edges.js";
 import { updateLabels } from "./render/labels.js";
-import { openBlockAt, select, selectFile, toggleFileSelection } from "./panels/panels.js";
+import { openBlockAt } from "./panels/blocks.js";
+import { select, selectFile, toggleFileSelection } from "./panels/info.js";
 import { setSpin, refreshGraph } from "./panels/controls.js";
 import { loadRepo } from "./data/repo.js";
 import { routeTargets } from "./render/route.js";
-import { designHover, designOverFolder, designResized, designTargets, designTap, placeDesignLabels } from "./codespace/design.js";
+import { designHover, designOverFolder, designResized, designTargets, designTap, initCampus, placeDesignLabels } from "./codespace/design.js";
 import { syncPads } from "./render/pads.js";
 import "./panels/view.js";
 import "./panels/repo-switch.js";
 import "./chat/chat.js";
 import "./panels/insight.js";
 import "./panels/mobile.js";
+
+// Assemble the campus once, in one written order, before any frame runs: the lenses, the breadcrumbs,
+// the sheet, the pulses, and the agent host register into the campus registry here, not at import.
+initCampus();
 
 /* -------------------------------------------------------- interaction ---- */
 
@@ -170,9 +176,8 @@ engine.runRenderLoop(() =>
   else if (moving)
   {
     edgeClock += seconds;
-    // Zoomed out to the design, only the files' own threads redraw, so they can follow every
-    // frame; in the city the full wire set waits for its steady rate.
-    if (S.designZoom || edgeClock >= EDGE_INTERVAL) { rebuildEdges(); edgeClock = 0; }
+    // In the city the wire set rebuilds at a steady interval; in the design view city wires stay hidden.
+    if (!isDesign() && edgeClock >= EDGE_INTERVAL) { rebuildEdges(); edgeClock = 0; }
     // The layer rings are cheap to move and should not stutter behind a gliding box.
     syncPads();
   }

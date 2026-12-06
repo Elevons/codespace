@@ -25,7 +25,14 @@ export function RefuseOutside(request: IncomingMessage, anywhere = false): strin
     }
     const origin = request.headers.origin
     const target = (request.headers['x-forwarded-host'] ?? request.headers.host ?? '').toString()
-    if (origin !== undefined && new URL(origin).host !== target) return 'Cross-site requests are refused.'
+    if (origin !== undefined)
+    {
+        // A malformed Origin, such as the literal "null", is a cross-site request, not a server error.
+        let originHost: string
+        try { originHost = new URL(origin).host }
+        catch { return 'Cross-site requests are refused.' }
+        if (originHost !== target) return 'Cross-site requests are refused.'
+    }
     return null
 }
 

@@ -43,7 +43,9 @@ export interface ITrailStep
     note: string
 }
 
-type FileActivityKind = 'read' | 'search' | 'edit' | 'run'
+export const FILE_ACTIVITY_KINDS = ['read', 'search', 'edit', 'run'] as const
+
+export type FileActivityKind = typeof FILE_ACTIVITY_KINDS[number]
 
 // The one verb table: `now` while the agent works, `past` once it is done.
 export const ActivityVerbs: Record<FileActivityKind, { now: string, past: string }> = {
@@ -65,7 +67,7 @@ export function IsFolderPath(path: string): boolean
 
 export function TouchesFiles(kind: ActivityKind): kind is FileActivityKind
 {
-    return kind === 'read' || kind === 'search' || kind === 'edit' || kind === 'run'
+    return (FILE_ACTIVITY_KINDS as readonly ActivityKind[]).includes(kind)
 }
 
 export function TrailSteps(activities: readonly IActivity[], limit = MaxTrail): ITrailStep[]

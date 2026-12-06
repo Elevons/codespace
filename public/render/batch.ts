@@ -1,4 +1,4 @@
-import { scene } from "../core/state.js";
+import { scene } from "./scene.js";
 import { QuietHex } from "../core/tags.js";
 
 // What a batch needs to know about the thing it draws. A city batch keeps the defaults: a copy with no
@@ -187,4 +187,43 @@ export class PairedBatch
     this.bright.flush();
     this.faint.flush();
   }
+}
+
+// One name and alpha for each copy of a pair, so a caller names its bright copy and its faint twin
+// without repeating the shape's emissive twice.
+export interface IBatchName
+{
+  name: string;
+  alpha: number;
+}
+
+// One lazily-made pair of batches: a bright copy and its faint twin share one mesh shape and glow and
+// differ only in alpha, so a whole family of copies costs two draws however many stand in it. Both
+// copies are built together, the first time the pair is asked for, and kept.
+export interface LazyPair
+{
+  // The pair, built on the first call and reused after.
+  pair(): PairedBatch;
+  // The pair only if it has already been built, so a flush can skip a family nobody drew.
+  made(): PairedBatch | null;
+}
+
+// Builds a pair-builder from the mesh it draws: the callback makes one mesh by name, and the two names
+// and alphas give the bright copy and its faint twin. The pair is made once, on the first call.
+export function lazyPair(mesh: (name: string) => BABYLON.Mesh, emissive: number, bright: IBatchName, faint: IBatchName): LazyPair
+{
+  let pair: PairedBatch | null = null;
+  return {
+    pair(): PairedBatch
+    {
+      if (!pair)
+      {
+        pair = new PairedBatch(
+          batchOf(mesh(bright.name), emissive, bright.alpha),
+          batchOf(mesh(faint.name), emissive, faint.alpha));
+      }
+      return pair;
+    },
+    made(): PairedBatch | null { return pair; }
+  };
 }

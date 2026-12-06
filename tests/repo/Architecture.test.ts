@@ -138,7 +138,7 @@ test('UpdateAsync writes folder summaries, and clearing one removes it', async (
         await Architecture.UpdateAsync(root, known, { folders: { src: { summary: 'The source.' } } })
         assert.deepEqual((await Architecture.ReadAsync(root, known)).folders, { src: 'The source.' })
         const text = await readFile(join(root, '.codespace', 'architecture.json'), 'utf8')
-        assert.match(text, /"folders": \{\n    "src": \{\n      "summary": "The source."\n    \}\n  \}/)
+        assert.deepEqual(JSON.parse(text).folders, { src: { summary: 'The source.' } })
 
         await assert.rejects(Architecture.UpdateAsync(root, known, { folders: { ghost: { summary: 'x' } } }), /is not a folder/)
         await Architecture.UpdateAsync(root, known, { folders: { src: { summary: null } } })
@@ -326,7 +326,9 @@ test('UpdateAsync declares, edits, and removes subsystems', async () =>
         assert.deepEqual(updated.architecture.subsystems.repo, { folders: ['src/repo', 'src/server'] })
 
         const text = await readFile(join(root, '.codespace', 'architecture.json'), 'utf8')
-        assert.match(text, /"subsystems": \{\n    "repo": \{\n      "folders": \["src\/repo", "src\/server"\]\n    \},\n    "page": /)
+        const saved = JSON.parse(text)
+        assert.deepEqual(saved.subsystems.repo, { folders: ['src/repo', 'src/server'] })
+        assert.ok('page' in saved.subsystems, 'the page subsystem is kept')
 
         updated = await Architecture.UpdateAsync(root, folderFiles, { subsystems: { repo: null } })
         assert.deepEqual(Object.keys(updated.architecture.subsystems), ['page'])
@@ -380,7 +382,7 @@ test('An older file still reads without failing, warns, and drops its retired ke
         await Architecture.UpdateAsync(root, folderFiles, { files: { 'docs/e.md': { summary: 'E.' } } })
         const text = await readFile(join(root, '.codespace', 'architecture.json'), 'utf8')
         assert.doesNotMatch(text, /systems|concepts|"system"/)
-        assert.match(text, /"public\/d\.ts": \{\n      "layer": "base",\n      "summary": "D\."\n    \}/)
+        assert.deepEqual(JSON.parse(text).files['public/d.ts'], { layer: 'base', summary: 'D.' })
     }
     finally { await removeTemp(root) }
 })

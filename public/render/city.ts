@@ -1,4 +1,5 @@
-import { S, V3, FILE_SIZE, FILE_H, TILE_GAP, MARGIN, PLATE_H, FLOOR_STEP, AREA_PER_WEIGHT, isCode, inScene, layerRank, linesOf, renderEdges, filePath, hiddenByExtras } from "../core/state.js";
+import { S, FILE_SIZE, FILE_H, TILE_GAP, MARGIN, PLATE_H, FLOOR_STEP, AREA_PER_WEIGHT, isCode, inScene, layerRank, linesOf, renderEdges, filePath, hiddenByExtras } from "../core/state.js";
+import { V3 } from "./scene.js";
 import { ancestorFolders } from "../core/filter.js";
 import { syncMeshes } from "./meshes.js";
 import type { Entry, GraphNode } from "../core/types.js";

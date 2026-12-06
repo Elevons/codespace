@@ -1,34 +1,32 @@
-import { S, scene, camera, glow } from "../core/state.js";
-import { Batch, PairedBatch, batchOf } from "./batch.js";
+import { S } from "../core/state.js";
+import { scene, camera, glow } from "./scene.js";
+import { lazyPair } from "./batch.js";
 import type { FileRecord } from "../core/types.js";
 import { rayBox } from "../core/rules.js";
 
-let pair: PairedBatch | null = null;
 let covered: ReadonlySet<string> = new Set();
 let only: ReadonlySet<string> | null = null;
 const pool: BABYLON.Mesh[] = [];
 let poolUsed = 0;
 
-// The batch of one look: white boxes tinted per copy, with the quiet glow every box had.
-// The bloom is kept for what matters; the crowd stays matte and costs no extra glow pass.
-function makeBatch(name: string, alpha: number): Batch
-{
-  const mesh = BABYLON.MeshBuilder.CreateBox(name, { size: 1 }, scene);
-  glow.addExcludedMesh(mesh);
-  // The copy's colour multiplies the emissive too, so 0.28 is the glow each box once had.
-  return batchOf(mesh, 0.28, alpha);
-}
-
-function pairOf(): PairedBatch
-{
-  if (!pair) pair = new PairedBatch(makeBatch("files", 1), makeBatch("files-faint", 0.12));
-  return pair;
-}
+// The box family: white boxes tinted per copy, with the quiet glow every box had. The bloom is kept
+// for what matters; the crowd stays matte and costs no extra glow pass. The copy's colour multiplies
+// the emissive too, so 0.28 is the glow each box once had.
+const files = lazyPair(
+  (name) =>
+  {
+    const mesh = BABYLON.MeshBuilder.CreateBox(name, { size: 1 }, scene);
+    glow.addExcludedMesh(mesh);
+    return mesh;
+  },
+  0.28,
+  { name: "files", alpha: 1 },
+  { name: "files-faint", alpha: 0.12 });
 
 // Gives the batches one slot per file on the map.
 export function resizeBoxes(count: number): void
 {
-  pairOf().resize(count);
+  files.pair().resize(count);
 }
 
 // Files whose box is stood in for by something else (their slab preview) are left undrawn.
@@ -53,7 +51,7 @@ function isDrawn(path: string): boolean
 // Draws one file where its shape is now: in its batch, or as its own mesh when it has one.
 export function placeBox(rec: FileRecord): void
 {
-  const p = pairOf();
+  const p = files.pair();
   const { position: at, scaling: s } = rec.shape;
   if (!isDrawn(rec.path))
   {
@@ -75,7 +73,7 @@ export function placeBox(rec: FileRecord): void
 // Tints one file's slot in both batches, so it keeps its colour whichever one draws it.
 export function paintBox(rec: FileRecord, color: BABYLON.Color3): void
 {
-  pairOf().paint(rec.slot, color);
+  files.pair().paint(rec.slot, color);
 }
 
 // Hands every file its own mesh back to the pool, before the highlight picks who needs one.
@@ -115,7 +113,7 @@ export function retireAccents(): void
 
 export function flushBoxes(): void
 {
-  if (pair) pair.flush();
+  files.made()?.flush();
 }
 
 // The file box under a screen point, nearest the camera, or null. Boxes are batched, so they

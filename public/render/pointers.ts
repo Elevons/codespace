@@ -1,4 +1,5 @@
-import { S, V3, scene, camera, canvas } from "../core/state.js";
+import { S } from "../core/state.js";
+import { V3, scene, camera, canvas } from "./scene.js";
 import { agentAnchorWorld, agentCaptionText, agentPointerGroups, AGENT_COLORS } from "./agent.js";
 import { NowVerb } from "../data/activity.js";
 import { layoutCallouts, pointerTitle, type ICalloutInput, type IPointerGroup, type ISafeArea } from "../core/pointers.js";

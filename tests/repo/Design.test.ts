@@ -3,10 +3,9 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { RunAsync } from '../../src/cli/Cli.ts'
-import { Architecture } from '../../src/repo/describe/Architecture.ts'
+import { Architecture, type IArchitecture } from '../../src/repo/describe/Architecture.ts'
 import { DesignDriftAsync, DesignLeft, DesignNextAsync, RecordAppliedAsync, ReviewDesign } from '../../src/repo/describe/Design.ts'
 import { Ledger } from '../../src/repo/describe/Ledger.ts'
-import { designTrace, designFilterView, designFraming } from '../../public/core/rules.ts'
 import { Graph } from '../../src/repo/read/Graph.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 import { makeRepo, removeTemp } from '../support.ts'
@@ -543,40 +542,46 @@ test('The apply command stamps design, and the ledger keeps file stamps beside t
     }
 })
 
-const traceOps = {
-    Load: { files: ['a.ts'], reads: [], writes: ['Store'], steps: [{ text: 'Read it.', files: ['a.ts'] }, { text: 'Save it.', files: ['s.ts'] }] },
-    Show: { files: ['v.ts'], reads: ['Store'], writes: [], steps: [{ text: 'Draw it.', files: ['v.ts'] }] },
-    Count: { files: ['c.ts', 's.ts'], reads: ['Store'], writes: ['Total'], steps: [{ text: 'Tally.', files: ['s.ts'] }] },
-}
-const traceData = { Store: { files: ['s.ts'] }, Total: { files: ['t.ts'] }, Loose: {} }
-
-test('A data entry traces to the operations that write and read it, with the steps that touch its files', () =>
+test('Operations with files only in steps still contribute to suggestedLayers and DesignNextAsync source batches', async () =>
 {
-    const trace = designTrace(traceData, traceOps, 'Store')
-    assert.deepEqual(trace.comesFrom, [{ op: 'Load', steps: ['Save it.'] }])
-    assert.deepEqual(trace.goesTo, [{ op: 'Show', steps: [] }, { op: 'Count', steps: ['Tally.'] }], 'an operation with no matching step is listed alone')
-    assert.deepEqual(designTrace(traceData, traceOps, 'Loose'), { comesFrom: [], goesTo: [] })
-})
+    const root = await makeRepo({
+        'src/a.ts': "import { b } from './b.ts'\nexport const a = b\n",
+        'src/b.ts': 'export const b = 1\n',
+    }, 'codespace-step-files-')
+    try
+    {
+        const opened = await Repo.OpenAsync(root)
+        const graph = await Graph.BuildAsync(opened)
+        const base: IArchitecture = {
+            layers: ['model', 'repo'],
+            subsystems: { core: { summary: 'Core.', folders: ['src'] } },
+            files: {
+                'src/a.ts': { layer: 'repo', tags: ['core'], summary: 'Uses b.' },
+                'src/b.ts': { layer: 'model', tags: ['core'], summary: 'Holds b.' },
+            },
+            folders: {},
+            data: { Store: { summary: 'Data.', files: ['src/b.ts'] } },
+            operations: {
+                Run: { summary: 'Runs.', files: [], reads: ['Store'], writes: [], steps: [{ text: 'Do work.', files: [] }], rules: [] },
+                // StepOnly names src/a.ts only in a step, and is missing its reads, so it comes back in the operations batch.
+                StepOnly: { summary: 'Step only.', files: [], reads: [], writes: [], steps: [{ text: 'Touch a.', files: ['src/a.ts'] }], rules: [] },
+            },
+            warnings: [], error: '',
+        }
+        const batch = await DesignNextAsync(opened, base, graph, 8, 'cli.ts')
+        assert.equal(batch.mode, 'operations')
+        const stepOp = batch.operations.find((op) => op.name === 'StepOnly')!
+        assert.equal(stepOp.files[0]!.path, 'src/a.ts')
+        assert.equal(stepOp.nearby[0]!.path, 'src/b.ts')
 
-test('The filters leave the operations with a drawn file, and the data they touch', () =>
-{
-    const all = designFilterView(traceData, traceOps, false, () => false)
-    assert.deepEqual([all.operations.size, all.data.size, all.totalOperations, all.totalData], [3, 3, 3, 3], 'no filter keeps everything')
-    const view = designFilterView(traceData, traceOps, true, (path) => path === 'v.ts')
-    assert.deepEqual([...view.operations], ['Show'])
-    assert.deepEqual([...view.data], ['Store'], 'Total is touched only by an operation that is gone, and Loose by none')
-    assert.deepEqual([view.totalOperations, view.totalData], [3, 3])
-    const step = designFilterView(traceData, traceOps, true, (path) => path === 's.ts')
-    assert.deepEqual([...step.operations].sort(), ['Count', 'Load'], 'a file named only in a step counts')
-})
-
-test('Framing holds every point and never zooms in', () =>
-{
-    assert.equal(designFraming([], 1, 1, 10), null)
-    const near = designFraming([{ x: 0, y: 0, z: 0 }, { x: 2, y: 0, z: 0 }], 0.8, 1, 10)!
-    assert.deepEqual(near.center, { x: 1, y: 0, z: 0 })
-    assert.equal(near.radius, 10, 'the camera keeps its distance when the points already fit')
-    const far = designFraming([{ x: 0, y: 0, z: 0 }, { x: 60, y: 0, z: 0 }], 0.8, 0.5, 10)!
-    assert.ok(far.radius > 60, 'a narrow screen needs more distance')
+        // With its reads in place, Store learns a layer from the step file that names it.
+        const withReads: IArchitecture = {
+            ...base,
+            operations: { ...base.operations, StepOnly: { ...base.operations.StepOnly!, reads: ['Store'] } },
+        }
+        const dataBatch = await DesignNextAsync(opened, withReads, graph, 8, 'cli.ts')
+        assert.deepEqual(dataBatch.data[0]!.suggestedLayers, ['repo'])
+    }
+    finally { await removeTemp(root) }
 })
 

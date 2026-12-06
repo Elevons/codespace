@@ -1,5 +1,5 @@
 import { isAbsolute, relative, resolve, sep } from 'node:path'
-import { ActivityKinds, MaxActivityPaths, MaxActivityText, type ActivityKind, type IActivity } from '../../public/data/activity.ts'
+import { ActivityKinds, FILE_ACTIVITY_KINDS, MaxActivityPaths, MaxActivityText, type ActivityKind, type IActivity } from '../../public/data/activity.ts'
 
 const MaxToolText = 120
 
@@ -231,7 +231,7 @@ export function LatestSentence(text: string): string
     return ''
 }
 
-function Clip(text: string, length: number): string
+export function Clip(text: string, length: number): string
 {
     const flat = text.replace(/\s+/g, ' ').trim()
     return flat.length > length ? flat.slice(0, length - 1) + '…' : flat
@@ -264,16 +264,14 @@ export function ParseActivity(body: Record<string, unknown>, root: string, known
 
 export const DuplicateWindow = 2000
 
-const FileKinds: readonly ActivityKind[] = ['read', 'search', 'edit', 'run']
-
 export function IsEmptyActivity(activity: IActivity): boolean
 {
-    return (FileKinds.includes(activity.kind) && activity.paths.length === 0 && activity.text === '')
+    return ((FILE_ACTIVITY_KINDS as readonly ActivityKind[]).includes(activity.kind) && activity.paths.length === 0 && activity.text === '')
 }
 
 export function IsDuplicate(previous: IActivity, next: IActivity): boolean
 {
-    if (!FileKinds.includes(next.kind) || previous.agent !== next.agent || previous.kind !== next.kind) return false
+    if (!(FILE_ACTIVITY_KINDS as readonly ActivityKind[]).includes(next.kind) || previous.agent !== next.agent || previous.kind !== next.kind) return false
     if (next.at - previous.at > DuplicateWindow || previous.paths.length !== next.paths.length) return false
     if (previous.paths.some((path, index) => path !== next.paths[index])) return false
     const a = StripCd(previous.text), b = StripCd(next.text)

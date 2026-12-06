@@ -12,10 +12,13 @@ export class Graph
 
     private readonly importNames: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>
 
-    private constructor(imports: ReadonlyMap<string, readonly string[]>, importNames: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>)
+    private readonly typeOnly: ReadonlySet<string>
+
+    private constructor(imports: ReadonlyMap<string, readonly string[]>, importNames: ReadonlyMap<string, ReadonlyMap<string, readonly string[]>>, typeOnly: ReadonlySet<string> = new Set())
     {
         this.imports = imports
         this.importNames = importNames
+        this.typeOnly = typeOnly
     }
 
     public static async BuildAsync(
@@ -28,6 +31,8 @@ export class Graph
         const known = new Set(files)
         const imports = new Map<string, string[]>()
         const importNames = new Map<string, Map<string, string[]>>()
+        const valueEdges = new Set<string>()
+        const typeEdges = new Set<string>()
 
         // C# imports name namespaces, not files, so first we index which files declare each one
         // and which namespaces each file uses, reading every C# file once for both.
@@ -54,12 +59,13 @@ export class Graph
             else if (TS_JS_FILE.test(path))
             {
                 const text = await read(path).catch(() => '')
-                for (const { specifier, names } of Graph.ParseImports(text.slice(0, MaxImportScanChars)))
+                for (const { specifier, names, typeOnly } of Graph.ParseImports(text.slice(0, MaxImportScanChars)))
                 {
                     const folder = dirname(path) === '.' ? '' : dirname(path)
                     const target = Graph.Resolve(posix.join(folder, specifier), known)
                     if (target === null || target === path) continue
                     targets.add(target)
+                    ;(typeOnly ? typeEdges : valueEdges).add(Graph.EdgeKey(path, target))
                     if (names.length === 0) continue
                     const perTarget = importNames.get(path) ?? new Map<string, string[]>()
                     perTarget.set(target, [...new Set([...(perTarget.get(target) ?? []), ...names])].sort())
@@ -69,7 +75,8 @@ export class Graph
             else continue
             imports.set(path, [...targets].sort())
         }
-        return new Graph(imports, importNames)
+        // An edge is type-only when every import of the target in that file is.
+        return new Graph(imports, importNames, new Set([...typeEdges].filter((key) => !valueEdges.has(key))))
     }
 
     public ImportsOf(path: string): string[]
@@ -82,6 +89,16 @@ export class Graph
         const edges: Array<[string, string]> = []
         for (const [from, targets] of this.imports) for (const to of targets) edges.push([from, to])
         return edges
+    }
+
+    public IsTypeOnly(from: string, to: string): boolean
+    {
+        return this.typeOnly.has(Graph.EdgeKey(from, to))
+    }
+
+    public static EdgeKey(from: string, to: string): string
+    {
+        return `${from}\u0000${to}`
     }
 
     public ImportNames(): Record<string, Record<string, string[]>>
@@ -130,9 +147,10 @@ export class Graph
         return [...uses]
     }
 
-    private static ParseImports(text: string): Array<{ specifier: string, names: string[] }>
+    private static ParseImports(text: string): Array<{ specifier: string, names: string[], typeOnly: boolean }>
     {
         const found = new Map<string, string[]>()
+        const valued = new Set<string>()
         // A clause may span lines, so it reads until its `from`; the side-effect form names no clause.
         const patterns = [
             /(?:^|\n)[ \t]*(?:import|export)\b([^;]*?)\bfrom\s*['"]([^'"]+)['"]/gs,
@@ -144,13 +162,24 @@ export class Graph
             if (specifier.startsWith('.') === false) continue
             const names = Graph.NamesOfImport(match[1]!)
             found.set(specifier, [...new Set([...(found.get(specifier) ?? []), ...names])])
+            if (!Graph.IsTypeClause(match[1]!)) valued.add(specifier)
         }
         for (const match of text.matchAll(patterns[1]!))
         {
             const specifier = match[1]!
-            if (specifier.startsWith('.')) found.set(specifier, found.get(specifier) ?? [])
+            if (specifier.startsWith('.')) { found.set(specifier, found.get(specifier) ?? []); valued.add(specifier) }
         }
-        return [...found].map(([specifier, names]) => ({ specifier, names }))
+        return [...found].map(([specifier, names]) => ({ specifier, names, typeOnly: !valued.has(specifier) }))
+    }
+
+    private static IsTypeClause(clause: string): boolean
+    {
+        const text = clause.trim()
+        if (/^type\s/.test(text)) return true
+        const open = text.indexOf('{')
+        if (open < 0 || text.slice(0, open).replace(/,/g, '').trim() !== '') return false
+        const parts = text.slice(open + 1, text.indexOf('}', open)).split(',').map((part) => part.trim()).filter((part) => part !== '')
+        return parts.length > 0 && parts.every((part) => /^type\s/.test(part))
     }
 
     private static NamesOfImport(clause: string): string[]

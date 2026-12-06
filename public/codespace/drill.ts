@@ -282,3 +282,5 @@ export function drillCrumbs(path: { subsystem: string | null; operation: string 
   if (path.operation !== null && path.file !== null) crumbs.push({ label: path.file.split("/").pop() ?? path.file, pop: "operation" });
   return crumbs;
 }
+
+export interface ICurrentDrill { id: string; drill: IDrillLayout; box: { minX: number; maxX: number; minZ: number; maxZ: number; height: number } }

@@ -13,3 +13,4 @@ batch.json
 
 # The code map trail builds; it is per machine and regenerated.
 graft/
+.trail/cache/

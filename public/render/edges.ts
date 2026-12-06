@@ -1,4 +1,6 @@
-import { S, V3, scene, glowMaterial, materialFor, filePath, matchesFilters, hasFilters, inScene, inSpotLayer, mixHex } from "../core/state.js";
+import { S, filePath, matchesFilters, hasFilters, inScene, inSpotLayer, isDesign } from "../core/state.js";
+import { mixHex } from "../core/rules.js";
+import { V3, scene, glowMaterial, materialFor } from "./scene.js";
 import { SlateHex } from "../core/tags.js";
 import { routeFolderHues, routeRuns, runLine } from "./route.js";
 import type { FileRecord } from "../core/types.js";
@@ -324,7 +326,7 @@ function breakTraceColors(points: BABYLON.Vector3[], start: number, end: number)
 function collectTethers(): Tether[]
 {
   const tethers: Tether[] = [];
-  if (S.designZoom) return tethers;
+  if (isDesign()) return tethers;
   const hues = routeFolderHues();
   const active = S.trace !== null || S.focusSet !== null || S.spotLayer !== null || hasFilters();
   for (const rec of S.fileRecords.values())
@@ -419,7 +421,7 @@ function rebuildEdges(): void
   edgeShapes = [];
   flowEdges = [];
   drawTethers();
-  if (S.designZoom) return;
+  if (isDesign()) return;
 
   // What is chosen is the same for the wires and the layer breaks, so it is worked out once here.
   const folderChosen = S.selected >= 0 && S.selectedFile < 0 && S.trace === null;

@@ -177,7 +177,7 @@ export class Server
 
         if (url.pathname === '/api/blocks/outline')
         {
-            await this.SendBlockOutlineAsync(response, url.searchParams.get('paths'), workspace)
+            await this.SendBlockOutlineAsync(response, url.searchParams.getAll('path'), workspace)
             return
         }
 
@@ -365,12 +365,12 @@ export class Server
         }
     }
 
-    private async SendBlockOutlineAsync(response: ServerResponse, paths: string | null, workspace: Workspace): Promise<void>
+    private async SendBlockOutlineAsync(response: ServerResponse, asked: string[], workspace: Workspace): Promise<void>
     {
-        const wanted = [...new Set((paths ?? '').split(',').map((one) => one.trim()).filter((one) => one !== ''))]
+        const wanted = [...new Set(asked.map((one) => one.trim()).filter((one) => one !== ''))]
         if (wanted.length === 0 || wanted.length > BlockOutlineLimit)
         {
-            SendJson(response, 400, { error: `paths takes 1 to ${BlockOutlineLimit} comma-separated file paths` })
+            SendJson(response, 400, { error: `path (repeated) takes 1 to ${BlockOutlineLimit} file paths` })
             return
         }
         const outline: Record<string, { kind: string; start: number; end: number }[]> = {}

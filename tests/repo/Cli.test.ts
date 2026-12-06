@@ -197,3 +197,38 @@ test('refine reports the second pass and an unknown command exits with 1', async
     }
     finally { await removeTemp(root) }
 })
+
+test('confirm restamps a changed file without rewriting it, and next and refine hand back their guide', async () =>
+{
+    const root = await makeRepo({ 'src/a.ts': 'export const a = 1\n', 'src/b.ts': 'export const b = 2\n' }, 'codespace-cli-confirm-')
+    const batchDir = await makeTemp('codespace-cli-confirm-batch-')
+    try
+    {
+        const batch = join(batchDir, 'batch.json')
+        await writeFile(batch, JSON.stringify({
+            layers: ['base'],
+            subsystems: { app: { folders: ['src'] } },
+            files: { 'src/a.ts': { summary: 'A.', layer: 'base', tags: ['core'] }, 'src/b.ts': { summary: 'B.', layer: 'base', tags: ['core'] } },
+        }))
+        assert.equal((await run(['apply', '--file', batch, '--repo', root])).code, 0)
+        await writeFile(join(root, 'src', 'a.ts'), 'export const a = 10\n')
+        await writeFile(join(root, 'src', 'b.ts'), 'export const b = 20\n')
+
+        const before = JSON.parse((await run(['next', '--repo', root])).out)
+        assert.equal(before.files.length, 2)
+        assert.match(before.guide, /confirm/)
+
+        const confirmed = JSON.parse((await run(['confirm', '--paths', 'src/a.ts', '--repo', root])).out)
+        assert.deepEqual(confirmed.files, ['src/a.ts'])
+        assert.deepEqual(JSON.parse((await run(['next', '--repo', root])).out).files.map((file: { path: string }) => file.path), ['src/b.ts'])
+
+        assert.deepEqual(JSON.parse((await run(['confirm', '--repo', root])).out).files, ['src/b.ts'])
+        const after = JSON.parse((await run(['next', '--repo', root])).out)
+        assert.deepEqual(after.files, [])
+        const architecture = JSON.parse(await readFile(join(root, '.codespace', 'architecture.json'), 'utf8'))
+        assert.equal(architecture.files['src/a.ts'].summary, 'A.')
+
+        assert.match(JSON.parse((await run(['refine', '--repo', root])).out).guide, /refine --repo/)
+    }
+    finally { await removeTemp(root, batchDir) }
+})

@@ -1,4 +1,5 @@
-import { S, scene, glow } from "../core/state.js";
+import { S } from "../core/state.js";
+import { scene, glow } from "./scene.js";
 import { Batch, batchOf, colorOf } from "./batch.js";
 import { api } from "../net/endpoint.js";
 import { blockColor, previewSlabs, type BlockInfo, type BlockKind } from "../core/blocks.js";
@@ -15,12 +16,22 @@ export interface ISlabs
 const MaxSlabs = 6;
 const Chunk = 64;
 
+// The outline takes its files as a repeated path parameter, as the diff route does. A record cannot
+// carry a key twice, so api supplies the address and the paths are appended, which keeps ?repo= and
+// the subpath the page was opened under.
+function outlineUrl(paths: string[]): string
+{
+  const base = api("blocks/outline");
+  const query = paths.map((path) => `path=${encodeURIComponent(path)}`).join("&");
+  return base + (base.includes("?") ? "&" : "?") + query;
+}
+
 async function fetchOutline(paths: string[]): Promise<Map<string, IOutlineBlock[]>>
 {
   const result = new Map<string, IOutlineBlock[]>();
   for (let at = 0; at < paths.length; at += Chunk)
   {
-    const answer = await fetch(api("blocks/outline", { paths: paths.slice(at, at + Chunk).join(",") }));
+    const answer = await fetch(outlineUrl(paths.slice(at, at + Chunk)));
     if (!answer.ok) throw new Error("outline " + answer.status);
     const body = await answer.json() as Record<string, IOutlineBlock[]>;
     for (const [path, blocks] of Object.entries(body)) if (blocks.length > 0) result.set(path, blocks);

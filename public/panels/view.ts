@@ -1,8 +1,12 @@
 import { api } from "../net/endpoint.js";
-import { S, V3, camera, renderEdges, pathIndex, revealFiles } from "../core/state.js";
-import { select, selectFile, renderOutliner, setSelection } from "./panels.js";
+import { emit, on } from "../core/events.js";
+import { S, renderEdges, pathIndex, revealFiles } from "../core/state.js";
+import { V3, camera } from "../render/scene.js";
+import { select, selectFile, setSelection } from "./info.js";
+import { renderOutliner } from "./outliner.js";
 import { escapeHtml } from "./code.js";
-import { refreshGraph, setSpin } from "./controls.js";
+import { refreshGraph } from "./live.js";
+import { setSpin } from "./toolbar.js";
 import { build } from "../render/city.js";
 import { recenterTarget } from "../render/meshes.js";
 import { routeTargets } from "../render/route.js";
@@ -10,7 +14,6 @@ import { noteActivity } from "../render/agent.js";
 import type { FileRecord } from "../core/types.js";
 
 import type { IShown } from "../data/shown.js";
-import { LocalViewEvent, type ViewChange } from "../net/viewcall.js";
 
 const panel = document.getElementById("showing")!;
 const body = document.getElementById("showing-body")!;
@@ -81,7 +84,7 @@ document.getElementById("labels")!.addEventListener("click", (event) =>
 // Lights up what a tool asked for, and brings the camera's aim to it.
 function show(shown: IShown): void
 {
-  window.dispatchEvent(new CustomEvent("codespace:panel-open", { detail: "showing" }));
+  emit("codespace:panel-open", "showing");
   const paths = shown.files.map((file) => file.path);
   // Showing files an eye hid brings them back, so a route or a set is never asked for and then invisible.
   if (revealFiles(paths)) { build(); renderOutliner(); }
@@ -108,7 +111,7 @@ function clear(): void
   routeTargets();
   renderShowing();
   renderEdges();
-  window.dispatchEvent(new CustomEvent("codespace:panel-closed", { detail: "showing" }));
+  emit("codespace:panel-closed", "showing");
 }
 
 // Chooses several files at once, as a tool asks, and brings the whole selection into view. A
@@ -187,33 +190,32 @@ events.onmessage = (message) =>
   else if (event.type === "focus") focus(event.path);
   // A tool or the chat drives the design view too: the campus opens what it names, and the lens and the
   // filter strip follow. The design view listens for these, so one page follows what another page sees.
-  else if (event.type === "open") window.dispatchEvent(new CustomEvent("codespace:design-open", { detail: { kind: event.kind, name: event.name ?? "" } }));
-  else if (event.type === "lens") window.dispatchEvent(new CustomEvent("codespace:design-lens", { detail: event.lens }));
-  else if (event.type === "filter") window.dispatchEvent(new CustomEvent("codespace:design-filter", { detail: { subsystems: event.subsystems ?? [], layers: event.layers ?? [] } }));
-  else if (event.type === "architecture") { S.graphSignature = ""; refreshGraph().then(renderShowing); window.dispatchEvent(new Event("codespace:architecture")); }
+  else if (event.type === "open") emit("codespace:design-open", { kind: event.kind, name: event.name ?? "" });
+  else if (event.type === "lens") emit("codespace:design-lens", event.lens);
+  else if (event.type === "filter") emit("codespace:design-filter", { subsystems: event.subsystems ?? [], layers: event.layers ?? [] });
+  else if (event.type === "architecture") { S.graphSignature = ""; refreshGraph().then(renderShowing); emit("codespace:architecture"); }
   else if (event.type === "repo") location.reload();
-  else if (event.type === "activity") { noteActivity(event.activity); window.dispatchEvent(new CustomEvent("codespace:activity", { detail: event.activity })); }
-  else if (event.type === "chat") window.dispatchEvent(new CustomEvent("codespace:chat", { detail: event.chat }));
+  else if (event.type === "activity") { noteActivity(event.activity); emit("codespace:activity", event.activity); }
+  else if (event.type === "chat") emit("codespace:chat", event.chat);
 };
 
 // A page whose host refuses view writes makes the change here alone (see viewcall.ts).
-window.addEventListener(LocalViewEvent, (event) =>
+on("codespace:view", (change) =>
 {
-  const change = (event as CustomEvent<ViewChange>).detail;
   if (change.type === "show") show(change.shown);
   else if (change.type === "isolate") isolate(change.files);
   else if (change.type === "select") selectMany(change.files);
   else if (change.type === "clear") clear();
-  else if (change.type === "open") window.dispatchEvent(new CustomEvent("codespace:design-open", { detail: { kind: change.kind, name: change.name } }));
-  else if (change.type === "lens") window.dispatchEvent(new CustomEvent("codespace:design-lens", { detail: change.lens }));
-  else if (change.type === "filter") window.dispatchEvent(new CustomEvent("codespace:design-filter", { detail: { subsystems: change.subsystems, layers: change.layers } }));
+  else if (change.type === "open") emit("codespace:design-open", { kind: change.kind, name: change.name });
+  else if (change.type === "lens") emit("codespace:design-lens", change.lens);
+  else if (change.type === "filter") emit("codespace:design-filter", { subsystems: change.subsystems, layers: change.layers });
 });
 
 // The chat leads to a file the same way a tool does.
 export { focus as focusPath };
 
 // A redraw can change which files exist, so refresh the list's links too.
-window.addEventListener("codespace:built", () =>
+on("codespace:built", () =>
 {
   if (pendingSelection !== null)
   {

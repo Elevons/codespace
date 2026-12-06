@@ -92,32 +92,16 @@ test('defaultOpen is every folder in the tree, at every level', () =>
     assert.deepEqual([...defaultOpen(['src/a/b.ts', 'src/c/d.ts', 'x.ts'], folderOf)].sort(), ['', 'src', 'src/a', 'src/c'])
 })
 
-test('Many files in one cell wrap into rows and deepen the strip', () =>
+test('Many files in one cell wrap into rows and never touch', () =>
 {
     const files = Array.from({ length: 9 }, (_, i) => `src/f${i}.ts`)
     const layout = drillLayout({ ...base, steps: [{ text: 'a', files }], files })
-    assert.ok(strips(layout)[0].depth > 1.6)
+    assert.ok(strips(layout)[0].depth > 1.6, 'the strip deepens to hold the rows')
+    const clearance = Math.max(0.5, FILE_BLOCK)
     const points = files.map((path) => layout.home.get(path)!)
     for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++)
-        assert.ok(Math.hypot(points[i].x - points[j].x, points[i].z - points[j].z) >= 0.5 - 1e-9)
-})
-
-test('Files crowded into one cell never overlap', () =>
-{
-    const files = Array.from({ length: 6 }, (_, i) => `src/f${i}.ts`)
-    const layout = drillLayout({ ...base, steps: [{ text: 'a', files }], files })
-    const points = files.map((path) => layout.home.get(path)!)
-    for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++)
-        assert.ok(Math.hypot(points[i].x - points[j].x, points[i].z - points[j].z) >= 0.5 - 1e-9)
-})
-
-test('A drawn block fits inside the shelf pitch, so crowded files never touch', () =>
-{
-    const files = Array.from({ length: 9 }, (_, i) => `src/f${i}.ts`)
-    const layout = drillLayout({ ...base, steps: [{ text: 'a', files }], files })
-    const points = files.map((path) => layout.home.get(path)!)
-    for (let i = 0; i < points.length; i++) for (let j = i + 1; j < points.length; j++)
-        assert.ok(Math.hypot(points[i].x - points[j].x, points[i].z - points[j].z) >= FILE_BLOCK + 1e-9)
+        assert.ok(Math.hypot(points[i].x - points[j].x, points[i].z - points[j].z) >= clearance - 1e-9, 'crowded files keep clear')
+    // The block is smaller than the shelf pitch, so a full row still leaves a gap between neighbours.
     assert.ok(FILE_BLOCK < FILE_SPACING)
 })
 

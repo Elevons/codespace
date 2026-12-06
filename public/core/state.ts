@@ -1,14 +1,14 @@
 import { CODE_FILE } from "./symbols.js";
-import { STACK_SCALE, type IBlocksReport } from "./blocks.js";
+import type { IBlocksReport } from "./blocks.js";
 import { historyHeat, type ITimeline } from "../data/history.js";
 import type { ActivityKind } from "../data/activity.js";
+import { IsExtraFolder } from "../data/folders.js";
 import { passesSliceValues, type GroupAxis } from "./filter.js";
-import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, nodeMatchesFilters as nodeMatches } from "./rules.js";
+import { folderColor, folderOf, isFileVisible as fileVisible, layerRank as rankOf, mixHex, nodeMatchesFilters as nodeMatches, sizeColor } from "./rules.js";
 import { QuietHex, TAG_COLORS, UnassignedHex, type Tag } from "./tags.js";
 import type { Box, CamGoal, ColorBy, Design, FileRecord, FileSpot, GraphNode, OutlinerState, SubsystemDef, Trace } from "./types.js";
 
 // ---- constants ----
-export const V3 = BABYLON.Vector3;
 export const FILE_SIZE = 0.72, FILE_H = 0.46;
 // The treemap gives each file this much floor: its box, centred, with air all round.
 export const AREA_PER_WEIGHT = 2.0;
@@ -114,12 +114,9 @@ export const S = {
   undescribed: 0,                              // how many files that leaves out of the map
 };
 
-const EXTRA_FOLDER = /(^|\/)(tests|node_modules|bower_components|jspm_packages|vendor|third_party|third-party|site-packages|__pycache__|\.venv|venv|Pods|Carthage)$|^docs$|^scripts$|^\.codespace$/;
-
-function isExtraFolder(id: string): boolean
-{
-  return EXTRA_FOLDER.test(id);
-}
+// The design-mode flag, read and set through one accessor so no caller touches the field.
+export function isDesign(): boolean { return S.designZoom }
+export function setDesign(on: boolean): void { S.designZoom = on }
 
 export function hiddenByExtras(id: string): boolean
 {
@@ -161,20 +158,6 @@ export function subsystemLabel(subsystem: string): string
 function colorForTag(tag: string): string
 {
   return TAG_COLORS[tag as Tag] ?? UnassignedHex;
-}
-
-// Blends two hex colours, t from 0 for the first to 1 for the second. A wire takes the answer to step back.
-export function mixHex(a: string, b: string, t: number): string
-{
-  const from = BABYLON.Color3.FromHexString(a), to = BABYLON.Color3.FromHexString(b);
-  const channel = (low: number, high: number) => Math.round((low + (high - low) * t) * 255).toString(16).padStart(2, "0");
-  return "#" + channel(from.r, to.r) + channel(from.g, to.g) + channel(from.b, to.b);
-}
-
-// A cool-to-warm ramp by line count, so the big files stand out.
-function sizeColor(lines: number): string
-{
-  return mixHex("#24476b", "#f0b03e", Math.min(1, Math.sqrt(Math.max(0, lines) / 500)));
 }
 
 export function changeWeight(path: string): number
@@ -257,67 +240,15 @@ export function isLitRecord(rec: FileRecord): boolean
   return true;
 }
 
-// Moves the camera to follow a choice, unless the person has turned that off. Explicit commands
-// (Reset, frame the choice) still set the goal directly, so a command always answers.
-function glideTo(goal: CamGoal): void
-{
-  if (S.followCamera) S.camGoal = goal;
-}
-
-// Glides the camera to one file, close enough to read it and the block stack it opens into.
-export function frameFile(rec: FileRecord): void
-{
-  S.autoSpin = false;
-  window.dispatchEvent(new Event("codespace:spin"));
-  if (S.designZoom)
-  {
-    // The design view moves files to dots of its own, so go to where the dot is, not to the file's place in the layers.
-    const radius = Math.min(camera.radius, 9);
-    // On a phone the sheet covers the lower half, so aim a quarter of the screen below the dot to bring it into the upper half.
-    const lift = document.body.classList.contains("phone") ? radius * Math.tan(camera.fov / 2) * 0.5 : 0;
-    const a = camera.alpha, b = camera.beta;
-    const up = new V3(-Math.cos(a) * Math.cos(b), Math.sin(b), -Math.sin(a) * Math.cos(b));
-    glideTo({ target: rec.target.subtract(up.scale(lift)), radius });
-    return;
-  }
-  // Frame the box and its block stack, not only the closed box: the stack stands 1.5× the box's
-  // height, so its centre sits a quarter of a box-height above the box's. Fitting the stack keeps
-  // every floor on screen and pulls a small file close enough to read.
-  const height = rec.targetSize.y;
-  const stack = height * STACK_SCALE;
-  glideTo({
-    target: new V3(rec.target.x, rec.target.y + height * (STACK_SCALE - 1) / 2, rec.target.z),
-    radius: Math.max(3, stack * 1.8),
-  });
-}
-
-export function frameBlock(rec: FileRecord): boolean
-{
-  const anchors = S.floorAnchors;
-  if (S.designZoom || anchors === null || anchors.path !== rec.path || anchors.chosenBox === null) return false;
-  S.autoSpin = false;
-  window.dispatchEvent(new Event("codespace:spin"));
-  // Fit the floor's own box: a thin block still leaves its neighbours in view, and a thick one
-  // steps back rather than filling the screen.
-  const { center, size } = anchors.chosenBox;
-  glideTo({ target: center.clone(), radius: Math.max(2.5, Math.min(12, Math.max(size.y, size.x) * 6)) });
-  return true;
-}
-
-// Glides the camera to one folder, close enough that its files read.
-export function frameFolder(n: GraphNode, currentRadius: number): void
-{
-  // A folder has no place in the design view, where files stand by operation.
-  if (n.cx === undefined || S.designZoom) return;
-  const reach = Math.max(n.tileW ?? 8, n.tileD ?? 8);
-  S.autoSpin = false;
-  window.dispatchEvent(new Event("codespace:spin"));
-  glideTo({ target: new V3(n.cx, n.topY!, n.cz!), radius: Math.max(8, Math.min(currentRadius, reach * 0.9 + 6)) });
-}
-
 export function hasFilters(): boolean
 {
   return S.isolatedFiles !== null || S.tagFilter !== null || S.outliner.subsystems.size > 0 || S.outliner.layers.size > 0;
+}
+
+// How many filters are in force: each selected subsystem and layer, the tag filter, and an isolation.
+export function filterCount(): number
+{
+  return S.outliner.subsystems.size + S.outliner.layers.size + (S.tagFilter !== null ? 1 : 0) + (S.isolatedFiles !== null ? 1 : 0);
 }
 
 // Whether a folder holds a file that passes both filters.
@@ -437,7 +368,7 @@ export function pathIndex(): PathIndex
     S.NODES.forEach((n, node) =>
     {
       folders.set(n.id, node);
-      if (isExtraFolder(n.id)) extras.add(n.id);
+      if (IsExtraFolder(n.id)) extras.add(n.id);
       n.files.forEach((_name, file) =>
       {
         const path = filePath(node, file);
@@ -453,98 +384,4 @@ export function pathIndex(): PathIndex
 export function fileIndex(path: string): [number, number]
 {
   return pathIndex().files.get(path) ?? [-1, -1];
-}
-
-// ---- the scene ----
-export const canvas = document.getElementById("scene") as HTMLCanvasElement;
-export const labelLayer = document.getElementById("labels") as HTMLElement;
-export const loadingNote = document.getElementById("loading") as HTMLElement;
-
-export const engine = new BABYLON.Engine(canvas, true, { antialias: true, stencil: true }, true);
-export const scene = new BABYLON.Scene(engine);
-
-// A software rasteriser (a headless preview, a VM) cannot afford the frame's full pixel work.
-// There, the page renders a little smaller and starts with bloom off; a real GPU keeps both.
-const softwareRenderer = (() =>
-{
-  const gl = (engine as unknown as { _gl?: WebGLRenderingContext })._gl;
-  if (!gl) return false;
-  const debug = gl.getExtension("WEBGL_debug_renderer_info");
-  const name = String((debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)) ?? "");
-  return /swiftshader|llvmpipe|software|basic render|mesa offscreen/i.test(name);
-})();
-if (softwareRenderer) engine.setHardwareScalingLevel(1.5);
-// A phone's screen can be three device pixels to each CSS pixel; past two, the extra pixels cost
-// frame time and battery without making the map any easier to read.
-else if (window.devicePixelRatio > 2) engine.setHardwareScalingLevel(1 / 2);
-const BACKGROUND = BABYLON.Color3.FromHexString("#070b14");
-scene.clearColor = BACKGROUND.toColor4(1);
-scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-scene.fogColor = BABYLON.Color3.FromHexString("#0e3350");
-scene.fogDensity = 0.007;
-
-// Quiet bloom, so what matters (the chosen file, a traced route, a layer break) lights up
-// against a matte city instead of every box glowing alike. The buffers stay small and the
-// blur is tight: a full-size, wide-kernel glow was a measurable slice of every frame.
-export const glow = new BABYLON.GlowLayer("glow", scene, {
-  mainTextureFixedSize: 256,
-  blurKernelSize: 16,
-  blurTextureSizeRatio: 0.5,
-  mainTextureSamples: 1,
-});
-glow.intensity = 0.55;
-if (softwareRenderer) glow.isEnabled = false;
-
-export const camera = new BABYLON.ArcRotateCamera("camera", DEFAULT_ALPHA, DEFAULT_BETA, 46, V3.Zero(), scene);
-camera.attachControl(canvas, true);
-camera.minZ = 0.1;
-camera.maxZ = 2000;
-camera.lowerRadiusLimit = 2;
-camera.upperRadiusLimit = 600;
-camera.lowerBetaLimit = 0.02;
-camera.upperBetaLimit = Math.PI - 0.02;
-camera.wheelDeltaPercentage = 0.02;
-
-// The camera zooms on the wheel, but the browser would also scroll the page that
-// holds this view (a board preview iframe, for one). Keep the wheel on the canvas:
-// cancel the page scroll while the camera still reads the same event.
-canvas.addEventListener("wheel", (event) => event.preventDefault(), { passive: false });
-camera.pinchDeltaPercentage = 0.004;
-camera.panningSensibility = 80;
-camera.inertia = 0.82;
-
-const sky = new BABYLON.HemisphericLight("sky", new V3(0.35, 1, 0.2), scene);
-sky.intensity = 0.95;
-sky.groundColor = new BABYLON.Color3(0.22, 0.25, 0.3);
-
-// One material per colour, opacity, and glow, shared by every shape that uses it.
-const materials = new Map<string, BABYLON.StandardMaterial>();
-// The quiet grey a box wears when its entry gives it no colour at all: a file with no entry, or a colour
-// that never arrived. White is never a colour the map means to draw, so it is never used as a fallback.
-export function materialFor(hex: string, alpha: number, glow: number): BABYLON.StandardMaterial
-{
-  const key = hex + "|" + alpha.toFixed(2) + "|" + glow.toFixed(2);
-  let material = materials.get(key);
-  if (material) return material;
-  const color = BABYLON.Color3.FromHexString(hex === "" ? QuietHex : hex);
-  material = new BABYLON.StandardMaterial("m" + materials.size, scene);
-  material.diffuseColor = color;
-  material.emissiveColor = color.scale(glow);
-  material.specularColor = new BABYLON.Color3(0.06, 0.06, 0.06);
-  material.alpha = alpha;
-  materials.set(key, material);
-  return material;
-}
-
-// A flat-coloured material that ignores the light, for edges and arrowheads.
-export function glowMaterial(hex: string): BABYLON.StandardMaterial
-{
-  const key = "glow|" + hex;
-  let material = materials.get(key);
-  if (material) return material;
-  material = new BABYLON.StandardMaterial(key, scene);
-  material.disableLighting = true;
-  material.emissiveColor = BABYLON.Color3.FromHexString(hex);
-  materials.set(key, material);
-  return material;
 }

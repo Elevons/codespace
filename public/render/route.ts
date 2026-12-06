@@ -1,4 +1,5 @@
-import { S, V3 } from "../core/state.js";
+import { S } from "../core/state.js";
+import { V3 } from "./scene.js";
 import { SlateHex } from "../core/tags.js";
 import type { FileRecord, GraphNode, Trace } from "../core/types.js";
 

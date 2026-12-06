@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { Endpoints, type IEndpoint } from '../../src/server/Endpoints.ts'
 import { MapTools } from '../../src/server/Tools.ts'
-import { makePublicRoot, makeRepo, removeTemp, send, startServer, watchStream } from '../support.ts'
+import { makePublicRoot, makeRepo, removeTemp, send, startServer, waitFor, watchStream } from '../support.ts'
 
 const Marker = 'leak-marker-wq7z'
 
@@ -54,7 +54,10 @@ test('the server lists its endpoints', async () =>
         {
             const listed = await send(port, '/api/endpoints')
             assert.equal(listed.status, 200)
-            assert.deepEqual(listed.body, { version: 1, endpoints: JSON.parse(JSON.stringify(Endpoints)) })
+            assert.equal(listed.body.version, 1)
+            assert.deepEqual(listed.body.endpoints, JSON.parse(JSON.stringify(Endpoints)))
+            // The manifest is not merely echoed: a route it names answers through this same server.
+            assert.equal((await send(port, '/api/files')).status, 200, 'a route the manifest names answers')
         }
         finally { await stop() }
     }
@@ -106,7 +109,7 @@ test('a read route returns no file text, and a file route only the files it decl
                     const chunks: string[] = []
                     const watch = watchStream(port, url, chunks)
                     watch.end()
-                    await new Promise((done) => setTimeout(done, 300))
+                    await waitFor(() => chunks.length > 0)
                     watch.destroy()
                     text = chunks.join('')
                 }
