@@ -1460,6 +1460,16 @@
         "Api.EntryListRaw": "A list as sent, refusing anything that is not a list, with its items left as they came."
       }
     },
+    "src/server/Endpoints.ts": {
+      "layer": "api",
+      "tags": ["config"],
+      "summary": "The one list of the server's routes, each labelled with what a host that frames the map may show a viewer.",
+      "notes": {
+        "EndpointAccess": "read holds no file text; file holds only the text of the files its fileParams name; agent holds file text the server chooses for a describing agent; write changes the stored map or the shared view; local is kept to this machine (picker, chat, activity, model calls). A host such as Bartleby passes on only read and file routes, and checks each named file against its own rules, so a wrong label can show a file the host would hide.",
+        "IEndpoint": "One route: its method, path, and label, the query parameters that name files for a file route, and stream for a route that never ends.",
+        "Endpoints": "Every route the server answers, served at GET /api/endpoints. A new route reaches a framed page only once it is listed here."
+      }
+    },
     "src/server/Guard.ts": {
       "layer": "api",
       "tags": ["io"],
@@ -1809,6 +1819,15 @@
       "notes": {
         "fakeSession": "A stand-in pi session, so a test never contacts a model or writes a chat.",
         "chatWith": "A chat over a temporary home, with the session factory stubbed."
+      }
+    },
+    "tests/server/Endpoints.test.ts": {
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Checks that the route list names every route the server answers, agrees with the tool list, and that no read route returns a file's text.",
+      "notes": {
+        "Marker": "Text kept only inside one file, so finding it in an answer means that file's text leaked.",
+        "key": "A route's method and path as one string."
       }
     },
     "tests/server/Guard.test.ts": {

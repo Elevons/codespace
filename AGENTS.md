@@ -354,6 +354,7 @@ Reading, for finding the right files and steps before you show them:
 | `POST /api/view` | `{"action": …}` — `show`, `isolate`, `select`, `focus`, `clear`, `open`, `lens`, or `filter`: what every open page draws |
 | `GET /api/design` | what the design pass still needs: the CLI's `design` over HTTP |
 | `POST /api/design` | one entry to save: `{"kind": "operation"|"data"|"subsystem", "name": …, …}` |
+| `GET /api/endpoints` | every route, labelled with what a framing host may show a viewer (see The route list) |
 | `GET /api/tools` | every endpoint above as a tool: name, description, method, path, fixed body fields, and a JSON Schema for its arguments |
 
 Read one file as its blocks when you need to explain how the file itself is put together. Choosing a file
@@ -394,6 +395,17 @@ own that forwards the call (a GET sends the arguments as query values, a POST se
 `fixed` merged in), and the built-in chat's endpoint list is generated from it. **When you add or change an
 endpoint an agent should use, add or change its entry in `MapTools` in the same change**; `tests/server/Tools.test.ts`
 calls every listed tool through the real server.
+
+### The route list
+
+`src/server/Endpoints.ts` (`Endpoints`) lists every route the server answers, with a label for what a host that
+frames the map may show a viewer: `read` (no file text), `file` (only the text of the files its `fileParams`
+name), `agent` (file text the server picks itself, for a describing agent), `write`, or `local`. `GET /api/endpoints`
+serves it as `{"version": 1, "endpoints": [...]}`. Bartleby reads it after every start and forwards only `read` and
+`file` routes to its framed map, checking each named file against its own rules first, so **a new route works
+inside Bartleby only once it is listed here, and a wrong label can show a file Bartleby would hide.** Add the
+route here in the same change. `tests/server/Endpoints.test.ts` fails when the server answers a route the list
+does not name, and when a `read` route, or a `file` route through an undeclared parameter, returns a file's text.
 
 Writes (`POST /api/view`, `POST /api/repo`, `POST /api/flows`, `POST /api/ingest/next`, `POST`/`DELETE /api/architecture`) are accepted from
 this machine through `localhost` only, unless the server was started with `--allow-writes`; a

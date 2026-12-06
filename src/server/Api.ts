@@ -17,6 +17,7 @@ import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
 import { Snapshot } from '../repo/read/Snapshot.ts'
 import { ReadJsonAsync, RefuseOutside, RefuseWrite, SendJson } from './Guard.ts'
 import { MapTools, RepoQueryDescription, type IToolList } from './Tools.ts'
+import { Endpoints, type IEndpointList } from './Endpoints.ts'
 import type { IShownFile } from '../../public/data/shown.ts'
 import type { Workspace } from './Workspace.ts'
 import { MaxFlows, type IFlowView } from '../../public/data/flows.ts'
@@ -55,6 +56,11 @@ export class Api
         if (path === '/api/tools' && reading)
         {
             const body: IToolList = { version: 1, repoQuery: { name: 'repo', description: RepoQueryDescription }, tools: [...MapTools] }
+            SendJson(response, 200, body, request)
+        }
+        else if (path === '/api/endpoints' && reading)
+        {
+            const body: IEndpointList = { version: 1, endpoints: [...Endpoints] }
             SendJson(response, 200, body, request)
         }
         else if (path === '/api/architecture' && reading)
