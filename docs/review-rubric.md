@@ -152,6 +152,7 @@ the call through a hook or typed event) or leave the break and say why.
 - Why it matters: <impact on cleanliness/correctness>
 - Fix: <concrete, minimal recommendation>
 - Confidence: high|medium|low
+- Agreement: 3 of 3 | 2 of 3 | 1 of 3 (section 5)
 ```
 
 Then a **Structural proposals** table:
@@ -160,11 +161,16 @@ Then a **Structural proposals** table:
 | Action (merge|split|inline|delete|deexport|extract|move) | Files | Target/Outcome | Effect |
 ```
 
-Then an **Area scorecard** (A–F):
+Then an **Area scorecard**: give every dimension a **letter grade A–F** (A is
+clean, F is a real hazard), then one **overall letter grade** for the area. Never
+leave a dimension ungraded, and never grade on a curve — a single proven P2 holds
+a dimension below A.
 
 ```
-Over-separation / under-separation / Dead code / Duplication / Ownership / Correctness /
-Organization / Style / Tests / Docs / Tooling
+Over-separation = <A–F>  Under-separation = <A–F>  Dead code = <A–F>
+Duplication = <A–F>      Ownership = <A–F>          Correctness = <A–F>
+Organization = <A–F>     Style = <A–F>              Tests = <A–F>
+Docs = <A–F>             Tooling = <A–F>            Overall = <A–F>
 ```
 
 **Severity definitions:**
@@ -180,9 +186,27 @@ Organization / Style / Tests / Docs / Tooling
 
 ## 5. Multi-pass triangulation
 
-Run fresh agents over fixed area partitions covering the whole repository. A
-finding seen in 2+ independent passes is high confidence; a single-pass finding
-is a candidate to verify. Deduplicate by primary `file:line` + category.
+Run **three fresh agents over each** fixed area partition covering the whole repository. The three run
+independently: an agent does not see another's findings, and none sees this
+section's result. Each returns its own set in the section 4 schema. Reconcile the
+three per area:
+
+- **Unanimous** (3 of 3) — high confidence.
+- **Majority** (2 of 3) — high confidence; note the third as a miss.
+- **Singleton** (1 of 3) — a candidate, never dropped. Verify it against the code
+  (rule 1.3) and keep it with single-pass confidence if it holds. Catching what the
+  other two missed is the reason for three readers.
+- **Contradiction** — two agents differ on the same `file:line`; read the code and
+  record which reading the tree supports.
+- **Clean** — a dimension all three call clean is a real result.
+
+Deduplicate the reconciled set by primary `file:line` + category, and record the
+agreement count on each finding. Each reader grades every dimension and the
+overall grade. The reconciled scorecard grades each dimension from the verified
+findings, so a kept singleton lowers a grade like any other. All three readers run
+on every area.
+
+Area partitions (three independent agents each):
 
 | Pass | Area | Scope |
 | --- | --- | --- |
