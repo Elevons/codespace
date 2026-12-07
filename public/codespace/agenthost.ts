@@ -3,7 +3,7 @@ import { TrayBaseHex } from "../core/tags.js";
 import { V3 } from "../render/scene.js";
 import type { IProjection } from "./projection.js";
 import { SubsystemOfPath } from "../core/subsystems.js";
-import { AgentVisible, RegisterAgentHost, AGENT_COLORS, cityDrawn } from "../render/agent.js";
+import { AgentVisible, RegisterAgentHost, AGENT_COLORS, SHOWN_COLOR, cityDrawn } from "../render/agent.js";
 import type { IAnchor, IDrawn, IPointerGroup } from "../core/pointers.js";
 import type { IFollowGoal } from "../core/follow.js";
 import { trail } from "./designconst.js";
@@ -107,8 +107,10 @@ function AgentGoal(given: string): IFollowGoal | null
   return subsystem !== undefined && D.view.codespace.trays.some((tray) => tray.subsystem === subsystem) ? { kind: "subsystem", name: subsystem } : null;
 }
 
-// Makes the buildings, trays, and folder headers under the agent's pointers glow in its colours. A
-// building warms in its own fill, since a copy of its mesh cannot carry an outline colour of its own.
+// Makes the buildings, trays, and folder headers that stand for the files in play glow: the files under
+// an agent's pointers, in its colours, and the files the map is asked to show (a tool's show), in the
+// route colour, so a highlight drawn for the city's file boxes reads on the campus lenses too. A building
+// warms in its own fill, since a copy of its mesh cannot carry an outline colour of its own.
 function LightAgent(groups: readonly IPointerGroup[]): void
 {
   if (D.view.codespace === null)
@@ -118,20 +120,55 @@ function LightAgent(groups: readonly IPointerGroup[]): void
   const spots = new Map<string, BABYLON.Color3>();
   const trays = new Map<string, BABYLON.Color3>();
   const folders = new Set<string>();
+  const Add = (anchor: IAnchor, hex: string): void =>
+  {
+    const color = BABYLON.Color3.FromHexString(hex);
+    if (anchor.kind === "building")
+    {
+      if (!spots.has(anchor.name))
+      {
+        spots.set(anchor.name, color);
+      }
+    }
+    else if (anchor.kind === "tray")
+    {
+      if (!trays.has(anchor.name))
+      {
+        trays.set(anchor.name, color);
+      }
+    }
+    else if (anchor.kind === "header")
+    {
+      folders.add(anchor.name);
+    }
+  };
   for (const group of groups)
   {
-    const color = BABYLON.Color3.FromHexString(AGENT_COLORS[group.kind] ?? AGENT_COLORS.read);
-    if (group.anchor.kind === "building" && !spots.has(group.anchor.name))
+    Add(group.anchor, AGENT_COLORS[group.kind] ?? AGENT_COLORS.read);
+  }
+  // The files the map is asked to show (a tool's show) light the building that names each one and its
+  // subsystem's tray, in the route colour, so a highlight drawn for the city's file boxes reads on the
+  // campus lenses too. Found by one pass over the spots, not an anchor resolved for every path, so a long
+  // route stays cheap. A shown file in an open operation lights its own box there, and adds nothing here.
+  const shown = S.trace;
+  if (shown !== null && shown.set.size > 0)
+  {
+    const routed = BABYLON.Color3.FromHexString(SHOWN_COLOR);
+    for (const spot of D.view.codespace.spots)
     {
-      spots.set(group.anchor.name, color);
+      if (!spots.has(spot.name) && spot.files.some((path) => shown.set.has(path)))
+      {
+        spots.set(spot.name, routed);
+      }
     }
-    else if (group.anchor.kind === "tray" && !trays.has(group.anchor.name))
+    const trayed = new Set(D.view.codespace.trays.map((tray) => tray.subsystem));
+    for (const path of shown.set)
     {
-      trays.set(group.anchor.name, color);
-    }
-    else if (group.anchor.kind === "header")
-    {
-      folders.add(group.anchor.name);
+      const subsystem = SubsystemOfPath(S.SUBSYSTEM_DEFS, path);
+      if (subsystem !== undefined && trayed.has(subsystem) && !trays.has(subsystem))
+      {
+        trays.set(subsystem, routed);
+      }
     }
   }
   const key = [...spots.keys()].join("|") + "#" + [...trays.keys()].join("|") + "#" + [...folders].join("|");

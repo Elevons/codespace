@@ -49,6 +49,9 @@ const KIND_WEIGHT: Partial<Record<ActivityKind, number>> = { search: 0.55 };
 const KIND_RANK: Partial<Record<ActivityKind, number>> = { search: 1, run: 2, read: 3, edit: 4 };
 
 export const AGENT_COLORS: Record<string, string> = { read: "#4ad8ff", search: "#7fb6d9", run: "#a4b6ff", edit: "#ffb02e" };
+// The colour the campus lights a file the map is asked to show under: the route's own first hue, so a
+// shown set reads the same on the campus lenses as it does on the city's file boxes.
+export const SHOWN_COLOR = "#79c0ff";
 
 try { S.agentOn = localStorage.getItem(STORE_KEY) !== "0"; } catch { S.agentOn = true; }
 try { S.agentFollow = localStorage.getItem(FOLLOW_KEY) !== "0"; } catch { S.agentFollow = true; }

@@ -190,7 +190,9 @@ the two trees cannot drift.
   `cd <dir> &&` is taken off a command's text, and a file named by only its basename or a tail of its path matches the
   one known file ending in it. The files touched light like a live edit (cyan for reads, amber for edits, dimmer for
   searches) and fade over twenty seconds, and the newest is the cursor. The light comes down at once when the agent's turn
-  ends (its `end` activity), so the map is not left dimmed on the last file it touched. Because the default lenses draw no file boxes
+  ends (its `end` activity), so the map is not left dimmed on the last file it touched. A shown set on the campus also lights what
+  stands for it: the building that names each shown file, its subsystem's tray, or its folder header, in the route's own colour, so a
+  highlight a tool drew for the city's file boxes reads on the Design and Churn lenses too. Because the default lenses draw no file boxes
   at the campus level, the agent is shown by **pointers** (`public/render/pointers.ts`): a callout (`<agent> ·
   <verb> <file>`, plus the pinned or latest sentence on the cursor's) joined by a cyan or amber leader line to the most
   specific thing drawn for the file, found every frame by `ResolveAnchor` (`public/core/pointers.ts`). That is the file

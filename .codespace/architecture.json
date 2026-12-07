@@ -1,97 +1,53 @@
 {
-  "layers": [
-    "docs",
-    "config",
-    "model",
-    "data",
-    "repo",
-    "api",
-    "render",
-    "panels",
-    "shell",
-    "entry",
-    "tests"
-  ],
+  "layers": ["docs", "config", "model", "data", "repo", "api", "render", "panels", "shell", "entry", "tests"],
   "subsystems": {
     "reader": {
       "summary": "Reading a repository and computing reports: files, imports, blocks, snapshots, note lifting, saved flows, health, commit history, and neighbourhoods.",
-      "folders": [
-        "src/repo",
-        "src/repo/read",
-        "src/repo/report"
-      ]
+      "folders": ["src/repo", "src/repo/read", "src/repo/report"]
     },
     "ingest": {
       "summary": "The CLI and architecture-file lifecycle: schema validation, ledger hashing, sync, ingest batching, refine, design pass, upkeep install, and guides.",
-      "folders": [
-        "src/cli",
-        "src/repo/describe"
-      ]
+      "folders": ["src/cli", "src/repo/describe"]
     },
     "server": {
       "summary": "Serving the map over HTTP: static and API routes, framing access manifest, agent tool schemas, origin/write guard, SSE view stream, and switchable workspaces.",
-      "folders": [
-        "src/server"
-      ]
+      "folders": ["src/server"]
     },
     "agent": {
       "summary": "Built-in pi chat agent, model settings, LLM block summaries, tool-call activity extraction, and the browser chat drawer with its wire types.",
-      "folders": [
-        "src/agent",
-        "public/chat"
-      ]
+      "folders": ["src/agent", "public/chat"]
     },
     "map-core": {
       "summary": "Shared cross-runtime domain primitives (tags, subsystems, symbols, blocks), pure browser rules (filter, declutter, follow, pointers), types, and live scene state.",
-      "folders": [
-        "public/core"
-      ]
+      "folders": ["public/core"]
     },
     "map-data": {
       "summary": "Cross-runtime API wire contracts, browser repository fetchers and folder-tree builder, neighbourhood action, and HTTP/viewcall helpers.",
-      "folders": [
-        "public/data",
-        "public/net"
-      ]
+      "folders": ["public/data", "public/net"]
     },
     "metadata": {
       "summary": "Codespace's own saved repository metadata beside the code.",
-      "folders": [
-        ".codespace"
-      ]
+      "folders": [".codespace"]
     },
     "documentation": {
       "summary": "Project prose, architecture specification, glossary, review rubric, historical mockup plans, and .trail session learnings.",
-      "folders": [
-        "docs",
-        "mockups",
-        ".trail"
-      ]
+      "folders": ["docs", "mockups", ".trail"]
     },
     "test-suite": {
       "summary": "Automated node --test suites for browser pure helpers, repository/CLI logic, and server/API contracts, plus shared test helpers.",
-      "folders": [
-        "tests"
-      ]
+      "folders": ["tests"]
     },
     "ui-panels": {
       "summary": "Browser chrome and docked panels: outliner, selection/info/code viewer, diff viewer, 5-tab insights panel, SSE view/showing panel, repo switcher, mobile sheet, topbar, and controls.",
-      "folders": [
-        "public/panels"
-      ]
+      "folders": ["public/panels"]
     },
     "page-shell": {
       "summary": "Static browser shell, global stylesheet, Babylon ambient types, and the render-loop entry point.",
-      "folders": [
-        "public"
-      ]
+      "folders": ["public"]
     },
     "map-view": {
       "summary": "The 3D map's view: the city's treemap, import wires, pads, labels, and shared thin-instance primitives, drawn on one Babylon scene with the design campus's tray, hex, drill, and circuit layouts, its holographic projections, and its runtime, lenses, and docked sheet.",
-      "folders": [
-        "public/render",
-        "public/codespace"
-      ]
+      "folders": ["public/render", "public/codespace"]
     }
   },
   "files": {
@@ -106,65 +62,47 @@
     },
     ".trail/README.md": {
       "layer": "docs",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "What the .trail folder is for: one file per learning a coding session saved, kept beside the code so the next session starts from it."
     },
     ".trail/learnings/2026-12-06-the-framed-code-map-forwards-only-jordan.md": {
       "layer": "docs",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "One saved learning: that a framed code map forwards only the routes Codespace lists, so Codespace must be pushed before the host that frames it is promoted."
     },
     "AGENTS.md": {
       "layer": "docs",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The working rules for this repository: the commands, the architecture-file upkeep rule, the map's endpoints and tools, how an agent's work is pointed at and followed on the map, and how the chat and the page fit together."
     },
     "README.md": {
       "layer": "docs",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The project's front page: what the 3D map is, how to start it, and how an agent draws on it."
     },
     "bartleby-app.json": {
       "layer": "config",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The host manifest for this app: the setup and start commands and the tools endpoint a host such as Bartleby reads."
     },
     "docs/FUTURE.md": {
       "layer": "docs",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "Deferred ideas and the constraints to settle before picking each one up."
     },
     "docs/GLOSSARY.md": {
       "layer": "docs",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The one word the map uses for each thing: file box, block, floor, lens, and the actions."
     },
     "docs/architecture.md": {
       "layer": "docs",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The full explanation of the architecture file: its layers, subsystems, files, operations, and data, and how the map points at and follows an agent."
     },
     "docs/generic_TS_Style_Guide.md": {
       "layer": "docs",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The house style, carried unchanged across the projects that share it: all TypeScript follows C#-inspired conventions, the I-prefixed interface, the Async suffix, PascalCase members, Allman braces, and static-method classes.",
       "notes": {
         "#file": "The one generic guide, kept identical wherever it is carried, so the C#-inspired conventions are written once.",
@@ -177,30 +115,22 @@
     },
     "docs/review-rubric.md": {
       "layer": "docs",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "The standing review rubric for a change set: the baseline checks, the findings, and the fix phase."
     },
     "mockups/PLAN-2.md": {
       "layer": "docs",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "Phase 2 of the concepts view: slab previews, the drill path, hubs, and the Folders lens."
     },
     "mockups/PLAN-3.md": {
       "layer": "docs",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "Phase 3 of the concepts view: one campus drawn like the mockup, with no mode switch."
     },
     "mockups/PLAN.md": {
       "layer": "docs",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The design plan for making the concepts view the primary one and opening an operation in place."
     },
     "package-lock.json": {
@@ -208,23 +138,17 @@
     },
     "package.json": {
       "layer": "config",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The package manifest: its scripts, the required Node version, and its dependencies."
     },
     "public/babylon.d.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The slice of the Babylon.js global the page uses, so the browser code can be type-checked."
     },
     "public/chat/chat.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "The chat panel: the prompt box, the conversation, and the reply as it streams in.",
       "notes": {
         "STARTERS": "Questions worth asking first, offered while a chat is empty.",
@@ -238,9 +162,7 @@
     },
     "public/chat/chatwire.ts": {
       "layer": "model",
-      "tags": [
-        "data"
-      ],
+      "tags": ["data"],
       "summary": "The shapes of the chat's state and its event stream, shared by the server and the page.",
       "notes": {
         "#file": "The shapes the chat's event stream and state use, shared by the server that sends them and the page that shows them, so a field rename cannot drift across the wire. Pure types, no DOM.",
@@ -263,20 +185,16 @@
     },
     "public/codespace/agenthost.ts": {
       "layer": "render",
-      "tags": [
-        "ui",
-        "orchestrate"
-      ],
-      "summary": "Lights the campus buildings, trays, and step rows an agent is working in and hands the agent layer where each touched file sits.",
+      "tags": ["ui", "orchestrate"],
+      "summary": "Lights the campus buildings, trays, and step rows the files in play stand in — an agent's work in its colours, a shown set in the route colour — and hands the agent layer where each touched file sits.",
       "notes": {
-        "AgentDrawn": "What the campus draws for an agent's pointer: the city's folder and file rules plus the campus's own operation, subsystem, and header fields."
+        "AgentDrawn": "What the campus draws for an agent's pointer: the city's folder and file rules plus the campus's own operation, subsystem, and header fields.",
+        "LightAgent": "Makes the buildings, trays, and folder headers that stand for the files in play glow: the files under an agent's pointers in its colours, and the files the map is asked to show (a tool's show) in the route colour, so a highlight drawn for the city's file boxes reads on the campus lenses too. A shown file drawn as its own box, in an open operation's projection, lights there instead."
       }
     },
     "public/codespace/boards.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Draws the gold data-trace boards: paths, arrowheads, and pins that join an operation's ports to the data it reads and writes.",
       "notes": {
         "BoardPath": "One data link, as a circuit-board trace: it rises from the operation's port to a routing level just above the trays, runs in straight lines with cut corners, and drops onto the hexagon. It uses traceThrough from render/edges.ts, so a data path has the shape of the import wires. Links that share a port run side by side, a lane apart."
@@ -284,18 +202,12 @@
     },
     "public/codespace/campusbuild.ts": {
       "layer": "render",
-      "tags": [
-        "ui",
-        "core"
-      ],
+      "tags": ["ui", "core"],
       "summary": "Builds and disposes the campus from the design, and paints each building's sides and roof."
     },
     "public/codespace/campusplace.ts": {
       "layer": "render",
-      "tags": [
-        "ui",
-        "core"
-      ],
+      "tags": ["ui", "core"],
       "summary": "Places the campus every frame: eases buildings toward their goals, pools boxes, and tints them by the active lens.",
       "notes": {
         "PlaceCampus": "Writes the campus into its thin-instance buffers: every building into the look it wears now with the colour multiplier that look carries (the filter's ghost, the open subsystem's step back, the Churn lens's heat, a live edit's pulse, the agent's own colour), every hexagon into its own, each at the place it stands. A copy is written only when its place or its look changed, so a settled campus sends nothing to the GPU. A building that is the focus or is pulsing leaves the batch (its slot hidden in every field, spot.look becomes pooled) and borrows a pooledBox, written every pass: its world matrix is recomputed at once so a pick in the same frame hits it; tint baked into its vertex colours, outline EdgeHot at width 8, or OpPulseGreen at alpha .85 and width 5+5*share while pulsing, so each highlighted building carries its own outline. Pool meshes not borrowed this pass are disabled at the end.",
@@ -304,38 +216,27 @@
     },
     "public/codespace/choice.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Tracks which operation or datum is hovered or chosen and works out what to spotlight and what is related."
     },
     "public/codespace/circuit.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Routes a circuit-board trace from a port to each of its files, with straight runs and pads."
     },
     "public/codespace/codespace.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Lays out the campus: the trays and the operation buildings that stand on them."
     },
     "public/codespace/design.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "orchestrate"
-      ],
+      "tags": ["ui", "orchestrate"],
       "summary": "The design view's frame loop: it decides when the campus is rebuilt, placed, drilled into, and redrawn, and re-exports the pointer and label entry points."
     },
     "public/codespace/designconst.ts": {
       "layer": "data",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The campus's pure constants, types, and state-free helpers, with no scene and no DOM so they can be imported and tested under Node: the building sizes and tints, the trail, the lenses, and the lookups that read the repository's design.",
       "notes": {
         "Box": "The width of one campus building, in scene units.",
@@ -355,10 +256,7 @@
     },
     "public/codespace/designstate.ts": {
       "layer": "render",
-      "tags": [
-        "data",
-        "config"
-      ],
+      "tags": ["data", "config"],
       "summary": "The design view's scene-bound pieces: the campus's live state, the colours and tints built from BABYLON, the pooled meshes, the DOM the campus draws into, and the hook slots the sheet and breadcrumbs fill so the campus can call them. The pure constants and lookups live in designconst.",
       "notes": {
         "ITray.blocker": "An invisible wall over the tray, as tall as its buildings: it takes the tap while its subsystem is closed. It is kept out of the draw entirely (`isVisible` false), since nothing is ever seen of it and a pick's own predicate decides whether it answers.",
@@ -380,9 +278,7 @@
     },
     "public/codespace/drill.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Lays out an opened operation: its numbered step slots, its folder strips, and every file lifted to its place, with all folders open at first.",
       "notes": {
         "EveryFolder": "Every folder in a tree, at every level: what a fresh view opens, so all of an operation's files show.",
@@ -393,10 +289,7 @@
     },
     "public/codespace/drillsync.ts": {
       "layer": "render",
-      "tags": [
-        "ui",
-        "core"
-      ],
+      "tags": ["ui", "core"],
       "summary": "Keeps the open operation's drill layout in step with the design: block sizes, layer bands, and a memo of computed drills.",
       "notes": {
         "BlockOf": "The footprint a file takes in an open operation's projection: its city size, capped to fit the shelf pitch so crowded blocks never overlap. Its height is left alone, so the layers still stack by a file's line count."
@@ -404,16 +297,12 @@
     },
     "public/codespace/framing.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Moves the camera to frame an open operation, a chosen item, the whole campus, or one subsystem."
     },
     "public/codespace/labels.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Places the campus's floating name and tag labels without overlap, keeping each one's spot stable.",
       "notes": {
         "PlaceDesignLabels": "Places every pin of the campus overlay for the frame: a pin whose name is put away or whose label is hidden by the stylesheet is skipped before its anchor is even projected, because a campus of a few hundred operations has most of its pins put away on any one frame. The pins that are drawn claim their screen boxes against the taken ones, so a crowded map culls names rather than drawing them over each other, and a pin is only given a new transform when the text it would write has changed."
@@ -421,10 +310,7 @@
     },
     "public/codespace/lenses.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "orchestrate"
-      ],
+      "tags": ["ui", "orchestrate"],
       "summary": "Switches the campus lens (design, folders, churn), shows the lens bar and hints, and enters or leaves the design view.",
       "notes": {
         "ClearHint": "Hides the hint now, so a view's hint never outlives the view it describes."
@@ -432,17 +318,12 @@
     },
     "public/codespace/nav.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "orchestrate"
-      ],
+      "tags": ["ui", "orchestrate"],
       "summary": "Opens and closes subsystems and operations, steps back along the drill breadcrumbs, and answers open requests."
     },
     "public/codespace/opsheet.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Renders the side sheet for one operation or one datum: its summary, steps, files, and rules.",
       "notes": {
         "RenderOperation:diff": "A chosen step with changed files shows a Diff button, and each changed file pill a small diff button; the CHANGED tag on a projected file also opens that file's diff.",
@@ -451,10 +332,7 @@
     },
     "public/codespace/pick.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "io"
-      ],
+      "tags": ["ui", "io"],
       "summary": "Works out what the pointer is over in the design view and turns hovers and taps into choices.",
       "notes": {
         "DesignTap": "Taps that hit no file, building, or wall now toggle the folder whose strip is under the pointer before falling back to the tray or a step back.",
@@ -465,9 +343,7 @@
     },
     "public/codespace/projection.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Builds the holographic box an operation opens into, with the folder strips and numbered slots on its floor.",
       "notes": {
         "BuildProjection:flat": "A folder name is an HTML tag set with a matrix built each frame from the projected +X and +Z unit vectors, so it lies on the strip and turns with the camera; text is turned 180 degrees when the strip's +X faces left so it never reads upside down, and its size is clamped.",
@@ -479,9 +355,7 @@
     },
     "public/codespace/pulses.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Pulses a ring on each operation whose file was just edited and counts how much each one is working.",
       "notes": {
         "PulseOperation": "A live edit's ring in the design view: it rises from the operation that owns the file, while placeCampus warms that building's own fill to the edit's colour and settles it back. It registers as the pulse host of render/meshes.ts. A live edit also moves a line count, so the campus often rebuilds in the same breath; the path is held and taken up on the campus that stands next, and a sunken operation is left alone."
@@ -489,17 +363,12 @@
     },
     "public/codespace/sheet.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "The design side sheet: mounts it, switches its tabs, and gives the sections, chips, and file links the sheets share."
     },
     "public/codespace/sheetkit.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "core"
-      ],
+      "tags": ["ui", "core"],
       "summary": "The sheet's shared building blocks: the section, hop list, fold control, header, leaders, file opener, and chosen-step setter that the design index and the operation sheet both use.",
       "notes": {
         "IsOpFolded": "Whether the walkthrough is folded to its title bar on a phone.",
@@ -514,9 +383,7 @@
     },
     "public/core/blocks.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The block kinds, their colours, and the rule that stacks a file's blocks into floors.",
       "notes": {
         "#file": "The blocks a source file is made of, and the rules that turn them into floors. A block is one part of a file in reading order: a group of declarations, a whole function, or a whole class. The words are defined in docs/GLOSSARY.md. Kept dependency-free so the server, the browser, and the tests share one vocabulary.",
@@ -556,24 +423,17 @@
     },
     "public/core/declutter.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Decides which on-screen labels and badges to keep when they would overlap."
     },
     "public/core/events.ts": {
       "layer": "data",
-      "tags": [
-        "core",
-        "data"
-      ],
+      "tags": ["core", "data"],
       "summary": "A typed event bus for the page's own events, so panels and scenes tell each other what happened without importing one another."
     },
     "public/core/filter.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The pure rules behind the map's filters, its search, and its grouping.",
       "notes": {
         "#file": "The pure rules behind the map's filters and search, kept away from the scene and the DOM so they can be tested under node. The state and the outliner both call these, so the scene and the chip counts cannot disagree.",
@@ -587,9 +447,7 @@
     },
     "public/core/follow.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The rules for when the view drills to where an agent is working, as a state machine the page feeds with touches and input.",
       "notes": {
         "IFollowGoal": "What to open: an operation, or a subsystem for a file no operation names.",
@@ -612,9 +470,7 @@
     },
     "public/core/pointers.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Decides where an agent's pointer lands on what the map draws, groups the files it touched into at most three pointers, and seats their callouts on the screen.",
       "notes": {
         "PointerTitle": "The words on a pointer: who, what it is doing (the verb is given, from the one verb table), to which file, and where that file stands."
@@ -622,9 +478,7 @@
     },
     "public/core/rules.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The map's pure layout, colour, visibility, and picking rules, free of the scene and the DOM.",
       "notes": {
         "MixHex": "Blends two hex colours, t from 0 for the first to 1 for the second; a wire takes the answer to step back.",
@@ -633,10 +487,7 @@
     },
     "public/core/state.ts": {
       "layer": "data",
-      "tags": [
-        "core",
-        "data"
-      ],
+      "tags": ["core", "data"],
       "summary": "The page's mutable world: the live graph, the scene handles, the chosen file, and the render pass.",
       "notes": {
         "S": "Also holds the agent's trail (path to weight and kind), its cursor, who it is, what it is doing, its latest and pinned sentences, and whether the view follows it.",
@@ -663,9 +514,7 @@
     },
     "public/core/subsystems.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Places a path in its subsystem by the longest folder prefix, and measures how a subsystem spreads over the layers.",
       "notes": {
         "ISubsystemFolders": "What a subsystem needs for a file to be placed in it: the folders it owns.",
@@ -679,9 +528,7 @@
     },
     "public/core/symbols.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Reads the declaration names a source file lists, from its text.",
       "notes": {
         "#file": "The declarations a source file lists, read from its text. Kept dependency-free so it can be tested under node, away from the browser's scene and DOM.",
@@ -692,10 +539,7 @@
     },
     "public/core/tags.ts": {
       "layer": "model",
-      "tags": [
-        "core",
-        "config"
-      ],
+      "tags": ["core", "config"],
       "summary": "The one ordered tag vocabulary and its colours, shared by the browser and the server.",
       "notes": {
         "QuietHex": "The one quiet grey of anything stepped back, filtered out, or without a colour.",
@@ -711,9 +555,7 @@
     },
     "public/core/types.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The shapes the page shares between its modules: the folder tree, each file's record, and what a tool asks to show.",
       "notes": {
         "#file": "The shapes the page shares between its modules: the folder tree, each file's live record, and what a tool asks the map to show. Kept in one dependency-light module so the folder layout, the meshes, and the panels agree on one owner per field.",
@@ -774,9 +616,7 @@
     },
     "public/data/activity.ts": {
       "layer": "model",
-      "tags": [
-        "data"
-      ],
+      "tags": ["data"],
       "summary": "The shape and limits of what an agent does to the repository, shared by the server and the page, with the helpers that turn a turn into the steps of a replay and fold activities into one row per agent.",
       "notes": {
         "ActivityVerbs": "The one verb table for what an agent did to a file: `now` while it works, `past` once done; the map, the pointers, and the replay all read it.",
@@ -789,9 +629,7 @@
     },
     "public/data/flows.ts": {
       "layer": "model",
-      "tags": [
-        "data"
-      ],
+      "tags": ["data"],
       "summary": "The shape and the limits of a saved flow, shared by the server and the page: the files it draws and the design view it opens, and the one list of lenses and open kinds every surface derives from.",
       "notes": {
         "#file": "A saved view of the map, shared by the server that keeps it and the page that draws it, so a field rename cannot drift across the wire. Pure types and limits, no I/O.",
@@ -819,9 +657,7 @@
     },
     "public/data/folders.ts": {
       "layer": "model",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The one table of folder names that are generated, vendored, or not the person's own code, and which policy each takes part in, so the lister, the describer, and the Extras toggle cannot drift.",
       "notes": {
         "FolderPolicy": "What a folder name can take part in: what is listed, what settles with a summary alone, and what the Extras toggle hides.",
@@ -839,9 +675,7 @@
     },
     "public/data/health.ts": {
       "layer": "model",
-      "tags": [
-        "data"
-      ],
+      "tags": ["data"],
       "summary": "The shape of the health report, shared by the server and the page.",
       "notes": {
         "#file": "The health check's answer, shared by the server that builds it and the page that shows it, so a field rename cannot drift across the wire. Pure types, no I/O.",
@@ -876,16 +710,12 @@
     },
     "public/data/history.ts": {
       "layer": "model",
-      "tags": [
-        "data"
-      ],
+      "tags": ["data"],
       "summary": "The shape of the commit history, and the heat each file carries as the scrubber moves."
     },
     "public/data/ingest.ts": {
       "layer": "model",
-      "tags": [
-        "data"
-      ],
+      "tags": ["data"],
       "summary": "The shape of the ingest status the server answers, shared by the server and the page.",
       "notes": {
         "IIngestStatus": "What the server answers for the ingest status: the counts, the second pass, and the copied prompt.",
@@ -903,10 +733,7 @@
     },
     "public/data/neighbourhood.ts": {
       "layer": "data",
-      "tags": [
-        "data",
-        "io"
-      ],
+      "tags": ["data", "io"],
       "summary": "Narrows the map to one file and its neighbours, and opens that file.",
       "notes": {
         "ShowNeighbourhoodAsync": "Narrows the map to one file and its neighbours, and chooses the file so its blocks open.\npath: the file to stand at, as the map names it"
@@ -914,9 +741,7 @@
     },
     "public/data/neighbours.ts": {
       "layer": "model",
-      "tags": [
-        "data"
-      ],
+      "tags": ["data"],
       "summary": "The shape and the depth rules of a neighbourhood, shared by the server and the page.",
       "notes": {
         "#file": "The files around one file, shared by the server that walks the import graph and the page that asks for a neighbourhood, so the depth rule cannot drift. Pure types and rules, no I/O.",
@@ -931,17 +756,12 @@
     },
     "public/data/repo.ts": {
       "layer": "data",
-      "tags": [
-        "data",
-        "io"
-      ],
+      "tags": ["data", "io"],
       "summary": "Loads the repository's graph from the server and answers the map's questions about it."
     },
     "public/data/shown.ts": {
       "layer": "model",
-      "tags": [
-        "data"
-      ],
+      "tags": ["data"],
       "summary": "The shape of what a tool asks the map to show, shared by the server and the page.",
       "notes": {
         "#file": "The shape a tool asks the map to show, shared by the server that streams it and the page that draws it, so a field rename cannot drift across the wire. Pure types, no scene and no DOM.",
@@ -957,9 +777,7 @@
     },
     "public/index.html": {
       "layer": "shell",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "The page's shell: the top bar, the canvas, the chat panel, the Insights panel with its tabs, and the markup every panel is built into.",
       "notes": {
         "view-agent-on": "The Agent row in the View controls bar (Show on map, Follow), the only place the agent drawing and following are switched, which works with --no-chat; also shown in the phone's View sheet."
@@ -967,10 +785,7 @@
     },
     "public/main.ts": {
       "layer": "entry",
-      "tags": [
-        "entry",
-        "ui"
-      ],
+      "tags": ["entry", "ui"],
       "summary": "Boots the page: loads the repository, drives the render loop, and wires pointer, keyboard, and resize input.",
       "notes": {
         "engine.runRenderLoop": "Also fades the agent's trail each frame, beside the edit flashes."
@@ -978,9 +793,7 @@
     },
     "public/net/endpoint.ts": {
       "layer": "data",
-      "tags": [
-        "io"
-      ],
+      "tags": ["io"],
       "summary": "Builds every API address the page uses, relative to the page and carrying its own ?repo=.",
       "notes": {
         "pinnedRepo": "The repository this page reads, from ?repo= in its own address, or null for the server's own.",
@@ -989,9 +802,7 @@
     },
     "public/net/viewcall.ts": {
       "layer": "data",
-      "tags": [
-        "io"
-      ],
+      "tags": ["io"],
       "summary": "Makes the page's own view changes, through the server or, when it is read only, in this page alone: what to show, isolate, select, or clear, and what the design view should open, which lens to draw, and which filter to keep.",
       "notes": {
         "ViewChange": "A change to the view, in the shape the view stream sends it.",
@@ -1002,17 +813,12 @@
     },
     "public/panels/blocks.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "io"
-      ],
+      "tags": ["ui", "io"],
       "summary": "Shows a file's block rail and details, fills in block summaries, and opens a block's code."
     },
     "public/panels/code.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The shared HTML escaper and the coloured, line-numbered code view.",
       "notes": {
         "EscapeHtml": "Escapes the characters that would otherwise break a panel's HTML."
@@ -1020,24 +826,17 @@
     },
     "public/panels/controls.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Loads the map's control modules and re-exports the few functions other panels call."
     },
     "public/panels/deep-links.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Opens the file named in the page address and keeps the address pointing at what is chosen."
     },
     "public/panels/diff.ts": {
       "layer": "render",
-      "tags": [
-        "ui",
-        "io"
-      ],
+      "tags": ["ui", "io"],
       "summary": "Fetches the change since the last commit of some files and shows it in the code panel with added and removed lines coloured.",
       "notes": {
         "OpenDiffAsync": "Reads /api/diff for the paths and fills the code panel, closing the repo sheet first so the panel is reachable on a phone.",
@@ -1046,16 +845,12 @@
     },
     "public/panels/dock-resize.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Lets the side docks be dragged wider and the bottom panels taller, remembering the widths."
     },
     "public/panels/dom.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "One way to find an element by id, shared by the panels and the chat drawer.",
       "notes": {
         "ById": "The element with this id, typed by the caller.",
@@ -1064,17 +859,12 @@
     },
     "public/panels/help.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "The Help card and the Legend card that explains the map's colours, layers, and subsystems."
     },
     "public/panels/info.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "orchestrate"
-      ],
+      "tags": ["ui", "orchestrate"],
       "summary": "The Info card for the chosen folder, file, or set of files, with its crumbs, selection, and neighbours.",
       "notes": {
         "ChosenFilePath": "The path of the chosen file, whose blocks are open, or null when a folder or nothing is chosen.",
@@ -1085,10 +875,7 @@
     },
     "public/panels/insight-agents.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "io"
-      ],
+      "tags": ["ui", "io"],
       "summary": "The insights panel's Agents tab: live agents at work, and replaying or saving an agent's trail.",
       "notes": {
         "PaintAgents": "Paints the Agents tab by changing only what differs: each row keeps its button while its text is the same, so a click is never lost to a repaint.",
@@ -1100,10 +887,7 @@
     },
     "public/panels/insight-common.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "core"
-      ],
+      "tags": ["ui", "core"],
       "summary": "What the insights tabs share: the panel's elements, the chosen tab, server calls, and drawing a set of files.",
       "notes": {
         "SetHtml": "Sets an element's markup only when it differs from what it holds, so a repaint leaves an unchanged button alone."
@@ -1111,62 +895,42 @@
     },
     "public/panels/insight-flows.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "io"
-      ],
+      "tags": ["ui", "io"],
       "summary": "The insights panel's Flows tab: saved flows, saving what is showing, and showing a tour."
     },
     "public/panels/insight-health.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "io"
-      ],
+      "tags": ["ui", "io"],
       "summary": "The insights panel's Health tab: the health report, copying it, and showing only the undescribed files."
     },
     "public/panels/insight-history.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "io"
-      ],
+      "tags": ["ui", "io"],
       "summary": "The insights panel's History tab: lists commits and plays them back with pulses on the changed files."
     },
     "public/panels/insight-recent.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "The insights panel's Changes tab: lists the working tree's changed files and shows or isolates them."
     },
     "public/panels/insight.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "The insights panel shell: opens it, switches among its tabs, and hands each tab's drawing to its own module."
     },
     "public/panels/layer-gauge.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Makes the layer gauge spotlight a layer on press or tap, and a tap on the map pick what is under it."
     },
     "public/panels/live.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "io"
-      ],
+      "tags": ["ui", "io"],
       "summary": "Polls the repository for changes while live updates are on and redraws the map when it moves."
     },
     "public/panels/mobile.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "The phone layout: one sheet per tab, and the phone's own spacing and density.",
       "notes": {
         "Pane": "The tabs that open a sheet; Map closes it.",
@@ -1176,24 +940,17 @@
     },
     "public/panels/outliner-actions.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "core"
-      ],
+      "tags": ["ui", "core"],
       "summary": "The outliner's actions: toggling, isolating, and double-clicking slices, and hiding files by eye."
     },
     "public/panels/outliner-events.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Wires the outliner's search box, filter strip, rows, and keyboard to its actions."
     },
     "public/panels/outliner-model.ts": {
       "layer": "panels",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "What the outliner lists: the files that pass the slices and search, their groups, labels, and colours.",
       "notes": {
         "GroupLabel": "The name a group row or filter chip shows for one value on an axis.",
@@ -1206,9 +963,7 @@
     },
     "public/panels/outliner-rows.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Renders the outliner's group, folder, and file rows with their eyes and dots.",
       "notes": {
         "Seen": "How much of a row is drawn in the scene: all of it, some of it, or none.",
@@ -1217,10 +972,7 @@
     },
     "public/panels/outliner.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "orchestrate"
-      ],
+      "tags": ["ui", "orchestrate"],
       "summary": "Draws the outliner tree, its filter chips and counts, and folds and unfolds its groups.",
       "notes": {
         "SetOutlinerFocus": "Which row the tree's keyboard focus rests on, by its data-key; the next render restores it.",
@@ -1229,16 +981,12 @@
     },
     "public/panels/panel-folds.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Folds and unfolds the left panels and announces when the panel layout changed."
     },
     "public/panels/repo-switch.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "The repository switcher: points the map at another folder and says how much is still undescribed.",
       "notes": {
         "IRepoInfo": "What the server says about the repository it reads, and the recent ones.",
@@ -1264,31 +1012,22 @@
     },
     "public/panels/search.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "The search box: opens it and steps through the matching files."
     },
     "public/panels/shortcuts.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Binds the global keys that reset the view, frame the selection, and step through files."
     },
     "public/panels/toggle.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Sets a toggle button's label and state in one place."
     },
     "public/panels/toolbar.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "config"
-      ],
+      "tags": ["ui", "config"],
       "summary": "The map's toolbar: spread, colour mode, glow, extras, follow and spin options, and the agent view rows.",
       "notes": {
         "SyncAgentRow": "Sets the View tab's Agent row from S.agentOn and S.agentFollow once at start and when Show on map changes; Follow is disabled while Show on map is off. Changing a box calls setAgentOn or setAgentFollow."
@@ -1296,17 +1035,12 @@
     },
     "public/panels/topbar.ts": {
       "layer": "panels",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "The top bar: the hamburger and the left-edge tab that collapse and reopen the left dock, and the crumbs."
     },
     "public/panels/view.ts": {
       "layer": "panels",
-      "tags": [
-        "ui",
-        "orchestrate"
-      ],
+      "tags": ["ui", "orchestrate"],
       "summary": "The Showing panel: what is shown and the numbered list of a route's steps, and the page's view stream, which also hands the design view what a tool asks to open.",
       "notes": {
         "events.onmessage": "Also hands activity events to the agent drawing and to the Agents tab.",
@@ -1315,21 +1049,18 @@
     },
     "public/render/agent.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Keeps what an agent is doing: the files it touched lit and fading with the newest as the cursor, the pointers' groups, the line at the top, and following it to where it works.",
       "notes": {
         "cityDrawn": "What the folder city draws, for choosing anchors; exported so the campus description starts from the same folder and file rules.",
         "NoteActivity": "Takes one activity and keeps what the map draws for it: the files it touched (lit, newest first), the cursor, the pinned or latest sentence, and what it is doing. An end activity, the turn's last, clears the lit files, the cursor, and the pointers at once so the map is not left dimmed on the last thing the agent touched.",
-        "RegisterAgentInput": "Wires the pointer, wheel, and key input the map reads, at boot."
+        "RegisterAgentInput": "Wires the pointer, wheel, and key input the map reads, at boot.",
+        "SHOWN_COLOR": "The colour the campus lights a file the map is asked to show under: the route's own first hue, so a shown set reads the same on the campus lenses as it does on the city's file boxes."
       }
     },
     "public/render/batch.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "How a batch draws many copies in one call: one slot per copy, each with its own spot, size, and colour, so a slot is never seen as the batch's plain white prototype and a resize never blanks a colour already chosen. A campus batch asks for the other way about: white is a colour its copies use, and it keeps its bounds around them so a tap finds the copy it lands on.",
       "notes": {
         "Quiet": "Many copies of one shape drawn in a single call: a Babylon mesh with thin instances, one slot per copy, each slot with its own spot, size, and colour. A thousand file boxes cost one draw this way instead of a thousand. A slot is hidden by giving it no size.",
@@ -1345,9 +1076,7 @@
     },
     "public/render/boxes.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Draws every file box in two batches, with a small pool of real meshes for the few that stand out.",
       "notes": {
         "Pair": "Every file box on the map. The crowd is drawn as two batches, one bright and one faded, so a repository of thousands of files costs two draws; only the few files that need a look of their own (chosen, hovered, on a shown route) borrow a real mesh from a small pool, which carries their glow and outline."
@@ -1355,17 +1084,12 @@
     },
     "public/render/city.ts": {
       "layer": "render",
-      "tags": [
-        "ui",
-        "core"
-      ],
+      "tags": ["ui", "core"],
       "summary": "Lays the folder tree out as a treemap and hands the shape to the meshes on screen."
     },
     "public/render/edges.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Draws the import wires between files as circuit-board traces.",
       "notes": {
         "STRIP_WIDTH": "The width of a folder's bus, the corridor its traces to one other folder share.",
@@ -1381,9 +1105,7 @@
     },
     "public/render/floors.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Opens a chosen file into its block stack, one floor for each block.",
       "notes": {
         "#file": "A chosen file opened into floors. The file's cube shrinks to the height of its lowest block and becomes it, then the rest of the blocks grow upward from the cube's top, one per block, to a stack taller than the cube so small blocks stay readable. A click on a slab picks its block.",
@@ -1409,9 +1131,7 @@
     },
     "public/render/highlight.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Paints every file for the current choice, lighting the few that matter and stepping the rest back.",
       "notes": {
         "ApplyHighlight": "Also lights the files an agent touched like a flash: cyan for reads, amber for edits, dimmer for searches, the cursor brightest, and the other files step back while any is lit."
@@ -1419,9 +1139,7 @@
     },
     "public/render/labels.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Places the names, tags, and steps the page wants on screen each frame, and says how much of the screen the panels and bars leave free.",
       "notes": {
         "CollectLabels": "Names every changed file with its CHANGED chip while there are few; past a handful it names only the pointed, traced, or chosen-folder ones and puts an N CHANGED chip on each other folder's label, which opens all of that folder's diffs.",
@@ -1431,9 +1149,7 @@
     },
     "public/render/meshes.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Builds and reuses the scene's shared meshes: the grid, the folder plates, and the camera framing.",
       "notes": {
         "PulseFile": "Draws a live edit's green ring on the folder's floor when the city is shown. In the design view the city is put away, so it hands the pulse to the host registered by codespace/design.ts, and the ring lands on the operation that owns the file."
@@ -1441,25 +1157,18 @@
     },
     "public/render/overlays.ts": {
       "layer": "render",
-      "tags": [
-        "ui",
-        "core"
-      ],
+      "tags": ["ui", "core"],
       "summary": "The overlays drawn over the map beside the labels: the traced path's numbered step rail and the layer gauge, with the free-screen geometry their placement and the pointer markers share.",
       "notes": {}
     },
     "public/render/pads.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Draws a thin ring on each file's own layer plane, in the layer's colour."
     },
     "public/render/pointers.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Draws the agent's pointers each frame: a callout and a leader line to the thing it stands on, kept inside the free screen, with an arrow at the edge for an anchor that is off it.",
       "notes": {
         "ISlot": "One pointer's elements: its callout, its leader line and dot, and its edge arrow.",
@@ -1474,9 +1183,7 @@
     },
     "public/render/route.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Spreads a shown route's files along a clear lane in front of the map, in order.",
       "notes": {
         "RouteRun": "One run of consecutive steps on a shown route that come from the same folder."
@@ -1484,10 +1191,7 @@
     },
     "public/render/scene.ts": {
       "layer": "render",
-      "tags": [
-        "core",
-        "config"
-      ],
+      "tags": ["core", "config"],
       "summary": "Creates the Babylon engine, scene, camera, lights, and glow layer once, and exports them for the rest of the map.",
       "notes": {
         "FrameBlock": "Glides the camera to the chosen block's floor, so one sliver of a tall stack can be read."
@@ -1495,24 +1199,17 @@
     },
     "public/render/slabs.ts": {
       "layer": "render",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Draws a file's few separated preview slabs before the file is chosen."
     },
     "public/style.css": {
       "layer": "shell",
-      "tags": [
-        "ui"
-      ],
+      "tags": ["ui"],
       "summary": "Every style the page uses, from the docks and panels to the phone layout, the map's labels, and the agent feed."
     },
     "src/agent/Activity.ts": {
       "layer": "api",
-      "tags": [
-        "core",
-        "io"
-      ],
+      "tags": ["core", "io"],
       "summary": "Turns tool calls (raw, or as an agent reported them), the files and folders a search or listing found, and sentences into the activities the map draws, checks what a host posts, and tells noise from an activity worth drawing.",
       "notes": {
         "DuplicateWindow": "How soon after an activity an identical one is a repeat, in milliseconds; the server drops repeats by the same window.",
@@ -1521,10 +1218,7 @@
     },
     "src/agent/BlockSummaries.ts": {
       "layer": "api",
-      "tags": [
-        "orchestrate",
-        "io"
-      ],
+      "tags": ["orchestrate", "io"],
       "summary": "Asks the model for one sentence for each block the source leaves without a comment.",
       "notes": {
         "#file": "Writes one sentence for each block that the source leaves without a comment. The map's own comments come first and are never replaced; this only fills the blocks that would otherwise show a plain description of their shape. Answers are kept in memory for the session, keyed by the block's text, so opening a file again costs nothing.",
@@ -1552,10 +1246,7 @@
     },
     "src/agent/Chat.ts": {
       "layer": "api",
-      "tags": [
-        "orchestrate",
-        "io"
-      ],
+      "tags": ["orchestrate", "io"],
       "summary": "Runs the built-in pi agent in the repository being mapped, streams its replies to the page, and relays what it reads, searches, edits, and says as activity.",
       "notes": {
         "IChatOptions.activity": "Receives what the agent does to the repository, for the map to draw; without it nothing is relayed.",
@@ -1605,9 +1296,7 @@
     },
     "src/agent/Instructions.ts": {
       "layer": "api",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "What the built-in chat's agent is told about Codespace, its map, and its tools.",
       "notes": {
         "Instructions": "What the chat's agent is told about Codespace, added to its system prompt: who it is talking to, how to draw on the map, and how to describe the repository.\nplaces: where the repository, the map, and the tools are",
@@ -1620,9 +1309,7 @@
     },
     "src/agent/ModelSettings.ts": {
       "layer": "config",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "Reads the chat's model endpoint, model name, and key from the environment.",
       "notes": {
         "DefaultBaseUrl": "The endpoint used when none is set: OpenRouter, which speaks the OpenAI chat API.",
@@ -1642,9 +1329,7 @@
     },
     "src/cli/Cli.ts": {
       "layer": "entry",
-      "tags": [
-        "entry"
-      ],
+      "tags": ["entry"],
       "summary": "The shell commands an agent runs to describe a repository and write its architecture file, with no server.",
       "notes": {
         "#file": "The ingest commands an agent runs from a shell, with no server: they read the repository's files, write `.codespace/architecture.json`, and the map picks the change up.\n\nnode src/cli/Cli.ts next [--size N]      the next files or folders without a complete entry node src/cli/Cli.ts apply --file <json>  write layers, subsystems, tags, summaries, operations, and data back; - reads stdin node src/cli/Cli.ts design [--size N] [--page N]    what design work remains: the whole codebase overview (paged), missing steps/reads/writes/layers, and a review check node src/cli/Cli.ts refine [--size N]    the second pass: layer breaks, files that fit elsewhere, and layering problems node src/cli/Cli.ts sync                 carry entries along with moved files and drop those for files that are gone node src/cli/Cli.ts install              leave the upkeep rules in the repository, so its architecture file is kept true node src/cli/Cli.ts lift-notes           move JSDoc and //> step comments out of the scripts into the architecture file's notes node src/cli/Cli.ts status               how much is left to describe node src/cli/Cli.ts repo                 which repository it reads, and where\n\nEach takes `--repo <folder>`, which defaults to CODESPACE_REPO or the current folder.",
@@ -1655,9 +1340,7 @@
     },
     "src/cli/Options.ts": {
       "layer": "api",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Reads --name value and --name=value from a command line.",
       "notes": {
         "ReadOption": "Reads `--name value` or `--name=value` from the command line.\nargs: the command-line arguments\nname: the option name, with its dashes"
@@ -1665,9 +1348,7 @@
     },
     "src/repo/JsonStore.ts": {
       "layer": "repo",
-      "tags": [
-        "io"
-      ],
+      "tags": ["io"],
       "summary": "Reads and writes the JSON records Codespace keeps beside a repository, refusing any path that leads outside it.",
       "notes": {
         "CodespaceFolder": "The folder Codespace writes its own files into, relative to the repository root.",
@@ -1692,9 +1373,7 @@
     },
     "src/repo/ShowLimits.ts": {
       "layer": "model",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "The limits on one show request: the most files, and the longest file note, title, and overall note.",
       "notes": {
         "MaxShown": "The most files one show request may name.",
@@ -1703,10 +1382,7 @@
     },
     "src/repo/describe/Architecture.ts": {
       "layer": "repo",
-      "tags": [
-        "core",
-        "data"
-      ],
+      "tags": ["core", "data"],
       "summary": "Reads and validates the architecture file, and places a file in the subsystem that owns its folder. Writing it is delegated to ArchitectureWrite.",
       "notes": {
         "IFileEntry": "What the architecture file says about one file.",
@@ -1741,10 +1417,7 @@
     },
     "src/repo/describe/ArchitectureWrite.ts": {
       "layer": "repo",
-      "tags": [
-        "core",
-        "io"
-      ],
+      "tags": ["core", "io"],
       "summary": "Validates an architecture patch all-or-nothing and writes it to the architecture file.",
       "notes": {
         "MaxSummary": "The longest summary or note kept, in characters.",
@@ -1774,9 +1447,7 @@
     },
     "src/repo/describe/DescribeGuide.ts": {
       "layer": "repo",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The describe instructions for an agent, shared by the CLI prompt and the built-in chat.",
       "notes": {
         "DescribeGuide": "The opening of the describe prompt, as instructions for an agent: the three passes, the commands, the model (folder, subsystem, layer, data, operation), the questions to ask, and pass 1 with its batch shape. Shared by the prompt a person copies to an outside agent and by what the built-in chat is told, so the two cannot drift apart.\ncli: the CLI script's absolute path\nroot: the repository's absolute path"
@@ -1784,23 +1455,17 @@
     },
     "src/repo/describe/Design.ts": {
       "layer": "repo",
-      "tags": [
-        "orchestrate"
-      ],
+      "tags": ["orchestrate"],
       "summary": "The design pass: the paged overview, the operations and data still to write, and the blocking review."
     },
     "src/repo/describe/DesignGuide.ts": {
       "layer": "repo",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The design instructions for an agent, shared by the CLI prompt and the built-in chat."
     },
     "src/repo/describe/DesignReview.ts": {
       "layer": "repo",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Reviews the design: which files are unplaced, which operations overlap or span subsystems, and which data goes unused.",
       "notes": {
         "DataUsage": "Which operations read and write each datum, and the layers those operations' files sit on."
@@ -1808,9 +1473,7 @@
     },
     "src/repo/describe/Ingest.ts": {
       "layer": "repo",
-      "tags": [
-        "orchestrate"
-      ],
+      "tags": ["orchestrate"],
       "summary": "The describe loop's shared pieces: the status counts, the batch shape, the generated files it settles, and restamping entries whose descriptions are still true.",
       "notes": {
         "DefaultBatch": "The most items one batch holds unless asked for more.",
@@ -1849,9 +1512,7 @@
     },
     "src/repo/describe/Install.ts": {
       "layer": "repo",
-      "tags": [
-        "io"
-      ],
+      "tags": ["io"],
       "summary": "Leaves the upkeep rules in the repository: a marked note in its AGENTS.md and the full rules in .codespace/README.md.",
       "notes": {
         "BlockStart": "The lines that mark the block Codespace owns in an agent instructions file.",
@@ -1868,10 +1529,7 @@
     },
     "src/repo/describe/Ledger.ts": {
       "layer": "repo",
-      "tags": [
-        "data",
-        "io"
-      ],
+      "tags": ["data", "io"],
       "summary": "Records what each file's text was when its description was written, so a later pass can tell what went stale.",
       "notes": {
         "IStamp": "What a file looked like when its entry was last written or confirmed.",
@@ -1892,9 +1550,7 @@
     },
     "src/repo/describe/Next.ts": {
       "layer": "repo",
-      "tags": [
-        "orchestrate"
-      ],
+      "tags": ["orchestrate"],
       "summary": "Hands out the next files or folders to describe, after carrying entries along with moved files and settling generated ones.",
       "notes": {
         "TakeNextAsync": "Hands out the next files or folders to describe, the same way for the CLI and the map API: entries follow moved files and leave deleted ones first, and generated files in the batch are settled on the spot.\nrepo: the repository being described\nsize: the most files or folders to hand out"
@@ -1902,9 +1558,7 @@
     },
     "src/repo/describe/Refine.ts": {
       "layer": "repo",
-      "tags": [
-        "orchestrate"
-      ],
+      "tags": ["orchestrate"],
       "summary": "The second pass: the imports that point up the layers, the files that would sit better elsewhere, and the layering problems.",
       "notes": {
         "DefaultRefineSize": "The most items of each kind a report lists unless asked for more.",
@@ -1937,9 +1591,7 @@
     },
     "src/repo/describe/RefineGuide.ts": {
       "layer": "repo",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The refine instructions for an agent, shared by the CLI prompt and the built-in chat.",
       "notes": {
         "RefineGuide": "The second pass of describing a repository, as instructions for an agent: how to run `refine`, read what it prints, and change the layers and subsystems with `apply`. Shared by the prompt a person copies to an outside agent and by what the built-in chat is told, so the two cannot drift apart.\ncli: the CLI script's absolute path\nroot: the repository's absolute path"
@@ -1947,9 +1599,7 @@
     },
     "src/repo/describe/Sync.ts": {
       "layer": "repo",
-      "tags": [
-        "orchestrate"
-      ],
+      "tags": ["orchestrate"],
       "summary": "Carries entries along with moved files and drops the entries of files and folders that are gone.",
       "notes": {
         "ISynced": "What a sync changed.",
@@ -1961,9 +1611,7 @@
     },
     "src/repo/read/Blocks.ts": {
       "layer": "repo",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Reads one file's blocks: its imports, its groups of constants and types, and each function and class.",
       "notes": {
         "MaxRefs": "The most references one block lists to the file's other blocks.",
@@ -1994,9 +1642,7 @@
     },
     "src/repo/read/Graph.ts": {
       "layer": "repo",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Builds the import graph between a repository's TypeScript, JavaScript, and C# files.",
       "notes": {
         "CSharpFile": "The files whose imports are read as C#, by namespace.",
@@ -2022,9 +1668,7 @@
     },
     "src/repo/read/LiftNotes.ts": {
       "layer": "repo",
-      "tags": [
-        "io"
-      ],
+      "tags": ["io"],
       "summary": "Moves JSDoc and step comments out of a repository's code and into its architecture file's notes.",
       "notes": {
         "ILifted": "What lifting one file's comments found and left.",
@@ -2047,10 +1691,7 @@
     },
     "src/repo/read/Repo.ts": {
       "layer": "repo",
-      "tags": [
-        "io",
-        "core"
-      ],
+      "tags": ["io", "core"],
       "summary": "Opens a folder as a repository: lists its readable files, applies its ignore rules, and reads source safely.",
       "notes": {
         "VcsSegments": "VCS folders a code map never walks, whatever the repository says.",
@@ -2078,10 +1719,7 @@
     },
     "src/repo/read/Snapshot.ts": {
       "layer": "repo",
-      "tags": [
-        "data",
-        "io"
-      ],
+      "tags": ["data", "io"],
       "summary": "Reads a repository once for the page, its files, imports, line counts, and declarations, and reuses the read until its files change.",
       "notes": {
         "ReadLimit": "The most files read at once, so a large repository does not open every file together.",
@@ -2102,10 +1740,7 @@
     },
     "src/repo/report/Flows.ts": {
       "layer": "repo",
-      "tags": [
-        "data",
-        "io"
-      ],
+      "tags": ["data", "io"],
       "summary": "Reads, checks, writes, and drafts the saved views the repository keeps at .codespace/flows.json, each a route of files or a design view.",
       "notes": {
         "FlowsPath": "Where a repository's saved flows live, relative to its root.",
@@ -2122,10 +1757,7 @@
     },
     "src/repo/report/Health.ts": {
       "layer": "repo",
-      "tags": [
-        "orchestrate",
-        "data"
-      ],
+      "tags": ["orchestrate", "data"],
       "summary": "Builds the health report: the size of the codebase, its layer breaks, its largest files, its undescribed files, and values that look like keys.",
       "notes": {
         "OversizedLines": "The line count past which a file is worth a second look, if only for the agent that must read it.",
@@ -2147,17 +1779,12 @@
     },
     "src/repo/report/History.ts": {
       "layer": "repo",
-      "tags": [
-        "io",
-        "data"
-      ],
+      "tags": ["io", "data"],
       "summary": "Reads the repository's git log as its recent commits, each credited to the paths its files have today."
     },
     "src/repo/report/Neighbours.ts": {
       "layer": "repo",
-      "tags": [
-        "core"
-      ],
+      "tags": ["core"],
       "summary": "Walks the import graph outward from one file to the files it touches, by one or two steps.",
       "notes": {
         "Neighbours": "The files around one file: the chosen file first, then the files it imports and the files that import it, outward by one step each time. An import is followed in both directions, so a neighbourhood answers \"what does this part of the code touch\" rather than only \"what does it use\".\nedges: every import, as the importing file and the imported one\npath: the file to stand at\ndepth: how many steps out to walk, from 1 to `MaxNeighbourDepth`"
@@ -2165,10 +1792,7 @@
     },
     "src/server/Api.ts": {
       "layer": "api",
-      "tags": [
-        "orchestrate",
-        "io"
-      ],
+      "tags": ["orchestrate", "io"],
       "summary": "The endpoints the page and the tools use to read the repository and the architecture, change what the map draws, open a thing on its design view, and save one operation, data entry, or subsystem.",
       "notes": {
         "Api.AddActivityAsync": "POST /api/activity: validates the activity against the repository's files, adds it to the view, and answers with the files kept, the paths left out, and dropped when it was noise.",
@@ -2200,9 +1824,7 @@
     },
     "src/server/Endpoints.ts": {
       "layer": "api",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The one list of the server's routes, each labelled with what a host that frames the map may show a viewer.",
       "notes": {
         "EndpointAccess": "read holds no file text; file holds only the text of the files its fileParams name; agent holds file text the server chooses for a describing agent; write changes the stored map or the shared view; local is kept to this machine (picker, chat, activity, model calls). A host such as Bartleby passes on only read and file routes, and checks each named file against its own rules, so a wrong label can show a file the host would hide.",
@@ -2212,9 +1834,7 @@
     },
     "src/server/Guard.ts": {
       "layer": "api",
-      "tags": [
-        "io"
-      ],
+      "tags": ["io"],
       "summary": "Decides whether a request may write: from this machine and as JSON only, unless writes are allowed from anywhere.",
       "notes": {
         "MaxBody": "The largest request body accepted, in bytes.",
@@ -2231,10 +1851,7 @@
     },
     "src/server/Server.ts": {
       "layer": "entry",
-      "tags": [
-        "entry",
-        "io"
-      ],
+      "tags": ["entry", "io"],
       "summary": "Serves the page, its assets, Babylon, and the API over HTTP, and starts the built-in chat.",
       "notes": {
         "Server.CreateAsync": "Builds a server without starting it, so a test can listen on its own port and stop it.\nworkspace: the repository to read\npublicRoot: the folder holding the page and index\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes\nmapUrl: the address the chat's agent reaches this server at\nwithChat: whether the server runs its built-in chat, which a host with its own agent turns off\nagentDir: where the chat keeps its settings and chats; defaults to ~/.codespace/agent",
@@ -2269,9 +1886,7 @@
     },
     "src/server/Tools.ts": {
       "layer": "api",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The one list of map actions an agent can call, each with its method, its path, and a schema: reading a repository, showing and opening things on the map, and saving the design.",
       "notes": {
         "MapTools": "Every tool the map offers, in the order an agent would usually want them: reading first, then drawing, then describing. The built-in chat's instructions and `GET /api/tools` are both made from this.",
@@ -2298,10 +1913,7 @@
     },
     "src/server/View.ts": {
       "layer": "api",
-      "tags": [
-        "orchestrate",
-        "io"
-      ],
+      "tags": ["orchestrate", "io"],
       "summary": "Holds what the map is showing now, what the design view should open, its lens, and its filter, and each agent's activity; streams every view change to the open pages, and tells a page that connects late what it holds.",
       "notes": {
         "KeepAliveInterval": "How often an idle event stream is nudged, so a proxy does not close it, in milliseconds.",
@@ -2336,10 +1948,7 @@
     },
     "src/server/Workspace.ts": {
       "layer": "api",
-      "tags": [
-        "orchestrate",
-        "io"
-      ],
+      "tags": ["orchestrate", "io"],
       "summary": "The repository being read, the recent ones it can switch between, the ones opened with ?repo=, its short-lived file list, and the watcher that announces a change.",
       "notes": {
         "Workspace.KnownFiles": "The repository's files as a set, read at most once every two seconds, shared by the activity endpoint and the chat's relay.",
@@ -2380,86 +1989,62 @@
     },
     "tests/browser/Activity.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests how a turn's activities become the steps of a replay."
     },
     "tests/browser/Circuit.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the circuit trace routing."
     },
     "tests/browser/Code.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Checks the panel's HTML escaper and the code viewer's line numbering, keyword colouring, and hash-comment rule."
     },
     "tests/browser/Codespace.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the campus layout."
     },
     "tests/browser/Declutter.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests which overlapping labels and badges are kept."
     },
     "tests/browser/DesignConst.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the campus's pure constants and the helpers that decide which operations and data are shown."
     },
     "tests/browser/DesignRules.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the campus trace, filter view, and framing rules exported by the browser core."
     },
     "tests/browser/Drill.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the drill layout of an opened operation."
     },
     "tests/browser/Filter.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the pure filter and search rules."
     },
     "tests/browser/Follow.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests when following the agent opens an operation or a subsystem: the dwell, an edit, the pause, resume, a held file, and the end of a turn."
     },
     "tests/browser/Pointers.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests which thing an agent's pointer lands on in each view, how touched files become at most three pointers, and how callouts are seated and clamped."
     },
     "tests/browser/Rules.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the map's pure layout, colour, visibility, and picking rules.",
       "notes": {
         "MakeVector": "A point or direction, as the ray rules read it.",
@@ -2468,30 +2053,22 @@
     },
     "tests/browser/State.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the map's pure state rules: visibility, filtering, slicing, colour, path lookup, and change weighting."
     },
     "tests/browser/Subsystems.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests placing a path in its subsystem."
     },
     "tests/browser/Symbols.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests reading a file's declaration names."
     },
     "tests/repo/Architecture.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests reading, validating, trimming, and writing the architecture file.",
       "notes": {
         "MakeArchRepo": "Makes a repository holding the given architecture text, or none.",
@@ -2500,16 +2077,12 @@
     },
     "tests/repo/Blocks.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests reading a file's blocks."
     },
     "tests/repo/Cli.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the CLI's commands.",
       "notes": {
         "run": "Runs one command, capturing what it writes to the console."
@@ -2517,44 +2090,32 @@
     },
     "tests/repo/Design.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the design pass."
     },
     "tests/repo/Flows.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests saving, showing, and drafting flows."
     },
     "tests/repo/Graph.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests building the import graph."
     },
     "tests/repo/Health.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the health report and the secret scan."
     },
     "tests/repo/History.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests reading and naming the commit history."
     },
     "tests/repo/Ingest.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the describe loop's status and batches.",
       "notes": {
         "MakeSmallRepoAsync": "Makes a repository with a small tree, a lockfile, and a vendored folder."
@@ -2562,9 +2123,7 @@
     },
     "tests/repo/Install.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests leaving the upkeep rules in a repository.",
       "notes": {
         "read": "Reads a repository file's text."
@@ -2572,30 +2131,22 @@
     },
     "tests/repo/JsonStore.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests reading and writing a repository's own JSON files."
     },
     "tests/repo/LiftNotes.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests moving comments into notes."
     },
     "tests/repo/Neighbours.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests walking the import graph outward from one file."
     },
     "tests/repo/Refine.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the refine report.",
       "notes": {
         "architecture": "An architecture with the given layers and files. Each subsystem owns the folders it is given, and each file is `layer` and optional tags; a file sits in the folder named by its path."
@@ -2603,23 +2154,17 @@
     },
     "tests/repo/Repo.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests listing and reading a repository's files."
     },
     "tests/repo/Snapshot.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests reading a repository's snapshot and reusing it."
     },
     "tests/repo/Update.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the update loop: moved, changed, and deleted files.",
       "notes": {
         "described": "A described repository: two files, fully described and recorded the way `apply` does."
@@ -2627,9 +2172,7 @@
     },
     "tests/server/Activity.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the agent's activity: path normalisation and matching, tool mapping, a leading cd, search-result parsing, the said-sentence buffering and throttle, noise and duplicates, per-agent rows and trails, the activity endpoint and its ?agent= filter, and a tool call's cwd.",
       "notes": {
         "RelayWith": "A relay over a fixed clock and file list, collecting what it sends."
@@ -2637,9 +2180,7 @@
     },
     "tests/server/Api.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the API endpoints.",
       "notes": {
         "repo": "A small repository with two files, an architecture file, and one folder."
@@ -2647,9 +2188,7 @@
     },
     "tests/server/BlockSummaries.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the model-backed block summaries.",
       "notes": {
         "BuildSender": "A sender that answers with the given reply text and remembers what it was asked."
@@ -2657,9 +2196,7 @@
     },
     "tests/server/Chat.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the chat's model settings and state.",
       "notes": {
         "FakeSession": "A stand-in pi session, so a test never contacts a model or writes a chat.",
@@ -2668,9 +2205,7 @@
     },
     "tests/server/Endpoints.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Checks that the route list names every route the server answers, agrees with the tool list, that an unknown route is a 404, and that no read route returns a file's text.",
       "notes": {
         "Marker": "Text kept only inside one file, so finding it in an answer means that file's text leaked.",
@@ -2679,9 +2214,7 @@
     },
     "tests/server/Guard.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the write guard.",
       "notes": {
         "request": "A request as the guard sees it, from this machine over localhost unless overridden.",
@@ -2690,9 +2223,7 @@
     },
     "tests/server/Pinned.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests a page pinned to one repository with ?repo=.",
       "notes": {
         "Setup": "Two repositories and a public folder: the server's own, one a page asks for with ?repo=, and the page.",
@@ -2701,16 +2232,12 @@
     },
     "tests/server/Server.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests the HTTP server's responses."
     },
     "tests/server/Tools.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Calls every listed tool through the real server, and checks that what the design tools save is kept in the architecture file.",
       "notes": {
         "repo": "A small repository with an import, a generated file, a declared layer and subsystem, and a design.",
@@ -2720,16 +2247,12 @@
     },
     "tests/server/Workspace.test.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "Tests switching repositories, the workspace, and the repositories it keeps recent."
     },
     "tests/support.ts": {
       "layer": "tests",
-      "tags": [
-        "test"
-      ],
+      "tags": ["test"],
       "summary": "The shared test helpers: temporary repositories and public folders, git commands, a started server, and HTTP requests.",
       "notes": {
         "makePublicRoot": "Makes a temporary public folder holding just an index page.",
@@ -2755,16 +2278,12 @@
     },
     "tsconfig.json": {
       "layer": "config",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The TypeScript config for the server, the CLI, and the tests, with no emit."
     },
     "tsconfig.web.json": {
       "layer": "config",
-      "tags": [
-        "config"
-      ],
+      "tags": ["config"],
       "summary": "The TypeScript config for the browser code under public/, compiled beside it."
     }
   },
@@ -2847,1709 +2366,545 @@
   },
   "operations": {
     "Read a repository": {
-      "summary": "Lists a repository's readable text files and builds a cached snapshot of imports, line counts, and declared symbols.",
-      "reads": [
-        "Repository files"
-      ],
-      "writes": [
-        "Repository snapshot"
-      ],
-      "files": [
-        "src/repo/read/Repo.ts",
-        "src/repo/read/Graph.ts",
-        "public/core/symbols.ts",
-        "src/repo/read/Snapshot.ts",
-        "public/data/folders.ts"
-      ],
-      "steps": [
-        {
-          "text": "List every readable text file inside the repository, skipping ignored paths.",
-          "files": [
-            "src/repo/read/Repo.ts",
-            "public/data/folders.ts"
-          ]
-        },
-        {
-          "text": "Resolve static imports across TypeScript, JavaScript, and C# files.",
-          "files": [
-            "src/repo/read/Graph.ts"
-          ]
-        },
-        {
-          "text": "Count lines and extract declared symbol names for each code file.",
-          "files": [
-            "public/core/symbols.ts"
-          ]
-        },
-        {
-          "text": "Cache the snapshot per repository until the combined file stamp changes.",
-          "files": [
-            "src/repo/read/Snapshot.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Symlinks never resolve outside the repository root.",
-        "Cached snapshots reuse the last read while the combined file stamp is unchanged."
-      ]
-    },
+        "summary": "Lists a repository's readable text files and builds a cached snapshot of imports, line counts, and declared symbols.",
+        "reads": ["Repository files"],
+        "writes": ["Repository snapshot"],
+        "files": ["src/repo/read/Repo.ts", "src/repo/read/Graph.ts", "public/core/symbols.ts", "src/repo/read/Snapshot.ts", "public/data/folders.ts"],
+        "steps": [
+          { "text": "List every readable text file inside the repository, skipping ignored paths.", "files": ["src/repo/read/Repo.ts", "public/data/folders.ts"] },
+          { "text": "Resolve static imports across TypeScript, JavaScript, and C# files.", "files": ["src/repo/read/Graph.ts"] },
+          { "text": "Count lines and extract declared symbol names for each code file.", "files": ["public/core/symbols.ts"] },
+          { "text": "Cache the snapshot per repository until the combined file stamp changes.", "files": ["src/repo/read/Snapshot.ts"] }
+        ],
+        "rules": [
+          "Symlinks never resolve outside the repository root.",
+          "Cached snapshots reuse the last read while the combined file stamp is unchanged."
+        ]
+      },
     "Describe files for the map": {
-      "summary": "Syncs moves and deletions, serves batches of undescribed files or folders, and validates and stamps architecture updates.",
-      "reads": [
-        "Repository snapshot",
-        "Architecture file",
-        "Ingest ledger",
-        "Upkeep guide"
-      ],
-      "writes": [
-        "Architecture file",
-        "Ingest ledger",
-        "Ingest status"
-      ],
-      "files": [
-        "src/cli/Cli.ts",
-        "src/cli/Options.ts",
-        "src/repo/describe/Sync.ts",
-        "src/repo/describe/Next.ts",
-        "src/repo/describe/Ingest.ts",
-        "src/repo/describe/Architecture.ts",
-        "src/repo/describe/ArchitectureWrite.ts",
-        "src/repo/describe/Ledger.ts",
-        "src/repo/JsonStore.ts",
-        "src/repo/describe/DescribeGuide.ts"
-      ],
-      "steps": [
-        {
-          "text": "Parse the CLI command and flags.",
-          "files": [
-            "src/cli/Cli.ts",
-            "src/cli/Options.ts"
-          ]
-        },
-        {
-          "text": "Carry entries along with renamed files and drop deleted paths.",
-          "files": [
-            "src/repo/describe/Sync.ts"
-          ]
-        },
-        {
-          "text": "Compute ingest status and hand out the next files or folders that lack entries.",
-          "files": [
-            "src/repo/describe/Next.ts",
-            "src/repo/describe/Ingest.ts"
-          ]
-        },
-        {
-          "text": "Auto-settle generated and vendored files with a summary alone.",
-          "files": [
-            "src/repo/describe/Ingest.ts"
-          ]
-        },
-        {
-          "text": "Validate updates all-or-nothing and stamp described file hashes in the ledger.",
-          "files": [
-            "src/repo/describe/Architecture.ts",
-            "src/repo/describe/ArchitectureWrite.ts",
-            "src/repo/describe/Ledger.ts",
-            "src/repo/JsonStore.ts"
-          ]
-        },
-        {
-          "text": "Supply the batch shape and description rules to the agent.",
-          "files": [
-            "src/repo/describe/DescribeGuide.ts"
-          ]
-        },
-        {
-          "text": "Restamp changed entries whose descriptions are still true, without rewriting them.",
-          "files": [
-            "src/repo/describe/Ingest.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Writes are all-or-nothing: one validation error refuses the whole batch.",
-        "Generated and vendored files settle with a summary alone."
-      ]
-    },
+        "summary": "Syncs moves and deletions, serves batches of undescribed files or folders, and validates and stamps architecture updates.",
+        "reads": ["Repository snapshot", "Architecture file", "Ingest ledger", "Upkeep guide"],
+        "writes": ["Architecture file", "Ingest ledger", "Ingest status"],
+        "files": ["src/cli/Cli.ts", "src/cli/Options.ts", "src/repo/describe/Sync.ts", "src/repo/describe/Next.ts", "src/repo/describe/Ingest.ts", "src/repo/describe/Architecture.ts", "src/repo/describe/ArchitectureWrite.ts", "src/repo/describe/Ledger.ts", "src/repo/JsonStore.ts", "src/repo/describe/DescribeGuide.ts"],
+        "steps": [
+          { "text": "Parse the CLI command and flags.", "files": ["src/cli/Cli.ts", "src/cli/Options.ts"] },
+          { "text": "Carry entries along with renamed files and drop deleted paths.", "files": ["src/repo/describe/Sync.ts"] },
+          { "text": "Compute ingest status and hand out the next files or folders that lack entries.", "files": ["src/repo/describe/Next.ts", "src/repo/describe/Ingest.ts"] },
+          { "text": "Auto-settle generated and vendored files with a summary alone.", "files": ["src/repo/describe/Ingest.ts"] },
+          { "text": "Validate updates all-or-nothing and stamp described file hashes in the ledger.", "files": ["src/repo/describe/Architecture.ts", "src/repo/describe/ArchitectureWrite.ts", "src/repo/describe/Ledger.ts", "src/repo/JsonStore.ts"] },
+          { "text": "Supply the batch shape and description rules to the agent.", "files": ["src/repo/describe/DescribeGuide.ts"] },
+          { "text": "Restamp changed entries whose descriptions are still true, without rewriting them.", "files": ["src/repo/describe/Ingest.ts"] }
+        ],
+        "rules": [
+          "Writes are all-or-nothing: one validation error refuses the whole batch.",
+          "Generated and vendored files settle with a summary alone."
+        ]
+      },
     "Refine the layers and subsystems": {
-      "summary": "Checks declared layers and subsystems against the import graph and reports upward breaks, moves, and structural issues.",
-      "reads": [
-        "Repository snapshot",
-        "Architecture file",
-        "Upkeep guide"
-      ],
-      "files": [
-        "src/cli/Cli.ts",
-        "src/repo/describe/Refine.ts",
-        "src/repo/describe/RefineGuide.ts"
-      ],
-      "steps": [
-        {
-          "text": "Parse the refine command and options.",
-          "files": [
-            "src/cli/Cli.ts"
-          ]
-        },
-        {
-          "text": "Group upward layer breaks by layer pair and provide refinement guidance.",
-          "files": [
-            "src/repo/describe/Refine.ts",
-            "src/repo/describe/RefineGuide.ts"
-          ]
-        },
-        {
-          "text": "Suggest single-file layer moves and flag unowned folders or single-layer subsystems.",
-          "files": [
-            "src/repo/describe/Refine.ts"
-          ]
-        }
-      ]
-    },
+        "summary": "Checks declared layers and subsystems against the import graph and reports upward breaks, moves, and structural issues.",
+        "reads": ["Repository snapshot", "Architecture file", "Upkeep guide"],
+        "files": ["src/cli/Cli.ts", "src/repo/describe/Refine.ts", "src/repo/describe/RefineGuide.ts"],
+        "steps": [
+          { "text": "Parse the refine command and options.", "files": ["src/cli/Cli.ts"] },
+          { "text": "Group upward layer breaks by layer pair and provide refinement guidance.", "files": ["src/repo/describe/Refine.ts", "src/repo/describe/RefineGuide.ts"] },
+          { "text": "Suggest single-file layer moves and flag unowned folders or single-layer subsystems.", "files": ["src/repo/describe/Refine.ts"] }
+        ]
+      },
     "Write the design": {
-      "summary": "Guides the design pass through file overviews, incomplete or unplaced entries, drift detection, and validation.",
-      "reads": [
-        "Repository snapshot",
-        "Architecture file",
-        "Ingest ledger",
-        "Upkeep guide"
-      ],
-      "writes": [
-        "Architecture file",
-        "Ingest ledger"
-      ],
-      "files": [
-        "src/cli/Cli.ts",
-        "src/repo/describe/Design.ts",
-        "src/repo/describe/DesignReview.ts",
-        "src/repo/describe/DesignGuide.ts",
-        "src/repo/describe/Architecture.ts",
-        "src/repo/describe/ArchitectureWrite.ts",
-        "src/repo/describe/Ledger.ts"
-      ],
-      "steps": [
-        {
-          "text": "Parse the design command and options.",
-          "files": [
-            "src/cli/Cli.ts"
-          ]
-        },
-        {
-          "text": "Page through described files, incomplete entries, unplaced files, and drifted operations or data.",
-          "files": [
-            "src/repo/describe/Design.ts"
-          ]
-        },
-        {
-          "text": "Report blocking gaps and design review issues alongside the design rules.",
-          "files": [
-            "src/repo/describe/DesignReview.ts",
-            "src/repo/describe/DesignGuide.ts"
-          ]
-        },
-        {
-          "text": "Write validated operations and data back to the architecture file and stamp their files in the ledger.",
-          "files": [
-            "src/repo/describe/Architecture.ts",
-            "src/repo/describe/ArchitectureWrite.ts",
-            "src/repo/describe/Ledger.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Every described non-skipped file must appear in an operation step or a data entry.",
-        "Data with no reader or writer and subsystems with no placed files block completion."
-      ]
-    },
+        "summary": "Guides the design pass through file overviews, incomplete or unplaced entries, drift detection, and validation.",
+        "reads": ["Repository snapshot", "Architecture file", "Ingest ledger", "Upkeep guide"],
+        "writes": ["Architecture file", "Ingest ledger"],
+        "files": ["src/cli/Cli.ts", "src/repo/describe/Design.ts", "src/repo/describe/DesignReview.ts", "src/repo/describe/DesignGuide.ts", "src/repo/describe/Architecture.ts", "src/repo/describe/ArchitectureWrite.ts", "src/repo/describe/Ledger.ts"],
+        "steps": [
+          { "text": "Parse the design command and options.", "files": ["src/cli/Cli.ts"] },
+          { "text": "Page through described files, incomplete entries, unplaced files, and drifted operations or data.", "files": ["src/repo/describe/Design.ts"] },
+          { "text": "Report blocking gaps and design review issues alongside the design rules.", "files": ["src/repo/describe/DesignReview.ts", "src/repo/describe/DesignGuide.ts"] },
+          { "text": "Write validated operations and data back to the architecture file and stamp their files in the ledger.", "files": ["src/repo/describe/Architecture.ts", "src/repo/describe/ArchitectureWrite.ts", "src/repo/describe/Ledger.ts"] }
+        ],
+        "rules": [
+          "Every described non-skipped file must appear in an operation step or a data entry.",
+          "Data with no reader or writer and subsystems with no placed files block completion."
+        ]
+      },
     "Install the upkeep rules": {
-      "summary": "Writes the marked upkeep note in the repository instructions file and the full guide in the metadata folder.",
-      "reads": [
-        "Architecture file"
-      ],
-      "writes": [
-        "Upkeep guide"
-      ],
-      "files": [
-        "src/cli/Cli.ts",
-        "src/repo/describe/Install.ts",
-        "src/repo/JsonStore.ts"
-      ],
-      "steps": [
-        {
-          "text": "Parse the install command and repository option.",
-          "files": [
-            "src/cli/Cli.ts"
-          ]
-        },
-        {
-          "text": "Insert or update the marked upkeep block in the repository instructions file.",
-          "files": [
-            "src/repo/describe/Install.ts"
-          ]
-        },
-        {
-          "text": "Write the full upkeep rules and ledger gitignore into the metadata folder.",
-          "files": [
-            "src/repo/describe/Install.ts",
-            "src/repo/JsonStore.ts"
-          ]
-        }
-      ]
-    },
+        "summary": "Writes the marked upkeep note in the repository instructions file and the full guide in the metadata folder.",
+        "reads": ["Architecture file"],
+        "writes": ["Upkeep guide"],
+        "files": ["src/cli/Cli.ts", "src/repo/describe/Install.ts", "src/repo/JsonStore.ts"],
+        "steps": [
+          { "text": "Parse the install command and repository option.", "files": ["src/cli/Cli.ts"] },
+          { "text": "Insert or update the marked upkeep block in the repository instructions file.", "files": ["src/repo/describe/Install.ts"] },
+          { "text": "Write the full upkeep rules and ledger gitignore into the metadata folder.", "files": ["src/repo/describe/Install.ts", "src/repo/JsonStore.ts"] }
+        ]
+      },
     "Lift notes from comments": {
-      "summary": "Moves JSDoc and step comments out of TypeScript and JavaScript files into architecture notes and updates ledger stamps.",
-      "reads": [
-        "Repository files",
-        "Architecture file",
-        "Ingest ledger"
-      ],
-      "writes": [
-        "Architecture file",
-        "Ingest ledger"
-      ],
-      "files": [
-        "src/cli/Cli.ts",
-        "src/repo/read/LiftNotes.ts",
-        "src/repo/describe/Architecture.ts",
-        "src/repo/describe/Ledger.ts"
-      ],
-      "steps": [
-        {
-          "text": "Parse the lift-notes command and dry-run flag.",
-          "files": [
-            "src/cli/Cli.ts"
-          ]
-        },
-        {
-          "text": "Extract JSDoc and step comments from source ASTs and strip them from code files.",
-          "files": [
-            "src/repo/read/LiftNotes.ts"
-          ]
-        },
-        {
-          "text": "Merge extracted notes into the architecture file and restamp unchanged files in the ledger.",
-          "files": [
-            "src/repo/describe/Architecture.ts",
-            "src/repo/describe/Ledger.ts"
-          ]
-        }
-      ]
-    },
+        "summary": "Moves JSDoc and step comments out of TypeScript and JavaScript files into architecture notes and updates ledger stamps.",
+        "reads": ["Repository files", "Architecture file", "Ingest ledger"],
+        "writes": ["Architecture file", "Ingest ledger"],
+        "files": ["src/cli/Cli.ts", "src/repo/read/LiftNotes.ts", "src/repo/describe/Architecture.ts", "src/repo/describe/Ledger.ts"],
+        "steps": [
+          { "text": "Parse the lift-notes command and dry-run flag.", "files": ["src/cli/Cli.ts"] },
+          { "text": "Extract JSDoc and step comments from source ASTs and strip them from code files.", "files": ["src/repo/read/LiftNotes.ts"] },
+          { "text": "Merge extracted notes into the architecture file and restamp unchanged files in the ledger.", "files": ["src/repo/describe/Architecture.ts", "src/repo/describe/Ledger.ts"] }
+        ]
+      },
     "Run the built-in chat": {
-      "summary": "Runs the built-in coding agent against the active repository and streams its replies and tool runs to the chat drawer.",
-      "reads": [
-        "Model settings",
-        "Architecture file",
-        "Upkeep guide",
-        "Route and tool manifests",
-        "Chat conversation"
-      ],
-      "writes": [
-        "Chat conversation"
-      ],
-      "files": [
-        "src/agent/ModelSettings.ts",
-        "src/agent/Instructions.ts",
-        "src/agent/Chat.ts",
-        "public/chat/chat.ts",
-        "public/panels/dom.ts"
-      ],
-      "steps": [
-        {
-          "text": "Read the model API endpoint, model identifier, and key from environment variables or a key file.",
-          "files": [
-            "src/agent/ModelSettings.ts"
-          ]
-        },
-        {
-          "text": "Assemble agent system instructions from the map tool manifest and workflow guides.",
-          "files": [
-            "src/agent/Instructions.ts"
-          ]
-        },
-        {
-          "text": "Run the coding-agent session, persist per-repository transcripts, and emit stream events.",
-          "files": [
-            "src/agent/Chat.ts"
-          ]
-        },
-        {
-          "text": "Render the chat drawer with clickable file links and folded tool runs, and send prompts or stops.",
-          "files": [
-            "public/chat/chat.ts",
-            "public/panels/dom.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Chat streams only to loopback pages and is disabled on pinned or no-chat instances."
-      ]
-    },
+        "summary": "Runs the built-in coding agent against the active repository and streams its replies and tool runs to the chat drawer.",
+        "reads": ["Model settings", "Architecture file", "Upkeep guide", "Route and tool manifests", "Chat conversation"],
+        "writes": ["Chat conversation"],
+        "files": ["src/agent/ModelSettings.ts", "src/agent/Instructions.ts", "src/agent/Chat.ts", "public/chat/chat.ts", "public/panels/dom.ts"],
+        "steps": [
+          { "text": "Read the model API endpoint, model identifier, and key from environment variables or a key file.", "files": ["src/agent/ModelSettings.ts"] },
+          { "text": "Assemble agent system instructions from the map tool manifest and workflow guides.", "files": ["src/agent/Instructions.ts"] },
+          { "text": "Run the coding-agent session, persist per-repository transcripts, and emit stream events.", "files": ["src/agent/Chat.ts"] },
+          { "text": "Render the chat drawer with clickable file links and folded tool runs, and send prompts or stops.", "files": ["public/chat/chat.ts", "public/panels/dom.ts"] }
+        ],
+        "rules": [
+          "Chat streams only to loopback pages and is disabled on pinned or no-chat instances."
+        ]
+      },
     "Boot the page": {
-      "summary": "Loads the browser shell, prefetches repository bootstrap data, builds the initial graph, and starts the render loop.",
-      "reads": [
-        "Repository snapshot",
-        "Architecture file"
-      ],
-      "writes": [
-        "Live map state"
-      ],
-      "files": [
-        "public/index.html",
-        "public/style.css",
-        "public/babylon.d.ts",
-        "public/net/endpoint.ts",
-        "public/data/repo.ts",
-        "public/main.ts"
-      ],
-      "steps": [
-        {
-          "text": "Load the static shell markup, global styles, and Babylon ambient types while prefetching bootstrap data.",
-          "files": [
-            "public/index.html",
-            "public/style.css",
-            "public/babylon.d.ts"
-          ]
-        },
-        {
-          "text": "Build repo-aware relative API URLs and parse the bootstrap payload into folder nodes and edges.",
-          "files": [
-            "public/net/endpoint.ts",
-            "public/data/repo.ts"
-          ]
-        },
-        {
-          "text": "Start the Babylon render loop, pointer picking, and window resize handlers.",
-          "files": [
-            "public/main.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "All browser API requests use relative URLs preserving any repo query parameter."
-      ]
-    },
+        "summary": "Loads the browser shell, prefetches repository bootstrap data, builds the initial graph, and starts the render loop.",
+        "reads": ["Repository snapshot", "Architecture file"],
+        "writes": ["Live map state"],
+        "files": ["public/index.html", "public/style.css", "public/babylon.d.ts", "public/net/endpoint.ts", "public/data/repo.ts", "public/main.ts"],
+        "steps": [
+          { "text": "Load the static shell markup, global styles, and Babylon ambient types while prefetching bootstrap data.", "files": ["public/index.html", "public/style.css", "public/babylon.d.ts"] },
+          { "text": "Build repo-aware relative API URLs and parse the bootstrap payload into folder nodes and edges.", "files": ["public/net/endpoint.ts", "public/data/repo.ts"] },
+          { "text": "Start the Babylon render loop, pointer picking, and window resize handlers.", "files": ["public/main.ts"] }
+        ],
+        "rules": [
+          "All browser API requests use relative URLs preserving any repo query parameter."
+        ]
+      },
     "Draw the 3D city": {
-      "summary": "Packs visible folders and files into the 3D treemap city, renders instanced boxes and import wires, and places labels.",
-      "reads": [
-        "Repository snapshot",
-        "Live map state"
-      ],
-      "writes": [
-        "Live map state"
-      ],
-      "files": [
-        "public/render/city.ts",
-        "public/render/meshes.ts",
-        "public/render/scene.ts",
-        "public/render/batch.ts",
-        "public/render/boxes.ts",
-        "public/render/pads.ts",
-        "public/render/highlight.ts",
-        "public/render/edges.ts",
-        "public/render/labels.ts",
-        "public/render/overlays.ts",
-        "public/core/declutter.ts"
-      ],
-      "steps": [
-        {
-          "text": "Pack visible folders and files into a squarified treemap lifted by layer.",
-          "files": [
-            "public/render/city.ts"
-          ]
-        },
-        {
-          "text": "Build ground grid, folder tiles, layer planes, camera bounds, and live-edit pulses.",
-          "files": [
-            "public/render/meshes.ts",
-            "public/render/scene.ts"
-          ]
-        },
-        {
-          "text": "Batch file boxes and layer pads into thin instances with a pooled accent mesh set.",
-          "files": [
-            "public/render/batch.ts",
-            "public/render/boxes.ts",
-            "public/render/pads.ts"
-          ]
-        },
-        {
-          "text": "Paint per-frame file highlights for selection, hover, edit flash, history, and agent lighting.",
-          "files": [
-            "public/render/highlight.ts"
-          ]
-        },
-        {
-          "text": "Route import wires, layer-break buses, file tethers, and animated flow dots.",
-          "files": [
-            "public/render/edges.ts"
-          ]
-        },
-        {
-          "text": "Project and declutter folder and file labels, chip the files that differ from the last commit (or, when many differ, their folders) so their diff is one click away, and update the collapsible layer gauge.",
-          "files": [
-            "public/render/labels.ts",
-            "public/render/overlays.ts",
-            "public/core/declutter.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "City pads, wires, and scenery hide while the design campus is active."
-      ]
-    },
+        "summary": "Packs visible folders and files into the 3D treemap city, renders instanced boxes and import wires, and places labels.",
+        "reads": ["Repository snapshot", "Live map state"],
+        "writes": ["Live map state"],
+        "files": ["public/render/city.ts", "public/render/meshes.ts", "public/render/scene.ts", "public/render/batch.ts", "public/render/boxes.ts", "public/render/pads.ts", "public/render/highlight.ts", "public/render/edges.ts", "public/render/labels.ts", "public/render/overlays.ts", "public/core/declutter.ts"],
+        "steps": [
+          { "text": "Pack visible folders and files into a squarified treemap lifted by layer.", "files": ["public/render/city.ts"] },
+          { "text": "Build ground grid, folder tiles, layer planes, camera bounds, and live-edit pulses.", "files": ["public/render/meshes.ts", "public/render/scene.ts"] },
+          { "text": "Batch file boxes and layer pads into thin instances with a pooled accent mesh set.", "files": ["public/render/batch.ts", "public/render/boxes.ts", "public/render/pads.ts"] },
+          { "text": "Paint per-frame file highlights for selection, hover, edit flash, history, and agent lighting.", "files": ["public/render/highlight.ts"] },
+          { "text": "Route import wires, layer-break buses, file tethers, and animated flow dots.", "files": ["public/render/edges.ts"] },
+          { "text": "Project and declutter folder and file labels, chip the files that differ from the last commit (or, when many differ, their folders) so their diff is one click away, and update the collapsible layer gauge.", "files": ["public/render/labels.ts", "public/render/overlays.ts", "public/core/declutter.ts"] }
+        ],
+        "rules": [
+          "City pads, wires, and scenery hide while the design campus is active."
+        ]
+      },
     "Show a route through the code": {
-      "summary": "Applies view updates over HTTP or SSE and draws traced routes, selections, and step rails on the map.",
-      "reads": [
-        "Show request",
-        "Live map state"
-      ],
-      "writes": [
-        "Show request",
-        "Live map state"
-      ],
-      "files": [
-        "public/net/viewcall.ts",
-        "public/panels/view.ts",
-        "public/render/route.ts",
-        "public/render/edges.ts",
-        "public/render/labels.ts",
-        "public/render/overlays.ts"
-      ],
-      "steps": [
-        {
-          "text": "Post view changes to the server or dispatch a local fallback event when writes are refused.",
-          "files": [
-            "public/net/viewcall.ts"
-          ]
-        },
-        {
-          "text": "Consume view SSE events, apply show, isolate, select, and focus updates, and render the Showing panel.",
-          "files": [
-            "public/panels/view.ts"
-          ]
-        },
-        {
-          "text": "Arrange traced files along a front arc with per-folder hues and floor runs.",
-          "files": [
-            "public/render/route.ts"
-          ]
-        },
-        {
-          "text": "Draw trace strands, intra-route import wires, and the numbered step rail with leaders.",
-          "files": [
-            "public/render/edges.ts",
-            "public/render/labels.ts",
-            "public/render/overlays.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Local fallback events apply view changes on this page only when server writes are refused."
-      ]
-    },
+        "summary": "Applies view updates over HTTP or SSE and draws traced routes, selections, and step rails on the map.",
+        "reads": ["Show request", "Live map state"],
+        "writes": ["Show request", "Live map state"],
+        "files": ["public/net/viewcall.ts", "public/panels/view.ts", "public/render/route.ts", "public/render/edges.ts", "public/render/labels.ts", "public/render/overlays.ts"],
+        "steps": [
+          { "text": "Post view changes to the server or dispatch a local fallback event when writes are refused.", "files": ["public/net/viewcall.ts"] },
+          { "text": "Consume view SSE events, apply show, isolate, select, and focus updates, and render the Showing panel.", "files": ["public/panels/view.ts"] },
+          { "text": "Arrange traced files along a front arc with per-folder hues and floor runs.", "files": ["public/render/route.ts"] },
+          { "text": "Draw trace strands, intra-route import wires, and the numbered step rail with leaders.", "files": ["public/render/edges.ts", "public/render/labels.ts", "public/render/overlays.ts"] }
+        ],
+        "rules": [
+          "Local fallback events apply view changes on this page only when server writes are refused."
+        ]
+      },
     "Show the insights": {
-      "summary": "Drives the five-tab Insights panel for working-tree changes, saved flows, commit playback, health findings, and live agents.",
-      "reads": [
-        "Commit history",
-        "Saved flows",
-        "Health report",
-        "Agent activity",
-        "Live map state"
-      ],
-      "writes": [
-        "Live map state",
-        "Show request"
-      ],
-      "files": [
-        "public/panels/insight.ts",
-        "public/panels/insight-common.ts",
-        "public/panels/dom.ts",
-        "public/panels/insight-flows.ts",
-        "public/panels/insight-health.ts",
-        "public/panels/insight-agents.ts",
-        "public/panels/code.ts",
-        "public/panels/insight-history.ts",
-        "public/panels/insight-recent.ts",
-        "public/panels/view.ts"
-      ],
-      "steps": [
-        {
-          "text": "Switch among the Changes, Flows, History, Health, and Agents tabs and sync map highlight flags.",
-          "files": [
-            "public/panels/insight.ts",
-            "public/panels/insight-common.ts",
-            "public/panels/dom.ts"
-          ]
-        },
-        {
-          "text": "Fetch and render formatted timelines, saved flows, health findings, and live agent rows.",
-          "files": [
-            "public/panels/insight-flows.ts",
-            "public/panels/insight-health.ts",
-            "public/panels/insight-agents.ts",
-            "public/panels/code.ts"
-          ]
-        },
-        {
-          "text": "Play back commit history with live file pulses or highlight recent working-tree changes.",
-          "files": [
-            "public/panels/insight-history.ts",
-            "public/panels/insight-recent.ts"
-          ]
-        },
-        {
-          "text": "Replay saved flows, drafted tours, or agent trails by sending view updates and focusing files.",
-          "files": [
-            "public/panels/insight-flows.ts",
-            "public/panels/insight-agents.ts",
-            "public/panels/view.ts"
-          ]
-        }
-      ]
-    },
+        "summary": "Drives the five-tab Insights panel for working-tree changes, saved flows, commit playback, health findings, and live agents.",
+        "reads": ["Commit history", "Saved flows", "Health report", "Agent activity", "Live map state"],
+        "writes": ["Live map state", "Show request"],
+        "files": ["public/panels/insight.ts", "public/panels/insight-common.ts", "public/panels/dom.ts", "public/panels/insight-flows.ts", "public/panels/insight-health.ts", "public/panels/insight-agents.ts", "public/panels/code.ts", "public/panels/insight-history.ts", "public/panels/insight-recent.ts", "public/panels/view.ts"],
+        "steps": [
+          { "text": "Switch among the Changes, Flows, History, Health, and Agents tabs and sync map highlight flags.", "files": ["public/panels/insight.ts", "public/panels/insight-common.ts", "public/panels/dom.ts"] },
+          { "text": "Fetch and render formatted timelines, saved flows, health findings, and live agent rows.", "files": ["public/panels/insight-flows.ts", "public/panels/insight-health.ts", "public/panels/insight-agents.ts", "public/panels/code.ts"] },
+          { "text": "Play back commit history with live file pulses or highlight recent working-tree changes.", "files": ["public/panels/insight-history.ts", "public/panels/insight-recent.ts"] },
+          { "text": "Replay saved flows, drafted tours, or agent trails by sending view updates and focusing files.", "files": ["public/panels/insight-flows.ts", "public/panels/insight-agents.ts", "public/panels/view.ts"] }
+        ]
+      },
     "Switch repositories": {
-      "summary": "Lets the person browse folders, monitor ingest and design progress, switch the active repository, or reset its metadata.",
-      "reads": [
-        "Recent repositories",
-        "Ingest status"
-      ],
-      "writes": [
-        "Recent repositories"
-      ],
-      "files": [
-        "public/panels/repo-switch.ts",
-        "public/panels/dom.ts",
-        "src/server/Server.ts",
-        "src/server/Workspace.ts"
-      ],
-      "steps": [
-        {
-          "text": "Browse folders, show ingest and design progress, and trigger switching or metadata reset from the modal.",
-          "files": [
-            "public/panels/repo-switch.ts",
-            "public/panels/dom.ts"
-          ]
-        },
-        {
-          "text": "Serve repository info, folder browsing, switching, and pinned workspace routing.",
-          "files": [
-            "src/server/Server.ts"
-          ]
-        },
-        {
-          "text": "Open repositories, track recent and pinned workspaces, and watch the architecture file.",
-          "files": [
-            "src/server/Workspace.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "A pinned repository query parameter disables switching and chat on that page.",
-        "At most 8 recent repositories and 16 pinned workspaces are retained."
-      ]
-    },
+        "summary": "Lets the person browse folders, monitor ingest and design progress, switch the active repository, or reset its metadata.",
+        "reads": ["Recent repositories", "Ingest status"],
+        "writes": ["Recent repositories"],
+        "files": ["public/panels/repo-switch.ts", "public/panels/dom.ts", "src/server/Server.ts", "src/server/Workspace.ts"],
+        "steps": [
+          { "text": "Browse folders, show ingest and design progress, and trigger switching or metadata reset from the modal.", "files": ["public/panels/repo-switch.ts", "public/panels/dom.ts"] },
+          { "text": "Serve repository info, folder browsing, switching, and pinned workspace routing.", "files": ["src/server/Server.ts"] },
+          { "text": "Open repositories, track recent and pinned workspaces, and watch the architecture file.", "files": ["src/server/Workspace.ts"] }
+        ],
+        "rules": [
+          "A pinned repository query parameter disables switching and chat on that page.",
+          "At most 8 recent repositories and 16 pinned workspaces are retained."
+        ]
+      },
     "Build and configure the toolchain": {
-      "summary": "Defines scripts, dependencies, TypeScript compilation targets, and the framing host app manifest.",
-      "reads": [
-        "Build configuration"
-      ],
-      "writes": [
-        "Build configuration"
-      ],
-      "files": [
-        "package.json",
-        "tsconfig.json",
-        "tsconfig.web.json",
-        "bartleby-app.json"
-      ],
-      "steps": [
-        {
-          "text": "Define build, typecheck, start, and test scripts alongside dependencies and Node engine version.",
-          "files": [
-            "package.json"
-          ]
-        },
-        {
-          "text": "Configure dual strict TypeScript builds for Node and browser modules.",
-          "files": [
-            "tsconfig.json",
-            "tsconfig.web.json"
-          ]
-        },
-        {
-          "text": "Declare the framing host app manifest with setup, start command, and tools endpoint.",
-          "files": [
-            "bartleby-app.json"
-          ]
-        }
-      ]
-    },
+        "summary": "Defines scripts, dependencies, TypeScript compilation targets, and the framing host app manifest.",
+        "reads": ["Build configuration"],
+        "writes": ["Build configuration"],
+        "files": ["package.json", "tsconfig.json", "tsconfig.web.json", "bartleby-app.json"],
+        "steps": [
+          { "text": "Define build, typecheck, start, and test scripts alongside dependencies and Node engine version.", "files": ["package.json"] },
+          { "text": "Configure dual strict TypeScript builds for Node and browser modules.", "files": ["tsconfig.json", "tsconfig.web.json"] },
+          { "text": "Declare the framing host app manifest with setup, start command, and tools endpoint.", "files": ["bartleby-app.json"] }
+        ]
+      },
     "Document the map": {
-      "summary": "Explains what Codespace does, its rules, architecture schema, glossary, deferred work, mockup plans, and saved session learnings.",
-      "reads": [
-        "Project prose"
-      ],
-      "writes": [
-        "Project prose"
-      ],
-      "files": [
-        "README.md",
-        "AGENTS.md",
-        "docs/architecture.md",
-        "docs/GLOSSARY.md",
-        "docs/generic_TS_Style_Guide.md",
-        "docs/review-rubric.md",
-        "docs/FUTURE.md",
-        "mockups/PLAN.md",
-        "mockups/PLAN-2.md",
-        "mockups/PLAN-3.md",
-        ".trail/README.md",
-        ".trail/learnings/2026-12-06-the-framed-code-map-forwards-only-jordan.md"
-      ],
-      "steps": [
-        {
-          "text": "Explain project setup, commands, working rules, CLI workflows, and HTTP API.",
-          "files": [
-            "README.md",
-            "AGENTS.md"
-          ]
-        },
-        {
-          "text": "Maintain the architecture spec, glossary, house style guide, review rubric, and deferred-work list.",
-          "files": [
-            "docs/architecture.md",
-            "docs/GLOSSARY.md",
-            "docs/generic_TS_Style_Guide.md",
-            "docs/review-rubric.md",
-            "docs/FUTURE.md"
-          ]
-        },
-        {
-          "text": "Preserve historical design-campus mockup plans.",
-          "files": [
-            "mockups/PLAN.md",
-            "mockups/PLAN-2.md",
-            "mockups/PLAN-3.md"
-          ]
-        },
-        {
-          "text": "Record session learnings and their instructions beside the code.",
-          "files": [
-            ".trail/README.md",
-            ".trail/learnings/2026-12-06-the-framed-code-map-forwards-only-jordan.md"
-          ]
-        }
-      ]
-    },
+        "summary": "Explains what Codespace does, its rules, architecture schema, glossary, deferred work, mockup plans, and saved session learnings.",
+        "reads": ["Project prose"],
+        "writes": ["Project prose"],
+        "files": ["README.md", "AGENTS.md", "docs/architecture.md", "docs/GLOSSARY.md", "docs/generic_TS_Style_Guide.md", "docs/review-rubric.md", "docs/FUTURE.md", "mockups/PLAN.md", "mockups/PLAN-2.md", "mockups/PLAN-3.md", ".trail/README.md", ".trail/learnings/2026-12-06-the-framed-code-map-forwards-only-jordan.md"],
+        "steps": [
+          { "text": "Explain project setup, commands, working rules, CLI workflows, and HTTP API.", "files": ["README.md", "AGENTS.md"] },
+          { "text": "Maintain the architecture spec, glossary, house style guide, review rubric, and deferred-work list.", "files": ["docs/architecture.md", "docs/GLOSSARY.md", "docs/generic_TS_Style_Guide.md", "docs/review-rubric.md", "docs/FUTURE.md"] },
+          { "text": "Preserve historical design-campus mockup plans.", "files": ["mockups/PLAN.md", "mockups/PLAN-2.md", "mockups/PLAN-3.md"] },
+          { "text": "Record session learnings and their instructions beside the code.", "files": [".trail/README.md", ".trail/learnings/2026-12-06-the-framed-code-map-forwards-only-jordan.md"] }
+        ]
+      },
     "Update the map from the repository": {
-      "summary": "Notices that a file changed and draws the change, without reading the repository again when nothing has moved.",
-      "reads": [
-        "Repository files",
-        "Architecture file",
-        "Recent repositories"
-      ],
-      "writes": [
-        "Repository snapshot",
-        "Live map state"
-      ],
-      "files": [
-        "src/repo/read/Repo.ts",
-        "src/repo/read/Snapshot.ts",
-        "src/server/Workspace.ts",
-        "src/server/Server.ts",
-        "public/panels/live.ts",
-        "public/data/repo.ts",
-        "public/core/state.ts"
-      ],
-      "steps": [
-        {
-          "text": "Fold every file's size and modified time into a single change fingerprint.",
-          "files": [
-            "src/repo/read/Repo.ts"
-          ]
-        },
-        {
-          "text": "Return the cached snapshot while unchanged and re-read when the fingerprint moves.",
-          "files": [
-            "src/repo/read/Snapshot.ts"
-          ]
-        },
-        {
-          "text": "Watch the architecture file on disk and push edits to connected pages at once.",
-          "files": [
-            "src/server/Workspace.ts"
-          ]
-        },
-        {
-          "text": "Answer bootstrap polls with the stamp alone when nothing changed on disk.",
-          "files": [
-            "src/server/Server.ts"
-          ]
-        },
-        {
-          "text": "Poll every five seconds while live updates are enabled and the tab is visible.",
-          "files": [
-            "public/panels/live.ts"
-          ]
-        },
-        {
-          "text": "Rebuild folder nodes and import edges and flash files whose stamps moved.",
-          "files": [
-            "public/data/repo.ts",
-            "public/core/state.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Polling skips full repository reloads when the single fingerprint is unchanged."
-      ]
-    },
+        "summary": "Notices that a file changed and draws the change, without reading the repository again when nothing has moved.",
+        "reads": ["Repository files", "Architecture file", "Recent repositories"],
+        "writes": ["Repository snapshot", "Live map state"],
+        "files": ["src/repo/read/Repo.ts", "src/repo/read/Snapshot.ts", "src/server/Workspace.ts", "src/server/Server.ts", "public/panels/live.ts", "public/data/repo.ts", "public/core/state.ts"],
+        "steps": [
+          { "text": "Fold every file's size and modified time into a single change fingerprint.", "files": ["src/repo/read/Repo.ts"] },
+          { "text": "Return the cached snapshot while unchanged and re-read when the fingerprint moves.", "files": ["src/repo/read/Snapshot.ts"] },
+          { "text": "Watch the architecture file on disk and push edits to connected pages at once.", "files": ["src/server/Workspace.ts"] },
+          { "text": "Answer bootstrap polls with the stamp alone when nothing changed on disk.", "files": ["src/server/Server.ts"] },
+          { "text": "Poll every five seconds while live updates are enabled and the tab is visible.", "files": ["public/panels/live.ts"] },
+          { "text": "Rebuild folder nodes and import edges and flash files whose stamps moved.", "files": ["public/data/repo.ts", "public/core/state.ts"] }
+        ],
+        "rules": [
+          "Polling skips full repository reloads when the single fingerprint is unchanged."
+        ]
+      },
     "Report what an agent does": {
-      "summary": "Turns agent tool calls and sentences into normalized activities and streams them to loopback pages.",
-      "reads": [
-        "Chat conversation"
-      ],
-      "writes": [
-        "Agent activity"
-      ],
-      "files": [
-        "src/agent/Activity.ts",
-        "src/agent/Chat.ts",
-        "src/server/Api.ts",
-        "src/server/View.ts",
-        "public/data/activity.ts"
-      ],
-      "steps": [
-        {
-          "text": "Map built-in agent tool calls, searched folders, and sentences into normalized activities.",
-          "files": [
-            "src/agent/Activity.ts",
-            "src/agent/Chat.ts"
-          ]
-        },
-        {
-          "text": "Accept external host activity posts and narrations after matching paths against known files.",
-          "files": [
-            "src/server/Api.ts"
-          ]
-        },
-        {
-          "text": "Drop duplicate noise, maintain per-agent rows and trail, and broadcast to loopback pages.",
-          "files": [
-            "src/server/View.ts",
-            "public/data/activity.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "At most 50 paths per activity and 200 trail entries are kept.",
-        "Duplicate activities within 2 seconds are dropped on the server before streaming."
-      ]
-    },
+        "summary": "Turns agent tool calls and sentences into normalized activities and streams them to loopback pages.",
+        "reads": ["Chat conversation"],
+        "writes": ["Agent activity"],
+        "files": ["src/agent/Activity.ts", "src/agent/Chat.ts", "src/server/Api.ts", "src/server/View.ts", "public/data/activity.ts"],
+        "steps": [
+          { "text": "Map built-in agent tool calls, searched folders, and sentences into normalized activities.", "files": ["src/agent/Activity.ts", "src/agent/Chat.ts"] },
+          { "text": "Accept external host activity posts and narrations after matching paths against known files.", "files": ["src/server/Api.ts"] },
+          { "text": "Drop duplicate noise, maintain per-agent rows and trail, and broadcast to loopback pages.", "files": ["src/server/View.ts", "public/data/activity.ts"] }
+        ],
+        "rules": [
+          "At most 50 paths per activity and 200 trail entries are kept.",
+          "Duplicate activities within 2 seconds are dropped on the server before streaming."
+        ]
+      },
     "Show an agent's work on the map": {
-      "summary": "Lights files an agent touches, draws up to three callout pointers in view, and optionally follows the agent.",
-      "reads": [
-        "Agent activity",
-        "Live map state"
-      ],
-      "writes": [
-        "Live map state"
-      ],
-      "files": [
-        "public/render/agent.ts",
-        "public/core/pointers.ts",
-        "public/render/pointers.ts",
-        "public/codespace/agenthost.ts",
-        "public/codespace/pulses.ts",
-        "public/codespace/projection.ts",
-        "public/core/follow.ts"
-      ],
-      "steps": [
-        {
-          "text": "Record streamed activities, decay the active trail, and pause auto-follow on user input.",
-          "files": [
-            "public/render/agent.ts"
-          ]
-        },
-        {
-          "text": "Resolve each touched file or searched folder to its most specific drawn anchor and group up to three pointers.",
-          "files": [
-            "public/core/pointers.ts"
-          ]
-        },
-        {
-          "text": "Place floating callouts, leader lines, and off-screen edge arrows inside the safe viewport.",
-          "files": [
-            "public/render/pointers.ts"
-          ]
-        },
-        {
-          "text": "Glow active campus buildings, trays, folded folders, and step rows.",
-          "files": [
-            "public/codespace/agenthost.ts",
-            "public/codespace/pulses.ts",
-            "public/codespace/projection.ts"
-          ]
-        },
-        {
-          "text": "Advance the auto-follow state machine to open the operation or subsystem an agent works in.",
-          "files": [
-            "public/core/follow.ts",
-            "public/render/agent.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "At most 3 agent callout pointers appear at once.",
-        "Auto-follow opens an operation after 2 touches or 1 edit and pauses for 20 seconds on user interaction."
-      ]
-    },
+        "summary": "Lights files an agent touches, draws up to three callout pointers in view, and optionally follows the agent.",
+        "reads": ["Agent activity", "Live map state"],
+        "writes": ["Live map state"],
+        "files": ["public/render/agent.ts", "public/core/pointers.ts", "public/render/pointers.ts", "public/codespace/agenthost.ts", "public/codespace/pulses.ts", "public/codespace/projection.ts", "public/core/follow.ts"],
+        "steps": [
+          { "text": "Record streamed activities, decay the active trail, and pause auto-follow on user input.", "files": ["public/render/agent.ts"] },
+          { "text": "Resolve each touched file or searched folder to its most specific drawn anchor and group up to three pointers.", "files": ["public/core/pointers.ts"] },
+          { "text": "Place floating callouts, leader lines, and off-screen edge arrows inside the safe viewport.", "files": ["public/render/pointers.ts"] },
+          { "text": "Glow active campus buildings, trays, folded folders, and step rows.", "files": ["public/codespace/agenthost.ts", "public/codespace/pulses.ts", "public/codespace/projection.ts"] },
+          { "text": "Advance the auto-follow state machine to open the operation or subsystem an agent works in.", "files": ["public/core/follow.ts", "public/render/agent.ts"] }
+        ],
+        "rules": [
+          "At most 3 agent callout pointers appear at once.",
+          "Auto-follow opens an operation after 2 touches or 1 edit and pauses for 20 seconds on user interaction."
+        ]
+      },
     "Read and summarize file blocks": {
-      "summary": "Parses one file into structural blocks with notes and references, and fetches cached model summaries for uncommented blocks.",
-      "reads": [
-        "Repository files",
-        "Architecture file",
-        "Model settings"
-      ],
-      "writes": [
-        "Block report"
-      ],
-      "files": [
-        "src/repo/read/Repo.ts",
-        "src/repo/read/Blocks.ts",
-        "public/core/blocks.ts",
-        "src/agent/BlockSummaries.ts"
-      ],
-      "steps": [
-        {
-          "text": "Read the requested file text within repository bounds.",
-          "files": [
-            "src/repo/read/Repo.ts"
-          ]
-        },
-        {
-          "text": "Parse declarations while keeping whole functions and classes intact and attaching notes and references.",
-          "files": [
-            "src/repo/read/Blocks.ts"
-          ]
-        },
-        {
-          "text": "Group runs of imports, constants, and types and compute stacked block heights.",
-          "files": [
-            "public/core/blocks.ts"
-          ]
-        },
-        {
-          "text": "Request and cache short model summaries for blocks that lack notes.",
-          "files": [
-            "src/agent/BlockSummaries.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Whole functions and classes stay single blocks.",
-        "Model block summaries cap at 24 blocks per request and cache by content hash."
-      ]
-    },
+        "summary": "Parses one file into structural blocks with notes and references, and fetches cached model summaries for uncommented blocks.",
+        "reads": ["Repository files", "Architecture file", "Model settings"],
+        "writes": ["Block report"],
+        "files": ["src/repo/read/Repo.ts", "src/repo/read/Blocks.ts", "public/core/blocks.ts", "src/agent/BlockSummaries.ts"],
+        "steps": [
+          { "text": "Read the requested file text within repository bounds.", "files": ["src/repo/read/Repo.ts"] },
+          { "text": "Parse declarations while keeping whole functions and classes intact and attaching notes and references.", "files": ["src/repo/read/Blocks.ts"] },
+          { "text": "Group runs of imports, constants, and types and compute stacked block heights.", "files": ["public/core/blocks.ts"] },
+          { "text": "Request and cache short model summaries for blocks that lack notes.", "files": ["src/agent/BlockSummaries.ts"] }
+        ],
+        "rules": [
+          "Whole functions and classes stay single blocks.",
+          "Model block summaries cap at 24 blocks per request and cache by content hash."
+        ]
+      },
     "Generate repository reports": {
-      "summary": "Reads and writes saved flows, health and secret surveys, rename-tracked commit history, and local import neighbourhoods.",
-      "reads": [
-        "Repository snapshot",
-        "Architecture file",
-        "Saved flows"
-      ],
-      "writes": [
-        "Saved flows",
-        "Health report",
-        "Commit history",
-        "Neighbourhood"
-      ],
-      "files": [
-        "src/repo/report/Flows.ts",
-        "src/repo/JsonStore.ts",
-        "src/repo/ShowLimits.ts",
-        "src/repo/report/Health.ts",
-        "src/repo/report/History.ts",
-        "src/repo/report/Neighbours.ts"
-      ],
-      "steps": [
-        {
-          "text": "Validate and save named map flows or draft a tour from entry files.",
-          "files": [
-            "src/repo/report/Flows.ts",
-            "src/repo/JsonStore.ts",
-            "src/repo/ShowLimits.ts"
-          ]
-        },
-        {
-          "text": "Survey codebase size, layer breaks, undescribed files, and client-shipped secret matches.",
-          "files": [
-            "src/repo/report/Health.ts"
-          ]
-        },
-        {
-          "text": "Read recent git history and credit renames to current file paths.",
-          "files": [
-            "src/repo/report/History.ts"
-          ]
-        },
-        {
-          "text": "Walk one or two undirected import hops around a chosen file.",
-          "files": [
-            "src/repo/report/Neighbours.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "History reads at most 400 commits.",
-        "Neighbourhood walks at most 2 hops and caps at 200 files.",
-        "Health flags files at 600 lines or longer and scans shipped paths for secret patterns."
-      ]
-    },
+        "summary": "Reads and writes saved flows, health and secret surveys, rename-tracked commit history, and local import neighbourhoods.",
+        "reads": ["Repository snapshot", "Architecture file", "Saved flows"],
+        "writes": ["Saved flows", "Health report", "Commit history", "Neighbourhood"],
+        "files": ["src/repo/report/Flows.ts", "src/repo/JsonStore.ts", "src/repo/ShowLimits.ts", "src/repo/report/Health.ts", "src/repo/report/History.ts", "src/repo/report/Neighbours.ts"],
+        "steps": [
+          { "text": "Validate and save named map flows or draft a tour from entry files.", "files": ["src/repo/report/Flows.ts", "src/repo/JsonStore.ts", "src/repo/ShowLimits.ts"] },
+          { "text": "Survey codebase size, layer breaks, undescribed files, and client-shipped secret matches.", "files": ["src/repo/report/Health.ts"] },
+          { "text": "Read recent git history and credit renames to current file paths.", "files": ["src/repo/report/History.ts"] },
+          { "text": "Walk one or two undirected import hops around a chosen file.", "files": ["src/repo/report/Neighbours.ts"] }
+        ],
+        "rules": [
+          "History reads at most 400 commits.",
+          "Neighbourhood walks at most 2 hops and caps at 200 files.",
+          "Health flags files at 600 lines or longer and scans shipped paths for secret patterns."
+        ]
+      },
     "Serve HTTP routes and tools": {
-      "summary": "Serves the map UI, API endpoints, framing access manifest, agent tool schemas, origin/write guards, and SSE view stream.",
-      "reads": [
-        "Repository snapshot",
-        "Architecture file",
-        "Route and tool manifests",
-        "Show request",
-        "Saved flows",
-        "Health report",
-        "Commit history",
-        "Neighbourhood",
-        "Block report",
-        "Ingest status"
-      ],
-      "writes": [
-        "Show request",
-        "Architecture file",
-        "Saved flows",
-        "Ingest status"
-      ],
-      "files": [
-        "src/server/Server.ts",
-        "src/server/Guard.ts",
-        "src/server/Endpoints.ts",
-        "src/server/Tools.ts",
-        "src/server/Api.ts",
-        "src/server/View.ts"
-      ],
-      "steps": [
-        {
-          "text": "Serve static assets with compression alongside repository read, diff, and block routes.",
-          "files": [
-            "src/server/Server.ts"
-          ]
-        },
-        {
-          "text": "Enforce loopback, origin, JSON content-type, and request body size guards.",
-          "files": [
-            "src/server/Guard.ts"
-          ]
-        },
-        {
-          "text": "Publish the authoritative HTTP route manifest with framing-host access labels.",
-          "files": [
-            "src/server/Endpoints.ts"
-          ]
-        },
-        {
-          "text": "Publish the JSON-Schema map tool list for host and built-in agents.",
-          "files": [
-            "src/server/Tools.ts"
-          ]
-        },
-        {
-          "text": "Dispatch architecture, ingest, design, report, view, activity, and chat API requests.",
-          "files": [
-            "src/server/Api.ts"
-          ]
-        },
-        {
-          "text": "Store active view state and broadcast live view and architecture events over SSE.",
-          "files": [
-            "src/server/View.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Write routes refuse non-loopback requests unless allow-writes is enabled.",
-        "Every server route must appear in the route manifest with an explicit framing access label."
-      ]
-    },
+        "summary": "Serves the map UI, API endpoints, framing access manifest, agent tool schemas, origin/write guards, and SSE view stream.",
+        "reads": ["Repository snapshot", "Architecture file", "Route and tool manifests", "Show request", "Saved flows", "Health report", "Commit history", "Neighbourhood", "Block report", "Ingest status"],
+        "writes": ["Show request", "Architecture file", "Saved flows", "Ingest status"],
+        "files": ["src/server/Server.ts", "src/server/Guard.ts", "src/server/Endpoints.ts", "src/server/Tools.ts", "src/server/Api.ts", "src/server/View.ts"],
+        "steps": [
+          { "text": "Serve static assets with compression alongside repository read, diff, and block routes.", "files": ["src/server/Server.ts"] },
+          { "text": "Enforce loopback, origin, JSON content-type, and request body size guards.", "files": ["src/server/Guard.ts"] },
+          { "text": "Publish the authoritative HTTP route manifest with framing-host access labels.", "files": ["src/server/Endpoints.ts"] },
+          { "text": "Publish the JSON-Schema map tool list for host and built-in agents.", "files": ["src/server/Tools.ts"] },
+          { "text": "Dispatch architecture, ingest, design, report, view, activity, and chat API requests.", "files": ["src/server/Api.ts"] },
+          { "text": "Store active view state and broadcast live view and architecture events over SSE.", "files": ["src/server/View.ts"] }
+        ],
+        "rules": [
+          "Write routes refuse non-loopback requests unless allow-writes is enabled.",
+          "Every server route must appear in the route manifest with an explicit framing access label."
+        ]
+      },
     "Lay out and render the design campus": {
-      "summary": "Packs subsystem trays, operation buildings, and the data honeycomb, routes data circuits, and draws the campus and sheet.",
-      "reads": [
-        "Architecture file",
-        "Commit history",
-        "Saved flows",
-        "Live map state"
-      ],
-      "writes": [
-        "Live map state"
-      ],
-      "files": [
-        "public/codespace/codespace.ts",
-        "public/core/rules.ts",
-        "public/codespace/circuit.ts",
-        "public/codespace/boards.ts",
-        "public/codespace/design.ts",
-        "public/codespace/designstate.ts",
-        "public/codespace/designconst.ts",
-        "public/codespace/campusbuild.ts",
-        "public/codespace/campusplace.ts",
-        "public/codespace/lenses.ts",
-        "public/codespace/pick.ts",
-        "public/codespace/choice.ts",
-        "public/codespace/labels.ts",
-        "public/codespace/sheet.ts",
-        "public/codespace/sheetkit.ts",
-        "public/codespace/opsheet.ts"
-      ],
-      "steps": [
-        {
-          "text": "Pack subsystem trays, operation buildings, and the staggered data hexagon honeycomb.",
-          "files": [
-            "public/codespace/codespace.ts"
-          ]
-        },
-        {
-          "text": "Compute filter visibility, data-lineage traces, and campus framing bounds.",
-          "files": [
-            "public/core/rules.ts"
-          ]
-        },
-        {
-          "text": "Route orthogonal data-port bus traces and cross-subsystem dashed links.",
-          "files": [
-            "public/codespace/circuit.ts",
-            "public/codespace/boards.ts"
-          ]
-        },
-        {
-          "text": "Render thin-instanced campus buildings and hexagons, churn tints, and lens switches, and ease them to their places.",
-          "files": [
-            "public/codespace/design.ts",
-            "public/codespace/designstate.ts",
-            "public/codespace/designconst.ts",
-            "public/codespace/campusbuild.ts",
-            "public/codespace/campusplace.ts",
-            "public/codespace/lenses.ts"
-          ]
-        },
-        {
-          "text": "Work out what the pointer is over and track which operation or datum is hovered or chosen.",
-          "files": [
-            "public/codespace/pick.ts",
-            "public/codespace/choice.ts"
-          ]
-        },
-        {
-          "text": "Place the floating labels and render the side sheets for an operation or datum across desktop and phone.",
-          "files": [
-            "public/codespace/labels.ts",
-            "public/codespace/sheet.ts",
-            "public/codespace/sheetkit.ts",
-            "public/codespace/opsheet.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "An operation stands on the tray of the subsystem owning most of its files, with alphabetical tie-breaking.",
-        "Filtered-out operations and data fade to ghosts in place so layout coordinates never jump."
-      ]
-    },
+        "summary": "Packs subsystem trays, operation buildings, and the data honeycomb, routes data circuits, and draws the campus and sheet.",
+        "reads": ["Architecture file", "Commit history", "Saved flows", "Live map state"],
+        "writes": ["Live map state"],
+        "files": ["public/codespace/codespace.ts", "public/core/rules.ts", "public/codespace/circuit.ts", "public/codespace/boards.ts", "public/codespace/design.ts", "public/codespace/designstate.ts", "public/codespace/designconst.ts", "public/codespace/campusbuild.ts", "public/codespace/campusplace.ts", "public/codespace/lenses.ts", "public/codespace/pick.ts", "public/codespace/choice.ts", "public/codespace/labels.ts", "public/codespace/sheet.ts", "public/codespace/sheetkit.ts", "public/codespace/opsheet.ts"],
+        "steps": [
+          { "text": "Pack subsystem trays, operation buildings, and the staggered data hexagon honeycomb.", "files": ["public/codespace/codespace.ts"] },
+          { "text": "Compute filter visibility, data-lineage traces, and campus framing bounds.", "files": ["public/core/rules.ts"] },
+          { "text": "Route orthogonal data-port bus traces and cross-subsystem dashed links.", "files": ["public/codespace/circuit.ts", "public/codespace/boards.ts"] },
+          { "text": "Render thin-instanced campus buildings and hexagons, churn tints, and lens switches, and ease them to their places.", "files": ["public/codespace/design.ts", "public/codespace/designstate.ts", "public/codespace/designconst.ts", "public/codespace/campusbuild.ts", "public/codespace/campusplace.ts", "public/codespace/lenses.ts"] },
+          { "text": "Work out what the pointer is over and track which operation or datum is hovered or chosen.", "files": ["public/codespace/pick.ts", "public/codespace/choice.ts"] },
+          { "text": "Place the floating labels and render the side sheets for an operation or datum across desktop and phone.", "files": ["public/codespace/labels.ts", "public/codespace/sheet.ts", "public/codespace/sheetkit.ts", "public/codespace/opsheet.ts"] }
+        ],
+        "rules": [
+          "An operation stands on the tray of the subsystem owning most of its files, with alphabetical tie-breaking.",
+          "Filtered-out operations and data fade to ghosts in place so layout coordinates never jump."
+        ]
+      },
     "Drill into an operation's projection": {
-      "summary": "Sinks an opened operation building into a holographic folder projection with step columns, preview slabs, diffs, and breadcrumbs.",
-      "reads": [
-        "Architecture file",
-        "Block report",
-        "Live map state"
-      ],
-      "writes": [
-        "Live map state"
-      ],
-      "files": [
-        "public/codespace/drill.ts",
-        "public/codespace/projection.ts",
-        "public/render/slabs.ts",
-        "public/panels/diff.ts",
-        "public/codespace/nav.ts",
-        "public/codespace/drillsync.ts",
-        "public/codespace/framing.ts",
-        "public/codespace/design.ts"
-      ],
-      "steps": [
-        {
-          "text": "Compress single-child folders and lay out step columns, collapsible strips, and drill breadcrumbs.",
-          "files": [
-            "public/codespace/drill.ts"
-          ]
-        },
-        {
-          "text": "Build holographic projection walls, folder strips, step tiles, vertical drop lines, and flat folder labels.",
-          "files": [
-            "public/codespace/projection.ts"
-          ]
-        },
-        {
-          "text": "Fetch block outlines and render thin-instanced preview slabs over lifted step files.",
-          "files": [
-            "public/render/slabs.ts"
-          ]
-        },
-        {
-          "text": "Open git diffs for changed operation files from the process sheet.",
-          "files": [
-            "public/panels/diff.ts"
-          ]
-        },
-        {
-          "text": "Sink the opened building, toggle folded folders, frame the projection, and step back along breadcrumbs.",
-          "files": [
-            "public/codespace/nav.ts",
-            "public/codespace/drillsync.ts",
-            "public/codespace/framing.ts",
-            "public/codespace/design.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Folders holding a single subfolder merge into one strip; folders of the chosen step remain open.",
-        "Escape and breadcrumb clicks walk back one level at a time: file, operation, subsystem, root."
-      ]
-    },
+        "summary": "Sinks an opened operation building into a holographic folder projection with step columns, preview slabs, diffs, and breadcrumbs.",
+        "reads": ["Architecture file", "Block report", "Live map state"],
+        "writes": ["Live map state"],
+        "files": ["public/codespace/drill.ts", "public/codespace/projection.ts", "public/render/slabs.ts", "public/panels/diff.ts", "public/codespace/nav.ts", "public/codespace/drillsync.ts", "public/codespace/framing.ts", "public/codespace/design.ts"],
+        "steps": [
+          { "text": "Compress single-child folders and lay out step columns, collapsible strips, and drill breadcrumbs.", "files": ["public/codespace/drill.ts"] },
+          { "text": "Build holographic projection walls, folder strips, step tiles, vertical drop lines, and flat folder labels.", "files": ["public/codespace/projection.ts"] },
+          { "text": "Fetch block outlines and render thin-instanced preview slabs over lifted step files.", "files": ["public/render/slabs.ts"] },
+          { "text": "Open git diffs for changed operation files from the process sheet.", "files": ["public/panels/diff.ts"] },
+          { "text": "Sink the opened building, toggle folded folders, frame the projection, and step back along breadcrumbs.", "files": ["public/codespace/nav.ts", "public/codespace/drillsync.ts", "public/codespace/framing.ts", "public/codespace/design.ts"] }
+        ],
+        "rules": [
+          "Folders holding a single subfolder merge into one strip; folders of the chosen step remain open.",
+          "Escape and breadcrumb clicks walk back one level at a time: file, operation, subsystem, root."
+        ]
+      },
     "Inspect a file and its blocks": {
-      "summary": "Selects folders or files, expands the chosen file into stacked 3D block floors, displays highlighted source, and isolates neighbourhoods.",
-      "reads": [
-        "Block report",
-        "Neighbourhood",
-        "Live map state"
-      ],
-      "writes": [
-        "Live map state"
-      ],
-      "files": [
-        "public/panels/info.ts",
-        "public/render/floors.ts",
-        "public/panels/code.ts",
-        "public/panels/blocks.ts",
-        "public/data/neighbourhood.ts"
-      ],
-      "steps": [
-        {
-          "text": "Select a folder, file, or multi-file set, render the Info card, and fetch source and block outlines.",
-          "files": [
-            "public/panels/info.ts"
-          ]
-        },
-        {
-          "text": "Expand the chosen file into stacked 3D block floors and anchor incoming import wires.",
-          "files": [
-            "public/render/floors.ts"
-          ]
-        },
-        {
-          "text": "Escape and syntax-highlight the chosen block or file in the floating code viewer.",
-          "files": [
-            "public/panels/code.ts",
-            "public/panels/blocks.ts"
-          ]
-        },
-        {
-          "text": "Isolate and select a file's import neighbourhood on demand from the Info card.",
-          "files": [
-            "public/data/neighbourhood.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Shift-clicking adds or removes files while keeping the first selected file's block stack open."
-      ]
-    },
+        "summary": "Selects folders or files, expands the chosen file into stacked 3D block floors, displays highlighted source, and isolates neighbourhoods.",
+        "reads": ["Block report", "Neighbourhood", "Live map state"],
+        "writes": ["Live map state"],
+        "files": ["public/panels/info.ts", "public/render/floors.ts", "public/panels/code.ts", "public/panels/blocks.ts", "public/data/neighbourhood.ts"],
+        "steps": [
+          { "text": "Select a folder, file, or multi-file set, render the Info card, and fetch source and block outlines.", "files": ["public/panels/info.ts"] },
+          { "text": "Expand the chosen file into stacked 3D block floors and anchor incoming import wires.", "files": ["public/render/floors.ts"] },
+          { "text": "Escape and syntax-highlight the chosen block or file in the floating code viewer.", "files": ["public/panels/code.ts", "public/panels/blocks.ts"] },
+          { "text": "Isolate and select a file's import neighbourhood on demand from the Info card.", "files": ["public/data/neighbourhood.ts"] }
+        ],
+        "rules": [
+          "Shift-clicking adds or removes files while keeping the first selected file's block stack open."
+        ]
+      },
     "Filter and search the outliner": {
-      "summary": "Filters and searches the repository tree across subsystem and layer slices, eye visibility toggles, and keyboard navigation.",
-      "reads": [
-        "Live map state"
-      ],
-      "writes": [
-        "Live map state"
-      ],
-      "files": [
-        "public/core/filter.ts",
-        "public/panels/outliner.ts",
-        "public/panels/outliner-model.ts",
-        "public/panels/outliner-rows.ts",
-        "public/panels/outliner-events.ts",
-        "public/panels/outliner-actions.ts",
-        "public/panels/search.ts"
-      ],
-      "steps": [
-        {
-          "text": "Evaluate search terms, subsystem and layer slices, and ancestor fold protection.",
-          "files": [
-            "public/core/filter.ts"
-          ]
-        },
-        {
-          "text": "Render the grouped outliner tree, cross-axis filter strip counts, active chips, and eye states.",
-          "files": [
-            "public/panels/outliner.ts",
-            "public/panels/outliner-model.ts",
-            "public/panels/outliner-rows.ts"
-          ]
-        },
-        {
-          "text": "Handle search input, slice clicks and double-click isolation, eye toggles, bulk actions, and keyboard navigation.",
-          "files": [
-            "public/panels/outliner-events.ts",
-            "public/panels/outliner-actions.ts",
-            "public/panels/search.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Double-clicking a filter chip isolates that slice; active query or selection keeps ancestor folders open."
-      ]
-    },
+        "summary": "Filters and searches the repository tree across subsystem and layer slices, eye visibility toggles, and keyboard navigation.",
+        "reads": ["Live map state"],
+        "writes": ["Live map state"],
+        "files": ["public/core/filter.ts", "public/panels/outliner.ts", "public/panels/outliner-model.ts", "public/panels/outliner-rows.ts", "public/panels/outliner-events.ts", "public/panels/outliner-actions.ts", "public/panels/search.ts"],
+        "steps": [
+          { "text": "Evaluate search terms, subsystem and layer slices, and ancestor fold protection.", "files": ["public/core/filter.ts"] },
+          { "text": "Render the grouped outliner tree, cross-axis filter strip counts, active chips, and eye states.", "files": ["public/panels/outliner.ts", "public/panels/outliner-model.ts", "public/panels/outliner-rows.ts"] },
+          { "text": "Handle search input, slice clicks and double-click isolation, eye toggles, bulk actions, and keyboard navigation.", "files": ["public/panels/outliner-events.ts", "public/panels/outliner-actions.ts", "public/panels/search.ts"] }
+        ],
+        "rules": [
+          "Double-clicking a filter chip isolates that slice; active query or selection keeps ancestor folders open."
+        ]
+      },
     "Control map layout and chrome": {
-      "summary": "Manages global shortcuts, camera controls, dock resizing, modals, layer spotlighting, topbar collapse, and responsive phone layout.",
-      "reads": [
-        "Live map state"
-      ],
-      "writes": [
-        "Live map state"
-      ],
-      "files": [
-        "public/panels/controls.ts",
-        "public/panels/shortcuts.ts",
-        "public/panels/toolbar.ts",
-        "public/panels/dock-resize.ts",
-        "public/panels/deep-links.ts",
-        "public/panels/toggle.ts",
-        "public/panels/help.ts",
-        "public/panels/layer-gauge.ts",
-        "public/panels/topbar.ts",
-        "public/panels/panel-folds.ts",
-        "public/panels/mobile.ts"
-      ],
-      "steps": [
-        {
-          "text": "Bind global keyboard shortcuts, camera spin and reset, spread slider, color modes, dock resizing, and URL hash links.",
-          "files": [
-            "public/panels/controls.ts",
-            "public/panels/shortcuts.ts",
-            "public/panels/toolbar.ts",
-            "public/panels/dock-resize.ts",
-            "public/panels/deep-links.ts",
-            "public/panels/toggle.ts"
-          ]
-        },
-        {
-          "text": "Render Help and Legend modals and drive layer-gauge spotlighting and agent toggles.",
-          "files": [
-            "public/panels/help.ts",
-            "public/panels/layer-gauge.ts"
-          ]
-        },
-        {
-          "text": "Collapse or expand the left dock with persisted preference and auto-scroll the breadcrumb bar.",
-          "files": [
-            "public/panels/topbar.ts",
-            "public/panels/panel-folds.ts"
-          ]
-        },
-        {
-          "text": "Reparent desktop panels into a tabbed bottom sheet with drag-to-dismiss and a peek bar on phones.",
-          "files": [
-            "public/panels/mobile.ts"
-          ]
-        }
-      ],
-      "rules": [
-        "Viewports under 720px switch to the tabbed mobile sheet and reparent desktop panels."
-      ]
-    },
+        "summary": "Manages global shortcuts, camera controls, dock resizing, modals, layer spotlighting, topbar collapse, and responsive phone layout.",
+        "reads": ["Live map state"],
+        "writes": ["Live map state"],
+        "files": ["public/panels/controls.ts", "public/panels/shortcuts.ts", "public/panels/toolbar.ts", "public/panels/dock-resize.ts", "public/panels/deep-links.ts", "public/panels/toggle.ts", "public/panels/help.ts", "public/panels/layer-gauge.ts", "public/panels/topbar.ts", "public/panels/panel-folds.ts", "public/panels/mobile.ts"],
+        "steps": [
+          { "text": "Bind global keyboard shortcuts, camera spin and reset, spread slider, color modes, dock resizing, and URL hash links.", "files": ["public/panels/controls.ts", "public/panels/shortcuts.ts", "public/panels/toolbar.ts", "public/panels/dock-resize.ts", "public/panels/deep-links.ts", "public/panels/toggle.ts"] },
+          { "text": "Render Help and Legend modals and drive layer-gauge spotlighting and agent toggles.", "files": ["public/panels/help.ts", "public/panels/layer-gauge.ts"] },
+          { "text": "Collapse or expand the left dock with persisted preference and auto-scroll the breadcrumb bar.", "files": ["public/panels/topbar.ts", "public/panels/panel-folds.ts"] },
+          { "text": "Reparent desktop panels into a tabbed bottom sheet with drag-to-dismiss and a peek bar on phones.", "files": ["public/panels/mobile.ts"] }
+        ],
+        "rules": [
+          "Viewports under 720px switch to the tabbed mobile sheet and reparent desktop panels."
+        ]
+      },
     "Test browser helpers": {
-      "summary": "Verifies pure browser core, campus layout, circuit routing, activity, pointer, and auto-follow modules under Node, plus the panel's HTML escaper and code viewer.",
-      "reads": [
-        "Architecture file",
-        "Agent activity"
-      ],
-      "files": [
-        "tests/browser/Filter.test.ts",
-        "tests/browser/Declutter.test.ts",
-        "tests/browser/Subsystems.test.ts",
-        "tests/browser/Symbols.test.ts",
-        "tests/browser/Rules.test.ts",
-        "tests/browser/State.test.ts",
-        "tests/browser/DesignRules.test.ts",
-        "tests/browser/DesignConst.test.ts",
-        "tests/browser/Codespace.test.ts",
-        "tests/browser/Drill.test.ts",
-        "tests/browser/Circuit.test.ts",
-        "tests/browser/Activity.test.ts",
-        "tests/browser/Pointers.test.ts",
-        "tests/browser/Follow.test.ts",
-        "tests/browser/Code.test.ts"
-      ],
-      "steps": [
-        {
-          "text": "Verify filtering, decluttering, subsystem prefix matching, symbol scanning, visibility rules, pure state rules, campus constants, and campus trace and framing rules.",
-          "files": [
-            "tests/browser/Filter.test.ts",
-            "tests/browser/Declutter.test.ts",
-            "tests/browser/Subsystems.test.ts",
-            "tests/browser/Symbols.test.ts",
-            "tests/browser/Rules.test.ts",
-            "tests/browser/State.test.ts",
-            "tests/browser/DesignRules.test.ts",
-            "tests/browser/DesignConst.test.ts"
-          ]
-        },
-        {
-          "text": "Verify campus grid packing, open-operation drilling, and circuit routing.",
-          "files": [
-            "tests/browser/Codespace.test.ts",
-            "tests/browser/Drill.test.ts",
-            "tests/browser/Circuit.test.ts"
-          ]
-        },
-        {
-          "text": "Verify agent trail helpers, pointer layout, and auto-follow transitions.",
-          "files": [
-            "tests/browser/Activity.test.ts",
-            "tests/browser/Pointers.test.ts",
-            "tests/browser/Follow.test.ts"
-          ]
-        },
-        {
-          "text": "Verify the panel's HTML escaper and the code viewer's line numbering, colouring, and comment rules.",
-          "files": [
-            "tests/browser/Code.test.ts"
-          ]
-        }
-      ]
-    },
+        "summary": "Verifies pure browser core, campus layout, circuit routing, activity, pointer, and auto-follow modules under Node, plus the panel's HTML escaper and code viewer.",
+        "reads": ["Architecture file", "Agent activity"],
+        "files": ["tests/browser/Filter.test.ts", "tests/browser/Declutter.test.ts", "tests/browser/Subsystems.test.ts", "tests/browser/Symbols.test.ts", "tests/browser/Rules.test.ts", "tests/browser/State.test.ts", "tests/browser/DesignRules.test.ts", "tests/browser/DesignConst.test.ts", "tests/browser/Codespace.test.ts", "tests/browser/Drill.test.ts", "tests/browser/Circuit.test.ts", "tests/browser/Activity.test.ts", "tests/browser/Pointers.test.ts", "tests/browser/Follow.test.ts", "tests/browser/Code.test.ts"],
+        "steps": [
+          { "text": "Verify filtering, decluttering, subsystem prefix matching, symbol scanning, visibility rules, pure state rules, campus constants, and campus trace and framing rules.", "files": ["tests/browser/Filter.test.ts", "tests/browser/Declutter.test.ts", "tests/browser/Subsystems.test.ts", "tests/browser/Symbols.test.ts", "tests/browser/Rules.test.ts", "tests/browser/State.test.ts", "tests/browser/DesignRules.test.ts", "tests/browser/DesignConst.test.ts"] },
+          { "text": "Verify campus grid packing, open-operation drilling, and circuit routing.", "files": ["tests/browser/Codespace.test.ts", "tests/browser/Drill.test.ts", "tests/browser/Circuit.test.ts"] },
+          { "text": "Verify agent trail helpers, pointer layout, and auto-follow transitions.", "files": ["tests/browser/Activity.test.ts", "tests/browser/Pointers.test.ts", "tests/browser/Follow.test.ts"] },
+          { "text": "Verify the panel's HTML escaper and the code viewer's line numbering, colouring, and comment rules.", "files": ["tests/browser/Code.test.ts"] }
+        ]
+      },
     "Test repository and CLI": {
-      "summary": "Verifies repository scanning, import graphs, block parsing, architecture validation, ingest/refine/design passes, CLI, and reports.",
-      "reads": [
-        "Repository files",
-        "Architecture file",
-        "Test harness"
-      ],
-      "files": [
-        "tests/repo/Repo.test.ts",
-        "tests/repo/Graph.test.ts",
-        "tests/repo/Snapshot.test.ts",
-        "tests/repo/Blocks.test.ts",
-        "tests/repo/LiftNotes.test.ts",
-        "tests/repo/JsonStore.test.ts",
-        "tests/repo/Architecture.test.ts",
-        "tests/repo/Ingest.test.ts",
-        "tests/repo/Update.test.ts",
-        "tests/repo/Refine.test.ts",
-        "tests/repo/Design.test.ts",
-        "tests/repo/Install.test.ts",
-        "tests/repo/Cli.test.ts",
-        "tests/repo/Flows.test.ts",
-        "tests/repo/Health.test.ts",
-        "tests/repo/History.test.ts",
-        "tests/repo/Neighbours.test.ts"
-      ],
-      "steps": [
-        {
-          "text": "Verify repository scanning, import graph, snapshot cache, block parsing, note lifting, and atomic locking.",
-          "files": [
-            "tests/repo/Repo.test.ts",
-            "tests/repo/Graph.test.ts",
-            "tests/repo/Snapshot.test.ts",
-            "tests/repo/Blocks.test.ts",
-            "tests/repo/LiftNotes.test.ts",
-            "tests/repo/JsonStore.test.ts"
-          ]
-        },
-        {
-          "text": "Verify schema validation, ingest, updates, refine, design review, install, and CLI execution.",
-          "files": [
-            "tests/repo/Architecture.test.ts",
-            "tests/repo/Ingest.test.ts",
-            "tests/repo/Update.test.ts",
-            "tests/repo/Refine.test.ts",
-            "tests/repo/Design.test.ts",
-            "tests/repo/Install.test.ts",
-            "tests/repo/Cli.test.ts"
-          ]
-        },
-        {
-          "text": "Verify saved flows, health and secret scans, git history, and import neighbourhoods.",
-          "files": [
-            "tests/repo/Flows.test.ts",
-            "tests/repo/Health.test.ts",
-            "tests/repo/History.test.ts",
-            "tests/repo/Neighbours.test.ts"
-          ]
-        }
-      ]
-    },
+        "summary": "Verifies repository scanning, import graphs, block parsing, architecture validation, ingest/refine/design passes, CLI, and reports.",
+        "reads": ["Repository files", "Architecture file", "Test harness"],
+        "files": ["tests/repo/Repo.test.ts", "tests/repo/Graph.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Blocks.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/JsonStore.test.ts", "tests/repo/Architecture.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Update.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Design.test.ts", "tests/repo/Install.test.ts", "tests/repo/Cli.test.ts", "tests/repo/Flows.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Neighbours.test.ts"],
+        "steps": [
+          { "text": "Verify repository scanning, import graph, snapshot cache, block parsing, note lifting, and atomic locking.", "files": ["tests/repo/Repo.test.ts", "tests/repo/Graph.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Blocks.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/JsonStore.test.ts"] },
+          { "text": "Verify schema validation, ingest, updates, refine, design review, install, and CLI execution.", "files": ["tests/repo/Architecture.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Update.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Design.test.ts", "tests/repo/Install.test.ts", "tests/repo/Cli.test.ts"] },
+          { "text": "Verify saved flows, health and secret scans, git history, and import neighbourhoods.", "files": ["tests/repo/Flows.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Neighbours.test.ts"] }
+        ]
+      },
     "Test server and API": {
-      "summary": "Verifies HTTP routes, framing endpoint parity, live tool schemas, origin guards, workspaces, agent activity, chat, and block summaries.",
-      "reads": [
-        "Route and tool manifests",
-        "Test harness"
-      ],
-      "files": [
-        "tests/server/Server.test.ts",
-        "tests/server/Api.test.ts",
-        "tests/server/Guard.test.ts",
-        "tests/server/Pinned.test.ts",
-        "tests/server/Workspace.test.ts",
-        "tests/server/Endpoints.test.ts",
-        "tests/server/Tools.test.ts",
-        "tests/server/Activity.test.ts",
-        "tests/server/Chat.test.ts",
-        "tests/server/BlockSummaries.test.ts"
-      ],
-      "steps": [
-        {
-          "text": "Verify HTTP routes, origin and write guards, pinned repositories, and workspace watching.",
-          "files": [
-            "tests/server/Server.test.ts",
-            "tests/server/Api.test.ts",
-            "tests/server/Guard.test.ts",
-            "tests/server/Pinned.test.ts",
-            "tests/server/Workspace.test.ts"
-          ]
-        },
-        {
-          "text": "Verify exact parity between server routes, the framing manifest, and live tool execution.",
-          "files": [
-            "tests/server/Endpoints.test.ts",
-            "tests/server/Tools.test.ts"
-          ]
-        },
-        {
-          "text": "Verify agent activity extraction, chat streaming, and model block summaries.",
-          "files": [
-            "tests/server/Activity.test.ts",
-            "tests/server/Chat.test.ts",
-            "tests/server/BlockSummaries.test.ts"
-          ]
-        }
-      ]
-    }
+        "summary": "Verifies HTTP routes, framing endpoint parity, live tool schemas, origin guards, workspaces, agent activity, chat, and block summaries.",
+        "reads": ["Route and tool manifests", "Test harness"],
+        "files": ["tests/server/Server.test.ts", "tests/server/Api.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Workspace.test.ts", "tests/server/Endpoints.test.ts", "tests/server/Tools.test.ts", "tests/server/Activity.test.ts", "tests/server/Chat.test.ts", "tests/server/BlockSummaries.test.ts"],
+        "steps": [
+          { "text": "Verify HTTP routes, origin and write guards, pinned repositories, and workspace watching.", "files": ["tests/server/Server.test.ts", "tests/server/Api.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Workspace.test.ts"] },
+          { "text": "Verify exact parity between server routes, the framing manifest, and live tool execution.", "files": ["tests/server/Endpoints.test.ts", "tests/server/Tools.test.ts"] },
+          { "text": "Verify agent activity extraction, chat streaming, and model block summaries.", "files": ["tests/server/Activity.test.ts", "tests/server/Chat.test.ts", "tests/server/BlockSummaries.test.ts"] }
+        ]
+      }
   },
   "data": {
     "Repository files": {
-      "summary": "A repository's own readable text files on disk, bounded to the repository root.",
-      "layer": "repo",
-      "files": [
-        "src/repo/read/Repo.ts"
-      ],
-      "rules": [
-        "Symlinks never resolve outside the repository root; root .gitignore rules filter collected files."
-      ]
-    },
+        "summary": "A repository's own readable text files on disk, bounded to the repository root.",
+        "layer": "repo",
+        "files": ["src/repo/read/Repo.ts"],
+        "rules": [
+          "Symlinks never resolve outside the repository root; root .gitignore rules filter collected files."
+        ]
+      },
     "Repository snapshot": {
-      "summary": "Every file, its resolved imports, its line count, and its declared symbols, cached per repository.",
-      "layer": "repo",
-      "files": [
-        "src/repo/read/Snapshot.ts",
-        "src/repo/read/Graph.ts",
-        "public/core/symbols.ts"
-      ],
-      "rules": [
-        "Cached per repository and rebuilt only when the combined file stamp changes."
-      ]
-    },
+        "summary": "Every file, its resolved imports, its line count, and its declared symbols, cached per repository.",
+        "layer": "repo",
+        "files": ["src/repo/read/Snapshot.ts", "src/repo/read/Graph.ts", "public/core/symbols.ts"],
+        "rules": [
+          "Cached per repository and rebuilt only when the combined file stamp changes."
+        ]
+      },
     "Block report": {
-      "summary": "One file's structural declarations in reading order, with kinds, notes, references, and visual heights.",
-      "layer": "repo",
-      "files": [
-        "src/repo/read/Blocks.ts",
-        "public/core/blocks.ts"
-      ],
-      "rules": [
-        "Whole functions and classes stay single blocks; consecutive imports, constants, and types group together."
-      ]
-    },
+        "summary": "One file's structural declarations in reading order, with kinds, notes, references, and visual heights.",
+        "layer": "repo",
+        "files": ["src/repo/read/Blocks.ts", "public/core/blocks.ts"],
+        "rules": [
+          "Whole functions and classes stay single blocks; consecutive imports, constants, and types group together."
+        ]
+      },
     "Architecture file": {
-      "summary": "The repository's declared layers, subsystems, file and folder entries, operations, and data.",
-      "layer": "repo",
-      "files": [
-        "src/repo/describe/Architecture.ts",
-        "src/repo/JsonStore.ts",
-        "public/core/tags.ts",
-        "public/core/subsystems.ts"
-      ],
-      "rules": [
-        "Writes are all-or-nothing under a cross-process lock; retired keys are rejected on write."
-      ]
-    },
+        "summary": "The repository's declared layers, subsystems, file and folder entries, operations, and data.",
+        "layer": "repo",
+        "files": ["src/repo/describe/Architecture.ts", "src/repo/JsonStore.ts", "public/core/tags.ts", "public/core/subsystems.ts"],
+        "rules": [
+          "Writes are all-or-nothing under a cross-process lock; retired keys are rejected on write."
+        ]
+      },
     "Ingest ledger": {
-      "summary": "Per-machine SHA-1 content hashes recording what each file, operation, and datum was written from.",
-      "layer": "repo",
-      "files": [
-        "src/repo/describe/Ledger.ts"
-      ],
-      "rules": [
-        "Stored per machine in .codespace/ingested.json and git-ignored."
-      ]
-    },
+        "summary": "Per-machine SHA-1 content hashes recording what each file, operation, and datum was written from.",
+        "layer": "repo",
+        "files": ["src/repo/describe/Ledger.ts"],
+        "rules": [
+          "Stored per machine in .codespace/ingested.json and git-ignored."
+        ]
+      },
     "Ingest status": {
-      "summary": "Counts of files, folders, refinement issues, and design entries left to describe.",
-      "layer": "model",
-      "files": [
-        "public/data/ingest.ts"
-      ]
-    },
+        "summary": "Counts of files, folders, refinement issues, and design entries left to describe.",
+        "layer": "model",
+        "files": ["public/data/ingest.ts"]
+      },
     "Saved flows": {
-      "summary": "Named map views and guided routes kept in .codespace/flows.json.",
-      "layer": "repo",
-      "files": [
-        "src/repo/report/Flows.ts",
-        "public/data/flows.ts"
-      ]
-    },
+        "summary": "Named map views and guided routes kept in .codespace/flows.json.",
+        "layer": "repo",
+        "files": ["src/repo/report/Flows.ts", "public/data/flows.ts"]
+      },
     "Health report": {
-      "summary": "Repository size, layer breaks, oversized files, undescribed files, and client-shipped secret findings.",
-      "layer": "repo",
-      "files": [
-        "src/repo/report/Health.ts",
-        "public/data/health.ts"
-      ]
-    },
+        "summary": "Repository size, layer breaks, oversized files, undescribed files, and client-shipped secret findings.",
+        "layer": "repo",
+        "files": ["src/repo/report/Health.ts", "public/data/health.ts"]
+      },
     "Commit history": {
-      "summary": "Recent git commits mapped through renames to current file paths for churn and timeline playback.",
-      "layer": "repo",
-      "files": [
-        "src/repo/report/History.ts",
-        "public/data/history.ts"
-      ],
-      "rules": [
-        "Reads at most 400 commits."
-      ]
-    },
+        "summary": "Recent git commits mapped through renames to current file paths for churn and timeline playback.",
+        "layer": "repo",
+        "files": ["src/repo/report/History.ts", "public/data/history.ts"],
+        "rules": [
+          "Reads at most 400 commits."
+        ]
+      },
     "Neighbourhood": {
-      "summary": "One file and the files within one or two undirected import hops of it.",
-      "layer": "repo",
-      "files": [
-        "src/repo/report/Neighbours.ts",
-        "public/data/neighbours.ts"
-      ],
-      "rules": [
-        "Walks at most 2 hops and caps at 200 files."
-      ]
-    },
+        "summary": "One file and the files within one or two undirected import hops of it.",
+        "layer": "repo",
+        "files": ["src/repo/report/Neighbours.ts", "public/data/neighbours.ts"],
+        "rules": [
+          "Walks at most 2 hops and caps at 200 files."
+        ]
+      },
     "Show request": {
-      "summary": "The active map view command: shown route, isolation, selection, open campus target, lens, and filter.",
-      "layer": "api",
-      "files": [
-        "src/repo/ShowLimits.ts",
-        "public/data/shown.ts",
-        "src/server/View.ts"
-      ],
-      "rules": [
-        "Capped at 1000 files, 2000 characters per note, and 120 characters per title."
-      ]
-    },
+        "summary": "The active map view command: shown route, isolation, selection, open campus target, lens, and filter.",
+        "layer": "api",
+        "files": ["src/repo/ShowLimits.ts", "public/data/shown.ts", "src/server/View.ts"],
+        "rules": [
+          "Capped at 1000 files, 2000 characters per note, and 120 characters per title."
+        ]
+      },
     "Live map state": {
-      "summary": "The browser's shared mutable graph, selection, filter, scene handle, insight, and agent state.",
-      "layer": "data",
-      "files": [
-        "public/core/state.ts",
-        "public/core/types.ts",
-        "public/core/events.ts"
-      ]
-    },
+        "summary": "The browser's shared mutable graph, selection, filter, scene handle, insight, and agent state.",
+        "layer": "data",
+        "files": ["public/core/state.ts", "public/core/types.ts", "public/core/events.ts"]
+      },
     "Chat conversation": {
-      "summary": "The built-in agent's persisted transcript, status, and streaming chat wire events.",
-      "layer": "api",
-      "files": [
-        "src/agent/Chat.ts",
-        "public/chat/chatwire.ts"
-      ]
-    },
+        "summary": "The built-in agent's persisted transcript, status, and streaming chat wire events.",
+        "layer": "api",
+        "files": ["src/agent/Chat.ts", "public/chat/chatwire.ts"]
+      },
     "Model settings": {
-      "summary": "Model API endpoint, model identifier, and key read from environment variables or a key file.",
-      "layer": "config",
-      "files": [
-        "src/agent/ModelSettings.ts"
-      ]
-    },
+        "summary": "Model API endpoint, model identifier, and key read from environment variables or a key file.",
+        "layer": "config",
+        "files": ["src/agent/ModelSettings.ts"]
+      },
     "Upkeep guide": {
-      "summary": "The upkeep instructions installed in a repository and the prompt guides for describe, refine, and design passes.",
-      "layer": "repo",
-      "files": [
-        "src/repo/describe/Install.ts",
-        "src/repo/describe/DescribeGuide.ts",
-        "src/repo/describe/RefineGuide.ts",
-        "src/repo/describe/DesignGuide.ts"
-      ]
-    },
+        "summary": "The upkeep instructions installed in a repository and the prompt guides for describe, refine, and design passes.",
+        "layer": "repo",
+        "files": ["src/repo/describe/Install.ts", "src/repo/describe/DescribeGuide.ts", "src/repo/describe/RefineGuide.ts", "src/repo/describe/DesignGuide.ts"]
+      },
     "Recent repositories": {
-      "summary": "The active repository, up to eight recent folders, and up to sixteen pinned workspaces.",
-      "layer": "api",
-      "files": [
-        "src/server/Workspace.ts"
-      ]
-    },
+        "summary": "The active repository, up to eight recent folders, and up to sixteen pinned workspaces.",
+        "layer": "api",
+        "files": ["src/server/Workspace.ts"]
+      },
     "Build configuration": {
-      "summary": "Package scripts, Node engine requirement, dual TypeScript configs, and host app manifest.",
-      "layer": "config",
-      "files": [
-        "package.json",
-        "tsconfig.json",
-        "tsconfig.web.json",
-        "bartleby-app.json"
-      ]
-    },
+        "summary": "Package scripts, Node engine requirement, dual TypeScript configs, and host app manifest.",
+        "layer": "config",
+        "files": ["package.json", "tsconfig.json", "tsconfig.web.json", "bartleby-app.json"]
+      },
     "Project prose": {
-      "summary": "Repository README, working rules, architecture spec, glossary, rubric, mockup plans, and saved session learnings.",
-      "layer": "docs",
-      "files": [
-        "README.md",
-        "AGENTS.md",
-        "docs/architecture.md",
-        "docs/GLOSSARY.md",
-        "docs/generic_TS_Style_Guide.md",
-        "docs/review-rubric.md",
-        "docs/FUTURE.md",
-        "mockups/PLAN.md",
-        "mockups/PLAN-2.md",
-        "mockups/PLAN-3.md",
-        ".trail/README.md",
-        ".trail/learnings/2026-12-06-the-framed-code-map-forwards-only-jordan.md"
-      ]
-    },
+        "summary": "Repository README, working rules, architecture spec, glossary, rubric, mockup plans, and saved session learnings.",
+        "layer": "docs",
+        "files": ["README.md", "AGENTS.md", "docs/architecture.md", "docs/GLOSSARY.md", "docs/generic_TS_Style_Guide.md", "docs/review-rubric.md", "docs/FUTURE.md", "mockups/PLAN.md", "mockups/PLAN-2.md", "mockups/PLAN-3.md", ".trail/README.md", ".trail/learnings/2026-12-06-the-framed-code-map-forwards-only-jordan.md"]
+      },
     "Agent activity": {
-      "summary": "Normalized per-agent file reads, searches, edits, commands, and captions streamed to local pages.",
-      "layer": "model",
-      "files": [
-        "public/data/activity.ts"
-      ],
-      "rules": [
-        "Capped at 50 paths per activity and 200 trail entries; streamed to loopback pages only."
-      ]
-    },
+        "summary": "Normalized per-agent file reads, searches, edits, commands, and captions streamed to local pages.",
+        "layer": "model",
+        "files": ["public/data/activity.ts"],
+        "rules": [
+          "Capped at 50 paths per activity and 200 trail entries; streamed to loopback pages only."
+        ]
+      },
     "Route and tool manifests": {
-      "summary": "The authoritative server HTTP route list with framing access labels and the JSON-Schema map tool list.",
-      "layer": "api",
-      "files": [
-        "src/server/Endpoints.ts",
-        "src/server/Tools.ts"
-      ],
-      "rules": [
-        "Every route in Server and Api must appear in the route manifest, and every tool must target a declared route."
-      ]
-    },
+        "summary": "The authoritative server HTTP route list with framing access labels and the JSON-Schema map tool list.",
+        "layer": "api",
+        "files": ["src/server/Endpoints.ts", "src/server/Tools.ts"],
+        "rules": [
+          "Every route in Server and Api must appear in the route manifest, and every tool must target a declared route."
+        ]
+      },
     "Test harness": {
-      "summary": "Shared temporary-repository, git, HTTP, and SSE test helpers used by repo and server suites.",
-      "layer": "tests",
-      "files": [
-        "tests/support.ts"
-      ]
-    }
+        "summary": "Shared temporary-repository, git, HTTP, and SSE test helpers used by repo and server suites.",
+        "layer": "tests",
+        "files": ["tests/support.ts"]
+      }
   }
 }
