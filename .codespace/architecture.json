@@ -1778,7 +1778,7 @@
       ],
       "summary": "The describe instructions for an agent, shared by the CLI prompt and the built-in chat.",
       "notes": {
-        "DescribeGuide": "The first pass of describing a repository, as instructions for an agent: the commands, the batch shape, and the rules for folders, subsystems, and layers. Shared by the prompt a person copies to an outside agent and by what the built-in chat is told, so the two cannot drift apart.\ncli: the CLI script's absolute path\nroot: the repository's absolute path"
+        "DescribeGuide": "The opening of the describe prompt, as instructions for an agent: the three passes, the commands, the model (folder, subsystem, layer, data, operation), the questions to ask, and pass 1 with its batch shape. Shared by the prompt a person copies to an outside agent and by what the built-in chat is told, so the two cannot drift apart.\ncli: the CLI script's absolute path\nroot: the repository's absolute path"
       }
     },
     "src/repo/describe/Design.ts": {

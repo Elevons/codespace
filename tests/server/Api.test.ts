@@ -297,8 +297,8 @@ test('The agent prompt names the CLI, the repository, the commands, and the four
         assert.match(prompt, /a folder belongs to one subsystem only/)
         assert.match(prompt, /Layers are shared by every subsystem/)
         assert.match(prompt, /Every file entry needs all three: a one-sentence summary, tags from .+, and a layer\./)
-        assert.match(prompt, /a "tests" layer goes above everything it imports,\s+at the top of the ladder/)
-        assert.match(prompt, /generated and vendored files are already settled for you/)
+        assert.match(prompt, /a "tests"\s+layer goes above everything it imports,\s+at the top of the ladder/)
+        assert.match(prompt, /Generated and vendored files are\s+already settled for you/)
     }
     finally
     {

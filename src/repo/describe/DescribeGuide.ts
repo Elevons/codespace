@@ -2,84 +2,54 @@ import { TAG_VOCABULARY } from '../../../public/core/tags.ts'
 
 export function DescribeGuide(cliPath: string, repoRoot: string): string
 {
+    const cli = cliPath
+    const root = repoRoot
     const tags = TAG_VOCABULARY.join('/')
-    return `Describe this repository for the Codespace map. Its CLI needs no server; run it from a shell:
-  node --experimental-transform-types ${cliPath} status --repo ${repoRoot}
-  node --experimental-transform-types ${cliPath} next --repo ${repoRoot}
-First, once, run this so that whoever changes the repository later keeps the map true. It adds a short marked
-note to the repository's AGENTS.md (creating one if there is none) and writes the rules to .codespace/README.md:
-  node --experimental-transform-types ${cliPath} install --repo ${repoRoot}
-Then write each batch to a JSON file and save it with:
-  node --experimental-transform-types ${cliPath} apply --file batch.json --repo ${repoRoot}
+    return `Describe this repository for the Codespace map in three passes: describe, refine, design.
+Every command runs from a shell without a server:
+  node --experimental-transform-types ${cli} <command> --repo ${root}
+Commands: install (once, first), status, next, apply --file batch.json, confirm [--paths a,b],
+refine, design [--page N]. Each prints JSON and decides nothing; the judgement is yours.
+If a command fails, stop and say so. Never edit .codespace/architecture.json by hand.
 
-A batch is one JSON object shaped like this:
-{
-  "layers": ["meta", "data", "api", "ui", "entry"],
-  "files": {
-    "public/main.ts": { "summary": "...", "layer": "entry", "tags": ["entry"] },
-    "public/panels/outliner.ts": { "summary": "...", "layer": "ui", "tags": ["ui"] },
-    "public/data/repo.ts": { "summary": "...", "layer": "data", "tags": ["core", "io"] },
-    "src/server/Api.ts": { "summary": "...", "layer": "api", "tags": ["orchestrate", "io"] }
-  },
-  "folders": { "public": { "summary": "The browser side of the map." } },
-  "subsystems": {
-    "page": { "summary": "The page: the map and everything drawn and driven in the browser.", "folders": ["public"] },
-    "server": { "summary": "The server side: reading repositories and serving the map.", "folders": ["src/server", "src/repo"] }
-  }
-}
+The model:
+- Folder: where files sit on disk. Gets a summary.
+- Subsystem: one part of the app (a feature, a browser, a server, a game loop, a build tool),
+  declared as a list of folders. A file belongs to the subsystem whose folder is the longest
+  prefix of its path, so a folder belongs to one subsystem only, and every folder needs one.
+- Layer: a file's job in the dependency stack. Imports point down; the map draws every import
+  that points up as a red line. Layers are shared by every subsystem, so one subsystem's files
+  normally span several layers.
+- Data: what is kept or passed between steps (a type crossing a boundary, a store, saved
+  state, a message), held in the few files that define or store it.
+- Operation: one thing the software does, from one entry point to one outcome, as 3-8 steps
+  that read and write data.
+Name data and operations in the person's words, sentence case ("Calendar event", "Connect an
+account"), never a code identifier, even with its humps split.
 
-Three ideas, each answering a different question. Keep them apart:
-- Folders are where files sit on disk, and a file is a part. A folder gets a summary.
-- Subsystems are the app's parts: a bundle of folders declared once under "subsystems", each with a summary and the "folders" it owns (a browser, a server, a game loop, a build tool, a billing flow). A file has no subsystem field: it belongs to the subsystem whose folder is the longest prefix of its path, so a folder belongs to one subsystem only and every folder should have an owner. A subsystem performs many operations, and one operation often runs across two or three subsystems. When one subsystem owns most of the code and falls into distinct areas, split it into a few, each owning the folders of one part. Declare them in the same pass as the folder summaries, once the files are described. The map groups and filters the 3D scene by subsystem and layer; until a repository declares subsystems, those controls stay hidden.
-- Layers are how high a file sits in the dependency stack: what may use what.
-  A layer is a file's level or role in the stack — its job — not its subsystem and not its folder.
-  Imports point down the ladder: a file imports files on its own layer or lower, and a lower
-  layer never imports a higher one. The map draws every import that points up as a red line,
-  so each one you create is a mistake on the map.
+Think each choice through rather than following a recipe. Ask:
+- The ladder: what parts of the software build on top of each other? Find the bottom-most
+  foundation and build upwards, naming each level for its job (e.g. meta, config, data,
+  domain, service, api, ui, entry, tests). Does each layer hold several files doing one job?
+  Does any name repeat a subsystem or a folder? Tests import what they test, so a "tests"
+  layer goes above everything it imports,
+  at the top of the ladder.
+- A file's layer: it must sit at or above everything in its "imports" and at or below
+  everything in its "usedBy". Within that range, which job does it do?
+- Subsystems: if you explained this app in a few parts, what would they be? Is one swallowing
+  most of the code?
+- Operations: where does work start, and what outcome does each start reach? Is this one
+  really two flows, or the same flow as another? Is every file evidence in some step?
 
-Choosing the ladder:
-- Declare it once, bottom plane first, ordered by what may use what. A sound starting point is
-  ["meta","config","data","domain","service","api","ui","entry","tests"]: prose and constants at
-  the bottom, then types and pure logic, then I/O and coordination, then transport and screens,
-  then boot files, with tests above everything they test. Rename or split a level to fit this
-  repository's real jobs; the names above are a guide, not a fixed list.
-- Keep it short and legible. About a dozen layers is usually plenty. A layer earns its place when
-  several files share its job and sit at the same level. A layer holding one or two files that much
-  of the code imports is a warning: those files usually belong low, and the layer should fold into
-  the one below. A layer named for a subsystem, or for a folder rather than a job, is wrong.
+Pass 1, describe. Run install once, then loop next → read → apply until "remaining": 0.
+Every file entry needs all three: a one-sentence summary, tags from ${tags}, and a layer.
+Declare a layer before using it. "reason" says why a file came back: if a "changed" file's
+entry is still true, confirm it instead of rewriting it. Generated and vendored files are
+already settled for you; don't read them. Once files are done, declare subsystems along with
+the folder summaries.
+  { "layers": [...], "files": { "path": { "summary", "layer", "tags" } },
+    "folders": { "path": { "summary" } }, "subsystems": { "name": { "summary", "folders" } } }
 
-Placing files on layers:
-- A file's layer is its job, bounded by its imports. Check it against the "imports" and "usedBy"
-  lists that "next" prints, not against the folder it sits in: a file must sit at or above every
-  file in its "imports", and at or below every file in its "usedBy". Within those bounds, pick the
-  layer whose job it does; a panel that imports only types is still "ui". Files
-  nothing uses (boot scripts, mains, CLIs) sit at the top; files that import nothing in the
-  repository (types, constants, pure helpers) sit near the bottom.
-- One subsystem's files normally land on several layers: a browser's boot file is "entry", its
-  panels are "ui", its API clients are "data", its pure helpers lower still. If every file in
-  a subsystem lands on one layer, or a layer's name repeats a subsystem's name, the layering is
-  wrong — pick the level from the file's role and imports, not from the folder it sits in.
-- Layers are shared by every subsystem: declare each once in "layers" and let it hold files from
-  many subsystems. Do not declare the same layer once per subsystem.
-- When two layers import each other, no order fixes it: that is a real dependency cycle. Decide
-  whether one file is mislabeled (a type, interface, or pure helper such as a value object belongs
-  low) or whether the code needs changing. Do not reshuffle the whole ladder to hide a cycle.
-- Docs and config go on low layers of their own (e.g. "meta", "config"), since they import
-  nothing. Tests import the code they test, so a "tests" layer goes above everything it imports,
-  at the top of the ladder; put it lower and every test file is a red line on the map.
-
-The import graph reads TypeScript/JavaScript and C# only. Files in other languages (Kotlin, Rust,
-Swift, Python, and so on) show no "imports" or "usedBy" and cannot be checked by "refine", so place
-them by their job and say in your report that their layering was not checked.
-
-Rules:
-- Every file entry needs all three: a one-sentence summary, tags from ${tags}, and a layer.
-- Declare a layer before a file uses it. A layer not listed is refused.
-- If the architecture file declares no layers yet, declare them in the first apply, as in the example above. Declare "subsystems" with the folder summaries, as in the example above; each lists existing folders, and no folder is listed twice.
-- "next" gives back the next batch plus the declared "layers" and "subsystems" (each with its folders). Files come before folders, and each file's "missing" list says which of summary, layer, or tags it still needs. "next" also returns files that already have a summary but still lack a layer or tags.
-- The same loop updates a repository that was described before, so run it whenever the repository has changed; it only hands back what needs work. Each file has a "reason": "new", "changed" (its text is not what its entry was written from, and "current" shows that entry), or "incomplete". For a changed file, read it again: if its entry is still true, confirm it with "confirm --paths a,b" (no rewrite needed), otherwise rewrite what no longer fits. Before it reads anything, "next" moves the entry of a file that was moved (same text, new path) to its new path and drops the entries of files that were deleted.
-- Describe every file a batch names, including tests and docs; generated and vendored files are already settled for you, so do not read them.
-- Until the repository is fully described, the map draws only the files that already have an entry; describing a file makes it appear.
-- Repeat until "next" reports "remaining": 0.
-- If these commands fail, stop and say so rather than editing .codespace/architecture.json by hand.`
+The import graph reads only TypeScript/JavaScript and C#. Place files in other languages by
+their job, and say their layering was not checked.`
 }
