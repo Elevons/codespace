@@ -1467,7 +1467,7 @@
         "Avoid": "The bars at the bottom of the screen that a callout keeps clear of.",
         "Build": "Makes the layer and its three sets of elements the first time a pointer is needed.",
         "SafeArea": "The free screen: between the side panels, below the top bar and the top line, above the lens bar, the phone's tabs and sheet. Read from the page every twenty frames.",
-        "Describe": "Sets a callout's words only when they changed, and forgets its measured size then.",
+        "Describe": "Sets a callout's words only when they changed, and forgets its measured size then. A round badge numbers the callouts newest first: 1 is where the agent is now, 2 the place before, 3 the one before that.",
         "HideFrom": "Hides the sets of elements from an index on.",
         "PlaceAgentPointers": "Called each frame after the scene is drawn: finds where each pointer's anchor stands now, seats the callouts with layoutCallouts, and draws the leader lines in the colour of what the agent did, or an arrow at the edge for an anchor that is off the screen or behind the camera."
       }

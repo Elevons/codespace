@@ -13,6 +13,7 @@ import { BottomReserve, OpenSpan } from "./overlays.js";
 interface ISlot
 {
   box: HTMLDivElement;
+  rank: HTMLElement;
   who: HTMLElement;
   what: HTMLElement;
   where: HTMLElement;
@@ -51,10 +52,12 @@ function Build(): void
     box.className = "agent-pointer";
     const head = document.createElement("div");
     head.className = "head";
+    const rank = document.createElement("span");
+    rank.className = "rank";
     const who = document.createElement("b");
     const what = document.createElement("span");
     const where = document.createElement("em");
-    head.append(who, what, where);
+    head.append(rank, who, what, where);
     const say = document.createElement("div");
     say.className = "say";
     box.append(head, say);
@@ -62,7 +65,7 @@ function Build(): void
     arrow.className = "agent-arrow";
     arrow.textContent = "➤";
     layer.append(box, arrow);
-    slots.push({ box, who, what, where, say, arrow, line, dot, key: "", size: null });
+    slots.push({ box, rank, who, what, where, say, arrow, line, dot, key: "", size: null });
   }
   document.body.appendChild(layer);
 }
@@ -117,16 +120,18 @@ function SafeArea(width: number, height: number): ISafeArea
   return safe;
 }
 
-function Describe(slot: ISlot, group: IPointerGroup, caption: string): void
+function Describe(slot: ISlot, group: IPointerGroup, caption: string, rank: number): void
 {
   const title = PointerTitle(S.agentWho, group, NowVerb(group.kind));
-  const key = [title.who, title.what, title.where, caption, S.agentNarrateLeft > 0 ? "n" : "", group.cursor ? "c" : ""].join("|");
+  const key = [rank, title.who, title.what, title.where, caption, S.agentNarrateLeft > 0 ? "n" : "", group.cursor ? "c" : ""].join("|");
   if (key === slot.key)
   {
     return;
   }
   slot.key = key;
   slot.size = null;
+  slot.rank.textContent = String(rank);
+  slot.rank.title = rank === 1 ? "now" : rank === 2 ? "previous" : rank + " places back";
   slot.who.textContent = title.who;
   slot.what.textContent = " · " + title.what;
   slot.where.textContent = title.where === "" ? "" : " in " + title.where;
@@ -186,7 +191,7 @@ export function PlaceAgentPointers(): void
   for (const [index, entry] of shown.entries())
   {
     const slot = slots[index];
-    Describe(slot, entry.group, entry.group.cursor ? caption : "");
+    Describe(slot, entry.group, entry.group.cursor ? caption : "", index + 1);
     slot.box.style.visibility = "hidden";
     if (slot.size === null)
     {
@@ -205,6 +210,7 @@ export function PlaceAgentPointers(): void
     slot.box.style.opacity = opacity.toFixed(2);
     slot.box.style.borderColor = color;
     slot.who.style.color = color;
+    slot.rank.style.background = color;
     slot.box.style.transform = "translate(" + place.x.toFixed(1) + "px," + place.y.toFixed(1) + "px)";
     if (place.onScreen)
     {
