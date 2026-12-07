@@ -1424,9 +1424,9 @@
       ],
       "summary": "Places the names, tags, and steps the page wants on screen each frame, and says how much of the screen the panels and bars leave free.",
       "notes": {
-        "CollectLabels": "Names every file that differs from the last commit without waiting for a hover, so its label carries the CHANGED chip that opens that file's diff.",
-        "UpdateLabels": "Also places the agent's caption above its cursor file, and builds the CHANGED chip a changed file's label carries.",
-        "ILabelItem": "One name, tag, or step the page wants on screen this frame; a file's name also carries the path and the changed flag the CHANGED chip needs."
+        "CollectLabels": "Names every changed file with its CHANGED chip while there are few; past a handful it names only the pointed, traced, or chosen-folder ones and puts an N CHANGED chip on each other folder's label, which opens all of that folder's diffs.",
+        "UpdateLabels": "Also places the agent's caption above its cursor file, and builds the CHANGED chip a changed file's or folder's label carries, and widens the label's box by that chip so neighbours do not overlap it.",
+        "ILabelItem": "One name, tag, or step the page wants on screen this frame; a file's name also carries the path and the changed flag the CHANGED chip needs, and a folder's name the changed paths and chip text of its roll-up."
       }
     },
     "public/render/meshes.ts": {
@@ -3286,7 +3286,7 @@
           ]
         },
         {
-          "text": "Project and declutter folder and file labels, chip the files that differ from the last commit so their diff is one click away, and update the collapsible layer gauge.",
+          "text": "Project and declutter folder and file labels, chip the files that differ from the last commit (or, when many differ, their folders) so their diff is one click away, and update the collapsible layer gauge.",
           "files": [
             "public/render/labels.ts",
             "public/render/overlays.ts",

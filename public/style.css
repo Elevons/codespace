@@ -21,6 +21,7 @@
   /* A file that differs from the last commit: an amber edge on its name, and the CHANGED chip the design
      view's projected files carry, which opens that file's diff. */
   .label.file.changed { border: 1px solid rgba(240,160,32,.75); }
+  .label.folder.changed { white-space: nowrap; }
   .label .chg { pointer-events: auto; cursor: pointer; margin-left: 5px; padding: 0 5px; border-radius: 6px;
     border: 1px solid #f0a020; background: rgba(60,38,6,.92); color: #ffc65a;
     font: 700 8px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; }
