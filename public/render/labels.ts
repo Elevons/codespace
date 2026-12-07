@@ -4,6 +4,7 @@ import { V3, scene, camera, canvas, labelLayer } from "./scene.js";
 import { LabelOf, PlateLabel } from "../data/repo.js";
 import { RouteFolderHues, RouteRuns, RunLine } from "./route.js";
 import { BoxesOverlap, type IScreenBox } from "../core/declutter.js";
+import { OpenDiffAsync } from "../panels/diff.js";
 
 import { UpdateGauge, UpdateRail } from "./overlays.js";
 
@@ -18,6 +19,8 @@ interface ILabelItem
   priority: number;
   color: string;
   opacity: number;
+  path?: string;      // set on a file's name: what the CHANGED chip opens
+  changed?: boolean;  // whether that file differs from the last commit
 }
 
 const labelPool: HTMLDivElement[] = [];
@@ -100,14 +103,41 @@ function CollectLabels(): ILabelItem[]
     const tags = S.FILE_TAGS.get(record.path);
     // Only the file you chose or point at gets the tags line; the rest stay to one row.
     const caption = (chosenFile || hovered) && tags ? tags.join(" · ") : "";
-    wanted.push({ key: "f" + record.path, text: name, pos: position, caption, priority: Math.min(hovered ? 0 : 4, chosenFile ? 1 : 4), cls: hovered ? "file hover" : "file", color: "", opacity: 1 });
+    // A file that differs from the last commit carries the same CHANGED chip the design view shows on
+    // its projected files, so the change is one click away in the city as well.
+    const changed = (S.FILE_CHANGES.get(record.path) ?? 0) > 0;
+    wanted.push({ key: "f" + record.path, text: name, pos: position, caption, priority: Math.min(hovered ? 0 : 4, chosenFile ? 1 : 4), cls: hovered ? "file hover" : "file", color: "", opacity: 1, path: record.path, changed });
   }
   return wanted.sort((first, second) => first.priority - second.priority);
 }
 
 
+// One delegated listener serves every CHANGED chip. The labels are pooled and reused, so a listener per
+// chip would pile up on the same element each time its markup was rebuilt.
+let chipsWired = false;
+function WireChips(): void
+{
+  if (chipsWired)
+  {
+    return;
+  }
+  chipsWired = true;
+  labelLayer.addEventListener("click", (event) =>
+  {
+    const target = event.target as HTMLElement;
+    const chip = target.closest?.("[data-diff]") as HTMLElement | null;
+    if (chip === null || chip === undefined)
+    {
+      return;
+    }
+    event.stopPropagation();
+    void OpenDiffAsync([chip.dataset.diff!]);
+  });
+}
+
 function UpdateLabels(): void
 {
+  WireChips();
   const width = canvas.clientWidth, height = canvas.clientHeight;
   const transform = scene.getTransformMatrix();
   const viewport = camera.viewport.toGlobal(width, height);
@@ -158,12 +188,22 @@ function UpdateLabels(): void
       labelPool.push(element);
     }
     used++;
-    const signature = item.key + "|" + item.cls + "|" + item.text + "|" + caption;
+    const signature = item.key + "|" + item.cls + "|" + item.text + "|" + caption + (item.changed ? "|changed" : "");
     if (element.dataset.signature !== signature)
     {
       element.dataset.signature = signature;
-      element.className = "label " + item.cls;
-      element.textContent = item.text;
+      element.className = "label " + item.cls + (item.changed ? " changed" : "");
+      element.replaceChildren(document.createTextNode(item.text));
+      if (item.changed === true && item.path !== undefined)
+      {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "chg";
+        chip.textContent = "CHANGED";
+        chip.title = "Show the change in " + item.path;
+        chip.dataset.diff = item.path;
+        element.appendChild(chip);
+      }
       if (caption !== "")
       {
         const line = document.createElement("small");

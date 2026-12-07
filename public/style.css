@@ -18,6 +18,13 @@
   .label.folder.sel { background: rgba(31,111,235,.94); color: #fff; font-weight: 600; }
   .label.file { padding: 1px 4px; font-size: 9.5px; color: #aab6c4; background: rgba(13,17,23,.7); }
   .label.file.hover { color: #fff; background: rgba(48,54,61,.92); font-size: 10.5px; }
+  /* A file that differs from the last commit: an amber edge on its name, and the CHANGED chip the design
+     view's projected files carry, which opens that file's diff. */
+  .label.file.changed { border: 1px solid rgba(240,160,32,.75); }
+  .label .chg { pointer-events: auto; cursor: pointer; margin-left: 5px; padding: 0 5px; border-radius: 6px;
+    border: 1px solid #f0a020; background: rgba(60,38,6,.92); color: #ffc65a;
+    font: 700 8px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; }
+  .label .chg:hover { background: rgba(120,76,12,.95); color: #fff; }
   /* The layer gauge: a coloured bar per layer against one edge, its name small and faint beside it. */
   #layer-gauge { position: absolute; left: 0; top: 0; will-change: transform; }
   #layer-gauge .lseg { display: flex; align-items: stretch; gap: 9px; padding: 2px 0; pointer-events: auto; cursor: pointer;
