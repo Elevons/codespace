@@ -20,6 +20,7 @@ interface IAgentHost
   world(anchor: IAnchor): BABYLON.Vector3 | null;
   goalOf(path: string): IFollowGoal | null;
   open(goal: IFollowGoal): void;
+  openShown(paths: readonly string[]): string | null | undefined;
   light(groups: readonly IPointerGroup[]): void;
 }
 
@@ -98,6 +99,25 @@ function Feed(event: FollowEvent): void
   {
     host.open(next.open);
   }
+}
+
+// A show is deliberate: the host opens the operation holding the shown files (or the root when none does),
+// and follow is told so it neither pauses the open nor drills elsewhere at once. False means nothing was
+// opened and the caller frames the files itself.
+export function OpenForShown(paths: readonly string[]): boolean
+{
+  if (host === null || !IsDesign())
+  {
+    return false;
+  }
+  const opened = host.openShown(paths);
+  if (opened === undefined)
+  {
+    return false;
+  }
+  const key = opened === null ? follow.key : "operation:" + opened;
+  follow = { ...follow, key, goal: opened === null ? follow.goal : { kind: "operation", name: opened }, opened: key, pausedUntil: 0 };
+  return true;
 }
 
 export function SetAgentFollow(on: boolean): void

@@ -10,7 +10,7 @@ import { SetSpin } from "./toolbar.js";
 import { Build } from "../render/city.js";
 import { RecenterTarget } from "../render/meshes.js";
 import { RouteTargets } from "../render/route.js";
-import { NoteActivity } from "../render/agent.js";
+import { NoteActivity, OpenForShown } from "../render/agent.js";
 import type { IFileRecord } from "../core/types.js";
 
 import type { IShown } from "../data/shown.js";
@@ -132,6 +132,12 @@ function Show(shown: IShown): void
   RenderShowing();
   RenderEdges();
   RouteTargets();
+  // On the campus a file outside the open operation is a speck, so the operation that holds the files opens
+  // and its own framing runs instead of framing the specks.
+  if (OpenForShown(paths))
+  {
+    return;
+  }
   const spots = S.trace.paths.map((path) => S.fileRecords.get(path)).filter((rec): rec is IFileRecord => rec !== undefined).map((rec) => rec.target);
   if (spots.length > 0)
   {

@@ -5,7 +5,7 @@ import type { IProjection } from "./projection.js";
 import { SubsystemOfPath } from "../core/subsystems.js";
 import { AgentVisible, RegisterAgentHost, AGENT_COLORS, SHOWN_COLOR, cityDrawn } from "../render/agent.js";
 import type { IAnchor, IDrawn, IPointerGroup } from "../core/pointers.js";
-import type { IFollowGoal } from "../core/follow.js";
+import { PickOperation, type IFollowGoal } from "../core/follow.js";
 import { trail } from "./designconst.js";
 import { D, Hooks, SideColor, ITray, listBody, OpShown, TintOver } from "./designstate.js";
 import { ApplyActive } from "./choice.js";
@@ -105,6 +105,19 @@ function AgentGoal(given: string): IFollowGoal | null
   }
   const subsystem = SubsystemOfPath(S.SUBSYSTEM_DEFS, path);
   return subsystem !== undefined && D.view.codespace.trays.some((tray) => tray.subsystem === subsystem) ? { kind: "subsystem", name: subsystem } : null;
+}
+
+// Opens the operation that holds the most shown files, or the root when none does, so the shown files are
+// drawn in place rather than as specks. Undefined when the campus cannot be opened this way.
+function OpenShown(paths: readonly string[]): string | null | undefined
+{
+  if (D.view.codespace === null || D.view.codespace.spots.length === 0 || D.nav.lens === "folders")
+  {
+    return undefined;
+  }
+  const name = PickOperation(paths, OperationsNaming, trail.operation);
+  Hooks.designOpen(name === null ? "root" : "operation", name ?? "");
+  return name;
 }
 
 // Makes the buildings, trays, and folder headers that stand for the files in play glow: the files under
@@ -245,6 +258,7 @@ export function RegisterAgent(): void
     world: AgentWorld,
     goalOf: AgentGoal,
     open: (goal) => Hooks.designOpen(goal.kind, goal.name),
+    openShown: OpenShown,
     light: LightAgent,
   });
 }

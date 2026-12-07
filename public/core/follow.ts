@@ -93,3 +93,31 @@ export function FollowStep(state: IFollowState, event: FollowEvent, context: IFo
   }
   return { state: { ...nextState, opened: nextState.key }, open: nextState.goal };
 }
+
+export interface IOperationNaming { name: string; shown: boolean }
+
+// The shown operation that names the most of the paths; a tie goes to the one already open, then the first met.
+export function PickOperation(paths: readonly string[], namingOf: (path: string) => IOperationNaming[], open: string | null): string | null
+{
+  const counts = new Map<string, number>();
+  for (const path of new Set(paths))
+  {
+    for (const one of namingOf(path))
+    {
+      if (one.shown)
+      {
+        counts.set(one.name, (counts.get(one.name) ?? 0) + 1);
+      }
+    }
+  }
+  let best: string | null = null, bestCount = 0;
+  for (const [name, count] of counts)
+  {
+    if (count > bestCount || (count === bestCount && name === open))
+    {
+      best = name;
+      bestCount = count;
+    }
+  }
+  return best;
+}

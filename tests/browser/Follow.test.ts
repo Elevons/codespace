@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { FollowPauseMs, FollowStep, IsPaused, NewFollow, type FollowEvent, type IFollowGoal, type IFollowState } from '../../public/core/follow.ts'
+import { PickOperation, FollowPauseMs, FollowStep, IsPaused, NewFollow, type FollowEvent, type IFollowGoal, type IFollowState } from '../../public/core/follow.ts'
 
 const OperationGoal = (name: string): IFollowGoal => ({ kind: 'operation', name })
 const SubsystemGoal = (name: string): IFollowGoal => ({ kind: 'subsystem', name })
@@ -73,4 +73,26 @@ test('When the turn ends the view stays, and the next turn may open the same pla
     assert.deepEqual(first.opened, [null, OperationGoal('A'), null, null])
     const next = RunFollow([MakeTouch(OperationGoal('A'), 10), MakeTouch(OperationGoal('A'), 11)], false, first.state)
     assert.deepEqual(next.opened, [null, OperationGoal('A')])
+})
+
+const Naming = (table: Record<string, string[]>, hidden: string[] = []) => (path: string) => (table[path] ?? []).map((name) => ({ name, shown: !hidden.includes(name) }))
+
+test('the operation naming most paths wins', () =>
+{
+    const naming = Naming({ a: ['x', 'y'], b: ['y'], c: ['y', 'x'] })
+    assert.equal(PickOperation(['a', 'b', 'c'], naming, null), 'y')
+})
+
+test('a tie prefers the open operation, else the first', () =>
+{
+    const naming = Naming({ a: ['x', 'y'] })
+    assert.equal(PickOperation(['a'], naming, 'y'), 'y')
+    assert.equal(PickOperation(['a'], naming, null), 'x')
+})
+
+test('filtered-out operations and unnamed paths are ignored', () =>
+{
+    const naming = Naming({ a: ['x'], b: ['y'] }, ['x'])
+    assert.equal(PickOperation(['a', 'b', 'z'], naming, null), 'y')
+    assert.equal(PickOperation(['z'], naming, null), null)
 })

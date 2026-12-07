@@ -188,6 +188,7 @@
       "tags": ["ui", "orchestrate"],
       "summary": "Lights the campus buildings, trays, and step rows the files in play stand in — an agent's work in its colours, a shown set in the route colour — and hands the agent layer where each touched file sits.",
       "notes": {
+        "OpenShown": "Opens the operation that holds the most shown files, or the root when none does, so the shown files are drawn in place instead of as specks. Declines on the folders lens or before the campus is built; the operation's own opening frames it.",
         "AgentDrawn": "What the campus draws for an agent's pointer: the city's folder and file rules plus the campus's own operation, subsystem, and header fields.",
         "LightAgent": "Makes the buildings, trays, and folder headers that stand for the files in play glow: the files under an agent's pointers in its colours, and the files the map is asked to show (a tool's show) in the route colour, so a highlight drawn for the city's file boxes reads on the campus lenses too. A shown file drawn as its own box, in an open operation's projection, lights there instead."
       }
@@ -450,6 +451,7 @@
       "tags": ["core"],
       "summary": "The rules for when the view drills to where an agent is working, as a state machine the page feeds with touches and input.",
       "notes": {
+        "PickOperation": "Chooses the shown operation that names the most of the given files; a tie goes to the operation already open, then the first met. Used when a show opens the campus where its files are.",
         "IFollowGoal": "What to open: an operation, or a subsystem for a file no operation names.",
         "IFollowState": "What the follower remembers: the place of the agent's latest touches, how many in a row, whether one was an edit, what it opened last, when its pause ends, and whether the turn ended.",
         "FollowEvent": "What the follower is told: a file touch with its place, the user's input, a resume, a clock tick, or the end of the turn.",
@@ -1043,6 +1045,7 @@
       "tags": ["ui", "orchestrate"],
       "summary": "The Showing panel: what is shown and the numbered list of a route's steps, and the page's view stream, which also hands the design view what a tool asks to open.",
       "notes": {
+        "Show": "On the campus, opens the operation holding the shown files and leaves its own framing to run, since a file outside the open operation is only a speck; in the city it frames the files' places.",
         "events.onmessage": "Also hands activity events to the agent drawing and to the Agents tab.",
         "FrameSpots": "Frames a set of points: from further back the more they spread, and never closer than the old radius."
       }
@@ -1052,6 +1055,7 @@
       "tags": ["ui"],
       "summary": "Keeps what an agent is doing: the files it touched lit and fading with the newest as the cursor, the pointers' groups, the line at the top, and following it to where it works.",
       "notes": {
+        "OpenForShown": "A show is deliberate, so the host opens the operation holding the shown files, or the root when none does, whatever the Follow toggle says. The follower is told what was opened and its pause is cleared, so it neither waits out an earlier pause nor drills somewhere else at once. False means nothing was opened and the caller frames the files itself.",
         "cityDrawn": "What the folder city draws, for choosing anchors; exported so the campus description starts from the same folder and file rules.",
         "NoteActivity": "Takes one activity and keeps what the map draws for it: the files it touched (lit, newest first), the cursor, the pinned or latest sentence, and what it is doing. An end activity, the turn's last, clears the lit files, the cursor, and the pointers at once so the map is not left dimmed on the last thing the agent touched.",
         "RegisterAgentInput": "Wires the pointer, wheel, and key input the map reads, at boot.",
@@ -2035,7 +2039,7 @@
     "tests/browser/Follow.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests when following the agent opens an operation or a subsystem: the dwell, an edit, the pause, resume, a held file, and the end of a turn."
+      "summary": "Tests when following the agent opens an operation or a subsystem: the dwell, an edit, the pause, resume, a held file, and the end of a turn; and which operation a show opens."
     },
     "tests/browser/Pointers.test.ts": {
       "layer": "tests",
