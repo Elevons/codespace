@@ -26,7 +26,8 @@ interface ILabelItem
 const labelPool: HTMLDivElement[] = [];
 
 // What to name on screen: shallow folders and the chosen block's neighbourhood,
-// the chosen folder's files once you are close, and the file under the pointer.
+// the chosen folder's files once you are close, the file under the pointer, and
+// every file that differs from the last commit.
 // A traced code path's files are named in the step rail instead (see UpdateRail).
 function CollectLabels(): ILabelItem[]
 {
@@ -75,18 +76,23 @@ function CollectLabels(): ILabelItem[]
     wanted.push({ key: "r" + index, text: LabelOf(node), pos: RunLine(run)[0], cls: "folder routed strip", caption: "", priority: 2, color: run.hue, opacity: 1 });
   }
 
-  // File names: the chosen folder's files when close up, and whatever is hovered.
+  // File names: the chosen folder's files when close up, the file under the pointer, and every file that
+  // differs from the last commit. A changed file is named without waiting for a pointer, so the Folders
+  // view shows what changed the way the design view's buildings and projected tags do.
   const railed = S.trace !== null && S.trace.trace;
   for (const record of S.fileRecords.values())
   {
     const near = camera.radius < 40;
     const shown = S.trace !== null && S.trace.set.has(record.path);
     const hovered = record.path === Chosen.hovered;
+    // A file that differs from the last commit carries the same CHANGED chip the design view shows on
+    // its projected files, so the change is one click away in the city too.
+    const changed = (S.FILE_CHANGES.get(record.path) ?? 0) > 0;
     if (railed && shown && !hovered)
     {
       continue;
     }
-    const named = shown || hovered || (near && record.node === Chosen.node);
+    const named = shown || hovered || changed || (near && record.node === Chosen.node);
     if (!named)
     {
       continue;
@@ -103,10 +109,9 @@ function CollectLabels(): ILabelItem[]
     const tags = S.FILE_TAGS.get(record.path);
     // Only the file you chose or point at gets the tags line; the rest stay to one row.
     const caption = (chosenFile || hovered) && tags ? tags.join(" · ") : "";
-    // A file that differs from the last commit carries the same CHANGED chip the design view shows on
-    // its projected files, so the change is one click away in the city as well.
-    const changed = (S.FILE_CHANGES.get(record.path) ?? 0) > 0;
-    wanted.push({ key: "f" + record.path, text: name, pos: position, caption, priority: Math.min(hovered ? 0 : 4, chosenFile ? 1 : 4), cls: hovered ? "file hover" : "file", color: "", opacity: 1, path: record.path, changed });
+    // A changed file's name outranks the routine ones, so its CHANGED chip wins the screen space it needs.
+    const priority = hovered ? 0 : chosenFile ? 1 : changed ? 2 : 4;
+    wanted.push({ key: "f" + record.path, text: name, pos: position, caption, priority, cls: hovered ? "file hover" : "file", color: "", opacity: 1, path: record.path, changed });
   }
   return wanted.sort((first, second) => first.priority - second.priority);
 }

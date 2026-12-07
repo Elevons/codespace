@@ -1424,7 +1424,7 @@
       ],
       "summary": "Places the names, tags, and steps the page wants on screen each frame, and says how much of the screen the panels and bars leave free.",
       "notes": {
-        "CollectLabels": "Marks a file that differs from the last commit, so its name carries the CHANGED chip that opens that file's diff.",
+        "CollectLabels": "Names every file that differs from the last commit without waiting for a hover, so its label carries the CHANGED chip that opens that file's diff.",
         "UpdateLabels": "Also places the agent's caption above its cursor file, and builds the CHANGED chip a changed file's label carries.",
         "ILabelItem": "One name, tag, or step the page wants on screen this frame; a file's name also carries the path and the changed flag the CHANGED chip needs."
       }
