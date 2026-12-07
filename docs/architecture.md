@@ -208,7 +208,7 @@ the two trees cannot drift.
   in no operation), and a move to another operation needs the same dwell (`FollowStep` in `public/core/follow.ts`).
   Any pointer, wheel, or key press on the map, and any click in the Outliner, pauses it for twenty seconds ("Follow
   paused · resume" in the top line); it never leaves a file the person has open, and stays where it is when the turn
-  ends. The Folders city is not drilled. The View tab's "Show on map" box (it works with `--no-chat`) turns all of this off. The Insights panel's **Agents** tab lists every
+  ends. The Folders city is not drilled. The View tab's "Show on map" box (it works with `--no-chat`) turns the agent's own drawing off — its pointers and the files it touched — while a set a tool asked the map to show keeps its highlight. The Insights panel's **Agents** tab lists every
   agent seen, one row each (live dot, latest verb and file, latest sentence; live means no `end` and activity within twenty seconds, here and in `GET /api/activity`; the server keeps one trail per agent, and
   `GET /api/activity?agent=` returns one), and works with `--no-chat`. Clicking a row focuses its cursor file on this page,
   and Replay and Save as flow act on that agent's trail.

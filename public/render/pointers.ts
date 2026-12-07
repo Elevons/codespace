@@ -156,7 +156,10 @@ function HideFrom(firstIndex: number): void
 
 export function PlaceAgentPointers(): void
 {
-  const groups = S.agentOn ? AgentPointerGroups() : [];
+  // Always asked, whatever the agent overlay is set to: AgentPointerGroups also applies the campus light,
+  // and that light carries the set a tool drew on the map, which is the map's own highlight rather than the
+  // agent's. With the overlay off it finds no pointers, so only the shown set is lit.
+  const groups = AgentPointerGroups();
   if (layer === null)
   {
     if (groups.length === 0)
