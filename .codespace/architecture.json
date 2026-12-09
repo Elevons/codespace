@@ -48,6 +48,10 @@
     "map-view": {
       "summary": "The 3D map's view: the city's treemap, import wires, pads, labels, and shared thin-instance primitives, drawn on one Babylon scene with the design campus's tray, hex, drill, and circuit layouts, its holographic projections, and its runtime, lenses, and docked sheet.",
       "folders": ["public/render", "public/codespace"]
+    },
+    "deployment": {
+      "summary": "The side feature that ships Codespace to other agents: a Tauri desktop shell and a stdio MCP server that read the map server's tools and forward an agent's calls to the live map.",
+      "folders": ["desktop"]
     }
   },
   "files": {
@@ -84,6 +88,11 @@
       "layer": "config",
       "tags": ["config"],
       "summary": "The host manifest for this app: the setup and start commands and the tools endpoint a host such as Bartleby reads."
+    },
+    "desktop/README.md": {
+      "layer": "docs",
+      "tags": ["config"],
+      "summary": "The desktop-deployment package's front page: what the side feature is and the layout it will grow into."
     },
     "docs/FUTURE.md": {
       "layer": "docs",
@@ -2300,6 +2309,9 @@
     },
     ".trail/learnings": {
       "summary": "One file per saved learning."
+    },
+    "desktop": {
+      "summary": "The desktop-deployment package: the Tauri shell, the MCP server, and the release staging, kept separate from the root build."
     },
     "docs": {
       "summary": "The full documentation: the architecture file, the glossary, the review rubric, and deferred ideas."
