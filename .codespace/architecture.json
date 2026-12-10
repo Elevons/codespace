@@ -98,7 +98,7 @@
     "desktop/mcp/Bridge.ts": {
       "layer": "api",
       "tags": ["core", "io"],
-      "summary": "Turns the map server's own tool list into MCP tools and forwards each call to the tool's route.",
+      "summary": "Turns the map server's own tool list into MCP tools, forwards each call to the tool's route, and tells the map what each call touched.",
       "notes": {
         "IBridgeTarget": "Where the map is: its address, the repository query to add, and the page address.",
         "IMcpTool": "A tool as the MCP lists it.",
@@ -110,7 +110,9 @@
         "Bridge.CallAsync": "Runs one tool: the tool's fixed values win over the agent's input, GET sends a query and POST sends JSON, and the repo tool's answer starts with the map's address.",
         "Bridge.GetAsync": "Sends a GET with the arguments as a query, skipping undefined values and writing non-text values as JSON.",
         "Bridge.PostAsync": "Sends a POST with the arguments as a JSON body.",
-        "Bridge.AddRepo": "Adds the repository query when the server shows another repository and the call did not choose one."
+        "Bridge.AddRepo": "Adds the repository query when the server shows another repository and the call did not choose one.",
+        "Bridge.ReportAsync": "Tells the map what a call touched, so an agent's work lights the map without the model reporting it. Only a call that names files is worth telling, and a refusal is swallowed.",
+        "Bridge.PathsOf": "The file paths a call names: a single path or folder, and the paths of a shown-file list."
       }
     },
     "desktop/mcp/Host.ts": {
@@ -2814,6 +2816,7 @@
         "rules": [
           "Standard output carries only the protocol; messages go to standard error.",
           "The MCP never keeps a second copy of the tool list.",
+          "Every call that names files is reported to the map's activity, so the map lights up without the model asking.",
           "An agent's config names the copy in the home folder, never a path inside the app.",
           "The installer writes only when asked, and names the config it would change first."
         ]

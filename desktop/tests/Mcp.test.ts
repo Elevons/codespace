@@ -70,6 +70,30 @@ test('The MCP server lists the map tools and forwards calls to the live map', as
     }
 })
 
+test('A forwarded call reports activity to the map without the model asking', async () =>
+{
+    const root = await BuildFixtureAsync()
+    const desktopFile = join(root, 'desktop.json')
+    process.env.CODESPACE_DESKTOP_FILE = desktopFile
+    const started = await Host.StartAsync({ repo: root, codespace: CodespaceRoot, attach: false })
+    try
+    {
+        const bridge = await Bridge.LoadAsync({ baseUrl: started.baseUrl, repoQuery: started.repoQuery, viewerUrl: started.viewerUrl })
+        const reply = await bridge.CallAsync('source', { path: 'src/a.ts' })
+        assert.notEqual(reply.isError, true)
+
+        const activity = await (await fetch(`${started.baseUrl}/api/activity`)).json() as { trail: { kind: string, paths: string[] }[] }
+        const row = [...activity.trail].reverse().find((item) => item.paths.includes('src/a.ts'))
+        assert.equal(row?.kind, 'read')
+    }
+    finally
+    {
+        started.Stop()
+        delete process.env.CODESPACE_DESKTOP_FILE
+        await rm(root, { recursive: true, force: true })
+    }
+})
+
 test('The bridge refuses a tool whose shape it does not know', () =>
 {
     const known = MapTools[0]!

@@ -89,6 +89,10 @@ export class Bridge
             const args = { ...input, ...tool.fixed }
             const response = tool.method === 'GET' ? await this.GetAsync(tool, args) : await this.PostAsync(tool, args)
             const text = await response.text()
+            if (response.ok)
+            {
+                await this.ReportAsync(tool, args)
+            }
             const shown = name === RepoToolName && response.ok ? `Map: ${this.target.viewerUrl}\n${text}` : text
             return Bridge.Reply(shown, !response.ok)
         }
@@ -123,6 +127,58 @@ export class Bridge
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify(args),
         })
+    }
+
+    // Tells the map what this call touched, so an agent's work lights up the map without the model
+    // having to report it. Only calls that name files are worth telling.
+    private async ReportAsync(tool: IMapTool, args: Record<string, unknown>): Promise<void>
+    {
+        const paths = Bridge.PathsOf(args)
+        if (paths.length === 0)
+        {
+            return
+        }
+        const query = new URLSearchParams()
+        this.AddRepo(query)
+        const body = { kind: tool.writes ? 'edit' : 'read', paths, text: tool.name }
+        try
+        {
+            await fetch(`${this.target.baseUrl}/api/activity?${query.toString()}`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(body),
+            })
+        }
+        catch
+        {
+            // The map need not hear about every call; a call that worked stays a call that worked.
+        }
+    }
+
+    // The file paths a call names: a single path or folder, and the paths of a shown-file list.
+    private static PathsOf(args: Record<string, unknown>): string[]
+    {
+        const found: string[] = []
+        for (const key of ['path', 'folder'])
+        {
+            const value = args[key]
+            if (typeof value === 'string' && value.trim() !== '')
+            {
+                found.push(value)
+            }
+        }
+        if (Array.isArray(args.files))
+        {
+            for (const entry of args.files)
+            {
+                const path = (entry as { path?: unknown } | null)?.path
+                if (typeof path === 'string' && path.trim() !== '')
+                {
+                    found.push(path)
+                }
+            }
+        }
+        return [...new Set(found)].slice(0, 50)
     }
 
     private AddRepo(query: URLSearchParams): void
