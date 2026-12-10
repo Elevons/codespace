@@ -14,9 +14,9 @@ lockfile, and `npm start` never see it, and nothing here changes what Bartleby c
   keeps a second copy of the tool list. It refuses to start if a tool carries a key it does not know.
   `Install.ts` finds the coding agents on a machine and writes Codespace into each one's MCP config.
 - `src-tauri/` — the Tauri 2 shell. Its File menu opens a repository folder, points a running map at
-  another repository, and connects the agents found on the machine. It spawns a bundled Node binary that
-  runs the existing server, then shows the map in the app window, and writes `~/.codespace/desktop.json`
-  (`{port, pid, repo}`) while it runs.
+  another repository, connects the agents found on the machine, and checks for app updates. It spawns a
+  bundled Node binary that runs the existing server, then shows the map in the app window, and writes
+  `~/.codespace/desktop.json` (`{port, pid, repo}`) while it runs.
 - `scripts/` — `Stage.ts` gathers the server tree, the MCP, and the Node binary for a build; `Icon.ts` writes
   a plain source icon for `tauri icon`.
 - `ui/` — the page the window shows until the server answers.
@@ -82,3 +82,16 @@ and Tauri's system libraries for the last step. `npm run typecheck` and `npm tes
 `.github/workflows/desktop.yml` builds Linux and Windows installers on every pull request that touches this
 feature or the server. Pushing a tag that starts with `desktop-v`, for example `desktop-v0.1.0`, also uploads
 the installers to a draft GitHub release.
+
+## Updates
+
+A packaged build checks the newest published release once at startup and, when one is newer, asks whether to
+install it and restart. **File → Check for updates…** runs the same check on demand. The check reads
+`https://github.com/Elevons/codespace/releases/latest/download/latest.json`, so an update is only offered
+after the release that carries it is published, not while it is still a draft.
+
+Tauri verifies every download against a minisign key. The public key lives in `tauri.conf.json` under
+`plugins.updater.pubkey`; the private key is the repository secret `TAURI_SIGNING_PRIVATE_KEY`, which
+`tauri-action` uses to sign each installer and to write `latest.json` beside them. Losing the private key
+means no future update can be signed, so keep a copy of `~/.codespace/updater.key`. Regenerating the pair
+means replacing both the secret and the public key in `tauri.conf.json`.

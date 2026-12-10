@@ -27,5 +27,11 @@
       "resources/codespace/": "codespace/",
       "resources/desktop/": "desktop/"
     }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEzM0VDQUIyNkVCRkU0MzUKUldRMTVMOXVzc28rRTAyRTdRRE5RYXZqcE1pWllhRy94WlhOWXlMVlBMTnNOWjdxQ2tIQUFWOGEK",
+      "endpoints": ["https://github.com/Elevons/codespace/releases/latest/download/latest.json"]
+    }
   }
 }

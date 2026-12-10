@@ -11,6 +11,7 @@ use tauri::{AppHandle, Manager, RunEvent};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_shell::process::CommandChild;
 use tauri_plugin_shell::ShellExt;
+use tauri_plugin_updater::UpdaterExt;
 
 const START_TIMEOUT: Duration = Duration::from_secs(60);
 
@@ -32,15 +33,25 @@ fn main() {
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Running(Mutex::new(None)))
         .setup(|app| {
             build_menu(&app.handle())?;
             // The folder picker blocks, so everything after setup runs off the main thread.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
-                if let Err(message) = start(&handle) {
-                    report(&handle, &message);
-                    handle.exit(1);
+                match start(&handle) {
+                    // A packaged build checks quietly for an update once the map is up.
+                    Ok(true) => {
+                        if node_binary().is_some() {
+                            let _ = check_for_updates(&handle, true);
+                        }
+                    }
+                    Ok(false) => {}
+                    Err(message) => {
+                        report(&handle, &message);
+                        handle.exit(1);
+                    }
                 }
             });
             Ok(())
@@ -63,6 +74,14 @@ fn main() {
                         }
                     });
                 }
+                "check-updates" => {
+                    let handle = app.clone();
+                    std::thread::spawn(move || {
+                        if let Err(message) = check_for_updates(&handle, false) {
+                            report(&handle, &message);
+                        }
+                    });
+                }
                 _ => {}
             }
         })
@@ -81,21 +100,23 @@ fn build_menu(app: &AppHandle) -> tauri::Result<()> {
     // "Connect an agent…" works only in a packaged build, where the installer and the bundled Node are
     // both on disk; a dev run leaves the item disabled.
     let connect = MenuItem::with_id(app, "connect-agent", "Connect an agent…", packaged_installer(app).is_some(), None::<&str>)?;
+    let updates = MenuItem::with_id(app, "check-updates", "Check for updates…", packaged_installer(app).is_some(), None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = PredefinedMenuItem::quit(app, None)?;
-    let file = Submenu::with_items(app, "File", true, &[&open, &connect, &separator, &quit])?;
+    let file = Submenu::with_items(app, "File", true, &[&open, &connect, &updates, &separator, &quit])?;
     let menu = Menu::with_items(app, &[&file])?;
     app.set_menu(menu)?;
     Ok(())
 }
 
-// First run: ask for a repository, then serve it.
-fn start(app: &AppHandle) -> Result<(), String> {
+// First run: ask for a repository, then serve it. Returns whether it served one.
+fn start(app: &AppHandle) -> Result<bool, String> {
     let Some(repo) = pick(app)? else {
         app.exit(0);
-        return Ok(());
+        return Ok(false);
     };
-    serve(app, &repo)
+    serve(app, &repo)?;
+    Ok(true)
 }
 
 // The File menu's "Open repository…": reuse the running server when there is one, otherwise start it.
@@ -171,6 +192,36 @@ fn pick(app: &AppHandle) -> Result<Option<PathBuf>, String> {
         return Ok(None);
     };
     Ok(Some(picked.into_path().map_err(|error| error.to_string())?))
+}
+
+// Look for a newer release. When quiet, a run that finds nothing says nothing and returns.
+fn check_for_updates(app: &AppHandle, quiet: bool) -> Result<(), String> {
+    let updater = app.updater().map_err(|error| error.to_string())?;
+    let found = tauri::async_runtime::block_on(updater.check()).map_err(|error| error.to_string())?;
+
+    let Some(update) = found else {
+        if !quiet {
+            let current = app.package_info().version.to_string();
+            app.dialog().message(format!("Codespace {current} is the newest version.")).title("Codespace").kind(MessageDialogKind::Info).blocking_show();
+        }
+        return Ok(());
+    };
+
+    let agreed = app
+        .dialog()
+        .message(format!("Codespace {} is available. Install it and restart?", update.version))
+        .title("Update available")
+        .buttons(MessageDialogButtons::YesNo)
+        .blocking_show();
+    if !agreed {
+        return Ok(());
+    }
+
+    tauri::async_runtime::block_on(update.download_and_install(|_chunk, _total| {}, || {}))
+        .map(|_| ())
+        .map_err(|error| format!("The update failed: {error}"))?;
+    app.dialog().message("Codespace was updated. It will restart now.").title("Codespace").kind(MessageDialogKind::Info).blocking_show();
+    app.restart();
 }
 
 fn serve(app: &AppHandle, repo: &PathBuf) -> Result<(), String> {
