@@ -689,7 +689,7 @@
         "CODE_FILE": "The files read for their line count and declarations; every other type is shown, not scanned.",
         "TS_JS_FILE": "The code files whose imports are read as TypeScript or JavaScript, by relative specifier.",
         "ISymbolInfo": "One declaration a source file lists: its name, the line it starts on, and the source it spans.",
-        "SymbolsOf": "The functions, classes, interfaces, and variables a script declares, each with its source. A TypeScript shape and a C# shape are both read: a C# type is found past its access modifiers, and a C# member is found by the name before its \"(\", \"{\", \"=>\", \"=\", or \";\", since C# writes the type first."
+        "SymbolsOf": "The functions, classes, interfaces, and variables a script declares, each with its source. A TypeScript shape and a C# shape are both read: a C# type is found past its access modifiers, and a C# member is found by the name before its type parameters and its \"(\", \"{\", \"=>\", \"=\", or \";\", since C# writes the type first."
       }
     },
     "public/core/tags.ts": {

@@ -93,6 +93,20 @@ test('symbolsOf reads a C# type and its members, which name themselves after the
     assert.deepEqual(found.variables.map((item) => item.name), ['Count', 'Name'])
 })
 
+test('symbolsOf reads a generic C# method, whose name sits before its type parameters', () =>
+{
+    const found = SymbolsOf([
+        'public class Box',
+        '{',
+        '    public T Get<T>(T item) => item;',
+        '    public List<T> All<T>() { return null; }',
+        '}',
+    ].join('\n'))
+
+    assert.deepEqual(found.classes.map((item) => item.name), ['Box'])
+    assert.deepEqual(found.functions.map((item) => item.name), ['Get', 'All'])
+})
+
 test('CODE_FILE accepts code files and rejects files that are not code', () =>
 {
     for (const path of ['src/a.ts', 'a.tsx', 'a.mts', 'a.js', 'a.py', 'a.cs', 'Program.cpp', 'README.md', 'data.json'])

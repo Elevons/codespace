@@ -21,7 +21,7 @@ interface ISymbolTables
 const member = /^\s+(?:(?:public|private|protected|static|readonly|abstract|async|override|declare|get|set)\s+)*([A-Za-z_$][\w$]*)\s*\??\s*([:(<=])/;
 
 // A C# member names itself after its type, so the name is the word just before "(", "{", "=>", "=", or ";".
-const csharpMember = /^\s+(?:(?:public|private|protected|internal|static|readonly|const|abstract|virtual|override|sealed|async|partial|unsafe|new|extern|volatile|required|event|ref|in|out|params)\s+)*[\w<>\[\],.?\s]*?\s*([A-Za-z_]\w*)\s*(=>|\(|\{|;|=)/;
+const csharpMember = /^\s+(?:(?:public|private|protected|internal|static|readonly|const|abstract|virtual|override|sealed|async|partial|unsafe|new|extern|volatile|required|event|ref|in|out|params)\s+)*[\w<>\[\],.?\s]*?\s*([A-Za-z_]\w*)\s*(?:<[^<>;{()]*>)?\s*(=>|\(|\{|;|=)/;
 
 // The modifiers that can lead a C# type declaration, so the type can be told from the words before it.
 const CSharpTypeModifiers = /^(?:(?:public|private|protected|internal|static|sealed|abstract|partial|readonly|unsafe|new|virtual|override|extern|ref)\s+)*/;
@@ -115,7 +115,11 @@ function RecordTopLevelDeclaration(tables: ISymbolTables, bodies: number[], line
 // Inside a class or interface body, an indented declaration is a member: a method (a function), or a field (a variable).
 function RecordMemberDeclaration(tables: ISymbolTables, lines: string[], lineIndex: number, raw: string): void
 {
-  const match = member.exec(raw) ?? csharpMember.exec(raw);
+  const ts = member.exec(raw);
+  const csharp = csharpMember.exec(raw);
+  // The TypeScript rule treats a generic member's "<" as its delimiter, but on a C# member that
+  // "<" belongs to the type; when both fit and only C# reaches the real delimiter, prefer C#.
+  const match = csharp !== null && (ts === null || (ts[2] === "<" && csharp[2] !== "<")) ? csharp : ts;
   if (match === null)
   {
     return;
