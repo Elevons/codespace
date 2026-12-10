@@ -20,6 +20,12 @@ interface ISymbolTables
 
 const member = /^\s+(?:(?:public|private|protected|static|readonly|abstract|async|override|declare|get|set)\s+)*([A-Za-z_$][\w$]*)\s*\??\s*([:(<=])/;
 
+// A C# member names itself after its type, so the name is the word just before "(", "{", "=>", "=", or ";".
+const csharpMember = /^\s+(?:(?:public|private|protected|internal|static|readonly|const|abstract|virtual|override|sealed|async|partial|unsafe|new|extern|volatile|required|event|ref|in|out|params)\s+)*[\w<>\[\],.?\s]*?\s*([A-Za-z_]\w*)\s*(=>|\(|\{|;|=)/;
+
+// The modifiers that can lead a C# type declaration, so the type can be told from the words before it.
+const CSharpTypeModifiers = /^(?:(?:public|private|protected|internal|static|sealed|abstract|partial|readonly|unsafe|new|virtual|override|extern|ref)\s+)*/;
+
 // The declaration's source: from its line to the closing brace of its block, or the line itself
 // when it opens no block. A rough brace count is enough for the shapes this reads.
 function SymbolBlock(lines: string[], start: number): string
@@ -78,7 +84,7 @@ function ComputeDepthBefore(lines: string[]): number[]
 // interface opens a body, whose depth the later member scan reads.
 function RecordTopLevelDeclaration(tables: ISymbolTables, bodies: number[], lines: string[], lineIndex: number, bodyDepth: number): void
 {
-  const line = lines[lineIndex].replace(/^export\s+(?:default\s+)?/, "");
+  const line = lines[lineIndex].replace(/^export\s+(?:default\s+)?/, "").replace(CSharpTypeModifiers, "");
   let match: RegExpExecArray | null;
   if ((match = /^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/.exec(line)) ||
       (match = /^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=(?!=)[^=]*=>/.exec(line)) ||
@@ -87,7 +93,8 @@ function RecordTopLevelDeclaration(tables: ISymbolTables, bodies: number[], line
     tables.functions.push({ name: match[1], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) });
     return;
   }
-  if ((match = /^(?:abstract\s+)?class\s+([A-Za-z_$][\w$]*)/.exec(line)) || (match = /^enum\s+([A-Za-z_$][\w$]*)/.exec(line)))
+  if ((match = /^(?:abstract\s+)?(?:class|struct|record(?:\s+(?:class|struct))?)\s+([A-Za-z_$][\w$]*)/.exec(line)) ||
+      (match = /^enum\s+([A-Za-z_$][\w$]*)/.exec(line)))
   {
     tables.classes.push({ name: match[1], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) });
     bodies.push(bodyDepth + 1);
@@ -108,13 +115,13 @@ function RecordTopLevelDeclaration(tables: ISymbolTables, bodies: number[], line
 // Inside a class or interface body, an indented declaration is a member: a method (a function), or a field (a variable).
 function RecordMemberDeclaration(tables: ISymbolTables, lines: string[], lineIndex: number, raw: string): void
 {
-  const match = member.exec(raw);
+  const match = member.exec(raw) ?? csharpMember.exec(raw);
   if (match === null)
   {
     return;
   }
   const info = { name: match[1], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) };
-  if (match[2] === "(" || match[2] === "<")
+  if (match[2] === "(" || match[2] === "<" || match[2] === "=>")
   {
     tables.functions.push(info);
   }

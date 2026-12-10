@@ -71,6 +71,28 @@ test('symbolsOf treats an enum as a class, and an interface member as a function
     assert.deepEqual(found.variables.filter((item) => ['label', 'size'].includes(item.name)).map((item) => item.name), ['label', 'size'])
 })
 
+test('symbolsOf reads a C# type and its members, which name themselves after their type', () =>
+{
+    const found = SymbolsOf([
+        'using System;',
+        'namespace App.Core;',
+        '',
+        'public sealed class Counter',
+        '{',
+        '    public int Count;',
+        '    public string Name { get; set; }',
+        '    public void Tick()',
+        '    {',
+        '        Count = Count + 1;',
+        '    }',
+        '}',
+    ].join('\n'))
+
+    assert.deepEqual(found.classes.map((item) => item.name), ['Counter'])
+    assert.deepEqual(found.functions.map((item) => item.name), ['Tick'])
+    assert.deepEqual(found.variables.map((item) => item.name), ['Count', 'Name'])
+})
+
 test('CODE_FILE accepts code files and rejects files that are not code', () =>
 {
     for (const path of ['src/a.ts', 'a.tsx', 'a.mts', 'a.js', 'a.py', 'a.cs', 'Program.cpp', 'README.md', 'data.json'])

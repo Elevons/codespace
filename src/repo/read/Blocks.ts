@@ -326,7 +326,7 @@ function CleanComment(lines: string[]): string
     return ShortSummary(kept.join(' '), MaxCommentSummary)
 }
 
-const LineDeclaration = /^(?:export\s+)?(?:public\s+|private\s+|protected\s+|internal\s+|static\s+|async\s+|override\s+)*(function\*?|class|interface|struct|enum|impl|trait|func|fn|def|module|namespace|type)\s+([A-Za-z_$][\w$]*)|^(const|let|var)\s+([A-Za-z_$][\w$]*)|^([A-Z][A-Z0-9_]*)\s*=/
+const LineDeclaration = /^(?:export\s+)?(?:(?:public|private|protected|internal|static|async|override|sealed|partial|abstract|unsafe|virtual|new|extern|volatile|required)\s+)*(function\*?|class|interface|struct|enum|record|delegate|impl|trait|func|fn|def|module|namespace|type)\s+([A-Za-z_$][\w$]*)|^(const|let|var)\s+([A-Za-z_$][\w$]*)|^([A-Z][A-Z0-9_]*)\s*=/
 
 interface ILineStart
 {
@@ -351,6 +351,11 @@ function LineBlocks(text: string, path: string): IBlockInfo[]
         {
             continue
         }
+        // A file-scoped C# namespace (ending in ";") names the scope the file sits in, not a block.
+        if ((match[1] ?? '') === 'namespace' && raw.trim().endsWith(';'))
+        {
+            continue
+        }
         const keyword = match[1] ?? ''
         const name = match[2] ?? match[4] ?? match[5] ?? ''
         let kind: BlockKind = 'declaration'
@@ -362,7 +367,7 @@ function LineBlocks(text: string, path: string): IBlockInfo[]
         {
             kind = 'function'
         }
-        else if (/^(class|interface|struct|enum|impl|trait)$/.test(keyword))
+        else if (/^(class|interface|struct|enum|record|delegate|impl|trait)$/.test(keyword))
         {
             kind = 'type'
         }

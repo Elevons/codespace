@@ -190,6 +190,33 @@ test('Blocks reads the top-level declarations of other languages, with their com
     assert.equal(blocks[2].line, 10)
 })
 
+test('Blocks reads C# types, whose modifiers and record keyword the line scan used to miss', () =>
+{
+    const csharp = [
+        'using System;',
+        '',
+        'namespace App.Core;',
+        '',
+        '/// The running count.',
+        'public sealed class Counter',
+        '{',
+        '    public int Count { get; set; }',
+        '}',
+        '',
+        'public abstract partial class Fallback',
+        '{',
+        '}',
+        '',
+        'public record Reading(int Value);',
+    ].join('\n')
+    const blocks = Blocks.Read('src/Counter.cs', csharp).blocks
+    // The file-scoped namespace opens no block, so the three types are all the file holds.
+    assert.deepEqual(blocks.map((block) => [block.kind, block.name]), [['type', 'Counter'], ['type', 'Fallback'], ['type', 'Reading']])
+    assert.equal(blocks[0].summary, 'The running count.')
+    assert.equal(blocks[0].line, 6)
+    assert.equal(blocks[0].endLine, 10)
+})
+
 test('A text file with no declarations is one block of the whole file', () =>
 {
     const blocks = Blocks.Read('notes.md', '# Notes\n\nJust prose.\n').blocks

@@ -688,7 +688,8 @@
         "#file": "The declarations a source file lists, read from its text. Kept dependency-free so it can be tested under node, away from the browser's scene and DOM.",
         "CODE_FILE": "The files read for their line count and declarations; every other type is shown, not scanned.",
         "TS_JS_FILE": "The code files whose imports are read as TypeScript or JavaScript, by relative specifier.",
-        "ISymbolInfo": "One declaration a source file lists: its name, the line it starts on, and the source it spans."
+        "ISymbolInfo": "One declaration a source file lists: its name, the line it starts on, and the source it spans.",
+        "SymbolsOf": "The functions, classes, interfaces, and variables a script declares, each with its source. A TypeScript shape and a C# shape are both read: a C# type is found past its access modifiers, and a C# member is found by the name before its \"(\", \"{\", \"=>\", \"=\", or \";\", since C# writes the type first."
       }
     },
     "public/core/tags.ts": {
@@ -1676,8 +1677,8 @@
         "CommentAbove": "The comment lines that lead into the line, and the summary they make.",
         "IsComment": "Whether a trimmed line is a comment, in the shapes the map reads.",
         "CleanComment": "The prose a comment holds, without its markers, its tags, or its line breaks.",
-        "LineDeclaration": "What a line scan can see of a declaration in a language TypeScript does not parse.",
-        "LineBlocks": "The blocks of any other text file, read from the declarations its top level starts.",
+        "LineDeclaration": "What a line scan can see of a declaration in a language TypeScript does not parse. C# modifiers such as sealed, partial, and abstract, and the record and delegate keywords, count.",
+        "LineBlocks": "The blocks of any other text file, read from the declarations its top level starts. A file-scoped C# namespace, which ends in \";\", opens no block because it names the file's scope, not a body.",
         "AddNotes": "Puts the architecture file's notes on the blocks they name. A block's own note becomes its summary, in place of any comment; its members' and steps' notes become its details.",
         "AddReferences": "Fills in which of the file's other blocks each block mentions.",
         "IImportBindings.localNames": "Each local name an import binds, mapped to the module specifier it came from.",
