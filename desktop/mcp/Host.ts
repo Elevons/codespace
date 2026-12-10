@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path'
 
 export interface IHostOptions
 {
-    repo: string
+    repo?: string
     codespace: string
     attach: boolean
 }
@@ -52,16 +52,16 @@ export class Host
 
     public static async StartAsync(options: IHostOptions): Promise<Host>
     {
-        const repo = resolve(options.repo)
+        const requested = options.repo === undefined ? undefined : resolve(options.repo)
         if (options.attach)
         {
-            const attached = await Host.TryAttachAsync(repo)
+            const attached = await Host.TryAttachAsync(requested)
             if (attached !== null)
             {
                 return attached
             }
         }
-        return Host.SpawnAsync(repo, resolve(options.codespace))
+        return Host.SpawnAsync(requested ?? process.cwd(), resolve(options.codespace))
     }
 
     public Stop(): void
@@ -72,7 +72,7 @@ export class Host
         }
     }
 
-    private static async TryAttachAsync(repo: string): Promise<Host | null>
+    private static async TryAttachAsync(repo: string | undefined): Promise<Host | null>
     {
         const file = await Host.ReadDesktopFileAsync()
         if (file === null || !Host.IsAlive(file.pid))
@@ -86,7 +86,13 @@ export class Host
         {
             return null
         }
-        return new Host(baseUrl, resolve(root) === repo ? null : repo, null)
+        // With no repository asked for, follow the map the app has open, so the agent reads the same
+        // files the window shows rather than the folder the agent happened to be launched from.
+        if (repo === undefined || resolve(root) === repo)
+        {
+            return new Host(baseUrl, null, null)
+        }
+        return new Host(baseUrl, repo, null)
     }
 
     private static async ReadDesktopFileAsync(): Promise<IDesktopFile | null>

@@ -31,10 +31,11 @@ cd desktop && npm install
 node --experimental-transform-types desktop/mcp/Main.ts --repo /path/to/repo
 ```
 
-If the desktop app is running, the MCP attaches to its map (and names the repository with `?repo=` when it
-differs). Otherwise it starts its own server on a free port and stops it when the agent disconnects. The first
-reply of the `repo` tool starts with `Map: <url>`. Options: `--codespace <dir>` (or `CODESPACE_HOME`) for the
-Codespace folder, and `--no-attach` to always start its own server.
+If the desktop app is running, the MCP attaches to its map. With no `--repo`, it follows the repository
+the app has open, so the agent reads the same files the window shows; pass `--repo <dir>` to point it at a
+different one (named with `?repo=`). Otherwise it starts its own server on a free port and stops it when the
+agent disconnects. The first reply of the `repo` tool starts with `Map: <url>`. Options: `--codespace <dir>`
+(or `CODESPACE_HOME`) for the Codespace folder, and `--no-attach` to always start its own server.
 
 Cursor, in `~/.cursor/mcp.json`:
 
@@ -59,8 +60,9 @@ claude mcp add codespace -- node --experimental-transform-types /path/to/Codespa
 
 **File → Connect an agent…** looks for Claude Code and Cursor on the machine, names the config it would
 write, asks for a yes, then writes a `codespace` entry into each. The entry points at a copy the app leaves
-in `~/.codespace/agent/`, so it keeps working after an AppImage is closed and reopened elsewhere. The menu
-item is disabled outside a packaged build, where the installer and the bundled Node are not on disk.
+in `~/.codespace/agent/`, so it keeps working after an AppImage is closed and reopened elsewhere, and it names
+no repository, so the agent follows whatever the app has open. The menu item is disabled outside a packaged
+build, where the installer and the bundled Node are not on disk.
 
 ## Building the app
 
@@ -77,6 +79,6 @@ and Tauri's system libraries for the last step. `npm run typecheck` and `npm tes
 
 ## Releases
 
-`.github/workflows/desktop.yml` builds Linux, macOS (Apple silicon and Intel), and Windows installers on every
-pull request that touches this feature or the server. Pushing a tag that starts with `desktop-v`, for example
-`desktop-v0.1.0`, also uploads the installers to a draft GitHub release.
+`.github/workflows/desktop.yml` builds Linux and Windows installers on every pull request that touches this
+feature or the server. Pushing a tag that starts with `desktop-v`, for example `desktop-v0.1.0`, also uploads
+the installers to a draft GitHub release.

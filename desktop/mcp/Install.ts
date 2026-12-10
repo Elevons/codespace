@@ -123,7 +123,6 @@ export async function StageAgentAsync(home: string): Promise<IAgentCommand>
         }
         args.push('--codespace', target)
     }
-    args.push('--repo', '.')
 
     return { command: node, args }
 }

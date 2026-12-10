@@ -129,3 +129,26 @@ test('A second repository attaches to a running map and is named with ?repo=', a
         await rm(second, { recursive: true, force: true })
     }
 })
+
+test('An agent with no repository follows the one the app has open', async () =>
+{
+    const root = await BuildFixtureAsync()
+    const desktopFile = join(root, 'desktop.json')
+    process.env.CODESPACE_DESKTOP_FILE = desktopFile
+    const started = await Host.StartAsync({ repo: root, codespace: CodespaceRoot, attach: false })
+    try
+    {
+        await writeFile(desktopFile, JSON.stringify({ port: Number(new URL(started.baseUrl).port), pid: process.pid, repo: root }))
+
+        const followed = await Host.StartAsync({ codespace: CodespaceRoot, attach: true })
+        assert.equal(followed.baseUrl, started.baseUrl)
+        assert.equal(followed.repoQuery, null)
+        assert.equal(followed.viewerUrl, `${started.baseUrl}/`)
+    }
+    finally
+    {
+        started.Stop()
+        delete process.env.CODESPACE_DESKTOP_FILE
+        await rm(root, { recursive: true, force: true })
+    }
+})

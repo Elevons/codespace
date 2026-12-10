@@ -32,7 +32,8 @@ function ResolveCodespace(args: string[]): string
 async function MainAsync(): Promise<void>
 {
     const args = process.argv.slice(2)
-    const repo = resolve(ReadOption(args, '--repo') ?? process.cwd())
+    const repoOption = ReadOption(args, '--repo')
+    const repo = repoOption === undefined || repoOption === '' ? undefined : resolve(repoOption)
     const host = await Host.StartAsync({ repo, codespace: ResolveCodespace(args), attach: !args.includes('--no-attach') })
     const bridge = await Bridge.LoadAsync({ baseUrl: host.baseUrl, repoQuery: host.repoQuery, viewerUrl: host.viewerUrl })
 
