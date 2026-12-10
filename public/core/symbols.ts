@@ -18,13 +18,68 @@ interface ISymbolTables
   variables: ISymbolInfo[];
 }
 
-const member = /^\s+(?:(?:public|private|protected|static|readonly|abstract|async|override|declare|get|set)\s+)*([A-Za-z_$][\w$]*)\s*\??\s*([:(<=])/;
+// The scope a line sits in: a class, struct, or interface body, where members live, or a namespace
+// body, where types live. `depth` is the brace depth of the body itself, not of its opening line.
+interface IScope
+{
+  depth: number;
+  members: boolean;
+}
 
-// A C# member names itself after its type, so the name is the word just before "(", "{", "=>", "=", or ";".
-const csharpMember = /^\s+(?:(?:public|private|protected|internal|static|readonly|const|abstract|virtual|override|sealed|async|partial|unsafe|new|extern|volatile|required|event|ref|in|out|params)\s+)*[\w<>\[\],.?\s]*?\s*([A-Za-z_]\w*)\s*(?:<[^<>;{()]*>)?\s*(=>|\(|\{|;|=)/;
+const TsMemberWords = "public|private|protected|static|readonly|abstract|async|override|declare|get|set";
 
-// The modifiers that can lead a C# type declaration, so the type can be told from the words before it.
-const CSharpTypeModifiers = /^(?:(?:public|private|protected|internal|static|sealed|abstract|partial|readonly|unsafe|new|virtual|override|extern|ref)\s+)*/;
+// A TypeScript member: the name is the word before its ":", "(", "<", or "=". The name is never a
+// modifier, so a line led by one is not read as a member named after that modifier.
+const member = new RegExp("^\\s+(?:(?:" + TsMemberWords + ")\\s+)*\\s*(?!(?:" + TsMemberWords + ")\\b)([A-Za-z_$][\\w$]*)\\s*\\??\\s*([:(<=])");
+
+const CSharpWords = "public|private|protected|internal|static|readonly|const|abstract|virtual|override|sealed|async|partial|unsafe|new|extern|volatile|required|event|ref|in|out|params";
+
+// A C# member names itself after its type, so the name is the word before its type parameters and
+// its "(", "{", "=>", "=", or ";". The name is never a modifier: without that guard a tuple return
+// type or a bare "static" would be read as the name.
+const csharpMember = new RegExp("^\\s+(?:(?:" + CSharpWords + ")\\s+)*(?:[\\w<>\\[\\],.?()]+\\s+)*(?!(?:" + CSharpWords + ")\\b)([A-Za-z_]\\w*)\\s*(?:<[^<>;{()]*>)?\\s*(=>|\\(|\\{|;|=)");
+
+// A C# type, past the modifiers that lead it, with the name after the keyword.
+const csharpType = new RegExp("^(?:(?:" + CSharpWords + ")\\s+)*(class|struct|interface|enum|record(?:\\s+(?:class|struct))?)\\s+([A-Za-z_]\\w*)");
+
+// A C# delegate, named before its parameter list, after its return type.
+const csharpDelegate = new RegExp("^(?:(?:" + CSharpWords + ")\\s+)*delegate\\s+[\\w<>\\[\\],.?()\\s]*?\\s*([A-Za-z_]\\w*)\\s*\\(");
+
+// A C# namespace, in the block form ("namespace App") or the file-scoped form ("namespace App;").
+const csharpNamespace = /^namespace\s+[\w.]+/;
+
+// The words a name sits behind when a member line carries no delimiter, as an Allman-style property.
+const csharpBareName = new RegExp("^(?:(?:" + CSharpWords + ")\\s+)*[\\w<>\\[\\],.?()\\s]*?\\s*([A-Za-z_]\\w*)$");
+
+// A declaration can lead with attributes in brackets ("[Fact]", "[JsonIgnore]"); they name nothing.
+function WithoutAttributes(line: string): string
+{
+  return line.replace(/^\s*(?:\[[^\]]*\]\s*)*/, " ");
+}
+
+// Whether a declaration opens a brace body, at the line's end or on the line below it (Allman).
+function OpensBody(lines: string[], lineIndex: number): boolean
+{
+  const line = WithoutAttributes(lines[lineIndex]).trim();
+  if (line.endsWith("{"))
+  {
+    return true;
+  }
+  if (line.endsWith(";") || line.endsWith("=>") || line.endsWith("="))
+  {
+    return false;
+  }
+  for (let at = lineIndex + 1; at < lines.length; at++)
+  {
+    const next = lines[at].trim();
+    if (next === "")
+    {
+      continue;
+    }
+    return next.startsWith("{");
+  }
+  return false;
+}
 
 // The declaration's source: from its line to the closing brace of its block, or the line itself
 // when it opens no block. A rough brace count is enough for the shapes this reads.
@@ -80,11 +135,10 @@ function ComputeDepthBefore(lines: string[]): number[]
   return depthBefore;
 }
 
-// A top-level declaration: a function, a class or enum, an interface, or a variable. A class or
-// interface opens a body, whose depth the later member scan reads.
-function RecordTopLevelDeclaration(tables: ISymbolTables, bodies: number[], lines: string[], lineIndex: number, bodyDepth: number): void
+// A declaration at the top level of the file or of a namespace body.
+function RecordDeclaration(tables: ISymbolTables, scopes: IScope[], lines: string[], lineIndex: number, depth: number): void
 {
-  const line = lines[lineIndex].replace(/^export\s+(?:default\s+)?/, "").replace(CSharpTypeModifiers, "");
+  const line = WithoutAttributes(lines[lineIndex]).trim().replace(/^export\s+(?:default\s+)?/, "");
   let match: RegExpExecArray | null;
   if ((match = /^(?:async\s+)?function\s+([A-Za-z_$][\w$]*)/.exec(line)) ||
       (match = /^(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=(?!=)[^=]*=>/.exec(line)) ||
@@ -93,76 +147,99 @@ function RecordTopLevelDeclaration(tables: ISymbolTables, bodies: number[], line
     tables.functions.push({ name: match[1], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) });
     return;
   }
-  if ((match = /^(?:abstract\s+)?(?:class|struct|record(?:\s+(?:class|struct))?)\s+([A-Za-z_$][\w$]*)/.exec(line)) ||
-      (match = /^enum\s+([A-Za-z_$][\w$]*)/.exec(line)))
+  if (csharpNamespace.test(line))
+  {
+    // The block form opens a body whose types follow; the file-scoped form opens none of its own.
+    if (OpensBody(lines, lineIndex))
+    {
+      scopes.push({ depth: depth + 1, members: false });
+    }
+    return;
+  }
+  if ((match = csharpType.exec(line)) !== null)
+  {
+    const table = match[1] === "interface" ? tables.interfaces : tables.classes;
+    table.push({ name: match[2], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) });
+    if (OpensBody(lines, lineIndex))
+    {
+      scopes.push({ depth: depth + 1, members: true });
+    }
+    return;
+  }
+  if ((match = csharpDelegate.exec(line)) !== null)
   {
     tables.classes.push({ name: match[1], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) });
-    bodies.push(bodyDepth + 1);
     return;
   }
-  if ((match = /^interface\s+([A-Za-z_$][\w$]*)/.exec(line)))
-  {
-    tables.interfaces.push({ name: match[1], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) });
-    bodies.push(bodyDepth + 1);
-    return;
-  }
-  if ((match = /^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(line)))
+  if ((match = /^(?:const|let|var)\s+([A-Za-z_$][\w$]*)/.exec(line)) !== null)
   {
     tables.variables.push({ name: match[1], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) });
   }
 }
 
-// Inside a class or interface body, an indented declaration is a member: a method (a function), or a field (a variable).
-function RecordMemberDeclaration(tables: ISymbolTables, lines: string[], lineIndex: number, raw: string): void
+// Inside a class, struct, or interface body, a declaration is a member: a method (a function), or a
+// field, property, or event (a variable).
+function RecordMember(tables: ISymbolTables, lines: string[], lineIndex: number, raw: string): void
 {
   const ts = member.exec(raw);
-  const csharp = csharpMember.exec(raw);
+  const csharp = csharpMember.exec(WithoutAttributes(raw));
   // The TypeScript rule treats a generic member's "<" as its delimiter, but on a C# member that
   // "<" belongs to the type; when both fit and only C# reaches the real delimiter, prefer C#.
   const match = csharp !== null && (ts === null || (ts[2] === "<" && csharp[2] !== "<")) ? csharp : ts;
-  if (match === null)
+  if (match !== null)
   {
+    const info = { name: match[1], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) };
+    if (match[2] === "(" || match[2] === "<" || match[2] === "=>")
+    {
+      tables.functions.push(info);
+    }
+    else
+    {
+      tables.variables.push(info);
+    }
     return;
   }
-  const info = { name: match[1], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) };
-  if (match[2] === "(" || match[2] === "<" || match[2] === "=>")
+  // A C# property or event written with its brace on the next line names itself on its own line.
+  const bare = csharpBareName.exec(WithoutAttributes(lines[lineIndex]).trim());
+  if (bare !== null && new RegExp("^(?:" + CSharpWords + ")$").test(bare[1]) === false && OpensBody(lines, lineIndex))
   {
-    tables.functions.push(info);
-  }
-  else
-  {
-    tables.variables.push(info);
+    tables.variables.push({ name: bare[1], line: lineIndex + 1, code: SymbolBlock(lines, lineIndex) });
   }
 }
 
 // The functions, classes, interfaces, and variables a script declares, each with its source.
-// A top-level declaration counts, and so does each method or field a class or interface body
-// holds, so a codebase written as one class per file still lists its members.
+// A top-level declaration counts, and so does each member a class, struct, or interface body holds,
+// so a codebase written as one class per file still lists its members. A C# namespace body holds
+// types rather than members, so the types inside one are read as declarations.
 export function SymbolsOf(text: string): { functions: ISymbolInfo[]; classes: ISymbolInfo[]; interfaces: ISymbolInfo[]; variables: ISymbolInfo[] }
 {
   const lines = text.split("\n");
   const tables: ISymbolTables = { functions: [], classes: [], interfaces: [], variables: [] };
   const depthBefore = ComputeDepthBefore(lines);
 
-  // The body depths of the classes and interfaces we are inside, innermost last. A line sitting at
-  // the innermost body declares a member: a method (a function), or a field (a variable).
-  const bodies: number[] = [];
+  // The scopes we are inside, innermost last. A line at the innermost scope's own depth declares in
+  // that scope: a member in a class body, a type in a namespace body.
+  const scopes: IScope[] = [];
   for (let lineIndex = 0; lineIndex < lines.length; lineIndex++)
   {
     const raw = lines[lineIndex];
-    // First we forget any body we have left. A lone "{" is the body opening, not a way out.
-    while (bodies.length > 0 && depthBefore[lineIndex] < bodies[bodies.length - 1] && raw.trim() !== "{")
+    // First we forget any scope we have left. A lone "{" is the body opening, not a way out.
+    while (scopes.length > 0 && depthBefore[lineIndex] < scopes[scopes.length - 1].depth && raw.trim() !== "{")
     {
-      bodies.pop();
+      scopes.pop();
     }
-    if (!/^\s/.test(raw) && raw !== "")
+    const innermost = scopes[scopes.length - 1];
+    const declares = innermost === undefined
+      ? (!/^\s/.test(raw) && raw !== "")
+      : (innermost.members === false && depthBefore[lineIndex] === innermost.depth);
+    if (declares)
     {
-      RecordTopLevelDeclaration(tables, bodies, lines, lineIndex, depthBefore[lineIndex]);
+      RecordDeclaration(tables, scopes, lines, lineIndex, depthBefore[lineIndex]);
       continue;
     }
-    if (bodies.length > 0 && depthBefore[lineIndex] === bodies[bodies.length - 1])
+    if (innermost !== undefined && innermost.members && depthBefore[lineIndex] === innermost.depth)
     {
-      RecordMemberDeclaration(tables, lines, lineIndex, raw);
+      RecordMember(tables, lines, lineIndex, raw);
     }
   }
   return tables;

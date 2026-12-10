@@ -12,7 +12,7 @@ export class Blocks
 {
     public static Read(path: string, text: string, resolve: (specifier: string) => string | null = () => null, notes: Record<string, string> = {}): IBlocksReport
     {
-        const blocks = TS_JS_FILE.test(path) ? ScriptBlocks(text, path, resolve) : LineBlocks(text, path)
+        const blocks = TS_JS_FILE.test(path) ? ScriptBlocks(text, path, resolve) : CSharpFile.test(path) ? CSharpBlocks(text, path) : LineBlocks(text, path)
         AddNotes(blocks, notes)
         AddReferences(text, blocks)
         return { path, lines: text.split('\n').length, blocks }
@@ -326,7 +326,15 @@ function CleanComment(lines: string[]): string
     return ShortSummary(kept.join(' '), MaxCommentSummary)
 }
 
-const LineDeclaration = /^(?:export\s+)?(?:(?:public|private|protected|internal|static|async|override|sealed|partial|abstract|unsafe|virtual|new|extern|volatile|required)\s+)*(function\*?|class|interface|struct|enum|record|delegate|impl|trait|func|fn|def|module|namespace|type)\s+([A-Za-z_$][\w$]*)|^(const|let|var)\s+([A-Za-z_$][\w$]*)|^([A-Z][A-Z0-9_]*)\s*=/
+const LineDeclaration = /^(?:export\s+)?(?:public\s+|private\s+|protected\s+|internal\s+|static\s+|async\s+|override\s+)*(function\*?|class|interface|struct|enum|impl|trait|func|fn|def|module|namespace|type)\s+([A-Za-z_$][\w$]*)|^(const|let|var)\s+([A-Za-z_$][\w$]*)|^([A-Z][A-Z0-9_]*)\s*=/
+
+const CSharpFile = /\.cs$/
+
+// A C# type, past the modifiers that lead it, with the name after the keyword.
+const CSharpType = /^(?:(?:public|private|protected|internal|static|sealed|abstract|partial|readonly|unsafe|new|virtual|override|extern|ref|required)\s+)*(class|struct|interface|enum|record(?:\s+(?:class|struct))?)\s+([A-Za-z_]\w*)/
+
+// A C# delegate, named before its parameter list, after its return type.
+const CSharpDelegate = /^(?:(?:public|private|protected|internal|static|sealed|abstract|partial|readonly|unsafe|new|virtual|override|extern|ref|required)\s+)*delegate\s+[\w<>\[\],.?()\s]*?\s*([A-Za-z_]\w*)\s*\(/
 
 interface ILineStart
 {
@@ -351,11 +359,6 @@ function LineBlocks(text: string, path: string): IBlockInfo[]
         {
             continue
         }
-        // A file-scoped C# namespace (ending in ";") names the scope the file sits in, not a block.
-        if ((match[1] ?? '') === 'namespace' && raw.trim().endsWith(';'))
-        {
-            continue
-        }
         const keyword = match[1] ?? ''
         const name = match[2] ?? match[4] ?? match[5] ?? ''
         let kind: BlockKind = 'declaration'
@@ -367,18 +370,50 @@ function LineBlocks(text: string, path: string): IBlockInfo[]
         {
             kind = 'function'
         }
-        else if (/^(class|interface|struct|enum|record|delegate|impl|trait)$/.test(keyword))
+        else if (/^(class|interface|struct|enum|impl|trait)$/.test(keyword))
         {
             kind = 'type'
         }
         starts.push({ line: at + 1, name, kind, exported: /^(?:export|public)\b/.test(raw.trim()) })
     }
+    return BlocksFromStarts(text, path, starts)
+}
 
+// The blocks of a C# file: one for each type it declares. A type sits at the file's top level or
+// inside a namespace, and its body opens at the line's end or below it, so every line is read, not
+// just the column-one ones a file-scoped namespace would leave.
+function CSharpBlocks(text: string, path: string): IBlockInfo[]
+{
+    const starts: ILineStart[] = []
+    for (const [at, raw] of text.split('\n').entries())
+    {
+        const line = raw.trim()
+        if (line === '')
+        {
+            continue
+        }
+        const type = CSharpType.exec(line)
+        const delegate = type === null ? CSharpDelegate.exec(line) : null
+        const name = type !== null ? type[2] : delegate !== null ? delegate[1] : null
+        if (name === null)
+        {
+            continue
+        }
+        starts.push({ line: at + 1, name, kind: 'type', exported: /^(?:public|internal)\b/.test(line) })
+    }
+    return BlocksFromStarts(text, path, starts)
+}
+
+// Turns the declarations a scan found into blocks: the whole file when it found none, otherwise one
+// block per declaration, each running to the line before the next.
+function BlocksFromStarts(text: string, path: string, starts: ILineStart[]): IBlockInfo[]
+{
+    const total = text.split('\n').length
     if (starts.length === 0)
     {
         const name = path.split('/').pop() ?? path
         return [{
-            name, kind: 'declaration', line: 1, endLine: lines.length,
+            name, kind: 'declaration', line: 1, endLine: total,
             summary: `The whole of ${name}.`, fromComment: false, refs: [],
         }]
     }
@@ -386,7 +421,7 @@ function LineBlocks(text: string, path: string): IBlockInfo[]
     return starts.map((start, at) =>
     {
         const next = starts[at + 1]
-        const endLine = next === undefined ? lines.length : Math.max(start.line, next.line - 1)
+        const endLine = next === undefined ? total : Math.max(start.line, next.line - 1)
         const written = CommentAbove(text, start.line)
         return {
             name: start.name, kind: start.kind, line: start.line, endLine,

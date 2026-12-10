@@ -107,6 +107,46 @@ test('symbolsOf reads a generic C# method, whose name sits before its type param
     assert.deepEqual(found.functions.map((item) => item.name), ['Get', 'All'])
 })
 
+test('symbolsOf drops C# attributes and never names a declaration after a modifier', () =>
+{
+    const found = SymbolsOf([
+        'public class Sample',
+        '{',
+        '    [JsonIgnore]',
+        '    public int N;',
+        '    [Obsolete("Old")] public void Old() { }',
+        '    public (int, int) Pair() => (1, 2);',
+        '    static { }',
+        '}',
+    ].join('\n'))
+
+    assert.deepEqual(found.classes.map((item) => item.name), ['Sample'])
+    assert.deepEqual(found.functions.map((item) => item.name), ['Old', 'Pair'])
+    assert.deepEqual(found.variables.map((item) => item.name), ['N'])
+})
+
+test('symbolsOf reads a C# block namespace, a delegate, and an Allman-style property', () =>
+{
+    const found = SymbolsOf([
+        'namespace App',
+        '{',
+        '    public delegate void Changed(int by);',
+        '',
+        '    public class Holder',
+        '    {',
+        '        public string Name',
+        '        {',
+        '            get;',
+        '            set;',
+        '        }',
+        '    }',
+        '}',
+    ].join('\n'))
+
+    assert.deepEqual(found.classes.map((item) => item.name), ['Changed', 'Holder'])
+    assert.deepEqual(found.variables.map((item) => item.name), ['Name'])
+})
+
 test('CODE_FILE accepts code files and rejects files that are not code', () =>
 {
     for (const path of ['src/a.ts', 'a.tsx', 'a.mts', 'a.js', 'a.py', 'a.cs', 'Program.cpp', 'README.md', 'data.json'])
