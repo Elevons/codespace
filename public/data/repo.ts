@@ -499,23 +499,4 @@ async function ReadBlocksAsync(path: string): Promise<IBlocksReport>
   return await response.json() as IBlocksReport;
 }
 
-// Asks the server to write a sentence for each block of a file that the source leaves without a
-// comment. The page shows the plain descriptions straight away and swaps them in when they arrive;
-// a server with no model answers 503, and the plain ones stay.
-async function ReadBlockSummariesAsync(path: string): Promise<Record<string, string> | null>
-{
-  const response = await fetch(Api("blocks/summaries"), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    cache: "no-cache",
-    body: JSON.stringify({ path }),
-  });
-  if (!response.ok)
-  {
-    return null;
-  }
-  const payload = await response.json() as { summaries?: Record<string, string> };
-  return payload.summaries ?? null;
-}
-
-export { DisplayName, LabelOf, PlateLabel, LoadGraphAsync, LoadRepoAsync, ReadSourceAsync, ReadBlocksAsync, ReadBlockSummariesAsync, BuildChangedAsync };
+export { DisplayName, LabelOf, PlateLabel, LoadGraphAsync, LoadRepoAsync, ReadSourceAsync, ReadBlocksAsync, BuildChangedAsync };

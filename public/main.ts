@@ -20,7 +20,6 @@ import { SyncPads } from "./render/pads.js";
 import "./panels/controls.js";
 import "./panels/view.js";
 import "./panels/repo-switch.js";
-import "./chat/chat.js";
 import "./panels/insight.js";
 import "./panels/mobile.js";
 

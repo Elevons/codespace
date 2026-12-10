@@ -41,7 +41,7 @@ function PaintAgents(): void
   const rows = SortedAgentRows(agentRows.values());
   if (rows.length === 0)
   {
-    body.innerHTML = '<p class="hint">No agent has touched this repository since the server started. An agent that posts to <code>/api/activity</code>, or the built-in chat, shows up here.</p>';
+    body.innerHTML = '<p class="hint">No agent has touched this repository since the server started. An agent that posts to <code>/api/activity</code>, or that reports its work through the report_activity tool, shows up here.</p>';
     return;
   }
   let list = body.querySelector<HTMLElement>("#agent-list");

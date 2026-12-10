@@ -1,6 +1,6 @@
 import { Emit } from "../core/events.js";
 import { ChooseBlock, Chosen, S, Render, RenderEdges } from "../core/state.js";
-import { ReadBlockSummariesAsync, ReadBlocksAsync, ReadSourceAsync } from "../data/repo.js";
+import { ReadBlocksAsync, ReadSourceAsync } from "../data/repo.js";
 import { BlockColor, type IBlockInfo, type IBlocksReport } from "../core/blocks.js";
 import { EscapeHtml, RenderCode } from "./code.js";
 
@@ -72,11 +72,6 @@ async function ShowBlocksAsync(path: string): Promise<void>
   Render();
   // The chosen file's wires can now meet its floors rather than its whole box.
   RenderEdges();
-  // Blocks with no comment show a plain description first, and the model's sentence when it comes.
-  if (report.blocks.some((block) => block.fromComment === false))
-  {
-    void FillSummariesAsync(path, report, requestId, symbolsBox);
-  }
   // A block picked from search opens straight away, once its file's blocks are in hand.
   if (pendingBlock === null)
   {
@@ -109,43 +104,6 @@ function RailHtml(report: IBlocksReport): string
     '<div class="rail"><div class="rail-strip">' + strip + '</div><div class="rail-list">' + rows + "</div></div>";
 }
 
-// Fills in a written sentence for each block the source left without a comment. Only the text
-// changes, so the strip, the rows, and the chosen block stay where they are.
-async function FillSummariesAsync(path: string, report: IBlocksReport, requestId: number, symbolsBox: HTMLElement): Promise<void>
-{
-  let summaries: Record<string, string> | null = null;
-  try
-  {
-    summaries = await ReadBlockSummariesAsync(path);
-  }
-  catch
-  {
-    return;
-  }
-  if (summaries === null || requestId !== blocksRequestId || shownPath !== path)
-  {
-    return;
-  }
-  for (const [index, block] of report.blocks.entries())
-  {
-    const summary = summaries![block.name + "@" + block.line];
-    if (summary === undefined || block.fromComment)
-    {
-      continue;
-    }
-    block.summary = summary;
-    block.fromModel = true;
-    const row = symbolsBox.querySelector<HTMLElement>('[data-block="' + index + '"] .rail-sum');
-    if (row === null)
-    {
-      continue;
-    }
-    row.textContent = summary;
-    row.classList.remove("made");
-    row.title = "";
-  }
-}
-
 // One block's row: what it is called, what it is for, and which of the file's blocks it uses.
 function RailRow(block: IBlockInfo, index: number): string
 {
@@ -156,7 +114,7 @@ function RailRow(block: IBlockInfo, index: number): string
     '<span class="rail-text"><span class="rail-head"><span class="rail-name">' + EscapeHtml(block.name) + '</span>' +
     '<span class="rail-lines">' + range + '</span></span>' +
     '<span class="rail-sum' + (block.fromComment ? "" : " made") + '" title="' +
-    (block.fromComment ? "" : "No comment in the source: this is a plain description of the block.") + '">' +
+    (block.fromComment ? "" : "No comment or note: this is a plain description of the block.") + '">' +
     EscapeHtml(block.summary) + "</span>" + refs + DetailsHtml(block) + "</span></button>";
 }
 

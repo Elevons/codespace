@@ -141,7 +141,7 @@ function ApplyOpen(openKind: OpenKind, targetName: string): void
   if (D.hover.active?.kind !== "datum" || D.hover.active.name !== targetName) SetActive({ kind: "datum", name: targetName });
 }
 
-// A tool or the chat opens something on the campus. The campus may not be built yet, so the open waits
+// A tool opens something on the campus. The campus may not be built yet, so the open waits
 // for the build that draws it, the same way the ?operation= address does.
 export function DesignOpen(openKind: OpenKind, targetName: string): void
 {

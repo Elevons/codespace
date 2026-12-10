@@ -2,7 +2,7 @@ import { DefaultDesignSize } from '../repo/describe/DesignReview.ts'
 import { DefaultBatch, MaxBatchSize } from '../repo/describe/Ingest.ts'
 import { DefaultRefineSize } from '../repo/describe/Refine.ts'
 import { BlockOutlineLimit, DiffByteLimit, DiffPathLimit, MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
-import { MaxActivityPaths, MaxActivityText } from '../../public/data/activity.ts'
+import { ActivityKinds, MaxActivityPaths, MaxActivityText } from '../../public/data/activity.ts'
 import { MapLenses, MaxFlowName, OpenKinds } from '../../public/data/flows.ts'
 import { MaxNeighbourDepth } from '../../public/data/neighbours.ts'
 import { TAG_VOCABULARY } from '../../public/core/tags.ts'
@@ -293,6 +293,22 @@ A path that is not a file in the repository is listed in unknown and is left out
                 agent: { type: 'string', description: 'A short name for you, shown on the map. The default is agent.' },
             },
             required: ['text'], additionalProperties: false,
+        },
+    },
+    {
+        name: 'report_activity', method: 'POST', path: '/api/activity', writes: true,
+        description: `Tells the map what you just read, searched, edited, ran or said, so the map lights those files with a pointer. Give the kind, and the files it was about.
+For search, a folder path that ends in a slash is kept as a folder. For run and say, text is the command or the sentence. A path that is not a file in the repository is listed in unknown and is left out.
+Use narrate instead to pin a sentence about what you are about to do.`,
+        parameters: {
+            type: 'object',
+            properties: {
+                kind: { type: 'string', enum: ActivityKinds.filter((kind) => kind !== 'narrate' && kind !== 'end'), description: 'What you did.' },
+                paths: { type: 'array', maxItems: MaxActivityPaths, items: { type: 'string' }, description: 'The repository-relative files that it was about.' },
+                text: { type: 'string', maxLength: MaxActivityText, description: `The command or the sentence, at most ${MaxActivityText} characters.` },
+                agent: { type: 'string', description: 'A short name for you, shown on the map. The default is agent.' },
+            },
+            required: ['kind'], additionalProperties: false,
         },
     },
     {

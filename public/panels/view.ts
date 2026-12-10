@@ -259,7 +259,7 @@ events.onmessage = (message) =>
   else if (event.type === "select") SelectMany(event.files ?? null);
   else if (event.type === "clear") Clear();
   else if (event.type === "focus") Focus(event.path);
-  // A tool or the chat drives the design view too: the campus opens what it names, and the lens and the
+  // A tool drives the design view too: the campus opens what it names, and the lens and the
   // filter strip follow. The design view listens for these, so one page follows what another page sees.
   else if (event.type === "open") Emit("codespace:design-open", { kind: event.kind, name: event.name ?? "" });
   else if (event.type === "lens") Emit("codespace:design-lens", event.lens);
@@ -276,7 +276,6 @@ events.onmessage = (message) =>
     NoteActivity(event.activity)
     Emit("codespace:activity", event.activity)
   }
-  else if (event.type === "chat") Emit("codespace:chat", event.chat);
 };
 
 // A page whose host refuses view writes makes the change here alone (see viewcall.ts).
@@ -291,7 +290,7 @@ On("codespace:view", (change) =>
   else if (change.type === "filter") Emit("codespace:design-filter", { subsystems: change.subsystems, layers: change.layers });
 });
 
-// The chat leads to a file the same way a tool does.
+// The agents panel leads to a file the same way a tool does.
 export { Focus as focusPath };
 
 // A redraw can change which files exist, so refresh the list's links too.

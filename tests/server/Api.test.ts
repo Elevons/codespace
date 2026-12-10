@@ -2,11 +2,10 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Chat } from '../../src/agent/Chat.ts'
 import { Ledger } from '../../src/repo/describe/Ledger.ts'
 import { Repo } from '../../src/repo/read/Repo.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../../src/repo/ShowLimits.ts'
-import { makeRepo, makeTemp, removeTemp, request, send, startApi, waitFor, watchStream, ChatSettings, ChatStateKeys } from '../support.ts'
+import { makeRepo, removeTemp, request, send, startApi, waitFor, watchStream } from '../support.ts'
 
 function BuildRepoAsync(): Promise<string>
 {
@@ -304,37 +303,6 @@ test('The agent prompt names the CLI, the repository, the commands, and the four
     {
         await stop()
         await removeTemp(root)
-    }
-})
-
-test('The chat stays on this machine, reads its state, and validates its actions', async () =>
-{
-    const root = await BuildRepoAsync()
-    const agentDir = await makeTemp('codespace-chat-')
-    const chat = new Chat(() => root, { mapUrl: 'http://localhost:5199', cli: 'src/cli/Cli.ts' }, () => undefined, () => ChatSettings, { agentDir })
-    const { port, stop } = await startApi(root, { chat })
-    try
-    {
-        assert.equal((await send(port, '/api/chat', { Host: 'evil.example:8443' })).status, 403)
-        assert.equal((await request(port, 'POST', '/api/chat', { action: 'stop' }, { Host: 'evil.example:8443' })).status, 403)
-
-        const state = await send(port, '/api/chat')
-        assert.equal(state.status, 200)
-        assert.deepEqual(Object.keys(state.body).sort(), ChatStateKeys)
-        assert.equal(state.body.busy, false)
-        assert.equal(state.body.current, '')
-        assert.equal(state.body.model, 'test at http://model.test')
-        assert.equal(state.body.problem, '')
-
-        assert.equal((await request(port, 'POST', '/api/chat', { action: 'jump' })).status, 400)
-        assert.match((await request(port, 'POST', '/api/chat', { action: 'jump' })).body.error, /action must be/)
-        assert.equal((await request(port, 'POST', '/api/chat', { action: 'send', text: '   ' })).status, 400)
-        assert.equal((await request(port, 'POST', '/api/chat', { action: 'stop' })).status, 200)
-    }
-    finally
-    {
-        await stop()
-        await removeTemp(root, agentDir)
     }
 })
 

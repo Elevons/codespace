@@ -5,7 +5,6 @@ import type { AddressInfo } from 'node:net'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import type { Chat } from '../src/agent/Chat.ts'
 import { Api } from '../src/server/Api.ts'
 import { Server as CodespaceServer } from '../src/server/Server.ts'
 import { Workspace, Workspaces } from '../src/server/Workspace.ts'
@@ -70,11 +69,11 @@ interface IApiHandle
     stop: () => Promise<void>
 }
 
-export async function startApi(root: string, options: { allowWrites?: boolean, cli?: string, chat?: Chat | null } = {}): Promise<IApiHandle>
+export async function startApi(root: string, options: { allowWrites?: boolean, cli?: string } = {}): Promise<IApiHandle>
 {
     const workspace = await Workspace.OpenAsync(root)
     const workspaces = new Workspaces(workspace)
-    const api = new Api(options.allowWrites ?? false, options.cli ?? 'src/cli/Cli.ts', options.chat ?? null)
+    const api = new Api(options.allowWrites ?? false, options.cli ?? 'src/cli/Cli.ts')
     const server: Server = createServer((incomingRequest, serverResponse) =>
     {
         const requestUrl = new URL(incomingRequest.url!, 'http://localhost')
@@ -107,15 +106,14 @@ interface IServerHandle
     stop: () => Promise<void>
 }
 
-export async function startServer(repoRoot: string, publicRoot: string, options: { allowWrites?: boolean, mapUrl?: string, withChat?: boolean } = {}): Promise<IServerHandle>
+export async function startServer(repoRoot: string, publicRoot: string, options: { allowWrites?: boolean } = {}): Promise<IServerHandle>
 {
     const workspace = await Workspace.OpenAsync(repoRoot)
-    const agentDir = options.withChat === true ? await makeTemp('codespace-agent-') : undefined
-    const { http } = await CodespaceServer.CreateAsync(workspace, publicRoot, options.allowWrites ?? false, options.mapUrl ?? 'http://localhost:5190', options.withChat ?? false, agentDir)
+    const { http } = await CodespaceServer.CreateAsync(workspace, publicRoot, options.allowWrites ?? false)
 
     await new Promise<void>((done) => http.listen(0, '127.0.0.1', done))
     const port = (http.address() as AddressInfo).port
-    return { port, workspace, stop: () => new Promise((done) => { http.closeAllConnections(); http.close(() => { (agentDir === undefined ? Promise.resolve() : removeTemp(agentDir)).then(() => done()) }); workspace.Close() }) }
+    return { port, workspace, stop: () => new Promise((done) => { http.closeAllConnections(); http.close(() => done()); workspace.Close() }) }
 }
 
 interface IResponse
@@ -176,10 +174,6 @@ export function watchStream(port: number, path: string, messages: string[]): Cli
     return clientRequest
 }
 
-export const ChatSettings = { baseUrl: 'http://model.test', model: 'test', apiKey: 'key', keySource: 'test', contextWindow: 1000, maxTokens: 100 }
-
-export const ChatStateKeys = ['busy', 'chats', 'current', 'lines', 'model', 'problem']
-
 export async function waitFor(check: () => boolean, timeoutMs = 3000): Promise<void>
 {
     const startedAt = Date.now()
@@ -193,37 +187,4 @@ export async function waitFor(check: () => boolean, timeoutMs = 3000): Promise<v
 
         await new Promise((done) => setTimeout(done, 10))
     }
-}
-
-// A stand-in for the pi agent session the chat opens, so a test can drive the chat without a model.
-export interface IFakeSession
-{
-    sessionId: string
-    messages: readonly unknown[]
-    prompts: string[]
-    aborted: boolean
-    disposed: boolean
-    prompt: (text: string) => Promise<void>
-    abort: () => Promise<void>
-    dispose: () => void
-    subscribe: () => undefined
-    agent: { state: { errorMessage: string | undefined } }
-}
-
-export function FakeSession(prompt: () => Promise<void>, messages: readonly unknown[] = []): IFakeSession
-{
-    const prompts: string[] = []
-    const result: IFakeSession = {
-        sessionId: 'test-session',
-        messages,
-        prompts,
-        aborted: false,
-        disposed: false,
-        prompt: async (text: string) => { prompts.push(text); await prompt() },
-        abort: async () => { result.aborted = true },
-        dispose: () => { result.disposed = true },
-        subscribe: () => undefined,
-        agent: { state: { errorMessage: undefined as string | undefined } },
-    }
-    return result
 }

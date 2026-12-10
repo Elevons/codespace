@@ -21,7 +21,7 @@ function Watch(port: number, path: string): { messages: string[], stop: () => vo
 test('?repo= reads another repository beside the server\'s own, each with its own map', async () =>
 {
     const { main, other, publicRoot } = await Setup()
-    const { port, stop } = await startServer(main, publicRoot, { withChat: true })
+    const { port, stop } = await startServer(main, publicRoot)
     const repoQuery = `repo=${encodeURIComponent(other)}`
     try
     {
@@ -30,9 +30,7 @@ test('?repo= reads another repository beside the server\'s own, each with its ow
 
         const pinned = (await send(port, `/api/bootstrap?${repoQuery}`)).body.repo
         assert.equal(pinned.pinned, true)
-        assert.equal(pinned.chat, false, 'the chat stays with the server\'s own repository')
         assert.deepEqual(pinned.recent, [])
-        assert.equal((await send(port, '/api/repo')).body.chat, true)
 
         // A show on one repository reaches only the pages watching that one.
         const mainPage = Watch(port, '/api/view/events')
@@ -48,7 +46,6 @@ test('?repo= reads another repository beside the server\'s own, each with its ow
 
         // A page on a pinned repository cannot switch it, and the server's own is untouched.
         assert.equal((await request(port, 'POST', `/api/repo?${repoQuery}`, { path: main })).status, 409)
-        assert.equal((await request(port, 'GET', `/api/chat?${repoQuery}`)).status, 404)
         assert.equal((await send(port, `/api/repo?repo=${encodeURIComponent(main)}`)).body.pinned, false)
     }
     finally { await stop(); await removeTemp(main, other, publicRoot) }
@@ -66,20 +63,6 @@ test('Only this machine opens a repository with ?repo=, but a repository already
         assert.equal((await send(port, `/api/files?${repoQuery}`)).status, 200)
         assert.deepEqual((await send(port, `/api/files?${repoQuery}`, outside)).body.files, ['src/other.ts'])
         assert.equal((await send(port, '/api/files?repo=/no/such/folder')).status, 400)
-    }
-    finally { await stop(); await removeTemp(main, other, publicRoot) }
-})
-
-test('A server started without the chat says so, and the page is told', async () =>
-{
-    const { main, other, publicRoot } = await Setup()
-    const { port, stop } = await startServer(main, publicRoot)
-    try
-    {
-        assert.equal((await send(port, '/api/repo')).body.chat, false)
-        const chat = await send(port, '/api/chat')
-        assert.equal(chat.status, 404)
-        assert.match(chat.body.error, /without the chat/)
     }
     finally { await stop(); await removeTemp(main, other, publicRoot) }
 })

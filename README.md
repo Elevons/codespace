@@ -1,6 +1,6 @@
 # Codespace
 
-Codespace draws a repository as an interactive 3D map. When operations and data are declared, the default **Design** campus shows operations on subsystem trays beside a data honeycomb (with `Design`, `Folders`, and `Churn` lenses); in **Folders** view, each file is a box, each folder is a district, and imports between files are drawn as wires across layers. A built-in chat agent can answer questions about the code and draw its answer on the map as a numbered route.
+Codespace draws a repository as an interactive 3D map. When operations and data are declared, the default **Design** campus shows operations on subsystem trays beside a data honeycomb (with `Design`, `Folders`, and `Churn` lenses); in **Folders** view, each file is a box, each folder is a district, and imports between files are drawn as wires across layers. A coding agent, through the desktop MCP or plain HTTP, can answer questions about the code and draw its answer on the map as a numbered route.
 
 ![The map of this repository, turning slowly](docs/media/city.gif)
 
@@ -21,7 +21,7 @@ curl -s -X POST localhost:5190/api/view -H 'Content-Type: application/json' -d '
 
 ![A traced route through the server](docs/media/trace.gif)
 
-When you choose a file, the map opens it into a stack of floors, with one floor for each function or class. The Neighbourhood button then hides every file except the file's imports and the files that import it. Node 22.19 or newer is required. See [`AGENTS.md`](AGENTS.md) for the CLI, the full HTTP API, and the chat setup.
+When you choose a file, the map opens it into a stack of floors, with one floor for each function or class. The Neighbourhood button then hides every file except the file's imports and the files that import it. Node 22.19 or newer is required. See [`AGENTS.md`](AGENTS.md) for the CLI, and the full HTTP API.
 
 ![A file opened into its blocks, then its neighbourhood](docs/media/blocks.gif)
 

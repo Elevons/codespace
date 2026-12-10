@@ -1,7 +1,7 @@
 // The phone layout. A narrow screen gives the map the whole screen and puts the panels behind a tab
 // bar along the bottom: Files (the outliner's search and tree), Filters (the subsystem and layer tiles,
 // the tag filter, and the view options), Details (what is chosen), Insights (start here, recent changes,
-// flows, and health), Chat (the built-in agent), and View (the map's controls).
+// flows, and health), and View (the map's controls).
 // One sheet holds whichever tab is open. The panels are moved into it, not copied, so every handler
 // and every render keeps working on the same elements; leaving the narrow layout puts them back.
 import { Emit, On } from "../core/events.js";
@@ -10,7 +10,7 @@ import { LabelFor } from "../core/rules.js";
 import { UnassignedHex } from "../core/tags.js";
 import { Select } from "./info.js";
 
-type Pane = "files" | "filters" | "details" | "insight" | "chat" | "view";
+type Pane = "files" | "filters" | "details" | "insight" | "view";
 
 const narrow = window.matchMedia("(max-width: 720px)");
 
@@ -20,10 +20,9 @@ const PANES: Record<Pane, string[]> = {
   filters: ["outliner-filters", "outliner-chips", "outliner-options", "outliner-bulk"],
   details: ["info", "showing"],
   insight: ["insight"],
-  chat: ["chat-panel"],
   view: ["tools", "controls"],
 };
-const TITLES: Record<Pane, string> = { files: "Files", filters: "Filters", details: "Details", insight: "Insights", chat: "Chat", view: "View" };
+const TITLES: Record<Pane, string> = { files: "Files", filters: "Filters", details: "Details", insight: "Insights", view: "View" };
 
 const sheet = document.getElementById("msheet") as HTMLElement;
 const sheetTitle = document.getElementById("msheet-title") as HTMLElement;
@@ -125,16 +124,7 @@ On("codespace:open-insight", () =>
   }
 });
 
-// Another panel can open the chat, as Ingest Codebase does.
-On("codespace:open-chat", () =>
-{
-  if (narrow.matches)
-  {
-    SetPane("chat");
-  }
-});
-
-// The chat's "See it" and its file links close the sheet, so the map shows what was drawn.
+// A view change made from a panel closes the sheet, so the map shows what was drawn.
 On("codespace:see-map", () =>
 {
   if (narrow.matches && open !== null)
@@ -143,13 +133,10 @@ On("codespace:see-map", () =>
   }
 });
 
-// While the search box or the chat's box has the keyboard up, the sheet takes the whole screen so
+// While the search box has the keyboard up, the sheet takes the whole screen so
 // the box and what it is about stay above the keyboard.
-for (const box of [search, document.getElementById("chat-input")!])
-{
-  box.addEventListener("focus", () => { if (narrow.matches) { sheet.classList.add("full"); } });
-  box.addEventListener("blur", () => sheet.classList.remove("full"));
-}
+search.addEventListener("focus", () => { if (narrow.matches) { sheet.classList.add("full"); } });
+search.addEventListener("blur", () => sheet.classList.remove("full"));
 
 // Escape (a hardware keyboard on a tablet) closes the sheet before anything else.
 document.addEventListener("keydown", (event) =>

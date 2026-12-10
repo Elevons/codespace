@@ -162,7 +162,7 @@ export class Host
         }
 
         const port = await Host.FreePortAsync()
-        const child = spawn(process.execPath, ['--experimental-transform-types', serverFile, '--repo', repo, '--port', String(port), '--no-chat'], {
+        const child = spawn(process.execPath, ['--experimental-transform-types', serverFile, '--repo', repo, '--port', String(port)], {
             cwd: codespace,
             env: { ...process.env, HOST: '127.0.0.1' },
             stdio: ['ignore', 'ignore', 'pipe'],

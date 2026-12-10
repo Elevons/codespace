@@ -1,9 +1,9 @@
 // The repository switcher: point the map at another folder, keep the ones opened before, and say
 // how much of the codebase is still undescribed. Describing it is an agent's job, with the CLI: this
-// panel copies the command prompt for an agent outside, and the Chat panel (chat.ts) runs one inside.
+// panel copies the command prompt for an agent outside.
 
 import { Api } from "../net/endpoint.js";
-import { Emit, On } from "../core/events.js";
+import { On } from "../core/events.js";
 import { CopyTextAsync } from "../core/state.js";
 import { RequiredById } from "./dom.js";
 import type { IIngestStatus } from "../data/ingest.js";
@@ -14,7 +14,6 @@ interface IRepoInfo
   root: string;
   recent: Array<{ name: string; root: string }>;
   pinned?: boolean;
-  chat?: boolean;
 }
 
 interface IBrowseEntry
@@ -50,10 +49,7 @@ const errorNote = RequiredById<HTMLParagraphElement>("repo-error");
 const ingest = RequiredById<HTMLDivElement>("repo-ingest");
 const ingestNote = RequiredById<HTMLParagraphElement>("repo-ingest-note");
 const copyButton = RequiredById<HTMLButtonElement>("repo-ingest-copy");
-const runButton = RequiredById<HTMLButtonElement>("repo-ingest-run");
-const refineButton = RequiredById<HTMLButtonElement>("repo-ingest-refine");
 const promptBox = RequiredById<HTMLTextAreaElement>("repo-prompt");
-const savedNote = RequiredById<HTMLParagraphElement>("repo-ingest-saved");
 const recent = RequiredById<HTMLDivElement>("repo-recent");
 const upButton = RequiredById<HTMLButtonElement>("repo-up");
 const browsePath = RequiredById<HTMLParagraphElement>("repo-browse-path");
@@ -179,15 +175,7 @@ function IngestNoteText(status: IIngestStatus): string
 
 function SyncIngestControls(status: IIngestStatus): void
 {
-  const refine = status.refine;
-  const described = status.described;
-  refineButton.hidden = status.remaining !== 0 || refine.remaining === 0;
-  copyButton.hidden = status.remaining === 0 && described === 0;
-  // Once there is a description the button stays, as Update Map, so an update can be run on demand at any
-  // time: it picks up whatever changed, even when the page has not counted it yet.
-  runButton.hidden = status.remaining === 0 && described === 0;
-  runButton.textContent = described > 0 ? "Update Map" : "Ingest Codebase";
-  runButton.title = described > 0 ? "Have the built-in agent bring the description, the layers, and the design up to date, in the chat" : "Have the built-in agent describe this repository, its layers, and its design, in the chat";
+  copyButton.hidden = status.remaining === 0 && status.described === 0;
 }
 
 async function RefreshStatusAsync(): Promise<void>
@@ -197,7 +185,6 @@ async function RefreshStatusAsync(): Promise<void>
     const status: IIngestStatus = await fetch(Api("ingest/status"), { cache: "no-cache" }).then((response) => response.json());
     ingest.hidden = false;
     ingestPrompt = status.prompt;
-    savedNote.textContent = "The chat saves to .codespace/architecture.json as it goes.";
     ingestNote.textContent = IngestNoteText(status);
     SyncIngestControls(status);
   }
@@ -265,10 +252,8 @@ async function RefreshInfoAsync(): Promise<void>
 {
   const repoInfo: IRepoInfo = await fetch(Api("repo"), { cache: "no-cache" }).then((response) => response.json());
   info = repoInfo;
-  // A page opened with ?repo= keeps to that repository, and a server run by a host with its own agent has no
-  // chat, so the controls for either are taken away (style.css).
+  // A page opened with ?repo= keeps to that repository, so the switching controls are taken away (style.css).
   document.body.classList.toggle("pinned", repoInfo.pinned === true);
-  document.body.classList.toggle("no-chat", repoInfo.chat === false);
   const name = document.createElement("span");
   name.className = "repo-name";
   name.textContent = repoInfo.name;
@@ -418,38 +403,6 @@ function AskDelete(asking: boolean): void
 deleteButton.addEventListener("click", () => AskDelete(true));
 deleteCancel.addEventListener("click", () => AskDelete(false));
 deleteYes.addEventListener("click", () => void DeleteArchitectureAsync());
-
-// Ingest hands the describing to the chat's agent: the server starts a new chat with the prompt,
-// and the chat opens so its progress can be followed while the map fills in.
-async function StartChatAsync(action: "describe" | "refine", sourceButton: HTMLButtonElement): Promise<void>
-{
-  sourceButton.disabled = true;
-  try
-  {
-    const response = await fetch(Api("chat"), { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
-    if (!response.ok)
-    {
-      const body: IErrorResponse = await response.json().catch(() => ({}));
-      throw new Error(body.error ?? "The chat could not start.");
-    }
-    HidePanel();
-    Emit("codespace:open-chat");
-  }
-  catch (error)
-  {
-    errorNote.textContent = (error as Error).message;
-    errorNote.hidden = false;
-  }
-  finally
-  {
-    sourceButton.disabled = false;
-  }
-}
-
-runButton.addEventListener("click", () => StartChatAsync("describe", runButton));
-
-// Refine hands the second pass to the chat's agent the same way, on a repository already described.
-refineButton.addEventListener("click", () => StartChatAsync("refine", refineButton));
 
 copyButton.addEventListener("click", async () =>
 {

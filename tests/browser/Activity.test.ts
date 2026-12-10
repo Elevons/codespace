@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { TrailSteps, TouchesFiles, type IActivity } from '../../public/data/activity.ts'
 
-const Act = (kind: IActivity['kind'], paths: string[] = [], text = ''): IActivity => ({ agent: 'chat', kind, paths, text, at: 0 })
+const Act = (kind: IActivity['kind'], paths: string[] = [], text = ''): IActivity => ({ agent: 'codex', kind, paths, text, at: 0 })
 
 test('A trail becomes steps: each touched file once in a row, noted by the caption said before it, else by what was done', () =>
 {

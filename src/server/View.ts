@@ -1,5 +1,4 @@
 import type { ServerResponse } from 'node:http'
-import type { ChatEvent } from '../agent/Chat.ts'
 import type { IShown } from '../../public/data/shown.ts'
 import type { IFlowView, MapLens, OpenKind } from '../../public/data/flows.ts'
 import { DuplicateWindow, IsDuplicate, IsEmptyActivity } from '../agent/Activity.ts'
@@ -18,7 +17,6 @@ type ViewEvent =
     | { type: 'filter', subsystems: string[], layers: string[] }
     | { type: 'architecture' }
     | { type: 'repo' }
-    | { type: 'chat', chat: ChatEvent }
     | { type: 'activity', activity: IActivity }
 
 export class View
@@ -139,11 +137,6 @@ export class View
     {
         this.filter = { subsystems: [...subsystems], layers: [...layers] }
         this.Broadcast({ type: 'filter', subsystems: [...subsystems], layers: [...layers] })
-    }
-
-    public Chat(chat: ChatEvent): void
-    {
-        this.Broadcast({ type: 'chat', chat }, true)
     }
 
     public Activity(activity: IActivity): boolean

@@ -18,13 +18,11 @@ interface, in the code, and in a description of the map; they name one thing eac
   every function and class whole, so a file is not cut into sections today.
 - **block kind** — what a block is, which sets its colour: `import`, `constant`, `type`,
   `function`, `class`, or `declaration`.
-- **block summary** — one plain sentence about what a block is for. It has one of four sources:
+- **block summary** — one plain sentence about what a block is for. It has one of three sources:
   - **architecture note** — the declaration's note in `.codespace/architecture.json`, used first;
   - **comment summary** — the block's own leading comment, used as it is;
-  - **model summary** — written by the configured model for a block with no note or comment, kept for the
-    session;
   - **shape summary** — the plain fallback, such as `Refine: a function of 125 lines`, shown in
-    italics when no model answers.
+    italics. An agent replaces it by writing a note for the block through `apply`.
 - **block reference** — another block of the same file that a block's text mentions. The rail
   shows these as `uses …`. No line is drawn for them.
 - **block wire** — an import wire the block's text names, such as a module whose symbol it uses.

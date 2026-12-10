@@ -84,7 +84,7 @@ test('A pointer says who, what it is doing to which file, and the building or tr
 {
     const group = { anchor: { kind: 'building' as const, name: 'Read a repository', key: 'k' }, files: ['src/repo/read/Repo.ts'], kind: 'read', weight: 1, cursor: true }
     assert.deepEqual(PointerTitle('claude-code', group, 'reading'), { who: 'claude-code', what: 'reading Repo.ts', where: 'Read a repository' })
-    assert.deepEqual(PointerTitle('chat', { ...group, files: ['a.ts', 'b.ts'], kind: 'edit', anchor: { kind: 'file', name: 'a.ts', key: 'f' } }, 'editing'), { who: 'chat', what: 'editing 2 files', where: '' })
+    assert.deepEqual(PointerTitle('codex', { ...group, files: ['a.ts', 'b.ts'], kind: 'edit', anchor: { kind: 'file', name: 'a.ts', key: 'f' } }, 'editing'), { who: 'codex', what: 'editing 2 files', where: '' })
 })
 
 const safeArea = { left: 0, top: 50, right: 1000, bottom: 600 }
@@ -138,5 +138,5 @@ test('A folder points at its tile on the city, its header on an open projection,
 test('A folder pointer says the folder, not its last segment alone', () =>
 {
     const group = { anchor: { kind: 'tray' as const, name: 'server', key: 'tray:server' }, files: ['src/server/'], kind: 'search', weight: 1, cursor: true }
-    assert.deepEqual(PointerTitle('chat', group, 'searching'), { who: 'chat', what: 'searching src/server/', where: 'server' })
+    assert.deepEqual(PointerTitle('codex', group, 'searching'), { who: 'codex', what: 'searching src/server/', where: 'server' })
 })

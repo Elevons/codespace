@@ -159,7 +159,7 @@ function MapInput(event: Event): void
   }
   if (event.type === "keydown")
   {
-    if (target.closest("input, textarea, select, #chat-panel") !== null)
+    if (target.closest("input, textarea, select") !== null)
     {
       return;
     }

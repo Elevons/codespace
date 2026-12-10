@@ -2,7 +2,7 @@
 
 This folder is a side feature of Codespace. It builds a downloadable desktop app together with an MCP
 server, so a team can point Claude Code, Cursor, or any other MCP coding agent at a repository and drive
-the same live map that the built-in chat drives.
+the same live map that Bartleby and other agents drive through the API.
 
 It is deliberately its own package. It carries a separate `package.json`, so the root build, the root
 lockfile, and `npm start` never see it, and nothing here changes what Bartleby can do.

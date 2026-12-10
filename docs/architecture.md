@@ -80,7 +80,7 @@ The describe loop is stricter — it hands back any ordinary file that lacks a s
 `Ingest.SkippedSummary` settles each with a summary alone (for example `package-lock.json` and
 `.codespace/architecture.json` here), so they carry no layer or tags. The architecture file
 also covers only readable text files: tracked root files with no extension, such as `.gitignore` and
-`.env.example`, are outside it and need no entry.
+`.ignore`, are outside it and need no entry.
 
 ## The design: operations and data
 
@@ -182,9 +182,8 @@ the two trees cannot drift.
 - Live notices a file edited on disk and flashes its box at full brightness, fading over about a
   second and a half, so a save is visible without hunting for the file. The flash uses each file's
   own size and modified time, sent with the graph, so it works outside git too.
-- The map shows what an agent is doing as it works. The built-in chat's tool calls (read, edit and write, grep, find and
-  ls, bash) and its sentences become activities (`public/data/activity.ts`), and so do the tool calls of a host's agent
-  (Bartleby posts them): `POST /api/activity`, which any agent may also call to pin a one-sentence `narrate` on the files it is about to work on, or to report a raw tool event (`{tool, args, result?, cwd?}` or the ACP form `{tool, paths, text, cwd?}`) that `MapToolCall` maps to a kind, files, and text, so a host forwards its events and keeps no mapping of its own; a running `say` text keeps only its latest finished sentence. A search's or listing's result
+- The map shows what an agent is doing as it works. An agent's tool calls (read, edit and write, grep, find and
+  ls, bash) and its sentences become activities (`public/data/activity.ts`): a host such as Bartleby posts them, and a coding agent reports its own with the `report_activity` tool: `POST /api/activity`, which any agent may also call to pin a one-sentence `narrate` on the files it is about to work on, or to report a raw tool event (`{tool, args, result?, cwd?}` or the ACP form `{tool, paths, text, cwd?}`) that `MapToolCall` maps to a kind, files, and text, so a host forwards its events and keeps no mapping of its own; a running `say` text keeps only its latest finished sentence. A search's or listing's result
   is read too, so the files it found light up (for a run tool, when its command starts with grep, rg, find, ls, fd, or git grep). A folder an agent searched or listed is kept in `paths` with a trailing slash (`src/server/`) and drawn as a pointer on its folder tile, its projection header, or its subsystem's tray, never lit or replayed as a file. The server keeps the current turn (`GET /api/activity`), drops noise first, and streams each activity to pages on this machine: a read, search, edit, or run with no file and no words, and
   an exact repeat (same agent, kind, and files, the text equal or one a tail of the other) within two seconds, or a say whose sentence equals that agent's last kept say since its last end; a leading
   `cd <dir> &&` is taken off a command's text, and a file named by only its basename or a tail of its path matches the
@@ -202,15 +201,15 @@ the two trees cannot drift.
   strength and the two previous places fading over twenty seconds; files on one anchor share a pointer ("2 files");
   the anchor glows in the agent's colour; a callout keeps inside the free screen, clear of the top line, the lens bar,
   and the phone's tabs, and an anchor off the screen shows an arrow at the edge. The line at the top of the map, under the top bar, reads
-  `chat · reading agent.ts in Show an agent's work on the map`. **Follow agent** (the Follow box in the View tab's Agent row; on by
+  `claude-code · reading agent.ts in Show an agent's work on the map`. **Follow agent** (the Follow box in the View tab's Agent row; on by
   default) drills this page, and only this page, to where the agent works with the map's own open functions: after two
   file touches in a row in one operation, or one edit, that operation's projection opens (its subsystem when the file is
   in no operation), and a move to another operation needs the same dwell (`FollowStep` in `public/core/follow.ts`).
   Any pointer, wheel, or key press on the map, and any click in the Outliner, pauses it for twenty seconds ("Follow
   paused · resume" in the top line); it never leaves a file the person has open, and stays where it is when the turn
-  ends. The Folders city is not drilled. The View tab's "Show on map" box (it works with `--no-chat`) turns the agent's own drawing off — its pointers and the files it touched — while a set a tool asked the map to show keeps its highlight. The Insights panel's **Agents** tab lists every
+  ends. The Folders city is not drilled. The View tab's "Show on map" box turns the agent's own drawing off — its pointers and the files it touched — while a set a tool asked the map to show keeps its highlight. The Insights panel's **Agents** tab lists every
   agent seen, one row each (live dot, latest verb and file, latest sentence; live means no `end` and activity within twenty seconds, here and in `GET /api/activity`; the server keeps one trail per agent, and
-  `GET /api/activity?agent=` returns one), and works with `--no-chat`. Clicking a row focuses its cursor file on this page,
+  `GET /api/activity?agent=` returns one). Clicking a row focuses its cursor file on this page,
   and Replay and Save as flow act on that agent's trail.
 - The info panel shows the chosen file's summary, or each file's when a folder is chosen, and
   lists problems found in the architecture file: invalid JSON, entries for files that are gone,
@@ -222,8 +221,7 @@ the two trees cannot drift.
   an import run, a run of constants or types, or a function or class. The block rail in the info panel lists the same
   blocks with their line ranges and a summary: the block's note in the architecture file first, then its own
   comment (an open block also lists its members' and steps' notes); a block with neither
-  starts with a plain description of its shape, and the model writes a sentence for it as the file
-  opens (kept in memory for the session, and skipped when no model is configured). Choosing a rail
+  starts with a plain description of its shape; an agent replaces that by writing a note with `apply`. The server calls no model. Choosing a rail
   row or a floor opens that block's lines; the import wires its text names stay bright and start
   at that floor, while the rest fade back. An import into an open file lands on the block that
   declares the name the importing file takes, so an amber wire meets the exported block itself. Only the notes about blocks are stored in the architecture file,

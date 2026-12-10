@@ -1,4 +1,3 @@
-import type { ChatEvent } from "../chat/chatwire.js";
 import type { IActivity } from "../data/activity.js";
 import type { MapLens, OpenKind } from "../data/flows.js";
 import type { IShown } from "../data/shown.js";
@@ -20,7 +19,6 @@ interface ICodespaceEvents
   "codespace:built": void;
   "codespace:architecture": void;
   "codespace:activity": IActivity;
-  "codespace:chat": ChatEvent;
   "codespace:view": ViewChange;
   "codespace:see-map": void;
   "codespace:chosen": void;
@@ -31,7 +29,6 @@ interface ICodespaceEvents
   "codespace:phone": boolean;
   "codespace:right-tab": "design" | "outliner";
   "codespace:close-repo": void;
-  "codespace:open-chat": void;
   "codespace:open-insight": void;
   "codespace:open-history": void;
   "codespace:tour": void;

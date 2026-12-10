@@ -8,7 +8,7 @@ sketch, not a spec.
 
 The goal is to see an entire repository's structure on the map. Today `Repo.ts` lists only
 files with an extension in `TextExtensions`. Checked against this repository, only `.gitignore` and
-`.env.example` are missing (they have no extension), but a typical repository would also lose
+`.ignore` are missing (they have no extension), but a typical repository would also lose
 images, `Dockerfile`, `Makefile`, `LICENSE`, and anything with an unknown extension.
 `.git` and whatever the repository's own `.gitignore` excludes stay out on purpose.
 

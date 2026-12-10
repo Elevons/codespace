@@ -30,7 +30,6 @@ export const Endpoints: readonly IEndpoint[] = [
     { method: 'GET', path: '/api/source', access: 'file', fileParams: ['path'] },
     { method: 'GET', path: '/api/blocks', access: 'file', fileParams: ['path'] },
     { method: 'GET', path: '/api/blocks/outline', access: 'file', fileParams: ['path'] },
-    { method: 'POST', path: '/api/blocks/summaries', access: 'local' },
     { method: 'GET', path: '/api/architecture', access: 'read' },
     { method: 'GET', path: '/api/architecture/summary', access: 'read' },
     { method: 'POST', path: '/api/architecture', access: 'write' },
@@ -50,6 +49,4 @@ export const Endpoints: readonly IEndpoint[] = [
     { method: 'GET', path: '/api/view/events', access: 'read', stream: true },
     { method: 'GET', path: '/api/activity', access: 'local' },
     { method: 'POST', path: '/api/activity', access: 'local' },
-    { method: 'GET', path: '/api/chat', access: 'local' },
-    { method: 'POST', path: '/api/chat', access: 'local' },
 ]

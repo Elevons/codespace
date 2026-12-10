@@ -1,7 +1,7 @@
 /* ---------------------------------------------------------- html and code ---- */
 
 // Escaping and the code view: the HTML escaper every panel builds with, and the coloured,
-// line-numbered code a block or the chat shows. Kept apart from the outliner that used to hold them.
+// line-numbered code a block shows. Kept apart from the outliner that used to hold them.
 
 const HTML_ENTITIES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 

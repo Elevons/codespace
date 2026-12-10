@@ -2,7 +2,6 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { Instructions } from '../../src/agent/Instructions.ts'
 import { MapTools, type IMapTool } from '../../src/server/Tools.ts'
 import { makePublicRoot, makeRepo, makeTemp, removeTemp, request, send, startServer } from '../support.ts'
 
@@ -50,6 +49,7 @@ function ArgumentsFor(tool: IMapTool, other: string): Record<string, unknown>
         case 'focus': return { path: 'src' }
         case 'open': return { kind: 'operation', name: 'Share the value' }
         case 'narrate': return { text: 'Reading the value.', paths: ['src/b.ts', 'src/nowhere.ts'] }
+        case 'report_activity': return { kind: 'read', paths: ['src/b.ts', 'src/nowhere.ts'], text: 'Reading the value.', agent: 'claude-code' }
         case 'lens': return { lens: 'churn' }
         case 'filter': return { subsystems: ['core'], layers: ['base'] }
         case 'save_operation': return { name: 'Serves the file', summary: 'Answers with the value.', files: ['src/a.ts'], reads: ['The value'], steps: [{ text: 'Read the value.', files: ['src/b.ts'] }] }
@@ -151,13 +151,4 @@ test('Next over HTTP settles generated files and hands out the rest, and apply t
         assert.equal((await request(port, 'POST', '/api/ingest/next', {}, { Host: 'example.com' })).status, 403)
     }
     finally { await stop(); await removeTemp(root, publicRoot) }
-})
-
-test('The chat is told every tool, with its endpoint', () =>
-{
-    const text = Instructions({ root: '/repo', mapUrl: 'http://localhost:6000', cli: '/cs/src/cli/Cli.ts' })
-    for (const tool of MapTools)
-    {
-        assert.ok(text.includes(`${tool.method} http://localhost:6000${tool.path}`) && text.includes(`(${tool.name})`), `the chat is told about ${tool.name}`)
-    }
 })

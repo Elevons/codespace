@@ -10,12 +10,8 @@
       "folders": ["src/cli", "src/repo/describe"]
     },
     "server": {
-      "summary": "Serving the map over HTTP: static and API routes, framing access manifest, agent tool schemas, origin/write guard, SSE view stream, and switchable workspaces.",
-      "folders": ["src/server"]
-    },
-    "agent": {
-      "summary": "Built-in pi chat agent, model settings, LLM block summaries, tool-call activity extraction, and the browser chat drawer with its wire types.",
-      "folders": ["src/agent", "public/chat"]
+      "summary": "Serving the map over HTTP: static and API routes, framing access manifest, agent tool schemas, origin/write guard, SSE view stream, switchable workspaces, and the reading of an agent's reported activity.",
+      "folders": ["src/server", "src/agent"]
     },
     "map-core": {
       "summary": "Shared cross-runtime domain primitives (tags, subsystems, symbols, blocks), pure browser rules (filter, declutter, follow, pointers), types, and live scene state.",
@@ -82,7 +78,7 @@
     "AGENTS.md": {
       "layer": "docs",
       "tags": ["config"],
-      "summary": "The working rules for this repository: the commands, the architecture-file upkeep rule, the map's endpoints and tools, how an agent's work is pointed at and followed on the map, and how the chat and the page fit together."
+      "summary": "The working rules for this repository: the commands, the architecture-file upkeep rule, the map's endpoints and tools, how an agent's work is pointed at and followed on the map, and the jobs that agents drive through the API."
     },
     "README.md": {
       "layer": "docs",
@@ -133,7 +129,7 @@
         "Host.IsAlive": "Whether a process id belongs to a live process.",
         "Host.ReadRootAsync": "Asks a server for the repository it shows, or null when it does not answer.",
         "Host.FreePortAsync": "Asks the system for an unused local port.",
-        "Host.SpawnAsync": "Starts the map server on a free port without chat, waits until it answers, and reports its error output if it never does.",
+        "Host.SpawnAsync": "Starts the map server on a free port, waits until it answers, and reports its error output if it never does.",
         "Host.KillOnExit": "Ends the child when the agent closes stdin, on interrupt and terminate signals, and when this process exits."
       }
     },
@@ -337,43 +333,6 @@
       "layer": "model",
       "tags": ["core"],
       "summary": "The slice of the Babylon.js global the page uses, so the browser code can be type-checked."
-    },
-    "public/chat/chat.ts": {
-      "layer": "panels",
-      "tags": ["ui"],
-      "summary": "The chat panel: the prompt box, the conversation, and the reply as it streams in.",
-      "notes": {
-        "STARTERS": "Questions worth asking first, offered while a chat is empty.",
-        "IsVisible": "Whether the chat is on screen: its panel on a computer, its sheet on a phone.",
-        "MapAction": "What a map request in a command does, or \"\" when the command does not change the map.",
-        "StepText": "A command or path as it reads in a step: the curl that draws on the map becomes a plain phrase.",
-        "KnownPath": "A file the map knows, from a path the model wrote, with any `:line` taken off; or \"\".",
-        "RenderText": "A little Markdown, escaped first: code blocks, `code`, **bold**, headings, and bullets.",
-        "SetOpen": "Opens or closes the chat panel on a computer."
-      }
-    },
-    "public/chat/chatwire.ts": {
-      "layer": "model",
-      "tags": ["data"],
-      "summary": "The shapes of the chat's state and its event stream, shared by the server and the page.",
-      "notes": {
-        "#file": "The shapes the chat's event stream and state use, shared by the server that sends them and the page that shows them, so a field rename cannot drift across the wire. Pure types, no DOM.",
-        "IChatLine": "One line of a chat, as the page shows it.",
-        "IChatLine.role": "Who it is from: the person, the model, a tool the model ran, or a failure.",
-        "IChatLine.text": "What it says. For a tool, a short account of what it was asked.",
-        "IChatLine.tool": "The tool's name, for a tool line.",
-        "IChatSummary": "One past chat in the list.",
-        "IChatSummary.id": "The chat's id, for reopening it.",
-        "IChatSummary.title": "Its first message, shortened.",
-        "ChatEvent": "Something the page is told while a reply is under way.",
-        "IChatState": "What the page shows of the chat.",
-        "IChatState.model": "The model, as `model at endpoint`.",
-        "IChatState.problem": "Why the chat cannot run, or empty when it can.",
-        "IChatState.busy": "Whether a reply is under way.",
-        "IChatState.current": "The open chat's id, or empty before the first message.",
-        "IChatState.lines": "The open chat, line by line.",
-        "IChatState.chats": "The repository's past chats, newest first."
-      }
     },
     "public/codespace/agenthost.ts": {
       "layer": "render",
@@ -587,9 +546,8 @@
         "IBlockInfo.kind": "The role the block plays, which sets its colour.",
         "IBlockInfo.line": "The line the block starts on, counting from 1.",
         "IBlockInfo.endLine": "The line the block ends on, counting from 1 and included.",
-        "IBlockInfo.summary": "What the block is for: its own comment when it has one, else a plain mechanical line.",
+        "IBlockInfo.summary": "What the block is for: its note in the architecture file, else its own comment, else a plain mechanical line.",
         "IBlockInfo.fromComment": "Whether the summary was written in the source, rather than made up from the block's shape.",
-        "IBlockInfo.fromModel": "Whether the model wrote the summary, when the source gave the block no comment.",
         "IBlockInfo.fromNotes": "Whether the summary is the block's note in the architecture file, rather than a comment in the code.",
         "IBlockInfo.details": "The architecture file's notes on what the block holds: its members, as \"member\", and its steps, as \":1\", \":2\", or \"member:1\" for a member's steps, each with its note, in the order the file keeps them.",
         "IBlockInfo.members": "The names the block declares, when it groups several declarations.",
@@ -972,9 +930,9 @@
     "public/index.html": {
       "layer": "shell",
       "tags": ["ui"],
-      "summary": "The page's shell: the top bar, the canvas, the chat panel, the Insights panel with its tabs, and the markup every panel is built into.",
+      "summary": "The page's shell: the top bar, the canvas, the Insights panel with its tabs, and the markup every panel is built into.",
       "notes": {
-        "view-agent-on": "The Agent row in the View controls bar (Show on map, Follow), the only place the agent drawing and following are switched, which works with --no-chat; also shown in the phone's View sheet."
+        "view-agent-on": "The Agent row in the View controls bar (Show on map, Follow), the only place the agent drawing and following are switched; also shown in the phone's View sheet."
       }
     },
     "public/main.ts": {
@@ -1008,7 +966,7 @@
     "public/panels/blocks.ts": {
       "layer": "panels",
       "tags": ["ui", "io"],
-      "summary": "Shows a file's block rail and details, fills in block summaries, and opens a block's code."
+      "summary": "Shows a file's block rail and details, with each block's note or comment, and opens a block's code."
     },
     "public/panels/code.ts": {
       "layer": "model",
@@ -1045,7 +1003,7 @@
     "public/panels/dom.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "One way to find an element by id, shared by the panels and the chat drawer.",
+      "summary": "One way to find an element by id, shared by the panels.",
       "notes": {
         "ById": "The element with this id, typed by the caller.",
         "RequiredById": "The element with this id, or a throw when the page is missing it."
@@ -1181,11 +1139,10 @@
     "public/panels/repo-switch.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The repository switcher: points the map at another folder and says how much is still undescribed.",
+      "summary": "The repository switcher: points the map at another folder, says how much is still undescribed, and copies the prompt that has an outside agent describe it.",
       "notes": {
         "IRepoInfo": "What the server says about the repository it reads, and the recent ones.",
         "IRepoInfo.pinned": "Whether the page was opened on this repository with ?repo=, so it cannot switch.",
-        "IRepoInfo.chat": "Whether the built-in chat is there for this page.",
         "IBrowseEntry": "One folder the picker can walk into.",
         "IBrowse": "What the server lists for one folder on the machine it runs on.",
         "ingestPrompt": "The prompt handed to an agent, as the server words it, naming the CLI commands.",
@@ -1412,117 +1369,6 @@
         "Clip": "The text on one line, cut to a length with an ellipsis."
       }
     },
-    "src/agent/BlockSummaries.ts": {
-      "layer": "api",
-      "tags": ["orchestrate", "io"],
-      "summary": "Asks the model for one sentence for each block the source leaves without a comment.",
-      "notes": {
-        "#file": "Writes one sentence for each block that the source leaves without a comment. The map's own comments come first and are never replaced; this only fills the blocks that would otherwise show a plain description of their shape. Answers are kept in memory for the session, keyed by the block's text, so opening a file again costs nothing.",
-        "MaxBlocks": "The most blocks summarized in one request.",
-        "MaxCodeChars": "The most characters of one block sent to the model.",
-        "MaxSummaryChars": "The longest summary kept, in characters.",
-        "Timeout": "How long one request may take, in milliseconds.",
-        "IBlockRequest": "One block to summarize, as the source gives it.",
-        "IBlockRequest.id": "The id the answer uses for this block.",
-        "IBlockRequest.kind": "What the block is: a constant, a type, a function, or a class.",
-        "IBlockRequest.name": "What the block is called.",
-        "IBlockRequest.line": "The line the block starts on.",
-        "IBlockRequest.endLine": "The line the block ends on.",
-        "IBlockRequest.code": "The block's own source.",
-        "PostJson": "Sends one JSON body to the model and resolves with its text, or throws.",
-        "Cache": "The summaries written so far, by the block's text, so a file opened twice is summarized once.",
-        "MaxCached": "The most answers the session keeps, so a long run cannot grow without bound.",
-        "Prompt": "The system prompt: what the model writes, and the shape it answers in.",
-        "SummarizeBlocksAsync": "Writes a sentence for each block that has no comment of its own.\nrequests: the blocks to summarize, each with an id the answer names\nsettings: the model to ask; a key is required\npost: sends the request, replaced in a test\nReturns each id and its summary, leaving out any block the model did not answer",
-        "CacheKey": "The key a block's answer is cached under: its name, its kind, and its own text.",
-        "Remember": "Keeps one answer, letting the oldest go once the session holds too many.",
-        "ExtractObject": "The JSON object a reply holds, with any prose or code fence around it left out.",
-        "PostJsonAsync": "Sends one request to an OpenAI-compatible endpoint and resolves with the reply's text."
-      }
-    },
-    "src/agent/Chat.ts": {
-      "layer": "api",
-      "tags": ["orchestrate", "io"],
-      "summary": "Runs the built-in pi agent in the repository being mapped, streams its replies to the page, and relays what it reads, searches, edits, and says as activity.",
-      "notes": {
-        "IChatOptions.activity": "Receives what the agent does to the repository, for the map to draw; without it nothing is relayed.",
-        "IChatOptions.files": "Lists the repository's files, so the paths the agent touched are checked against them.",
-        "Chat.activity": "Turns pi's events into activities and sends the end of a turn.",
-        "Chat.Relay": "Passes the parts of pi's events the page shows.\nevent: what pi reported",
-        "Chat.Finish": "Marks the reply finished and tells the pages.\nerror: why it failed, if it did",
-        "Tools": "The pi tools the agent works with: enough to read, search, run commands, and edit.",
-        "ProviderId": "The provider name the endpoint is registered under.",
-        "AgentDir": "Where Codespace keeps pi's settings and chats, apart from the person's own pi setup.",
-        "MaxDetail": "The longest tool detail shown in the chat, in characters.",
-        "MaxChats": "The most past chats listed.",
-        "IChatOptions": "How a test points the chat away from the person's home, or replaces the pi session layer.",
-        "IChatOptions.agentDir": "Where pi's settings and chats live; defaults to ~/.codespace/agent.",
-        "IChatOptions.openSession": "Opens a pi session for a saved or new chat; defaults to a real one under agentDir.",
-        "DescribePrompt": "What the chat is asked when the Repo panel's Ingest Codebase button is pressed.",
-        "RefinePrompt": "What the chat is asked when the Repo panel's Refine button is pressed, on a repository already described.",
-        "#file": "One line of a chat, as the page shows it.",
-        "Chat": "The chat built into the map: a pi agent working in the repository being mapped, talking to any OpenAI-compatible endpoint. Pi runs the agent loop, the tools, and the saved history; this keeps one open chat per server, starts a new one when the map moves to another repository, and passes the reply to the page as it arrives.",
-        "Chat.root": "Reads the repository being mapped now.",
-        "Chat.places": "Where the map and its tools are, apart from the repository.",
-        "Chat.notify": "Tells the pages what is happening.",
-        "Chat.readSettings": "Reads the model settings, again for each new chat so a changed key is picked up.",
-        "Chat.agentDir": "Where pi's settings and chats live, apart from the person's own setup.",
-        "Chat.openSession": "Opens a pi session, or a stand-in a test supplies.",
-        "Chat.runtime": "The model runtime, made on first use.",
-        "Chat.session": "The open chat, or null before the first message.",
-        "Chat.sessionRoot": "The repository the open chat works in.",
-        "Chat.busy": "Whether a reply is under way.",
-        "Chat.constructor": "Prepares the chat; nothing is started until the first message.\nroot: reads the repository being mapped\nplaces: where the map server and the CLI are\nnotify: tells the pages what is happening\nreadSettings: reads the model settings\noptions: where pi keeps its files, or a stand-in session factory for a test",
-        "Chat.StateAsync": "What the page shows: the model, the open chat, and the past ones.",
-        "Chat.SendAsync": "Sends a message and starts the reply. Returns once the reply has started; the page follows it through the events.\ntext: what the person wrote",
-        "Chat.DescribeAsync": "Starts a new chat that describes the repository for the map, as the Repo panel asks.",
-        "Chat.RefineAsync": "Starts a new chat that refines the layers and subsystems of an already described repository.",
-        "Chat.StopAsync": "Stops the reply under way, keeping what was said so far.",
-        "Chat.NewAsync": "Closes the open chat, so the next message starts a new one.",
-        "Chat.ResumeAsync": "Reopens a past chat of this repository.\nid: the chat's id",
-        "Chat.CloseAsync": "Stops and lets go of the open chat.",
-        "Chat.ForgetOtherRepo": "Lets go of the open chat when the map has moved to another repository.",
-        "Chat.OpenAsync": "Starts a pi session over a saved or new chat, in the repository, with Codespace's instructions.\nsessions: the chat's saved history",
-        "Chat.ListAsync": "The repository's past chats, newest first.",
-        "Chat.ChatDir": "Where this repository's chats are saved.",
-        "ChatLines": "Turns pi's messages into the lines the page shows: the person's messages, the model's text, and one short line for each tool it ran, marked when the tool failed.\nmessages: the chat's messages, as pi keeps them",
-        "ToolDetail": "A short account of what a tool was asked to do: the command, the path, or the pattern.\nname: the tool's name\nargs: what it was given",
-        "TextOf": "The text of a message's content, which is either a string or a list of parts."
-      }
-    },
-    "src/agent/Instructions.ts": {
-      "layer": "api",
-      "tags": ["config"],
-      "summary": "What the built-in chat's agent is told about Codespace, its map, and its tools.",
-      "notes": {
-        "Instructions": "What the chat's agent is told about Codespace, added to its system prompt: who it is talking to, how to draw on the map, and how to describe the repository.\nplaces: where the repository, the map, and the tools are",
-        "IInstructionPlaces": "Where the chat's agent finds the map and its tools.",
-        "IInstructionPlaces.root": "The absolute path of the repository being mapped.",
-        "IInstructionPlaces.mapUrl": "The map server's address, such as http://localhost:5190.",
-        "IInstructionPlaces.cli": "The absolute path of the describe CLI.",
-        "ToolReference": "Lists every map tool as the endpoint the chat's agent calls with curl, its arguments, and what it is for, so the chat learns of a new tool the moment it is added to MapTools.\nmapUrl: the map server's address"
-      }
-    },
-    "src/agent/ModelSettings.ts": {
-      "layer": "config",
-      "tags": ["config"],
-      "summary": "Reads the chat's model endpoint, model name, and key from the environment.",
-      "notes": {
-        "DefaultBaseUrl": "The endpoint used when none is set: OpenRouter, which speaks the OpenAI chat API.",
-        "DefaultModel": "The model used when none is set.",
-        "DefaultKeyName": "The variable read from a key file when none is named.",
-        "IModelSettings": "The model the chat talks to, and how to reach it.",
-        "IModelSettings.baseUrl": "The OpenAI-compatible endpoint, up to but not including `/chat/completions`.",
-        "IModelSettings.model": "The model id the endpoint knows it by.",
-        "IModelSettings.apiKey": "The key sent with each request, or undefined when none was found.",
-        "IModelSettings.keySource": "Where the key came from, for the page to say, without the key itself.",
-        "IModelSettings.contextWindow": "How many tokens the model can read at once.",
-        "IModelSettings.maxTokens": "The most tokens one reply may use.",
-        "ReadModelSettings": "Reads the chat's model from the environment. The key is either given directly, or read by name from another program's env file, so one key can serve both without being copied.\n\nCODESPACE_MODEL_BASE_URL     the endpoint (default OpenRouter) CODESPACE_MODEL              the model id CODESPACE_MODEL_API_KEY      the key itself CODESPACE_MODEL_KEY_FILE     or an env file holding it CODESPACE_MODEL_KEY_NAME     the variable to read from that file (default MODEL_API_KEY) CODESPACE_MODEL_CONTEXT      the context window, in tokens CODESPACE_MODEL_MAX_TOKENS   the longest reply, in tokens\nenv: the environment to read\nreadText: reads a file, so a test need not touch the disk",
-        "Trimmed": "A value with its spaces trimmed, or undefined when nothing is left.",
-        "PositiveNumber": "A whole number above zero, or undefined."
-      }
-    },
     "src/cli/Cli.ts": {
       "layer": "entry",
       "tags": ["entry"],
@@ -1644,9 +1490,9 @@
     "src/repo/describe/DescribeGuide.ts": {
       "layer": "repo",
       "tags": ["config"],
-      "summary": "The describe instructions for an agent, shared by the CLI prompt and the built-in chat.",
+      "summary": "The describe instructions for an agent, shared by the CLI prompt; the tools tell agents to use it.",
       "notes": {
-        "DescribeGuide": "The opening of the describe prompt, as instructions for an agent: the three passes, the commands, the model (folder, subsystem, layer, data, operation), the questions to ask, and pass 1 with its batch shape. Shared by the prompt a person copies to an outside agent and by what the built-in chat is told, so the two cannot drift apart.\ncli: the CLI script's absolute path\nroot: the repository's absolute path"
+        "DescribeGuide": "The opening of the describe prompt, as instructions for an agent: the three passes, the commands, the model (folder, subsystem, layer, data, operation), the questions to ask, and pass 1 with its batch shape. Shared by the prompt a person copies to an outside agent and by the tools that tell an agent to describe, so the two cannot drift apart.\ncli: the CLI script's absolute path\nroot: the repository's absolute path"
       }
     },
     "src/repo/describe/Design.ts": {
@@ -1657,7 +1503,7 @@
     "src/repo/describe/DesignGuide.ts": {
       "layer": "repo",
       "tags": ["config"],
-      "summary": "The design instructions for an agent, shared by the CLI prompt and the built-in chat."
+      "summary": "The design instructions for an agent, shared by the CLI prompt; the tools tell agents to use it."
     },
     "src/repo/describe/DesignReview.ts": {
       "layer": "repo",
@@ -1788,9 +1634,9 @@
     "src/repo/describe/RefineGuide.ts": {
       "layer": "repo",
       "tags": ["config"],
-      "summary": "The refine instructions for an agent, shared by the CLI prompt and the built-in chat.",
+      "summary": "The refine instructions for an agent, shared by the CLI prompt; the tools tell agents to use it.",
       "notes": {
-        "RefineGuide": "The second pass of describing a repository, as instructions for an agent: how to run `refine`, read what it prints, and change the layers and subsystems with `apply`. Shared by the prompt a person copies to an outside agent and by what the built-in chat is told, so the two cannot drift apart.\ncli: the CLI script's absolute path\nroot: the repository's absolute path"
+        "RefineGuide": "The second pass of describing a repository, as instructions for an agent: how to run `refine`, read what it prints, and change the layers and subsystems with `apply`. Shared by the prompt a person copies to an outside agent and by the tools that tell an agent to describe, so the two cannot drift apart.\ncli: the CLI script's absolute path\nroot: the repository's absolute path"
       }
     },
     "src/repo/describe/Sync.ts": {
@@ -1996,15 +1842,12 @@
         "Api": "The endpoints tools and the page use to read the architecture and change what the map shows.",
         "Api.allowWrites": "Whether changes are accepted from any machine, as started with --allow-writes.",
         "Api.cli": "Where the ingest CLI lives, so the page can copy commands that work.",
-        "Api.chat": "The chat built into the map, or null when this server has none.",
-        "Api.constructor": "Prepares the endpoints.\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes\ncli: the absolute path of the ingest CLI\nchat: the chat built into the map, if any",
-        "Api.HasChat": "Whether this server runs the built-in chat.",
+        "Api.constructor": "Prepares the endpoints.\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes\ncli: the absolute path of the ingest CLI",
         "Api.UpdateArchitectureAsync": "Changes the architecture file, and tells the pages to read it again.\nresponse: the response to write\nbody: the change, as sent\nworkspace: the repository it changes",
         "Api.SendNextAsync": "Hands out the next files or folders to describe, as the CLI's next does. It is a POST because it can write: moved entries follow their files and generated files are settled.\nresponse: the response to write\nbody: the request, as sent, with an optional size\nworkspace: the repository to describe",
         "Api.ChangeFlowsAsync": "Saves, deletes, or shows one saved flow. Showing a flow lights its files the way a tool's show does, so every open page follows it.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose flows it changes",
         "Api.WithDesign": "The flow as sent, with the map's own design view added when the flow gives none.",
         "Api.ApplyDesign": "The design view a shown flow reopens: the lens, the thing to open, and the filter. A named open is checked against the architecture, as the open action is, so a flow that names a thing that has gone is refused, not pushed to every page.",
-        "Api.ChangeChatAsync": "Sends a message to the chat, stops its reply, starts a new chat (plain, or one that describes or refines the repository), or reopens a past one.\nchat: the chat\nbody: the request, as sent",
         "Api.KnownRequests": "The paths a view request names, capped, and kept apart into the repository's files and the rest.",
         "Api.ChangeViewAsync": "Shows files, isolates files, focuses one, or clears what is shown.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose map it changes",
         "Api.PickNames": "Keeps the names a change asks for that the architecture declares, and lists the rest.\nvalue: what the change asked for, as sent\nallowed: the names the architecture declares\nReturns the names to keep, and the ones it does not declare",
@@ -2023,7 +1866,7 @@
       "tags": ["config"],
       "summary": "The one list of the server's routes, each labelled with what a host that frames the map may show a viewer.",
       "notes": {
-        "EndpointAccess": "read holds no file text; file holds only the text of the files its fileParams name; agent holds file text the server chooses for a describing agent; write changes the stored map or the shared view; local is kept to this machine (picker, chat, activity, model calls). A host such as Bartleby passes on only read and file routes, and checks each named file against its own rules, so a wrong label can show a file the host would hide.",
+        "EndpointAccess": "read holds no file text; file holds only the text of the files its fileParams name; agent holds file text the server chooses for a describing agent; write changes the stored map or the shared view; local is kept to this machine (picker, activity). A host such as Bartleby passes on only read and file routes, and checks each named file against its own rules, so a wrong label can show a file the host would hide.",
         "IEndpoint": "One route: its method, path, and label, the query parameters that name files for a file route, and stream for a route that never ends.",
         "Endpoints": "Every route the server answers, served at GET /api/endpoints. A new route reaches a framed page only once it is listed here."
       }
@@ -2037,7 +1880,7 @@
         "LoopbackAddresses": "The addresses a same-machine request comes from.",
         "LocalHosts": "The host names a page or tool uses to reach this machine's own server.",
         "RefuseWrite": "Says why a request may not change anything, or null when it may. Reading is open, as it is for the map itself; changing the view or the architecture file is for a tool or page on this machine only, unless the server was started to allow changes from anywhere. The server listens on the network, and a proxy may forward from this machine, so the host name has to be local as well as the address.\nrequest: the incoming request\nanywhere: whether changes from any machine are allowed, as started with --allow-writes",
-        "RefuseOutside": "Says why a request is not from this machine (or, with --allow-writes, from a page of this site), or null when it is. Writes need this and a JSON body; the chat, which runs commands in the repository, needs it even to be read or followed.\nrequest: the incoming request\nanywhere: whether any machine is allowed, as started with --allow-writes",
+        "RefuseOutside": "Says why a request is not from this machine (or, with --allow-writes, from a page of this site), or null when it is. Writes need this and a JSON body; what an agent says and reads is kept to this machine, so reading its activity needs it too.\nrequest: the incoming request\nanywhere: whether any machine is allowed, as started with --allow-writes",
         "RefuseRemoteRead": "Says why a request may not browse the machine's folders, or null when it may. The picker lists folders outside the repository, so it stays on this machine even when writes are allowed from anywhere.\nrequest: the incoming request",
         "MinCompressed": "The smallest JSON body worth compressing, in bytes.",
         "SendJson": "Writes one JSON response.\nresponse: the response to write\nstatus: the HTTP status\nbody: the value to send as JSON\nrequest: when given, a body the caller accepts compressed is sent gzipped",
@@ -2048,9 +1891,9 @@
     "src/server/Server.ts": {
       "layer": "entry",
       "tags": ["entry", "io"],
-      "summary": "Serves the page, its assets, Babylon, and the API over HTTP, and starts the built-in chat.",
+      "summary": "Serves the page, its assets, Babylon, and the API over HTTP.",
       "notes": {
-        "Server.CreateAsync": "Builds a server without starting it, so a test can listen on its own port and stop it.\nworkspace: the repository to read\npublicRoot: the folder holding the page and index\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes\nmapUrl: the address the chat's agent reaches this server at\nwithChat: whether the server runs its built-in chat, which a host with its own agent turns off\nagentDir: where the chat keeps its settings and chats; defaults to ~/.codespace/agent",
+        "Server.CreateAsync": "Builds a server without starting it, so a test can listen on its own port and stop it.\nworkspace: the repository to read\npublicRoot: the folder holding the page and index\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes",
         "Run": "Runs a command without a shell and resolves with its standard output.",
         "BabylonRoot": "The installed Babylon package, which the page loads from here instead of a CDN.",
         "Compressible": "The static types worth compressing; images and fonts are already compact.",
@@ -2062,17 +1905,15 @@
         "Server.allowWrites": "Whether changes are accepted from any machine, as started with --allow-writes.",
         "Server.compressed": "The compressed copy of each static file last sent, kept until the file changes.",
         "Server.constructor": "Prepares one server.\nworkspaces: the repositories to read\npublicRoot: the folder holding the page and index\napi: the endpoints for tools\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes",
-        "Server.StartAsync": "Starts the map server.\nrepoPath: the repository to read\npublicRoot: the folder holding the page and index\nport: the port to listen on\nhost: the address to bind\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes\nwithChat: whether to run the built-in chat",
+        "Server.StartAsync": "Starts the map server.\nrepoPath: the repository to read\npublicRoot: the folder holding the page and index\nport: the port to listen on\nhost: the address to bind\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes",
         "Server.HandleAsync": "Answers one request.\nrequest: the incoming request\nresponse: the response to write",
         "Server.SendBootstrapAsync": "Sends everything the page needs to draw the repository in one response: its name, files, architecture, imports, line counts, declarations, and changes. A page that already holds the current version gets only the stamp back, so polling costs a stat per file and no more.\nrequest: the incoming request\nresponse: the response to write\nsince: the change stamp the page already holds, if any\nworkspace: the repository to send",
-        "Server.InfoOf": "What a page is told about the repository it reads: its name, root, recent ones, whether it is pinned by ?repo=, and whether the chat is there for it.\nworkspace: the repository the page reads",
         "Server.SwitchRepoAsync": "Points the map at another repository, which every open page then reloads to show.\nrequest: the incoming request\nresponse: the response to write\nworkspace: the workspace to switch, which must not be pinned",
         "Server.SendBrowseAsync": "Lists the folders inside one folder of the machine running Codespace, so the page can walk to a repository instead of the person typing its path from memory.\nresponse: the response to write\npath: the folder to list, or empty for the repository being read\nworkspace: the repository being read",
         "Server.BuildStampAsync": "The change stamp of the page's own files: the newest write under the public folder. A page keeps the stamp it loaded with, so pressing Refresh can tell the code changed under it and reload, instead of re-reading the repository into a page that is still running the old code.\npublicRoot: the folder holding the page and its compiled scripts",
         "Server.SendSourceAsync": "Sends the text of one repository file.\nresponse: the response to write\npath: the requested repository-relative path\nworkspace: the repository to read it from",
         "Server.NotesOfAsync": "The architecture file's notes on one file, or undefined when it has none.",
         "Server.SendBlocksAsync": "Sends the blocks one file is made of: its declarations and its groups of declarations. Every function and class stays one block, however long it is. The page reads them when a file is opened, so a repository that nobody opens costs nothing.\nresponse: the response to write\npath: the file's repository-relative path\nworkspace: the repository to read",
-        "Server.SendBlockSummariesAsync": "Writes a sentence for each block of one file that the source leaves without a comment. The page asks for this after it shows a file, so a file nobody opens costs no model call; the answers are cached by the block's text for the rest of the session. The file's own comments are never replaced.\nrequest: the incoming request, whose JSON body names the file\nresponse: the response to write\nworkspace: the repository to read",
         "Server.SendStaticAsync": "Sends one file from the public folder, or the installed Babylon build.\nrequest: the incoming request\nresponse: the response to write\npathname: the requested path",
         "Server.SendFileAsync": "Sends one file, compressed when the browser accepts it, and with a validator so an unchanged file costs a 304 instead of the whole body.\nrequest: the incoming request\nresponse: the response to write\nfilePath: the file's absolute path\ncacheControl: the caching rule to send with it",
         "Server.ReadChangesAsync": "Counts the lines each file has changed since HEAD, for the map's changes colouring. The paths are relative to the root, so a repository that is a folder inside a larger git checkout lists only its own files, by the paths the map uses. A repository that is not under git, or a machine without git, reports no changes.\nroot: the repository's root folder",
@@ -2083,9 +1924,9 @@
     "src/server/Tools.ts": {
       "layer": "api",
       "tags": ["config"],
-      "summary": "The one list of map actions an agent can call, each with its method, its path, and a schema: reading a repository, showing and opening things on the map, and saving the design.",
+      "summary": "The one list of map actions an agent can call, each with its method, its path, and a schema: reading a repository, showing and opening things on the map, describing and designing it, and reporting the agent's own work.",
       "notes": {
-        "MapTools": "Every tool the map offers, in the order an agent would usually want them: reading first, then drawing, then describing. The built-in chat's instructions and `GET /api/tools` are both made from this.",
+        "MapTools": "Every tool the map offers, in the order an agent would usually want them: reading first, then drawing, then describing. `GET /api/tools` and the desktop MCP server are both made from this, so the descriptions here are what agents are told: the describing jobs (ingest status, next, refine, design, the save tools, apply) and the activity tools (activity, narrate, report_activity) are tools like the rest.",
         "IToolParameters": "A JSON Schema for one tool's arguments.",
         "IMapTool": "One action an agent can do with the map, as one HTTP call. A host turns each into a tool of its own that forwards the call: a GET sends the arguments as query values, a POST sends them as the JSON body along with `fixed`. Either may add `?repo=<absolute path>` to choose the repository. The answer is the endpoint's JSON, as is. Descriptions are written in ASD-STE100 style, as a host such as Bartleby checks.",
         "IMapTool.name": "The tool's name: lower case, words joined by underscores. A host may add its own prefix.",
@@ -2121,7 +1962,7 @@
         "View.open": "What a design-view open last named, or null when no tool has opened anything.",
         "View.lens": "The map the design view was last asked to draw, or null when nothing chose one.",
         "View.filter": "The subsystems and layers the map was last narrowed to, or null when it draws everything.",
-        "View.clients": "The pages watching, each with whether it is on this machine and so may follow the chat.",
+        "View.clients": "The pages watching, each with whether it is on this machine and so is sent the agents' activity.",
         "View.Shown": "What the map is showing now.",
         "View.Isolated": "The files the map isolates now, or null when it draws every file.",
         "View.Selected": "The files a tool selected, or null when the page chooses its own.",
@@ -2136,9 +1977,8 @@
         "View.Open": "Asks the map to open an operation, a subsystem, or a data entry, or to go back to the whole campus.\nkind: what to open; root goes back to the campus\nname: the operation, subsystem, or data entry, empty for root",
         "View.Lens": "Asks the map to draw one of its views.\nlens: the design campus, the city of folders, or the churn tinting",
         "View.Filter": "Asks the map to narrow itself to some subsystems and layers, as the filter strip does.\nsubsystems: the subsystems to keep, or empty for all\nlayers: the layers to keep, or empty for all",
-        "View.Chat": "Tells the pages on this machine how the chat's reply is going.\nchat: what happened",
         "View.ArchitectureChanged": "Tells the pages the architecture file changed, so they read it again.",
-        "View.Subscribe": "Starts an event stream to one page.\nresponse: the page's response, held open\nlocal: whether the page is on this machine, and so is sent the chat",
+        "View.Subscribe": "Starts an event stream to one page.\nresponse: the page's response, held open\nlocal: whether the page is on this machine, and so is sent the agents' activity",
         "View.Broadcast": "Sends an event to every page.\nevent: what to send\nlocalOnly: whether only the pages on this machine are sent it"
       }
     },
@@ -2147,7 +1987,7 @@
       "tags": ["orchestrate", "io"],
       "summary": "The repository being read, the recent ones it can switch between, the ones opened with ?repo=, its short-lived file list, and the watcher that announces a change.",
       "notes": {
-        "Workspace.KnownFiles": "The repository's files as a set, read at most once every two seconds, shared by the activity endpoint and the chat's relay.",
+        "Workspace.KnownFiles": "The repository's files as a set, read at most once every two seconds, shared by the activity endpoint.",
         "IRecentRepo": "One repository the map has been pointed at, as the page lists it.",
         "IRecentRepo.name": "Its folder name.",
         "IRecentRepo.root": "Its absolute path.",
@@ -2369,7 +2209,7 @@
     "tests/server/Activity.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests the agent's activity: path normalisation and matching, tool mapping, a leading cd, search-result parsing, the said-sentence buffering and throttle, noise and duplicates, per-agent rows and trails, the activity endpoint and its ?agent= filter, and a tool call's cwd.",
+      "summary": "Tests the agent's activity: path normalisation and matching, tool mapping, a leading cd, search-result parsing, noise and duplicates, per-agent rows and trails, the activity endpoint and its ?agent= filter, and a tool call's cwd.",
       "notes": {
         "RelayWith": "A relay over a fixed clock and file list, collecting what it sends."
       }
@@ -2380,23 +2220,6 @@
       "summary": "Tests the API endpoints.",
       "notes": {
         "repo": "A small repository with two files, an architecture file, and one folder."
-      }
-    },
-    "tests/server/BlockSummaries.test.ts": {
-      "layer": "tests",
-      "tags": ["test"],
-      "summary": "Tests the model-backed block summaries.",
-      "notes": {
-        "BuildSender": "A sender that answers with the given reply text and remembers what it was asked."
-      }
-    },
-    "tests/server/Chat.test.ts": {
-      "layer": "tests",
-      "tags": ["test"],
-      "summary": "Tests the chat's model settings and state.",
-      "notes": {
-        "FakeSession": "A stand-in pi session, so a test never contacts a model or writes a chat.",
-        "ChatWith": "A chat over a temporary home, with the session factory stubbed."
       }
     },
     "tests/server/Endpoints.test.ts": {
@@ -2420,7 +2243,7 @@
     "tests/server/Pinned.test.ts": {
       "layer": "tests",
       "tags": ["test"],
-      "summary": "Tests a page pinned to one repository with ?repo=.",
+      "summary": "Tests a page pinned to one repository with ?repo=, and a repository opened beside the server's own.",
       "notes": {
         "Setup": "Two repositories and a public folder: the server's own, one a page asks for with ?repo=, and the page.",
         "Watch": "Collects what one page's event stream is sent, until it is stopped."
@@ -2459,16 +2282,14 @@
         "GitEnv": "The environment git runs in, so a machine's own settings and hooks cannot change the result.",
         "makeRepo": "Makes a temporary repository holding the given files.\nfiles: each repository-relative path and its text\nprefix: the temporary folder's prefix",
         "IApiHandle": "A running API over one repository, and how to call and stop it.",
-        "startApi": "Starts the endpoints over a repository on an ephemeral local port.\nroot: the repository folder\noptions: the write rule, the CLI path the prompt names, and the chat to expose",
+        "startApi": "Starts the endpoints over a repository on an ephemeral local port.\nroot: the repository folder\noptions: the write rule and the CLI path the prompt names",
         "IServerHandle": "A running full server over one repository and one public folder, and how to call and stop it.",
-        "startServer": "Starts the full map server on an ephemeral local port.\nrepoRoot: the repository folder\npublicRoot: the folder holding the page and its assets\noptions: the write rule, the address the chat's agent reaches the server at, and whether it runs the chat (off unless asked, and then it keeps its files in a temporary folder)",
+        "startServer": "Starts the full map server on an ephemeral local port.\nrepoRoot: the repository folder\npublicRoot: the folder holding the page and its assets\noptions: the write rule",
         "IResponse": "One HTTP answer: the status, the headers, the parsed JSON body (or null), and the raw text.",
         "request": "Sends one request, with an optional JSON body, and returns the status, headers, text, and body.\nport: the port the API listens on\nmethod: the HTTP method\npath: the request path and query\nbody: a value to send as JSON, or undefined for none\nheaders: headers to add, which override the JSON content type",
         "send": "Sends one GET request, returning the status, headers, text, and parsed JSON body.",
         "raw": "Sends one GET request and returns the status, headers, and raw body, without decoding it.",
         "watchStream": "Opens a page's view event stream, collecting every message into `messages`, for a test to await.",
-        "ChatSettings": "The model settings a test supplies, so nothing is read from the environment.",
-        "ChatStateKeys": "The fields a chat's state has, sorted.",
         "waitFor": "Waits until a predicate holds, so a stream test does not depend on a fixed sleep."
       }
     },
@@ -2530,10 +2351,7 @@
       "summary": "The design mockups and the phase plans for the concepts view."
     },
     "public": {
-      "summary": "The browser side of the map: the page's shell, its core rules, its 3D city, its panels, its loaded data, and its chat."
-    },
-    "public/chat": {
-      "summary": "The chat panel built into the page, and the shapes its state and its events use."
+      "summary": "The browser side of the map: the page's shell, its core rules, its 3D city, its panels, and its loaded data."
     },
     "public/codespace": {
       "summary": "The design view: the campus of operations, the projections, the drill layout, and the circuit traces."
@@ -2554,10 +2372,10 @@
       "summary": "The 3D city: its layout, its boxes, its import wires, its block floors, its labels, and its routes."
     },
     "src": {
-      "summary": "The server side of Codespace: the CLI, the repository reader, the HTTP server, and the chat agent."
+      "summary": "The server side of Codespace: the CLI, the repository reader, and the HTTP server with its tools."
     },
     "src/agent": {
-      "summary": "The built-in chat: its pi agent, what that agent is told, and the model it uses."
+      "summary": "Reads what an agent did, as it reports it, into activities for the map."
     },
     "src/cli": {
       "summary": "The shell commands an agent runs to describe a repository, and the flag reader they share."
@@ -2674,21 +2492,6 @@
           { "text": "Merge extracted notes into the architecture file and restamp unchanged files in the ledger.", "files": ["src/repo/describe/Architecture.ts", "src/repo/describe/Ledger.ts"] }
         ]
       },
-    "Run the built-in chat": {
-        "summary": "Runs the built-in coding agent against the active repository and streams its replies and tool runs to the chat drawer.",
-        "reads": ["Model settings", "Architecture file", "Upkeep guide", "Route and tool manifests", "Chat conversation"],
-        "writes": ["Chat conversation"],
-        "files": ["src/agent/ModelSettings.ts", "src/agent/Instructions.ts", "src/agent/Chat.ts", "public/chat/chat.ts", "public/panels/dom.ts"],
-        "steps": [
-          { "text": "Read the model API endpoint, model identifier, and key from environment variables or a key file.", "files": ["src/agent/ModelSettings.ts"] },
-          { "text": "Assemble agent system instructions from the map tool manifest and workflow guides.", "files": ["src/agent/Instructions.ts"] },
-          { "text": "Run the coding-agent session, persist per-repository transcripts, and emit stream events.", "files": ["src/agent/Chat.ts"] },
-          { "text": "Render the chat drawer with clickable file links and folded tool runs, and send prompts or stops.", "files": ["public/chat/chat.ts", "public/panels/dom.ts"] }
-        ],
-        "rules": [
-          "Chat streams only to loopback pages and is disabled on pinned or no-chat instances."
-        ]
-      },
     "Boot the page": {
         "summary": "Loads the browser shell, prefetches repository bootstrap data, builds the initial graph, and starts the render loop.",
         "reads": ["Repository snapshot", "Architecture file"],
@@ -2753,12 +2556,12 @@
         "writes": ["Recent repositories"],
         "files": ["public/panels/repo-switch.ts", "public/panels/dom.ts", "src/server/Server.ts", "src/server/Workspace.ts"],
         "steps": [
-          { "text": "Browse folders, show ingest and design progress, and trigger switching or metadata reset from the modal.", "files": ["public/panels/repo-switch.ts", "public/panels/dom.ts"] },
+          { "text": "Browse folders, show ingest and design progress, copy the agent prompt, and trigger switching or metadata reset from the modal.", "files": ["public/panels/repo-switch.ts", "public/panels/dom.ts"] },
           { "text": "Serve repository info, folder browsing, switching, and pinned workspace routing.", "files": ["src/server/Server.ts"] },
           { "text": "Open repositories, track recent and pinned workspaces, and watch the architecture file.", "files": ["src/server/Workspace.ts"] }
         ],
         "rules": [
-          "A pinned repository query parameter disables switching and chat on that page.",
+          "A pinned repository query parameter disables switching on that page.",
           "At most 8 recent repositories and 16 pinned workspaces are retained."
         ]
       },
@@ -2803,13 +2606,13 @@
         ]
       },
     "Report what an agent does": {
-        "summary": "Turns agent tool calls and sentences into normalized activities and streams them to loopback pages.",
-        "reads": ["Chat conversation"],
+        "summary": "Turns agent tool calls and sentences, reported by a host or by the agent itself, into normalized activities and streams them to loopback pages.",
         "writes": ["Agent activity"],
-        "files": ["src/agent/Activity.ts", "src/agent/Chat.ts", "src/server/Api.ts", "src/server/View.ts", "public/data/activity.ts"],
+        "files": ["src/agent/Activity.ts", "src/server/Api.ts", "src/server/Tools.ts", "src/server/View.ts", "public/data/activity.ts"],
         "steps": [
-          { "text": "Map built-in agent tool calls, searched folders, and sentences into normalized activities.", "files": ["src/agent/Activity.ts", "src/agent/Chat.ts"] },
-          { "text": "Accept external host activity posts and narrations after matching paths against known files.", "files": ["src/server/Api.ts"] },
+          { "text": "Map tool calls, searched folders, and sentences an agent reports into normalized activities.", "files": ["src/agent/Activity.ts"] },
+          { "text": "Accept activity posts, raw tool events, and narrations after matching paths against known files.", "files": ["src/server/Api.ts"] },
+          { "text": "Offer the report and narrate tools, so a coding agent tells the map what it read, searched, edited, ran, or said.", "files": ["src/server/Tools.ts"] },
           { "text": "Drop duplicate noise, maintain per-agent rows and trail, and broadcast to loopback pages.", "files": ["src/server/View.ts", "public/data/activity.ts"] }
         ],
         "rules": [
@@ -2835,19 +2638,19 @@
         ]
       },
     "Read and summarize file blocks": {
-        "summary": "Parses one file into structural blocks with notes and references, and fetches cached model summaries for uncommented blocks.",
-        "reads": ["Repository files", "Architecture file", "Model settings"],
+        "summary": "Parses one file into structural blocks with notes and references, with a plain description for a block that has neither.",
+        "reads": ["Repository files", "Architecture file"],
         "writes": ["Block report"],
-        "files": ["src/repo/read/Repo.ts", "src/repo/read/Blocks.ts", "public/core/blocks.ts", "src/agent/BlockSummaries.ts"],
+        "files": ["src/repo/read/Repo.ts", "src/repo/read/Blocks.ts", "public/core/blocks.ts", "public/panels/blocks.ts"],
         "steps": [
           { "text": "Read the requested file text within repository bounds.", "files": ["src/repo/read/Repo.ts"] },
           { "text": "Parse declarations while keeping whole functions and classes intact and attaching notes and references.", "files": ["src/repo/read/Blocks.ts"] },
           { "text": "Group runs of imports, constants, and types and compute stacked block heights.", "files": ["public/core/blocks.ts"] },
-          { "text": "Request and cache short model summaries for blocks that lack notes.", "files": ["src/agent/BlockSummaries.ts"] }
+          { "text": "List the blocks in the rail with the note or comment each has, or a plain description of its shape.", "files": ["public/panels/blocks.ts"] }
         ],
         "rules": [
           "Whole functions and classes stay single blocks.",
-          "Model block summaries cap at 24 blocks per request and cache by content hash."
+          "A block note comes from the architecture file, written by an agent through apply; the server calls no model."
         ]
       },
     "Generate repository reports": {
@@ -2868,7 +2671,7 @@
         ]
       },
     "Serve HTTP routes and tools": {
-        "summary": "Serves the map UI, API endpoints, framing access manifest, agent tool schemas, origin/write guards, and SSE view stream.",
+        "summary": "Serves the map UI, API endpoints, framing access manifest, agent tool schemas, origin/write guards, and SSE view stream. Ingest, refine, design, block notes, and narration are jobs that agents drive through these tools; the server runs no model.",
         "reads": ["Repository snapshot", "Architecture file", "Route and tool manifests", "Show request", "Saved flows", "Health report", "Commit history", "Neighbourhood", "Block report", "Ingest status"],
         "writes": ["Show request", "Architecture file", "Saved flows", "Ingest status"],
         "files": ["src/server/Server.ts", "src/server/Guard.ts", "src/server/Endpoints.ts", "src/server/Tools.ts", "src/server/Api.ts", "src/server/View.ts"],
@@ -2876,13 +2679,14 @@
           { "text": "Serve static assets with compression alongside repository read, diff, and block routes.", "files": ["src/server/Server.ts"] },
           { "text": "Enforce loopback, origin, JSON content-type, and request body size guards.", "files": ["src/server/Guard.ts"] },
           { "text": "Publish the authoritative HTTP route manifest with framing-host access labels.", "files": ["src/server/Endpoints.ts"] },
-          { "text": "Publish the JSON-Schema map tool list for host and built-in agents.", "files": ["src/server/Tools.ts"] },
-          { "text": "Dispatch architecture, ingest, design, report, view, activity, and chat API requests.", "files": ["src/server/Api.ts"] },
+          { "text": "Publish the JSON-Schema map tool list, which a desktop MCP server and plain HTTP hosts read, with the describing jobs (status, next, refine, design, save, apply) and the activity reports as tools.", "files": ["src/server/Tools.ts"] },
+          { "text": "Dispatch architecture, ingest, design, report, view, and activity API requests.", "files": ["src/server/Api.ts"] },
           { "text": "Store active view state and broadcast live view and architecture events over SSE.", "files": ["src/server/View.ts"] }
         ],
         "rules": [
           "Write routes refuse non-loopback requests unless allow-writes is enabled.",
-          "Every server route must appear in the route manifest with an explicit framing access label."
+          "Every server route must appear in the route manifest with an explicit framing access label.",
+          "The server calls no model: a coding agent through the desktop MCP, or a host such as Bartleby over HTTP, does the describing and writes the result with apply."
         ]
       },
     "Lay out and render the design campus": {
@@ -2986,13 +2790,13 @@
         ]
       },
     "Test server and API": {
-        "summary": "Verifies HTTP routes, framing endpoint parity, live tool schemas, origin guards, workspaces, agent activity, chat, and block summaries.",
+        "summary": "Verifies HTTP routes, framing endpoint parity, live tool schemas, origin guards, workspaces, and agent activity.",
         "reads": ["Route and tool manifests", "Test harness"],
-        "files": ["tests/server/Server.test.ts", "tests/server/Api.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Workspace.test.ts", "tests/server/Endpoints.test.ts", "tests/server/Tools.test.ts", "tests/server/Activity.test.ts", "tests/server/Chat.test.ts", "tests/server/BlockSummaries.test.ts"],
+        "files": ["tests/server/Server.test.ts", "tests/server/Api.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Workspace.test.ts", "tests/server/Endpoints.test.ts", "tests/server/Tools.test.ts", "tests/server/Activity.test.ts"],
         "steps": [
           { "text": "Verify HTTP routes, origin and write guards, pinned repositories, and workspace watching.", "files": ["tests/server/Server.test.ts", "tests/server/Api.test.ts", "tests/server/Guard.test.ts", "tests/server/Pinned.test.ts", "tests/server/Workspace.test.ts"] },
           { "text": "Verify exact parity between server routes, the framing manifest, and live tool execution.", "files": ["tests/server/Endpoints.test.ts", "tests/server/Tools.test.ts"] },
-          { "text": "Verify agent activity extraction, chat streaming, and model block summaries.", "files": ["tests/server/Activity.test.ts", "tests/server/Chat.test.ts", "tests/server/BlockSummaries.test.ts"] }
+          { "text": "Verify agent activity extraction, duplicates, and per-agent trails.", "files": ["tests/server/Activity.test.ts"] }
         ]
       },
     "Connect a coding agent to the live map": {
@@ -3016,6 +2820,7 @@
       },
     "Ship the desktop app": {
         "summary": "Builds the desktop installers: it draws the app icon, gathers the server tree, the agent bridge, and a Node binary, describes the app's bundle and what its window may run, and publishes the installers on a release tag.",
+        "reads": ["Build configuration"],
         "files": ["desktop/scripts/Stage.ts", "desktop/scripts/Icon.ts", "desktop/src-tauri/Cargo.toml", "desktop/src-tauri/build.rs", "desktop/src-tauri/tauri.conf.json", "desktop/src-tauri/capabilities/default.json", ".github/workflows/desktop.yml", "desktop/README.md"],
         "steps": [
           { "text": "Draw a plain source icon for the app.", "files": ["desktop/scripts/Icon.ts"] },
@@ -3130,16 +2935,6 @@
         "summary": "The browser's shared mutable graph, selection, filter, scene handle, insight, and agent state.",
         "layer": "data",
         "files": ["public/core/state.ts", "public/core/types.ts", "public/core/events.ts"]
-      },
-    "Chat conversation": {
-        "summary": "The built-in agent's persisted transcript, status, and streaming chat wire events.",
-        "layer": "api",
-        "files": ["src/agent/Chat.ts", "public/chat/chatwire.ts"]
-      },
-    "Model settings": {
-        "summary": "Model API endpoint, model identifier, and key read from environment variables or a key file.",
-        "layer": "config",
-        "files": ["src/agent/ModelSettings.ts"]
       },
     "Upkeep guide": {
         "summary": "The upkeep instructions installed in a repository and the prompt guides for describe, refine, and design passes.",

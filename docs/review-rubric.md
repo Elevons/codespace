@@ -211,7 +211,7 @@ Area partitions (three independent agents each):
 | Pass | Area | Scope |
 | --- | --- | --- |
 | A | Repository, CLI & Describe | `src/repo/**`, `src/cli/**` |
-| B | Server & Agent | `src/server/**`, `src/agent/**`, `public/chat/**` |
+| B | Server & Agent | `src/server/**`, `src/agent/**` |
 | C | Browser Core, Data & Net | `public/core/**`, `public/data/**`, `public/net/**` |
 | D | 3D City & Design Campus | `public/render/**`, `public/codespace/**` |
 | E | Browser Panels & Shell | `public/panels/**`, `public/main.ts`, `public/index.html`, `public/style.css` |

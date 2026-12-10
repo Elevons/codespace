@@ -1,5 +1,4 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { Chat } from '../agent/Chat.ts'
 import { Architecture, type IArchitecture } from '../repo/describe/Architecture.ts'
 import { CleanPath, type IArchitecturePatch } from '../repo/describe/ArchitectureWrite.ts'
 import { DesignGuide } from '../repo/describe/DesignGuide.ts'
@@ -36,18 +35,10 @@ export class Api
 
     private readonly cli: string
 
-    private readonly chat: Chat | null
-
-    public constructor(allowWrites = false, cli = 'src/cli/Cli.ts', chat: Chat | null = null)
+    public constructor(allowWrites = false, cli = 'src/cli/Cli.ts')
     {
-        this.chat = chat
         this.allowWrites = allowWrites
         this.cli = cli
-    }
-
-    public get HasChat(): boolean
-    {
-        return this.chat !== null
     }
 
     public async HandleAsync(request: IncomingMessage, response: ServerResponse, url: URL, workspace: Workspace): Promise<boolean>
@@ -158,7 +149,7 @@ export class Api
         else if (path === '/api/view' && reading) SendJson(response, 200, { shown: view.Shown, isolated: view.Isolated, selected: view.Selected })
         else if (path === '/api/activity' && reading)
         {
-            // What the agent says and reads can be private, so like the chat it is kept to this machine.
+            // What the agent says and reads can be private, so it is kept to this machine.
             const refusal = RefuseOutside(request, this.allowWrites)
             if (refusal !== null)
             {
@@ -168,33 +159,6 @@ export class Api
             SendJson(response, 200, view.Trail(Date.now(), url.searchParams.get('agent')))
         }
         else if (path === '/api/view/events' && reading) view.Subscribe(response, RefuseOutside(request, this.allowWrites) === null)
-        else if (path === '/api/chat' && (this.chat === null || workspace.pinned)) SendJson(response, 404, { error: this.chat === null ? 'This server was started without the chat.' : "The chat reads only the server's own repository, not one opened with ?repo=." })
-        else if (path === '/api/chat')
-        {
-            const chat = this.chat!
-            // The chat runs commands in the repository, so even reading it is kept to this machine.
-            const refusal = reading ? RefuseOutside(request, this.allowWrites) : RefuseWrite(request, this.allowWrites)
-            if (refusal !== null)
-            {
-                SendJson(response, 403, { error: refusal })
-                return true
-            }
-            if (reading)
-            {
-                SendJson(response, 200, await chat.StateAsync())
-                return true
-            }
-            if (request.method !== 'POST')
-            {
-                SendJson(response, 405, { error: 'The chat takes GET or POST.' })
-                return true
-            }
-            try { await this.ChangeChatAsync(chat, await ReadJsonAsync(request)); SendJson(response, 200, { ok: true }) }
-            catch (error)
-            {
-                SendJson(response, 400, { error: (error as Error).message })
-            }
-        }
         else if ((path === '/api/architecture' || path === '/api/view' || path === '/api/flows' || path === '/api/ingest/next' || path === '/api/design' || path === '/api/activity') && request.method === 'POST')
         {
             const refusal = RefuseWrite(request, this.allowWrites)
@@ -354,17 +318,6 @@ export class Api
             else names = Object.keys(architecture.subsystems)
             if (!names.includes(name)) throw new Error(`The architecture file declares no ${kind} called "${name}".`)
         }
-    }
-
-    private async ChangeChatAsync(chat: Chat, requestBody: Record<string, unknown>): Promise<void>
-    {
-        if (requestBody.action === 'send') await chat.SendAsync(typeof requestBody.text === 'string' ? requestBody.text : '')
-        else if (requestBody.action === 'stop') await chat.StopAsync()
-        else if (requestBody.action === 'new') await chat.NewAsync()
-        else if (requestBody.action === 'describe') await chat.DescribeAsync()
-        else if (requestBody.action === 'refine') await chat.RefineAsync()
-        else if (requestBody.action === 'open' && typeof requestBody.id === 'string') await chat.ResumeAsync(requestBody.id)
-        else throw new Error('action must be "send", "stop", "new", "describe", "refine", or "open".')
     }
 
     private static KnownRequests(requestValue: unknown, knownFiles: ReadonlySet<string>): { files: string[], unknown: string[] }

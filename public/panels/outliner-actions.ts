@@ -194,7 +194,7 @@ function ClickSlice(axis: GroupAxis, value: string): void
   ToggleSlice(axis, value);
 }
 
-// A tool or the chat narrows the map to some subsystems and layers, as the chips do; every page follows.
+// A tool narrows the map to some subsystems and layers, as the chips do; every page follows.
 // A name the architecture file does not declare simply matches nothing, so it narrows the map to nothing
 // and the empty note below is what the person sees.
 On("codespace:design-filter", (detail) =>

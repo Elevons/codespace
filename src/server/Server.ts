@@ -1,15 +1,11 @@
 import { createServer, type IncomingMessage, type Server as HttpServer, type ServerResponse } from 'node:http'
 import { execFile } from 'node:child_process'
-import { existsSync } from 'node:fs'
 import { readdir, readFile, stat } from 'node:fs/promises'
 import { extname, join, normalize, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
 import { pathToFileURL } from 'node:url'
 import { Api } from './Api.ts'
-import { Chat } from '../agent/Chat.ts'
-import { MaxBlocks, SummarizeBlocksAsync } from '../agent/BlockSummaries.ts'
-import { ReadModelSettings } from '../agent/ModelSettings.ts'
 import { ReadOption } from '../cli/Options.ts'
 import { ReadJsonAsync, RefuseOutside, RefuseRemoteRead, RefuseWrite, SendJson } from './Guard.ts'
 import { Architecture } from '../repo/describe/Architecture.ts'
@@ -19,7 +15,7 @@ import { ReadHistoryAsync } from '../repo/report/History.ts'
 import { CodespaceFolder } from '../repo/JsonStore.ts'
 import { Snapshot } from '../repo/read/Snapshot.ts'
 import { BlockOutlineLimit, DiffByteLimit, DiffPathLimit } from '../repo/ShowLimits.ts'
-import { Workspace, Workspaces, type IWorkspaceInfo } from './Workspace.ts'
+import { Workspace, Workspaces } from './Workspace.ts'
 
 // The distinct, trimmed, non-empty paths a repeated argument names, or null when the count is
 // outside 1..limit, so each caller reports its own limit.
@@ -71,11 +67,10 @@ export class Server
         this.allowWrites = allowWrites
     }
 
-    public static async CreateAsync(workspace: Workspace, publicRoot: string, allowWrites = false, mapUrl = 'http://localhost:5190', withChat = true, agentDir?: string): Promise<{ server: Server, http: HttpServer }>
+    public static async CreateAsync(workspace: Workspace, publicRoot: string, allowWrites = false): Promise<{ server: Server, http: HttpServer }>
     {
         const cli = resolve(publicRoot, '..', 'src', 'cli', 'Cli.ts')
-        const chat = withChat ? new Chat(() => workspace.repo.Root, { mapUrl, cli }, (event) => workspace.view.Chat(event), undefined, { activity: (activity) => workspace.view.Activity(activity), files: () => workspace.KnownFiles(), agentDir }) : null
-        const server = new Server(new Workspaces(workspace), publicRoot, new Api(allowWrites, cli, chat), allowWrites)
+        const server = new Server(new Workspaces(workspace), publicRoot, new Api(allowWrites, cli), allowWrites)
         const http = createServer((request, response) =>
         {
             server.HandleAsync(request, response).catch((error) =>
@@ -87,16 +82,15 @@ export class Server
         return { server, http }
     }
 
-    public static async StartAsync(repoPath: string, publicRoot: string, port: number, host: string, allowWrites = false, withChat = true): Promise<void>
+    public static async StartAsync(repoPath: string, publicRoot: string, port: number, host: string, allowWrites = false): Promise<void>
     {
         const workspace = await Workspace.OpenAsync(repoPath)
-        const { http } = await Server.CreateAsync(workspace, publicRoot, allowWrites, `http://localhost:${port}`, withChat)
+        const { http } = await Server.CreateAsync(workspace, publicRoot, allowWrites)
         await new Promise<void>((done) => http.listen(port, host, done))
         console.log(`Codespace reading ${workspace.repo.Name} at ${workspace.repo.Root}`)
         console.log(`Open http://localhost:${port}`)
         if (host === '0.0.0.0') console.log(`On the LAN, open http://<this machine>:${port}`)
         if (allowWrites) console.log('Changes are accepted from any machine that can reach it (--allow-writes).')
-        if (!withChat) console.log('The built-in chat is off (--no-chat).')
     }
 
     private async HandleAsync(request: IncomingMessage, response: ServerResponse): Promise<void>
@@ -133,7 +127,7 @@ export class Server
 
         if (url.pathname === '/api/repo')
         {
-            if (request.method === 'GET' || request.method === 'HEAD') SendJson(response, 200, { ...this.InfoOf(workspace), build: await Server.BuildStampAsync(this.publicRoot) })
+            if (request.method === 'GET' || request.method === 'HEAD') SendJson(response, 200, { ...workspace.Info, build: await Server.BuildStampAsync(this.publicRoot) })
             else if (request.method === 'POST') await this.SwitchRepoAsync(request, response, workspace)
             else SendJson(response, 405, { error: 'The repository endpoint takes GET or POST.' })
             return
@@ -199,12 +193,6 @@ export class Server
             return
         }
 
-        if (url.pathname === '/api/blocks/summaries')
-        {
-            await this.SendBlockSummariesAsync(request, response, workspace)
-            return
-        }
-
         SendJson(response, 404, { error: 'Not found' })
     }
 
@@ -224,7 +212,7 @@ export class Server
         // The declarations' notes are read with a file's blocks, not with the whole map.
         for (const entry of Object.values(architecture.files)) delete entry.notes
         SendJson(response, 200, {
-            repo: this.InfoOf(workspace),
+            repo: workspace.Info,
             fingerprint: snapshot.fingerprint,
             files: snapshot.files,
             architecture,
@@ -235,11 +223,6 @@ export class Server
             importNames: snapshot.importNames,
             changes: changes.files,
         }, request)
-    }
-
-    private InfoOf(workspace: Workspace): IWorkspaceInfo & { chat: boolean }
-    {
-        return { ...workspace.Info, chat: this.api.HasChat && !workspace.pinned }
     }
 
     private async SwitchRepoAsync(request: IncomingMessage, response: ServerResponse, workspace: Workspace): Promise<void>
@@ -430,79 +413,6 @@ export class Server
         SendJson(response, 200, outline)
     }
 
-    private async SendBlockSummariesAsync(request: IncomingMessage, response: ServerResponse, workspace: Workspace): Promise<void>
-    {
-        const refusal = RefuseWrite(request, this.allowWrites)
-        if (refusal !== null)
-        {
-            SendJson(response, 403, { error: refusal })
-            return
-        }
-        if (request.method !== 'POST')
-        {
-            SendJson(response, 405, { error: 'The block summaries take POST.' })
-            return
-        }
-
-        let requestBody: Record<string, unknown>
-        try { requestBody = await ReadJsonAsync(request) }
-        catch (error)
-        {
-            SendJson(response, 400, { error: (error as Error).message })
-            return
-        }
-        const filePath = typeof requestBody.path === 'string' ? requestBody.path : ''
-
-        let fileText: string
-        try { fileText = await workspace.repo.ReadFileAsync(filePath) }
-        catch (error)
-        {
-            const message = (error as Error).message
-            SendJson(response, message === 'Forbidden' ? 403 : 404, { error: message })
-            return
-        }
-
-        const notes = await Server.NotesOfAsync(workspace, filePath, await workspace.repo.ListFilesAsync())
-        const report = Blocks.Read(filePath, fileText, undefined, notes)
-        const lines = fileText.split('\n')
-        const wanted = report.blocks.filter((block) => block.fromComment === false).slice(0, MaxBlocks)
-        if (wanted.length === 0)
-        {
-            SendJson(response, 200, { ok: true, summaries: {} })
-            return
-        }
-
-        const settings = ReadModelSettings(process.env)
-        if (settings.apiKey === undefined)
-        {
-            SendJson(response, 503, { error: 'No model is configured, so these blocks keep a plain description of their shape.' })
-            return
-        }
-
-        const requests = wanted.map((block, index) =>
-        {
-            return {
-                id: `b${index}`, kind: block.kind, name: block.name, line: block.line, endLine: block.endLine,
-                code: lines.slice(block.line - 1, block.endLine).join('\n'),
-            }
-        })
-        try
-        {
-            const answers = await SummarizeBlocksAsync(requests, settings)
-            const summaries: Record<string, string> = {}
-            for (const [index, block] of wanted.entries())
-            {
-                const summary = answers[`b${index}`]
-                if (summary !== undefined) summaries[block.name + '@' + block.line] = summary
-            }
-            SendJson(response, 200, { ok: true, summaries })
-        }
-        catch (error)
-        {
-            SendJson(response, 502, { error: (error as Error).message })
-        }
-    }
-
     private async SendStaticAsync(request: IncomingMessage, response: ServerResponse, pathname: string): Promise<void>
     {
         // Babylon is served from the installed package at one fixed address. Its ETag makes an unchanged
@@ -606,15 +516,11 @@ export class Server
 const started = process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 if (started)
 {
-    // Codespace's own settings, such as the chat's model, come from a .env beside it when there is one.
-    const envFile = join(import.meta.dirname, '..', '..', '.env')
-    if (existsSync(envFile)) process.loadEnvFile(envFile)
     const args = process.argv.slice(2)
     const repoArg = ReadOption(args, '--repo') ?? process.env.CODESPACE_REPO ?? process.cwd()
     const port = Number(ReadOption(args, '--port') ?? process.env.PORT ?? 5190)
     const host = process.env.HOST ?? '0.0.0.0'
     const publicRoot = join(import.meta.dirname, '..', '..', 'public')
     const allowWrites = args.includes('--allow-writes') || process.env.CODESPACE_ALLOW_WRITES === '1'
-    const withChat = !args.includes('--no-chat') && process.env.CODESPACE_CHAT !== '0'
-    await Server.StartAsync(repoArg, publicRoot, port, host, allowWrites, withChat)
+    await Server.StartAsync(repoArg, publicRoot, port, host, allowWrites)
 }

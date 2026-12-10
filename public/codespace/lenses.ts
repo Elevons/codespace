@@ -201,7 +201,7 @@ On("codespace:built", () =>
   }
 });
 
-// A tool or the chat can open a thing on the campus, or choose which map to draw, and every page follows.
+// A tool can open a thing on the campus, or choose which map to draw, and every page follows.
 On("codespace:design-open", (detail) =>
 {
   DesignOpen(detail.kind, detail.name);

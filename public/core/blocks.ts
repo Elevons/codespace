@@ -19,7 +19,6 @@ export interface IBlockInfo
   endLine: number;
   summary: string;
   fromComment: boolean;
-  fromModel?: boolean;
   fromNotes?: boolean;
   details?: { name: string; note: string }[];
   members?: string[];
