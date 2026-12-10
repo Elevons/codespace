@@ -173,8 +173,10 @@ fn connect_agent(app: &AppHandle) -> Result<(), String> {
 }
 
 fn run_installer(node: &PathBuf, installer: &PathBuf, extra: &[&str]) -> Result<String, String> {
-    let mut command = std::process::Command::new(node);
-    command.arg("--disable-warning=ExperimentalWarning").arg("--experimental-transform-types").arg(installer);
+    // The resource folder carries a \\?\ prefix on Windows, and Node's module loader chokes on a
+    // script path that keeps it, so the run names the installer the way serve already names the map.
+    let mut command = std::process::Command::new(clean(node));
+    command.arg("--disable-warning=ExperimentalWarning").arg("--experimental-transform-types").arg(clean(installer));
     for argument in extra {
         command.arg(argument);
     }
