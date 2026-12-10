@@ -50,8 +50,8 @@
       "folders": ["public/render", "public/codespace"]
     },
     "deployment": {
-      "summary": "The side feature that ships Codespace to other agents: a Tauri desktop shell and a stdio MCP server that read the map server's tools and forward an agent's calls to the live map.",
-      "folders": ["desktop"]
+      "summary": "The side feature that ships Codespace to other agents: a Tauri desktop shell, a stdio MCP server that reads the map server's tools and forwards an agent's calls to the live map, an installer that connects a machine's coding agents, and the release workflow that builds them.",
+      "folders": ["desktop", ".github"]
     }
   },
   "files": {
@@ -63,6 +63,11 @@
     },
     ".codespace/flows.json": {
       "summary": "Codespace metadata, written by the map and its tools rather than by hand."
+    },
+    ".github/workflows/desktop.yml": {
+      "layer": "config",
+      "tags": ["config"],
+      "summary": "Builds the desktop installers for each platform on pull requests and attaches them to a draft release on a desktop tag."
     },
     ".trail/README.md": {
       "layer": "docs",
@@ -92,7 +97,185 @@
     "desktop/README.md": {
       "layer": "docs",
       "tags": ["config"],
-      "summary": "The desktop-deployment package's front page: what the side feature is and the layout it will grow into."
+      "summary": "The desktop-deployment package's front page: what the side feature is, how to run the MCP, build the app, and cut a release."
+    },
+    "desktop/mcp/Bridge.ts": {
+      "layer": "api",
+      "tags": ["core", "io"],
+      "summary": "Turns the map server's own tool list into MCP tools and forwards each call to the tool's route.",
+      "notes": {
+        "IBridgeTarget": "Where the map is: its address, the repository query to add, and the page address.",
+        "IMcpTool": "A tool as the MCP lists it.",
+        "IMcpReply": "A tool's answer as the MCP returns it: one text part and an error flag.",
+        "Bridge": "The link between the agent's tool calls and the map server's routes. It keeps no list of its own.",
+        "Bridge.ValidateTool": "Refuses a tool with a key this bridge does not know, so a change to the server's tool shape fails loudly at start.",
+        "Bridge.LoadAsync": "Reads the tool list from the map server and checks its version and every tool.",
+        "Bridge.ListTools": "The tools in MCP form: name, description, and the parameters as the input schema.",
+        "Bridge.CallAsync": "Runs one tool: the tool's fixed values win over the agent's input, GET sends a query and POST sends JSON, and the repo tool's answer starts with the map's address.",
+        "Bridge.GetAsync": "Sends a GET with the arguments as a query, skipping undefined values and writing non-text values as JSON.",
+        "Bridge.PostAsync": "Sends a POST with the arguments as a JSON body.",
+        "Bridge.AddRepo": "Adds the repository query when the server shows another repository and the call did not choose one."
+      }
+    },
+    "desktop/mcp/Host.ts": {
+      "layer": "api",
+      "tags": ["io", "orchestrate"],
+      "summary": "Finds a running map server to attach to or starts one, and stops the one it started when the agent goes away.",
+      "notes": {
+        "IHostOptions": "What the host needs: the repository, the Codespace folder, and whether to look for a running server first.",
+        "IDesktopFile": "The record the desktop app leaves of its running server: port, process id, and repository.",
+        "Host": "A map server the MCP talks to: its address, the repository query to add when the server shows another repository, and the child process when this host started it.",
+        "Host.viewerUrl": "The address of the map page for the wanted repository.",
+        "Host.DesktopFilePath": "Where the desktop app's record lives. The CODESPACE_DESKTOP_FILE variable moves it so tests never touch the real one.",
+        "Host.StartAsync": "Attaches when asked and possible, otherwise starts a server of its own.",
+        "Host.Stop": "Ends the server process this host started, if any.",
+        "Host.TryAttachAsync": "Uses the desktop app's server when its record names a live process and the server answers. When that server shows a different repository, calls carry the repository query.",
+        "Host.IsAlive": "Whether a process id belongs to a live process.",
+        "Host.ReadRootAsync": "Asks a server for the repository it shows, or null when it does not answer.",
+        "Host.FreePortAsync": "Asks the system for an unused local port.",
+        "Host.SpawnAsync": "Starts the map server on a free port without chat, waits until it answers, and reports its error output if it never does.",
+        "Host.KillOnExit": "Ends the child when the agent closes stdin, on interrupt and terminate signals, and when this process exits."
+      }
+    },
+    "desktop/mcp/Install.ts": {
+      "layer": "api",
+      "tags": ["io", "orchestrate"],
+      "summary": "Finds the coding agents on a machine and writes Codespace into each one's MCP config, from a stable copy the app leaves in the home folder.",
+      "notes": {
+        "IAgentSpec": "One agent the installer knows: the executables that reveal it on PATH, a folder or file whose presence reveals it too, and the JSON file that holds its MCP servers.",
+        "IAgentCommand": "The command and arguments an agent should launch to reach the map.",
+        "Agents": "The agents the installer reaches: Claude Code and Cursor.",
+        "ServerName": "The name the entry takes in each agent's config.",
+        "StableFolder": "The home-folder copy the app leaves behind, so an agent's config names a path that outlives one run of an AppImage.",
+        "FindOnPath": "The first of the names that exists in a PATH folder, or null.",
+        "DetectAgents": "The agents revealed by a PATH binary or by their own folder.",
+        "Describe": "One line naming an agent and the config it would be written into.",
+        "InstallAsync": "Writes the entry into an agent's JSON config, keeping every server it already had.",
+        "StageAgentAsync": "Copies the running Node, the MCP, its modules and the map server into the stable folder, then describes the command an agent should launch.",
+        "RunAsync": "Lists the agents it found, or, when writing is asked for, installs into each and reports what it wrote.",
+        "ParseOptions": "Reads the home folder, the PATH to search, and whether to write.",
+        "ReadOption": "The value after a command-line flag, with --name=value also accepted."
+      }
+    },
+    "desktop/mcp/Main.ts": {
+      "layer": "entry",
+      "tags": ["entry", "orchestrate"],
+      "summary": "Starts the MCP server over stdio so a coding agent can call the live map's tools.",
+      "notes": {
+        "ReadOption": "The value after a command-line flag, or undefined when the flag is absent.",
+        "ResolveCodespace": "Finds the Codespace folder to run the map server from. The order is the --codespace flag, then the CODESPACE_HOME variable, then the dev checkout two levels above desktop/mcp (when it holds the server), and last the codespace folder that sits beside the desktop folder in a built app.",
+        "MainAsync": "Connects the agent to the map: finds or starts the server, loads its tools, and answers the agent's list and call requests.",
+        "MainAsync:1": "Read the repository and the options, then find or start the map server.",
+        "MainAsync:2": "Load the server's tool list into a bridge.",
+        "MainAsync:3": "Answer tools/list and tools/call from the bridge, over stdin and stdout.",
+        "MainAsync:4": "Tell the user where the map is, on stderr, because stdout belongs to the protocol."
+      }
+    },
+    "desktop/package-lock.json": {
+      "summary": "The locked dependency tree, generated by npm."
+    },
+    "desktop/package.json": {
+      "layer": "config",
+      "tags": ["config"],
+      "summary": "Declares the desktop package, its dependencies, and its typecheck, test, stage, and Tauri scripts."
+    },
+    "desktop/scripts/Icon.ts": {
+      "layer": "entry",
+      "tags": ["entry"],
+      "summary": "Writes a plain source image that Tauri turns into the app's icons.",
+      "notes": {
+        "Pixels": "A dark square with a lighter square inside it.",
+        "Chunk": "One length-prefixed, checksummed PNG chunk.",
+        "MainAsync": "Encodes the image and writes it under the Tauri icons folder."
+      }
+    },
+    "desktop/scripts/Stage.ts": {
+      "layer": "entry",
+      "tags": ["entry", "io"],
+      "summary": "Gathers the server tree, the MCP, and a Node binary into the folders the desktop bundle is built from.",
+      "notes": {
+        "Stage": "One staging run. It clears the staged folder and fills it again.",
+        "Stage.ParseOptions": "Reads --target, --node-version, --skip-node, and --skip-install.",
+        "Stage.ParseMinimum": "Reads the root engines.node range, which must be of the form >=X.Y.Z.",
+        "Stage.PickRelease": "Chooses the newest release of the range's major version that is at least the minimum.",
+        "Stage.RunAsync": "Stages the server tree, then the MCP, then the Node binary unless skipped.",
+        "Stage.StageCodespaceAsync": "Copies the tracked server and page sources and every built script of the page, failing when the page was not built, then installs production dependencies there.",
+        "Stage.StageDesktopAsync": "Copies the MCP and the desktop package files and installs production dependencies so the MCP's SDK ships.",
+        "Stage.InstallAsync": "Runs a clean production install in a folder unless skipped.",
+        "Stage.StageNodeAsync": "Downloads the Node archive for the target, checks its checksum against nodejs.org, extracts it, and writes the binary under the name Tauri expects for a bundled program.",
+        "Stage.HostTripleAsync": "Asks the Rust compiler for the machine's target triple."
+      }
+    },
+    "desktop/src-tauri/Cargo.toml": {
+      "layer": "config",
+      "tags": ["config"],
+      "summary": "Declares the Rust package of the desktop shell and its Tauri, shell, and dialog dependencies."
+    },
+    "desktop/src-tauri/build.rs": {
+      "layer": "config",
+      "tags": ["config"],
+      "summary": "Runs Tauri's build step for the shell."
+    },
+    "desktop/src-tauri/capabilities/default.json": {
+      "layer": "config",
+      "tags": ["config"],
+      "summary": "Allows the main window to run the bundled Node binary and open a folder picker."
+    },
+    "desktop/src-tauri/src/main.rs": {
+      "layer": "entry",
+      "tags": ["entry", "orchestrate", "io"],
+      "summary": "Runs the desktop window: picks a repository, starts the bundled Node server on it, shows the map, and offers a File menu that opens another repository and connects the coding agents found on the machine.",
+      "notes": {
+        "main": "Builds the app with its File menu, starts the server on the first run, and on exit stops the server and removes the record of it.",
+        "launch": "Asks for a repository folder, starts the server on a free port, waits for it to answer, records it, and points the window at it.",
+        "wait_until_ready": "Asks the server for its repository until it answers or the time runs out.",
+        "write_desktop_file": "Writes the port, process id, and repository where the MCP looks for a running app.",
+        "shutdown": "Kills the server and deletes the record.",
+        "build_menu": "Builds the File menu: Open repository…, Connect an agent… (enabled only in a packaged build), and Quit.",
+        "start": "First run: asks for a repository, then serves it.",
+        "open_repo": "The Open repository… command: reuses the running server when there is one, otherwise starts it.",
+        "pick": "Asks for a repository folder.",
+        "serve": "Starts the bundled Node server on a free port, waits for it to answer, records it, and points the window at it.",
+        "switch": "Points the running server at another repository through the map's own write route.",
+        "show": "Sends the window to the map's address.",
+        "report": "Shows an error message in a dialog.",
+        "connect_agent": "The Connect an agent… command: lists the agents found here, asks, then writes each one's config.",
+        "packaged_installer": "The installer inside a built app, or null in a dev run, which leaves the menu item disabled.",
+        "node_binary": "The bundled Node beside the app's own executable.",
+        "run_installer": "Runs the installer with the bundled Node and returns what it printed."
+      }
+    },
+    "desktop/src-tauri/tauri.conf.json": {
+      "layer": "config",
+      "tags": ["config"],
+      "summary": "Names the app, its window and icons, the bundled Node binary, and the folders copied into the app."
+    },
+    "desktop/tests/Install.test.ts": {
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Checks that the installer finds an agent by a folder or a PATH binary, keeps the servers already configured, and writes nothing on a dry run.",
+      "notes": {
+        "HomeAsync": "A temporary home folder for one test."
+      }
+    },
+    "desktop/tests/Mcp.test.ts": {
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Checks that the MCP lists the server's tools, forwards calls to a real map server, refuses unknown tool keys, and attaches to a running map.",
+      "notes": {
+        "BuildFixtureAsync": "Makes a small temporary repository with an architecture file.",
+        "TextOf": "Joins the text parts of a tool reply."
+      }
+    },
+    "desktop/tsconfig.json": {
+      "layer": "config",
+      "tags": ["config"],
+      "summary": "Typechecks the MCP, scripts, and tests of the desktop package with the same strict options as the root."
+    },
+    "desktop/ui/index.html": {
+      "layer": "shell",
+      "tags": ["ui"],
+      "summary": "The page the window shows until the map server is ready."
     },
     "docs/FUTURE.md": {
       "layer": "docs",
@@ -2304,6 +2487,12 @@
     ".codespace": {
       "summary": "Codespace's own metadata folder: the architecture file and the ingest record it keeps beside the repository."
     },
+    ".github": {
+      "summary": "GitHub automation."
+    },
+    ".github/workflows": {
+      "summary": "The release and build workflows."
+    },
     ".trail": {
       "summary": "Coding-session learnings kept beside the code, one file per learning, plus the hook that hands them to the next session."
     },
@@ -2312,6 +2501,27 @@
     },
     "desktop": {
       "summary": "The desktop-deployment package: the Tauri shell, the MCP server, and the release staging, kept separate from the root build."
+    },
+    "desktop/mcp": {
+      "summary": "The stdio MCP server."
+    },
+    "desktop/scripts": {
+      "summary": "Staging and icon scripts for a desktop build."
+    },
+    "desktop/src-tauri": {
+      "summary": "The Tauri desktop shell."
+    },
+    "desktop/src-tauri/capabilities": {
+      "summary": "What the desktop window may do."
+    },
+    "desktop/src-tauri/src": {
+      "summary": "The Rust source of the desktop shell."
+    },
+    "desktop/tests": {
+      "summary": "Tests of the MCP server."
+    },
+    "desktop/ui": {
+      "summary": "The waiting page of the desktop window."
     },
     "docs": {
       "summary": "The full documentation: the architecture file, the glossary, the review rubric, and deferred ideas."
@@ -2784,6 +2994,56 @@
           { "text": "Verify exact parity between server routes, the framing manifest, and live tool execution.", "files": ["tests/server/Endpoints.test.ts", "tests/server/Tools.test.ts"] },
           { "text": "Verify agent activity extraction, chat streaming, and model block summaries.", "files": ["tests/server/Activity.test.ts", "tests/server/Chat.test.ts", "tests/server/BlockSummaries.test.ts"] }
         ]
+      },
+    "Connect a coding agent to the live map": {
+        "summary": "Lets Claude Code, Cursor, or another MCP agent call the map's tools on a repository, attaching to the desktop app's map or starting one, and writes itself into the agents found on a machine.",
+        "reads": ["Desktop record"],
+        "files": ["desktop/package.json", "desktop/tsconfig.json", "desktop/mcp/Host.ts", "desktop/mcp/Bridge.ts", "desktop/mcp/Main.ts", "desktop/mcp/Install.ts", "desktop/tests/Mcp.test.ts", "desktop/tests/Install.test.ts"],
+        "steps": [
+          { "text": "Declare the package, its dependencies, and its compiler settings.", "files": ["desktop/package.json", "desktop/tsconfig.json"] },
+          { "text": "Find a running map to attach to, or start a map server on a free port.", "files": ["desktop/mcp/Host.ts"] },
+          { "text": "Read the map's own tool list and turn it into MCP tools, refusing a shape it does not know.", "files": ["desktop/mcp/Bridge.ts"] },
+          { "text": "Answer the agent's list and call requests over stdio, forwarding each call to the map.", "files": ["desktop/mcp/Main.ts", "desktop/mcp/Bridge.ts"] },
+          { "text": "Find the coding agents on a machine and write Codespace into each one's config, from a copy left in the home folder.", "files": ["desktop/mcp/Install.ts"] },
+          { "text": "Check the tool list, a call, and attaching against a real map server, and check that the installer finds an agent and keeps its servers.", "files": ["desktop/tests/Mcp.test.ts", "desktop/tests/Install.test.ts"] }
+        ],
+        "rules": [
+          "Standard output carries only the protocol; messages go to standard error.",
+          "The MCP never keeps a second copy of the tool list.",
+          "An agent's config names the copy in the home folder, never a path inside the app.",
+          "The installer writes only when asked, and names the config it would change first."
+        ]
+      },
+    "Ship the desktop app": {
+        "summary": "Builds the desktop installers: it draws the app icon, gathers the server tree, the agent bridge, and a Node binary, describes the app's bundle and what its window may run, and publishes the installers on a release tag.",
+        "files": ["desktop/scripts/Stage.ts", "desktop/scripts/Icon.ts", "desktop/src-tauri/Cargo.toml", "desktop/src-tauri/build.rs", "desktop/src-tauri/tauri.conf.json", "desktop/src-tauri/capabilities/default.json", ".github/workflows/desktop.yml", "desktop/README.md"],
+        "steps": [
+          { "text": "Draw a plain source icon for the app.", "files": ["desktop/scripts/Icon.ts"] },
+          { "text": "Gather the server tree, the agent bridge, and a Node binary for the target platform.", "files": ["desktop/scripts/Stage.ts"] },
+          { "text": "Describe the app, its window, its bundled files, and what the window may run.", "files": ["desktop/src-tauri/Cargo.toml", "desktop/src-tauri/build.rs", "desktop/src-tauri/tauri.conf.json", "desktop/src-tauri/capabilities/default.json"] },
+          { "text": "Build the installers on each platform and attach them to a draft release for a release tag.", "files": [".github/workflows/desktop.yml"] },
+          { "text": "Explain how to run the agent connection, build the app, and cut a release.", "files": ["desktop/README.md"] }
+        ],
+        "rules": [
+          "The staged server tree never sits under a folder named node_modules.",
+          "Only a tag that starts with desktop-v publishes a release."
+        ]
+      },
+    "Open repositories and connect agents from the window": {
+        "summary": "The desktop window's own behavior: it waits, asks for a repository, runs the bundled map server on it, and offers a File menu that switches repository and connects the coding agents found on the machine.",
+        "reads": ["Desktop record"],
+        "writes": ["Desktop record"],
+        "files": ["desktop/ui/index.html", "desktop/src-tauri/src/main.rs", "desktop/mcp/Install.ts"],
+        "steps": [
+          { "text": "Show a waiting page until the server answers.", "files": ["desktop/ui/index.html"] },
+          { "text": "Ask for a repository, start the bundled server on a free port, wait for it to answer, record it, and point the window at the map.", "files": ["desktop/src-tauri/src/main.rs"] },
+          { "text": "Offer a File menu that opens another repository and points the running server at it through the map's own route.", "files": ["desktop/src-tauri/src/main.rs"] },
+          { "text": "Offer a File menu item, disabled outside a packaged build, that writes Codespace into the coding agents found on the machine.", "files": ["desktop/src-tauri/src/main.rs", "desktop/mcp/Install.ts"] }
+        ],
+        "rules": [
+          "The window holds one server; another repository is switched through the map's own write route.",
+          "The connect-agent item is enabled only in a packaged build, where the installer and the bundled Node are on disk."
+        ]
       }
   },
   "data": {
@@ -2921,6 +3181,15 @@
         "summary": "Shared temporary-repository, git, HTTP, and SSE test helpers used by repo and server suites.",
         "layer": "tests",
         "files": ["tests/support.ts"]
+      },
+    "Desktop record": {
+        "summary": "The port, process id, and repository of the running desktop app's map server, so an agent's MCP can attach to it.",
+        "layer": "api",
+        "files": ["desktop/src-tauri/src/main.rs", "desktop/mcp/Host.ts"],
+        "rules": [
+          "The app removes the record when it exits.",
+          "The MCP uses it only when the process is alive and the server answers."
+        ]
       }
   }
 }

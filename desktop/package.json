@@ -1,0 +1,25 @@
+{
+  "name": "codespace-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "The Codespace desktop app and its MCP server.",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test --experimental-transform-types tests/*.test.ts",
+    "stage": "node --experimental-transform-types scripts/Stage.ts",
+    "tauri": "tauri",
+    "icons": "node --experimental-transform-types scripts/Icon.ts && tauri icon src-tauri/icons/source.png"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.9.0"
+  }
+}
