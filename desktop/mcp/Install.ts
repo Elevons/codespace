@@ -1,4 +1,4 @@
-import { cp, chmod, copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import { cp, chmod, copyFile, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join, resolve } from 'node:path'
@@ -93,6 +93,17 @@ export async function InstallAsync(agent: IAgentSpec, home: string, server: IAge
     return { agent, config: file }
 }
 
+// Copies a binary over its destination, even when that destination is currently executing. Writing
+// onto a busy binary fails with ETXTBSY, so the copy lands beside it and a rename swaps the
+// directory entry; a running process keeps the old inode and is unharmed.
+export async function ReplaceAsync(from: string, to: string): Promise<void>
+{
+    const staged = `${to}.${process.pid}.tmp`
+    await copyFile(from, staged)
+    await chmod(staged, 0o755)
+    await rename(staged, to)
+}
+
 // Copies the running Node, the MCP, its modules, and the map server into the stable folder, then
 // describes the server an agent should launch.
 export async function StageAgentAsync(home: string): Promise<IAgentCommand>
@@ -101,8 +112,7 @@ export async function StageAgentAsync(home: string): Promise<IAgentCommand>
     await mkdir(root, { recursive: true })
 
     const node = join(root, process.platform === 'win32' ? 'node.exe' : 'node')
-    await copyFile(process.execPath, node)
-    await chmod(node, 0o755)
+    await ReplaceAsync(process.execPath, node)
 
     const here = import.meta.dirname
     const desktop = resolve(here, '..')
@@ -112,7 +122,7 @@ export async function StageAgentAsync(home: string): Promise<IAgentCommand>
     // A packaged app keeps the server beside the MCP. An AppImage's folder vanishes each run, so it is
     // copied; a deb or rpm install keeps a stable path that the config can name directly.
     const codespace = resolve(here, '..', '..', 'codespace')
-    const args = ['--experimental-transform-types', join(root, 'mcp', 'Main.ts')]
+    const args = ['--disable-warning=ExperimentalWarning', '--experimental-transform-types', join(root, 'mcp', 'Main.ts')]
     if (existsSync(join(codespace, 'src', 'server', 'Server.ts')))
     {
         const ephemeral = codespace.startsWith(tmpdir())

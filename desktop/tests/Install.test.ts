@@ -1,9 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { DetectAgents, FindOnPath, InstallAsync, RunAsync, type IAgentCommand } from '../mcp/Install.ts'
+import { DetectAgents, FindOnPath, InstallAsync, ReplaceAsync, RunAsync, type IAgentCommand } from '../mcp/Install.ts'
 
 async function HomeAsync(): Promise<string>
 {
@@ -65,8 +66,7 @@ test('Installing writes the entry and keeps the servers that were there', async 
     }
 })
 
-test('A dry run lists the agents and writes nothing', async () =>
-{
+test('A dry run lists the agents and writes nothing', async () =>{
     const home = await HomeAsync()
     try
     {
@@ -78,5 +78,31 @@ test('A dry run lists the agents and writes nothing', async () =>
     finally
     {
         await rm(home, { recursive: true, force: true })
+    }
+})
+
+test('Staging over a copy of Node that is running still succeeds', async () =>
+{
+    const folder = await mkdtemp(join(tmpdir(), 'codespace-busy-'))
+    const target = join(folder, 'node')
+    try
+    {
+        // Lay down the binary, then run it, so the destination file is busy exactly as it is when an
+        // agent keeps a previously installed MCP alive.
+        await ReplaceAsync(process.execPath, target)
+        const child = spawn(target, ['-e', 'setTimeout(() => {}, 5000)'], { stdio: 'ignore' })
+        try
+        {
+            await new Promise((resolve) => setTimeout(resolve, 400))
+            await ReplaceAsync(process.execPath, target)
+        }
+        finally
+        {
+            child.kill()
+        }
+    }
+    finally
+    {
+        await rm(folder, { recursive: true, force: true })
     }
 })

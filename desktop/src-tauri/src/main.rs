@@ -153,7 +153,7 @@ fn connect_agent(app: &AppHandle) -> Result<(), String> {
 
 fn run_installer(node: &PathBuf, installer: &PathBuf, extra: &[&str]) -> Result<String, String> {
     let mut command = std::process::Command::new(node);
-    command.arg("--experimental-transform-types").arg(installer);
+    command.arg("--disable-warning=ExperimentalWarning").arg("--experimental-transform-types").arg(installer);
     for argument in extra {
         command.arg(argument);
     }
