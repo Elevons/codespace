@@ -402,6 +402,7 @@ Use show_flow to draw it on the map.`,
         description: `Returns the next files that need a description. When all files have a description, it returns folders.
 Each file has its source, its imports, the files that import it, its reason, its current entry, and the fields it needs.
 The reason is new, changed, or incomplete. The tool moves the entries of moved files and writes the generated files first.
+While files remain it also returns the guide that runs the whole ingest, so the design pass is not missed.
 Write each entry with apply. Do this again until remaining is 0.`,
         parameters: { type: 'object', properties: { size: SizeArgument(DefaultBatch) }, additionalProperties: false },
     },

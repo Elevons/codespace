@@ -226,7 +226,10 @@ export class Api
         const repo = workspace.repo
         const batch = await TakeNextAsync(repo, ClampSize(requestBody.size, DefaultBatch))
         workspace.view.ArchitectureChanged()
-        SendJson(response, 200, { name: repo.Name, root: repo.Root, ...batch })
+        // The guide rides along with the batch, as the CLI's next does, so an agent working through the tools
+        // learns the three passes and the design pass that writes operations, instead of stopping when files run out.
+        const guide = batch.remaining > 0 ? { guide: DescribeGuide(this.cli, repo.Root) } : {}
+        SendJson(response, 200, { name: repo.Name, root: repo.Root, ...batch, ...guide })
     }
 
     private async AddActivityAsync(response: ServerResponse, requestBody: Record<string, unknown>, workspace: Workspace): Promise<void>

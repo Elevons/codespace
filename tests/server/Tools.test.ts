@@ -137,6 +137,7 @@ test('Next over HTTP settles generated files and hands out the rest, and apply t
     {
         const next = await request(port, 'POST', '/api/ingest/next', { size: 40 })
         assert.equal(next.status, 200)
+        assert.match(next.body.guide, /Describe this repository/, 'next carries the guide while work remains')
         assert.deepEqual(next.body.files.map((file: { path: string }) => file.path).sort(), ['src/a.ts', 'src/b.ts'])
         const written = JSON.parse(await readFile(join(root, '.codespace', 'architecture.json'), 'utf8'))
         assert.ok(written.files['package-lock.json'].summary, 'the lockfile is settled with a summary')
@@ -146,6 +147,7 @@ test('Next over HTTP settles generated files and hands out the rest, and apply t
         assert.equal(applied.status, 200)
         const after = await request(port, 'POST', '/api/ingest/next', {})
         assert.deepEqual(after.body.files, [])
+        assert.equal(after.body.guide !== undefined, after.body.remaining > 0, 'the guide rides along exactly while work remains')
 
         // A next from another machine is a write, so it is refused.
         assert.equal((await request(port, 'POST', '/api/ingest/next', {}, { Host: 'example.com' })).status, 403)
