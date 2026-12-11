@@ -50,7 +50,10 @@ export function DesignSignature(): string
 function DesignText(): string
 {
   const operations = Object.entries(S.DESIGN.operations).map(([name, operation]) => name + ":" + (SubsystemOf(name) ?? "") + ":" + operation.files.length);
-  return operations.join("|") + "#" + Object.keys(S.DESIGN.data).join("|");
+  // The systems are part of the signature too: a change to which system holds which subsystem must
+  // regroup the trays, and the text must move for that to happen.
+  const systems = Object.entries(S.SYSTEM_DEFS).map(([name, entry]) => name + ":" + entry.subsystems.join(",")).join("|");
+  return operations.join("|") + "#" + Object.keys(S.DESIGN.data).join("|") + "#" + systems;
 }
 
 function KeepMesh(meshes: BABYLON.Mesh[], materials: BABYLON.Material[], mesh: BABYLON.Mesh, material: BABYLON.Material, glowing = false): void
