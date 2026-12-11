@@ -1,0 +1,158 @@
+import { MarkShapes, MaxLinks, MaxMarkId, MaxMarks, MaxMeans, type ILink, type IMark, type IMarkAnchor, type MarkShape } from '../../../public/data/marks.ts'
+
+const MarkId = /^[A-Za-z0-9_-]+$/
+
+const MarkColor = /^#[0-9a-fA-F]{6}$/
+
+export interface INormalisedMarks
+{
+    marks: IMark[]
+    links: ILink[]
+    unknown: string[]
+}
+
+export function ClipText(value: unknown, max: number): string
+{
+    return typeof value === 'string' ? value.trim().slice(0, max) : ''
+}
+
+function AsObject(value: unknown, what: string): Record<string, unknown>
+{
+    if (typeof value !== 'object' || value === null || Array.isArray(value))
+    {
+        throw new Error(`${what} must be an object.`)
+    }
+    return value as Record<string, unknown>
+}
+
+function ParseAnchor(value: unknown, id: string): IMarkAnchor
+{
+    const raw = AsObject(value, `The "at" of the mark "${id}"`)
+    const hasStep = raw.step !== undefined
+    const hasDatum = raw.datum !== undefined
+    if (hasStep === hasDatum)
+    {
+        throw new Error(`The mark "${id}" must anchor with exactly one of at.step or at.datum.`)
+    }
+    if (hasStep)
+    {
+        if (typeof raw.step !== 'number' || !Number.isInteger(raw.step) || raw.step < 0)
+        {
+            throw new Error(`The at.step of the mark "${id}" must be a whole number from 0.`)
+        }
+        return { step: raw.step }
+    }
+    const datum = ClipText(raw.datum, MaxMeans)
+    if (datum === '')
+    {
+        throw new Error(`The at.datum of the mark "${id}" must name a data entry.`)
+    }
+    return { datum }
+}
+
+function ParseMark(item: unknown, seen: Set<string>): IMark
+{
+    const raw = AsObject(item, 'A mark')
+    const id = typeof raw.id === 'string' ? raw.id.trim() : ''
+    if (id === '' || id.length > MaxMarkId || !MarkId.test(id))
+    {
+        throw new Error(`A mark needs an id of 1 to ${MaxMarkId} letters, digits, "_" or "-".`)
+    }
+    if (seen.has(id))
+    {
+        throw new Error(`The mark id "${id}" is used twice.`)
+    }
+    seen.add(id)
+    if (typeof raw.shape !== 'string' || !(MarkShapes as readonly string[]).includes(raw.shape))
+    {
+        throw new Error(`The mark "${id}" needs a shape: ${MarkShapes.join(', ')}.`)
+    }
+    const means = ClipText(raw.means, MaxMeans)
+    if (means === '')
+    {
+        throw new Error(`The mark "${id}" needs "means", the sentence drawn beside it.`)
+    }
+    const mark: IMark = { id, shape: raw.shape as MarkShape, means, at: ParseAnchor(raw.at, id) }
+    if (raw.color !== undefined && raw.color !== null)
+    {
+        if (typeof raw.color !== 'string' || !MarkColor.test(raw.color.trim()))
+        {
+            throw new Error(`The color of the mark "${id}" must look like #rrggbb.`)
+        }
+        mark.color = raw.color.trim().toLowerCase()
+    }
+    return mark
+}
+
+function ParseLink(item: unknown, ids: ReadonlySet<string>): ILink
+{
+    const raw = AsObject(item, 'A link')
+    const from = typeof raw.from === 'string' ? raw.from.trim() : ''
+    const to = typeof raw.to === 'string' ? raw.to.trim() : ''
+    for (const end of [from, to])
+    {
+        if (!ids.has(end))
+        {
+            throw new Error(`A link joins the mark "${end}", which is not in the list of marks.`)
+        }
+    }
+    if (from === to)
+    {
+        throw new Error(`A link cannot join the mark "${from}" to itself.`)
+    }
+    const means = ClipText(raw.means, MaxMeans)
+    if (means === '')
+    {
+        throw new Error(`The link from "${from}" to "${to}" needs "means", the sentence drawn beside it.`)
+    }
+    return { from, to, means }
+}
+
+function ParseList(value: unknown, what: string, max: number): unknown[]
+{
+    if (value === undefined || value === null)
+    {
+        return []
+    }
+    if (!Array.isArray(value))
+    {
+        throw new Error(`The ${what} must be a list.`)
+    }
+    if (value.length > max)
+    {
+        throw new Error(`At most ${max} ${what} are allowed.`)
+    }
+    return value
+}
+
+// Shape errors throw. An anchor that points nowhere is dropped and listed in unknown, along with the links that touch it.
+// A null dataNames skips the datum check. liveSteps, when given, names the step indexes that survived, so a step whose file was dropped is unknown too.
+export function NormaliseMarks(marksInput: unknown, linksInput: unknown, stepCount: number, dataNames: ReadonlySet<string> | null, liveSteps?: ReadonlySet<number>): INormalisedMarks
+{
+    const seen = new Set<string>()
+    const parsed = ParseList(marksInput, 'marks', MaxMarks).map((item) => ParseMark(item, seen))
+    const parsedLinks = ParseList(linksInput, 'links', MaxLinks).map((item) => ParseLink(item, seen))
+
+    const unknown: string[] = []
+    const kept = new Set<string>()
+    const marks: IMark[] = []
+    for (const mark of parsed)
+    {
+        const at = mark.at
+        if ('step' in at && (at.step >= stepCount || (liveSteps !== undefined && !liveSteps.has(at.step))))
+        {
+            unknown.push(`step:${at.step}`)
+        }
+        else if ('datum' in at && dataNames !== null && !dataNames.has(at.datum))
+        {
+            unknown.push(`datum:${at.datum}`)
+        }
+        else
+        {
+            marks.push(mark)
+            kept.add(mark.id)
+        }
+    }
+    const links = parsedLinks.filter((link) => kept.has(link.from) && kept.has(link.to))
+    return { marks, links, unknown }
+}

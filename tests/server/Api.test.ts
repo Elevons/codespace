@@ -335,3 +335,47 @@ test('POST /api/design preserves omitted fields on an existing operation and dat
         await removeTemp(root)
     }
 })
+
+test('The view reports a bad block or anchor and echoes the marks it keeps', async () =>
+{
+    const root = await makeRepo({
+        'src/a.ts': 'export function Start(): void\n{\n}\n',
+        'src/b.ts': 'export const b = 1\n',
+        '.codespace/architecture.json': JSON.stringify({
+            layers: ['base'],
+            files: { 'src/a.ts': { layer: 'base' }, 'src/b.ts': { layer: 'base' } },
+            data: { ledger: { summary: 'The records.' } },
+        }),
+    })
+    const { port, stop } = await startApi(root)
+    try
+    {
+        const shown = await request(port, 'POST', '/api/view', {
+            action: 'show', trace: true,
+            files: [{ path: 'src/ghost.ts' }, { path: 'src/a.ts', note: 'Begins.', block: 'Start' }, { path: 'src/b.ts', block: 'Missing' }],
+            marks: [
+                { id: 'gate', shape: 'cone', means: 'The gate.', at: { step: 1 } },
+                { id: 'lost', shape: 'box', means: 'On the ghost.', at: { step: 0 } },
+                { id: 'far', shape: 'box', means: 'Beyond the list.', at: { step: 9 } },
+                { id: 'book', shape: 'sphere', means: 'The records.', at: { datum: 'ledger' } },
+                { id: 'void', shape: 'sphere', means: 'No such data.', at: { datum: 'nothing' } },
+            ],
+            links: [{ from: 'gate', to: 'book', means: 'fills' }, { from: 'gate', to: 'void', means: 'lost' }],
+        })
+        assert.equal(shown.status, 200, shown.text)
+        assert.deepEqual(shown.body.unknown, ['src/ghost.ts', 'src/b.ts#Missing', 'step:0', 'step:9', 'datum:nothing'])
+
+        const echoed = (await send(port, '/api/view')).body.shown
+        assert.deepEqual(echoed.files, [{ path: 'src/a.ts', note: 'Begins.', block: 'Start' }, { path: 'src/b.ts', note: '' }])
+        assert.deepEqual(echoed.marks.map((mark: { id: string, at: unknown }) => [mark.id, mark.at]), [['gate', { step: 0 }], ['book', { datum: 'ledger' }]])
+        assert.deepEqual(echoed.links, [{ from: 'gate', to: 'book', means: 'fills' }])
+
+        const bad = await request(port, 'POST', '/api/view', { action: 'show', files: ['src/a.ts'], marks: [{ id: 'a', shape: 'blob', means: 'x', at: { step: 0 } }] })
+        assert.equal(bad.status, 400)
+    }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
+})

@@ -27,7 +27,7 @@ Node 22.19 or newer is required. Run `npm run build` after touching any `public/
    - When exposing or changing an agent endpoint, update `src/server/Tools.ts` (`MapTools`) in the same change (`tests/server/Tools.test.ts` runs every tool live).
    - Keep the tool descriptions in `src/server/Tools.ts` true when CLI commands or job routes change: they are what agents are told.
 3. **Browser & cross-runtime rules.**
-   - Twelve pure files under `public/{core,data}/` are imported by `src/` and compiled by both tsconfigs; run `npm run build`, `npm run typecheck`, and `npm test` after editing any of them.
+   - Thirteen pure files under `public/{core,data}/` are imported by `src/` and compiled by both tsconfigs; run `npm run build`, `npm run typecheck`, and `npm test` after editing any of them.
    - Never hardcode `"/api/"` in `public/**/*.ts`; use `Api(...)` from `public/net/endpoint.ts` so `?repo=` and reverse-proxy subpaths work (`tests/server/Server.test.ts` enforces this).
    - Keep code modules focused and below `600` lines (`OversizedLines` in `src/repo/report/Health.ts`; see `docs/review-rubric.md`).
 4. **House style — TypeScript written in C#-inspired conventions.**

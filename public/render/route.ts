@@ -160,4 +160,4 @@ function RunLine(run: RouteRun): BABYLON.Vector3[]
   return [first.subtract(along.scale(STRIP_REACH)), ...points, last.add(along.scale(STRIP_REACH))];
 }
 
-export { RouteTargets, RouteFolderHues, RouteRuns, RunLine };
+export { ROUTE_HUES, RouteTargets, RouteFolderHues, RouteRuns, RunLine };

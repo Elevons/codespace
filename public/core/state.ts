@@ -78,7 +78,7 @@ export const S = {
   shownLayers: [] as string[],                 // the layers that still hold a drawn file, bottom plane first
   layerGap: LAYER_GAP,                         // the vertical spacing between layer planes, set by the spread slider
   boxes: [] as IBox[],                          // one entry per visible file, with its terrace spot
-  trace: null as ITrace | null,                 // what the map is asked to show: { paths, set, trace, title, note, notes }, or null
+  trace: null as ITrace | null,                 // what the map is asked to show: { paths, set, notes, blocks, marks, links, trace, title, note }, or null
   hiddenFolders: new Set<string>(),            // folder ids the map has hidden, with their subtrees
   fileRecords: new Map<string, IFileRecord>(),  // path -> { shape, slot, node, file, path, target, targetSize }
   autoSpin: true,

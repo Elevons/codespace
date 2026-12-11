@@ -14,12 +14,13 @@ import { ClampSize, DefaultBatch, StatusAsync } from '../repo/describe/Ingest.ts
 import { TakeNextAsync } from '../repo/describe/Next.ts'
 import { DefaultRefineSize, Refine } from '../repo/describe/Refine.ts'
 import { RefineGuide } from '../repo/describe/RefineGuide.ts'
-import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
+import { MaxShown } from '../repo/ShowLimits.ts'
 import { Snapshot } from '../repo/read/Snapshot.ts'
 import { ReadJsonAsync, RefuseOutside, RefuseWrite, SendJson } from './Guard.ts'
 import { MapTools, RepoQueryDescription, type IToolList } from './Tools.ts'
 import { Endpoints, type IEndpointList } from './Endpoints.ts'
-import type { IShownFile } from '../../public/data/shown.ts'
+import { ParseShownAsync, ReadFlowChecksAsync } from './Shown.ts'
+import type { IShown, IShownFile } from '../../public/data/shown.ts'
 import type { View } from './View.ts'
 import type { Workspace } from './Workspace.ts'
 import { MapLenses, MaxFlows, OpenKinds, type IFlowView, type MapLens, type OpenKind } from '../../public/data/flows.ts'
@@ -246,7 +247,8 @@ export class Api
         const name = typeof requestBody.name === 'string' ? requestBody.name.trim() : ''
         if (requestBody.action === 'save')
         {
-            const flow = NormaliseFlow(Api.WithDesign(requestBody.flow, workspace.view.Design()), new Set(await repo.ListFilesAsync()))
+            const asked = Api.WithDesign(requestBody.flow, workspace.view.Design(), workspace.view.Shown)
+            const flow = NormaliseFlow(asked, new Set(await repo.ListFilesAsync()), await ReadFlowChecksAsync(asked, workspace))
             const flows = await JsonStore.RunAsync(repo.Root, async () =>
             {
                 const currentFlows = await ReadFlowsAsync(repo.Root)
@@ -279,16 +281,37 @@ export class Api
             const knownFiles = await repo.ListFilesAsync()
             const checked = NormaliseFlow(flow, new Set(knownFiles))
             await Api.ApplyDesign(workspace, checked.view, repo.Root, knownFiles)
-            if (checked.files.length > 0) workspace.view.Show({ files: checked.files, trace: checked.trace, title: checked.title, note: checked.note })
-            SendJson(response, 200, { ok: true, shown: checked.files.length, unknown: [] })
+            let unknown: string[] = []
+            if (checked.files.length > 0)
+            {
+                const answer = await ParseShownAsync(checked as unknown as Record<string, unknown>, new Set(knownFiles), workspace)
+                workspace.view.Show(answer.shown)
+                unknown = answer.unknown
+            }
+            SendJson(response, 200, { ok: true, shown: checked.files.length, unknown })
         }
         else throw new Error('action must be "save", "delete", or "show".')
     }
 
-    private static WithDesign(flow: unknown, design: IFlowView | null): unknown
+    // A flow saved from the map keeps the design view it is opening, and the marks and links on the files it names when it gives none of its own.
+    private static WithDesign(flow: unknown, design: IFlowView | null, shown: IShown | null): unknown
     {
-        if (design === null || typeof flow !== 'object' || flow === null) return flow
-        return (flow as { view?: unknown }).view === undefined ? { ...(flow as Record<string, unknown>), view: design } : flow
+        if (typeof flow !== 'object' || flow === null) return flow
+        const raw = flow as Record<string, unknown>
+        const next: Record<string, unknown> = { ...raw }
+        if (design !== null && raw.view === undefined) next.view = design
+        if (shown?.marks !== undefined && raw.marks === undefined && raw.links === undefined && Api.NamesFiles(raw.files, shown.files))
+        {
+            next.marks = shown.marks
+            next.links = shown.links
+        }
+        return next
+    }
+
+    private static NamesFiles(asked: unknown, shown: readonly IShownFile[]): boolean
+    {
+        if (!Array.isArray(asked) || asked.length !== shown.length) return false
+        return asked.every((item, index) => (typeof item === 'string' ? item : (item as { path?: unknown } | null)?.path) === shown[index]!.path)
     }
 
     // The design view a shown flow reopens.
@@ -388,23 +411,9 @@ export class Api
         }
         else if (requestBody.action === 'show')
         {
-            const files: IShownFile[] = []
-            const unknown: string[] = []
-            for (const item of Array.isArray(requestBody.files) ? requestBody.files.slice(0, MaxShown) : [])
-            {
-                const filePath = typeof item === 'string' ? item : (item as { path?: unknown })?.path
-                const note = typeof item === 'object' && item !== null && typeof (item as { note?: unknown }).note === 'string' ? (item as { note: string }).note : ''
-                if (typeof filePath !== 'string') continue
-                if (knownFiles.has(filePath)) files.push({ path: filePath, note: note.slice(0, MaxFileNote) })
-                else unknown.push(filePath)
-            }
-            if (files.length === 0) throw new Error('None of those paths are files in the repository.')
-            view.Show({
-                files, trace: requestBody.trace === true,
-                title: typeof requestBody.title === 'string' ? requestBody.title.slice(0, MaxTitle) : '',
-                note: typeof requestBody.note === 'string' ? requestBody.note.slice(0, MaxNote) : '',
-            })
-            SendJson(response, 200, { ok: true, shown: files.length, unknown })
+            const { shown, unknown } = await ParseShownAsync(requestBody, knownFiles, workspace)
+            view.Show(shown)
+            SendJson(response, 200, { ok: true, shown: shown.files.length, unknown })
         }
         else if (requestBody.action === 'open')
         {

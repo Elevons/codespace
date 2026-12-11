@@ -4,6 +4,8 @@ import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../ShowLimits.ts'
 import { type IArchitecture } from '../describe/Architecture.ts'
 import { CleanPath } from '../describe/ArchitectureWrite.ts'
 import { Graph } from '../read/Graph.ts'
+import type { BlockNames } from '../read/BlockNames.ts'
+import { ClipText, NormaliseMarks } from './Marks.ts'
 
 const FlowsPath = `${CodespaceFolder}/flows.json`
 
@@ -11,9 +13,12 @@ const MaxPathChars = 1000
 
 export const MaxTourSteps = 12
 
-function ClipText(value: unknown, max: number): string
+const MaxBlockChars = 200
+
+export interface IFlowChecks
 {
-    return typeof value === 'string' ? value.trim().slice(0, max) : ''
+    blocks?: ReadonlyMap<string, BlockNames>
+    data?: ReadonlySet<string>
 }
 
 function IsValidName(name: string): boolean
@@ -75,7 +80,7 @@ function ParseView(value: unknown): IFlowView | undefined
     return Object.keys(view).length > 0 ? view : undefined
 }
 
-export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>): IFlow
+export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>, checks: IFlowChecks = {}): IFlow
 {
     if (typeof input !== 'object' || input === null || Array.isArray(input))
     {
@@ -100,6 +105,7 @@ export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>): IFlo
 
     const files: IFlowStep[] = []
     const unknown: string[] = []
+    const badBlocks: string[] = []
     for (const item of listed)
     {
         const step = typeof item === 'string' ? { path: item } : item
@@ -117,11 +123,32 @@ export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>): IFlo
             unknown.push(path)
             continue
         }
-        files.push({ path, note: ClipText((step as { note?: unknown }).note, MaxFileNote) })
+        const kept: IFlowStep = { path, note: ClipText((step as { note?: unknown }).note, MaxFileNote) }
+        const block = ClipText((step as { block?: unknown }).block, MaxBlockChars)
+        if (block !== '')
+        {
+            const names = checks.blocks?.get(path)
+            if (checks.blocks !== undefined && (names === undefined || !names.Has(block)))
+            {
+                badBlocks.push(`${path}#${block}`)
+                continue
+            }
+            kept.block = block
+        }
+        files.push(kept)
     }
     if (unknown.length > 0)
     {
         throw new Error(`The flow "${name}" names files that are not in the repository: ${unknown.slice(0, 6).join(', ')}.`)
+    }
+    if (badBlocks.length > 0)
+    {
+        throw new Error(`The flow "${name}" names blocks that are not in their files: ${badBlocks.slice(0, 6).join(', ')}.`)
+    }
+    const drawn = NormaliseMarks(flow.marks, flow.links, files.length, checks.data ?? null)
+    if (drawn.unknown.length > 0)
+    {
+        throw new Error(`The flow "${name}" anchors marks to things that do not exist: ${drawn.unknown.slice(0, 6).join(', ')}.`)
     }
     if (files.length === 0 && view === undefined)
     {
@@ -134,6 +161,11 @@ export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>): IFlo
         note: ClipText(flow.note, MaxNote),
         trace: flow.trace === true,
         files,
+    }
+    if (drawn.marks.length > 0)
+    {
+        kept.marks = drawn.marks
+        kept.links = drawn.links
     }
     if (view !== undefined)
     {

@@ -1,8 +1,10 @@
+import type { ILink, IMark } from './marks.js'
 
 export interface IShownFile
 {
     path: string
     note: string
+    block?: string
 }
 
 export interface IShown
@@ -11,4 +13,6 @@ export interface IShown
     trace: boolean
     title: string
     note: string
+    marks?: IMark[]
+    links?: ILink[]
 }

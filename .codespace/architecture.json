@@ -636,6 +636,17 @@
         "IFollowContext.held": "The user has a file open, which the follower never leaves from under them."
       }
     },
+    "public/core/markplace.ts": {
+      "layer": "model",
+      "tags": ["core"],
+      "summary": "Pure placement maths for marks and links drawn on a shown route: where each mark stands, which side each link arcs to, and how long text is cut.",
+      "notes": {
+        "PlaceMarks": "Gives every mark its resting place. A mark on a step, or on a data entry the map draws, stands above that spot with several on one anchor stacked in order; the rest join one centred row, a column per anchor in order of first appearance.",
+        "LinkSlots": "Offsets each link's arc sideways so links between the same two marks, in either direction, never lie on one another.",
+        "ArcPoints": "Points of an arc between two places that rises over what lies between, bowed sideways and lifted more the longer the span.",
+        "Ellipsis": "Cuts text to a length with an ellipsis, for labels on the map."
+      }
+    },
     "public/core/pointers.ts": {
       "layer": "model",
       "tags": ["core"],
@@ -783,7 +794,7 @@
         "IOutlinerState.shownFiles": "Files shown in the 3D scene even when an eye hides their folder.",
         "IOutlinerState.shownExtraFolders": "Extras folders the person re-showed while the Extras toggle is off.",
         "IOutlinerState.collapsed": "Which group rows are folded shut, keyed by \"axis:value\".",
-        "ITrace": "What the map is asked to show: the files, their notes, and whether it is a numbered route.",
+        "ITrace": "What the map is asked to show: the files, their notes and blocks, the marks and links, and whether it is a numbered route.",
         "ITrace.notes": "Each step's note, in the same order as paths, so a file met twice keeps both.",
         "ICamGoal": "Where the camera is gliding to, or null once it is there.",
         "IGraph": "The graph read from the server: nodes, edges, and the architecture's tags and layers.",
@@ -791,7 +802,10 @@
         "IGraph.subsystems": "Each file's subsystem, worked out from the folders the subsystems own.",
         "IGraph.subsystemDefs": "The declared subsystems, by name.",
         "ISubsystemDef": "A declared subsystem: what it is for and the folders it owns.",
-        "IDesign": "What the software does and what it moves: the operations and the data they read and write."
+        "IDesign": "What the software does and what it moves: the operations and the data they read and write.",
+        "ITrace.blocks": "Each step's block name, in the same order as paths, or empty for none.",
+        "ITrace.marks": "The marks to draw, anchored to a step by its position in paths or to a data entry.",
+        "ITrace.links": "The arrows between the marks."
       }
     },
     "public/data/activity.ts": {
@@ -832,7 +846,10 @@
         "MapLenses": "The one list of maps the design view draws: design, folders, and churn. Every validator, type, and schema derives from it.",
         "MapLens": "One of those map names.",
         "OpenKinds": "The one list of things an open can name: an operation, a subsystem, a data entry, or the root. Every validator, type, and schema derives from it.",
-        "OpenKind": "One of those open kinds."
+        "OpenKind": "One of those open kinds.",
+        "IFlowStep.block": "The one declaration in the file the step is about, or missing.",
+        "IFlow.marks": "Pictures that explain an idea beside the steps, kept with the flow.",
+        "IFlow.links": "Arrows between the marks, kept with the flow."
       }
     },
     "public/data/folders.ts": {
@@ -911,6 +928,31 @@
         "IIngestStatus.prompt": "The prompt handed to an agent, as the server words it."
       }
     },
+    "public/data/marks.ts": {
+      "layer": "model",
+      "tags": ["data"],
+      "summary": "The pictures an agent can draw on the map to explain an idea: marks, links, their shapes and limits, shared by the server and the page.",
+      "notes": {
+        "#file": "Pure types and limits, with no scene and no DOM, so the server that checks a mark and the page that draws it agree on every field.",
+        "MarkShapes": "The shapes a mark may take, in one tuple that the checks and the tool schema both read.",
+        "MarkShape": "One of the shapes in MarkShapes.",
+        "MaxMarks": "The most marks one list may hold.",
+        "MaxLinks": "The most links one list may hold.",
+        "MaxMarkId": "The longest mark id, in characters.",
+        "MaxMeans": "The longest means text of a mark or a link, in characters.",
+        "IMarkAnchor": "Where a mark sits: on a step of the shown files by its 0-based position, or on a data entry by its name. Exactly one of the two.",
+        "IMark": "One shape that stands for an idea, with the sentence the map draws beside it.",
+        "IMark.id": "The name links use to join marks; unique in its list.",
+        "IMark.shape": "The shape to draw.",
+        "IMark.means": "What the mark stands for, drawn beside it.",
+        "IMark.at": "Where the mark sits.",
+        "IMark.color": "An optional #rrggbb colour; the map chooses one when it is missing.",
+        "ILink": "An arrow between two marks of the same list.",
+        "ILink.from": "The id of the mark the arrow starts at.",
+        "ILink.to": "The id of the mark the arrow ends at.",
+        "ILink.means": "What passes or happens along the arrow, drawn beside it."
+      }
+    },
     "public/data/neighbourhood.ts": {
       "layer": "data",
       "tags": ["data", "io"],
@@ -952,7 +994,10 @@
         "IShown.files": "The files, in order.",
         "IShown.trace": "Whether to draw a route through them in that order, as a code path.",
         "IShown.title": "A heading for what is shown, or empty.",
-        "IShown.note": "A short explanation of what is shown, or empty."
+        "IShown.note": "A short explanation of what is shown, or empty.",
+        "IShownFile.block": "The one declaration in the file the step is about, named as the notes name it, or missing.",
+        "IShown.marks": "Pictures that explain an idea beside the files, or missing.",
+        "IShown.links": "Arrows between the marks, or missing."
       }
     },
     "public/index.html": {
@@ -968,7 +1013,9 @@
       "tags": ["entry", "ui"],
       "summary": "Boots the page: loads the repository, drives the render loop, and wires pointer, keyboard, and resize input.",
       "notes": {
-        "engine.runRenderLoop": "Also fades the agent's trail each frame, beside the edit flashes."
+        "engine.runRenderLoop": "Also fades the agent's trail each frame, beside the edit flashes.",
+        "RenderFrame": "Also builds the shown marks and block lifts and places their names each frame, and a tap on a lifted block opens that declaration first.",
+        "SetDatumLocator": "Tells the marks where the design view draws a data entry, only while that view is open and shows it."
       }
     },
     "public/net/endpoint.ts": {
@@ -1222,9 +1269,11 @@
       "tags": ["ui", "orchestrate"],
       "summary": "The Showing panel: what is shown and the numbered list of a route's steps, and the page's view stream, which also hands the design view what a tool asks to open.",
       "notes": {
-        "Show": "On the campus, opens the operation holding the shown files and leaves its own framing to run, since a file outside the open operation is only a speck; in the city it frames the files' places.",
+        "Show": "Keeps what a tool asked for on the map's state, with each step's block and the marks and links. On the campus it opens the operation holding the shown files and leaves its own framing to run, since a file outside the open operation is only a speck; in the city it frames the files' places.",
         "events.onmessage": "Also hands activity events to the agent drawing and to the Agents tab.",
-        "FrameSpots": "Frames a set of points: from further back the more they spread, and never closer than the old radius."
+        "FrameSpots": "Frames a set of points: from further back the more they spread, and never closer than the old radius.",
+        "RenderShowing": "Lists each shown file with its block, then the marks (shape, id, meaning, anchor) and links as read from the shown state.",
+        "MarksHtml": "The Marks and Links lists of the Showing panel, with the full text the map clips."
       }
     },
     "public/render/agent.ts": {
@@ -1328,6 +1377,30 @@
         "ILabelItem": "One name, tag, or step the page wants on screen this frame; a file's name also carries the path and the changed flag the CHANGED chip needs, and a folder's name the changed paths and chip text of its roll-up."
       }
     },
+    "public/render/lifts.ts": {
+      "layer": "render",
+      "tags": ["ui"],
+      "summary": "Pulls a named block out of a shown step's tower as a floating slab with a thin tether back to the building.",
+      "notes": {
+        "ReportFor": "The blocks of a lifted step's file: the report the code panel already read, or one fetched once per show whose arrival asks the shown meshes to be built again.",
+        "FindBlock": "The floor a step's declaration name points at: its own floor, a floor that lists it as a member, or for Class.member the class's floor.",
+        "BuildLifts": "For each step with a block, draws a slab sized and coloured like its floor above and slightly in front of the lifted building, tethered to it.",
+        "PickLift": "The lifted slab under a screen point, as the file and declaration it names, so a tap opens it like its floor."
+      }
+    },
+    "public/render/marks.ts": {
+      "layer": "render",
+      "tags": ["ui"],
+      "summary": "Draws a show's marks as small shapes, its links as arrowed arcs, and their names, and keeps them in step with the map.",
+      "notes": {
+        "SyncShown": "Builds the lifts, marks, and links when the show, the map, a step's place, or a data entry's place changes, tears them down when the show ends, and otherwise only spins and bobs the marks.",
+        "Stale": "Whether anything the shown meshes stand on has moved since they were built, checked without allocating.",
+        "RowPoint": "Where marks with no anchor on the map wait: out beyond the route's lane, or at the map's middle when no route is shown.",
+        "SetDatumLocator": "Lets the design view say where it draws a data entry so a mark can sit on it.",
+        "PlaceShownLabels": "Puts each name beside what it names, again only when the camera or window moved.",
+        "AddLinks": "Draws each link as a tube arcing over the geometry with an arrowhead and its text at the middle."
+      }
+    },
     "public/render/meshes.ts": {
       "layer": "render",
       "tags": ["ui"],
@@ -1367,7 +1440,8 @@
       "tags": ["ui"],
       "summary": "Spreads a shown route's files along a clear lane in front of the map, in order.",
       "notes": {
-        "RouteRun": "One run of consecutive steps on a shown route that come from the same folder."
+        "RouteRun": "One run of consecutive steps on a shown route that come from the same folder.",
+        "ROUTE_HUES": "The colours given to a route's folders, in order, and by index to marks with no colour of their own."
       }
     },
     "public/render/scene.ts": {
@@ -1679,6 +1753,18 @@
         "SyncAsync": "The housekeeping that needs no judgment, done before an update reads anything: an entry for a file that was moved follows it (found by matching text), an entry for a file that is gone is dropped, and a file that was described before the record existed is stamped as it stands. Run again, it changes nothing.\nrepo: the repository"
       }
     },
+    "src/repo/read/BlockNames.ts": {
+      "layer": "repo",
+      "tags": ["core"],
+      "summary": "Tells which block names a file has, so a step may point at one declaration by the same name the notes use.",
+      "notes": {
+        "Identifier": "A word that could be a name in code.",
+        "GroupName": "The name of a block that gathers several constants or types.",
+        "BlockNames": "The names a file offers: each declaration, each name inside a group, and members.",
+        "BlockNames.Of": "Reads the names of one file from its text and its notes, such as Name, Class.member, and Name:1 for a note that exists.\npath: the file path\ntext: the file text\nnotes: the notes of the file, or undefined",
+        "BlockNames.Has": "Whether the name is one the file has: a declaration, a note key, or a Class.member whose text the class holds."
+      }
+    },
     "src/repo/read/Blocks.ts": {
       "layer": "repo",
       "tags": ["core"],
@@ -1820,14 +1906,15 @@
       "notes": {
         "FlowsPath": "Where a repository's saved flows live, relative to its root.",
         "MaxTourSteps": "The most steps a drafted start-here tour takes.",
-        "ClipText": "A string cut to a length and trimmed, or empty for anything that is not a string.",
         "IsValidName": "Whether a name can be saved: it is not empty, and it has nothing that would make it unreadable.",
         "names": "The short strings of a list, with anything else left out.",
         "ParseView": "The design view a flow keeps, checked field by field, or undefined when it keeps none.",
-        "NormaliseFlow": "Checks one flow as a caller sent it, and returns the flow the repository will keep: every string trimmed and cut to its limit, and every file a real file when a set is given.\ninput: the flow, as sent\nknown: every file path in the repository, or undefined to accept any path",
+        "NormaliseFlow": "Checks one flow as a caller sent it, and returns the flow the repository will keep: every string trimmed and cut to its limit, every file a real file when a set is given, every named block a block of its file, and every mark and link well formed with real anchors. An unknown file, block, or anchor throws.\ninput: the flow, as sent\nknown: every file path in the repository, or undefined to accept any path\nchecks: the block and data names to check against, or none to check the form only",
         "ReadFlowsAsync": "Reads the flows a repository has saved, oldest first. A repository with none answers with an empty list; a file that cannot be read as flows names the problem rather than hiding it.\nroot: the repository's real path",
         "WriteFlowsAsync": "Writes the flows a repository keeps. Call it inside `JsonStore.RunAsync`, so a read and the write that follows it cannot interleave with another change.\nroot: the repository's real path\nflows: every flow to keep, in order",
-        "DraftTour": "Drafts a tour to start with, from what the architecture file already says: it begins at the files tagged `entry` (or, failing that, at the files nothing imports), then follows their imports out, taking one step per file until the tour is long enough. Notes are the files' own summaries, so a tour is no better than the descriptions it is built from.\narchitecture: what the architecture file says\nedges: every import, as the importing file and the imported one\nrepoName: the repository's name, for the tour's note"
+        "DraftTour": "Drafts a tour to start with, from what the architecture file already says: it begins at the files tagged `entry` (or, failing that, at the files nothing imports), then follows their imports out, taking one step per file until the tour is long enough. Notes are the files' own summaries, so a tour is no better than the descriptions it is built from.\narchitecture: what the architecture file says\nedges: every import, as the importing file and the imported one\nrepoName: the repository's name, for the tour's note",
+        "MaxBlockChars": "The longest block name a step keeps.",
+        "IFlowChecks": "What a save checks beyond file paths: the block names of each file, and the data entries that exist."
       }
     },
     "src/repo/report/Health.ts": {
@@ -1857,6 +1944,23 @@
       "tags": ["io", "data"],
       "summary": "Reads the repository's git log as its recent commits, each credited to the paths its files have today."
     },
+    "src/repo/report/Marks.ts": {
+      "layer": "repo",
+      "tags": ["core", "data"],
+      "summary": "Checks the marks and links an agent sends with a shown route or a saved flow, and cuts what points at nothing.",
+      "notes": {
+        "MarkId": "The characters a mark id may use.",
+        "MarkColor": "The form of a mark colour: # and six hex digits.",
+        "INormalisedMarks": "The marks and links that survive the check, and the anchors that were left out.",
+        "ClipText": "A string cut to a length and trimmed, or empty for anything that is not a string.",
+        "AsObject": "The value as an object, or an error that names what was meant.",
+        "ParseAnchor": "The anchor of a mark: exactly one of a whole step number or a data name.",
+        "ParseMark": "One mark, with its id, shape, means, anchor and colour checked; a bad one throws.",
+        "ParseLink": "One link, whose two ends must be marks of the list; a missing end or an end that joins itself throws.",
+        "ParseList": "A list of marks or links, or an error when it is not a list or is over its limit.",
+        "NormaliseMarks": "Checks marks and links as sent. A malformed one throws. A mark anchored to a step that is out of range or has no file, or to a data entry that does not exist, is dropped and listed in unknown as step:N or datum:name, and so are the links that touch it.\nmarksInput: the marks, as sent\nlinksInput: the links, as sent\nstepCount: how many steps there are\ndataNames: the data entries that exist, or null to skip that check\nliveSteps: the steps that still have a file, when some were left out"
+      }
+    },
     "src/repo/report/Neighbours.ts": {
       "layer": "repo",
       "tags": ["core"],
@@ -1878,11 +1982,11 @@
         "Api.constructor": "Prepares the endpoints.\nallowWrites: whether changes are accepted from any machine, as started with --allow-writes\ncli: the absolute path of the ingest CLI",
         "Api.UpdateArchitectureAsync": "Changes the architecture file, and tells the pages to read it again.\nresponse: the response to write\nbody: the change, as sent\nworkspace: the repository it changes",
         "Api.SendNextAsync": "Hands out the next files or folders to describe, as the CLI's next does. It is a POST because it can write: moved entries follow their files and generated files are settled.\nresponse: the response to write\nbody: the request, as sent, with an optional size\nworkspace: the repository to describe",
-        "Api.ChangeFlowsAsync": "Saves, deletes, or shows one saved flow. Showing a flow lights its files the way a tool's show does, so every open page follows it.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose flows it changes",
-        "Api.WithDesign": "The flow as sent, with the map's own design view added when the flow gives none.",
+        "Api.ChangeFlowsAsync": "Saves, deletes, or shows one saved flow. A save refuses an unknown file, block, or anchor. Showing a flow lights its files, blocks, marks and links the way a tool's show does, so every open page follows it.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose flows it changes",
+        "Api.WithDesign": "The flow as sent, with the map's own design view added when the flow gives none, and the marks and links on the map when the flow names the same files in the same order and gives none.",
         "Api.ApplyDesign": "The design view a shown flow reopens: the lens, the thing to open, and the filter. A named open is checked against the architecture, as the open action is, so a flow that names a thing that has gone is refused, not pushed to every page.",
         "Api.KnownRequests": "The paths a view request names, capped, and kept apart into the repository's files and the rest.",
-        "Api.ChangeViewAsync": "Shows files, isolates files, focuses one, or clears what is shown.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose map it changes",
+        "Api.ChangeViewAsync": "Shows files, isolates files, focuses one, or clears what is shown. A show keeps the blocks, marks, and links that exist and lists the rest in unknown.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose map it changes",
         "Api.PickNames": "Keeps the names a change asks for that the architecture declares, and lists the rest.\nvalue: what the change asked for, as sent\nallowed: the names the architecture declares\nReturns the names to keep, and the ones it does not declare",
         "Api.ChangeDesignAsync": "Creates or changes one operation, data entry, or subsystem and saves it in the architecture file, so what an agent invents is a real thing the map draws and the person can ask for again.\nresponse: the response to write\nbody: the entry, as sent: its kind, its name, and the fields to set\nworkspace: the repository to change",
         "Api.EntryList": "The strings a saved entry names, refusing anything that is not a non-empty string.",
@@ -1891,7 +1995,8 @@
         "Api.OperationEntry": "The fields of one operation to save, checked against the architecture and the repository.\nbody: the entry, as sent\narchitecture: the architecture as it reads now\nfiles: every file the repository holds\nReturns the fields to write",
         "Api.DataEntry": "The fields of one data entry to save, checked against the architecture and the repository.\nbody: the entry, as sent\narchitecture: the architecture as it reads now\nfiles: every file the repository holds\nReturns the fields to write",
         "Api.SubsystemEntry": "The fields of one subsystem to save: its folders must exist and belong to no other subsystem.\nbody: the entry, as sent\narchitecture: the architecture as it reads now\nfiles: every file the repository holds\nReturns the fields to write",
-        "Api.EntryListRaw": "A list as sent, refusing anything that is not a list, with its items left as they came."
+        "Api.EntryListRaw": "A list as sent, refusing anything that is not a list, with its items left as they came.",
+        "Api.NamesFiles": "Whether the files a flow names are the files the map shows, in the same order."
       }
     },
     "src/server/Endpoints.ts": {
@@ -1919,6 +2024,16 @@
         "SendJson": "Writes one JSON response.\nresponse: the response to write\nstatus: the HTTP status\nbody: the value to send as JSON\nrequest: when given, a body the caller accepts compressed is sent gzipped",
         "ReadJsonAsync": "Reads a JSON object from a request body.\nrequest: the incoming request",
         "LoopbackRefusal": "The shared check that a request reaches Codespace as localhost on the machine it runs on."
+      }
+    },
+    "src/server/MarkSchema.ts": {
+      "layer": "api",
+      "tags": ["config"],
+      "summary": "The tool schemas for a block, marks, and links, shared by the show and save-flow tools.",
+      "notes": {
+        "BlockArgument": "The schema of the block a step may name.",
+        "MarksArgument": "The schema of the list of marks, with its shapes, anchors, and limits.",
+        "LinksArgument": "The schema of the list of links between marks."
       }
     },
     "src/server/Server.ts": {
@@ -1952,6 +2067,20 @@
         "Server.ReadChangesAsync": "Counts the lines each file has changed since HEAD, for the map's changes colouring. The paths are relative to the root, so a repository that is a folder inside a larger git checkout lists only its own files, by the paths the map uses. A repository that is not under git, or a machine without git, reports no changes.\nroot: the repository's root folder",
         "Server.SendDiffAsync": "Answers /api/diff: git diff against HEAD for each known repository file asked for (path repeated or paths comma-separated), cut at 200 KB, empty outside git; unknown paths are listed.",
         "CleanPaths": "The distinct, trimmed, non-empty paths an argument names, or null when the count is out of range."
+      }
+    },
+    "src/server/Shown.ts": {
+      "layer": "api",
+      "tags": ["orchestrate"],
+      "summary": "Turns a request to show files into what the map shows, checking blocks, marks, and links against the repository.",
+      "notes": {
+        "MaxBlockChars": "The longest block name kept.",
+        "IShownAnswer": "What the map will show, and what the request named that does not exist.",
+        "ReadBlockNamesAsync": "The block names of each given file. A file that cannot be read has no entry, so every block asked of it is unknown.",
+        "ReadDataNamesAsync": "The names of the data entries the architecture file declares.",
+        "BlockOf": "The block a step names, trimmed, or empty.",
+        "ParseShownAsync": "Reads a show request. A file, block, or anchor that does not exist is left out and listed in unknown as path, path#Name, step:N or datum:name; a malformed mark or link throws. Step anchors count the files as asked, and are renumbered to the files kept.\nbody: the request\nknownFiles: every file path in the repository\nworkspace: the repository whose map it changes",
+        "ReadFlowChecksAsync": "The block names and data names that saving a flow checks against."
       }
     },
     "src/server/Tools.ts": {
@@ -2106,6 +2235,11 @@
       "tags": ["test"],
       "summary": "Tests when following the agent opens an operation or a subsystem: the dwell, an edit, the pause, resume, a held file, and the end of a turn; and which operation a show opens."
     },
+    "tests/browser/MarkPlace.test.ts": {
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Tests mark stacking, the datum row, link arc offsets, and label ellipsis."
+    },
     "tests/browser/Pointers.test.ts": {
       "layer": "tests",
       "tags": ["test"],
@@ -2207,6 +2341,11 @@
       "layer": "tests",
       "tags": ["test"],
       "summary": "Tests moving comments into notes."
+    },
+    "tests/repo/Marks.test.ts": {
+      "layer": "tests",
+      "tags": ["test"],
+      "summary": "Tests the checks on marks and links, and the names a file offers as blocks."
     },
     "tests/repo/Neighbours.test.ts": {
       "layer": "tests",
@@ -2560,12 +2699,13 @@
         "summary": "Applies view updates over HTTP or SSE and draws traced routes, selections, and step rails on the map.",
         "reads": ["Show request", "Live map state"],
         "writes": ["Show request", "Live map state"],
-        "files": ["public/net/viewcall.ts", "public/panels/view.ts", "public/render/route.ts", "public/render/edges.ts", "public/render/labels.ts", "public/render/overlays.ts"],
+        "files": ["public/net/viewcall.ts", "public/panels/view.ts", "public/render/route.ts", "public/render/edges.ts", "public/render/labels.ts", "public/render/overlays.ts", "public/render/lifts.ts", "public/render/marks.ts", "public/core/markplace.ts"],
         "steps": [
           { "text": "Post view changes to the server or dispatch a local fallback event when writes are refused.", "files": ["public/net/viewcall.ts"] },
           { "text": "Consume view SSE events, apply show, isolate, select, and focus updates, and render the Showing panel.", "files": ["public/panels/view.ts"] },
           { "text": "Arrange traced files along a front arc with per-folder hues and floor runs.", "files": ["public/render/route.ts"] },
-          { "text": "Draw trace strands, intra-route import wires, and the numbered step rail with leaders.", "files": ["public/render/edges.ts", "public/render/labels.ts", "public/render/overlays.ts"] }
+          { "text": "Draw trace strands, intra-route import wires, and the numbered step rail with leaders.", "files": ["public/render/edges.ts", "public/render/labels.ts", "public/render/overlays.ts"] },
+          { "text": "Lift named blocks out of their buildings, draw marks and arrowed links at deterministic places, and name them.", "files": ["public/render/lifts.ts", "public/render/marks.ts", "public/core/markplace.ts"] }
         ],
         "rules": [
           "Local fallback events apply view changes on this page only when server writes are refused."
@@ -2674,10 +2814,10 @@
         "summary": "Parses one file into structural blocks with notes and references, with a plain description for a block that has neither.",
         "reads": ["Repository files", "Architecture file"],
         "writes": ["Block report"],
-        "files": ["src/repo/read/Repo.ts", "src/repo/read/Blocks.ts", "public/core/blocks.ts", "public/panels/blocks.ts"],
+        "files": ["src/repo/read/Repo.ts", "src/repo/read/Blocks.ts", "public/core/blocks.ts", "public/panels/blocks.ts", "src/repo/read/BlockNames.ts"],
         "steps": [
           { "text": "Read the requested file text within repository bounds.", "files": ["src/repo/read/Repo.ts"] },
-          { "text": "Parse declarations while keeping whole functions and classes intact and attaching notes and references.", "files": ["src/repo/read/Blocks.ts"] },
+          { "text": "Parse declarations while keeping whole functions and classes intact and attaching notes and references.", "files": ["src/repo/read/Blocks.ts", "src/repo/read/BlockNames.ts"] },
           { "text": "Group runs of imports, constants, and types and compute stacked block heights.", "files": ["public/core/blocks.ts"] },
           { "text": "List the blocks in the rail with the note or comment each has, or a plain description of its shape.", "files": ["public/panels/blocks.ts"] }
         ],
@@ -2690,9 +2830,9 @@
         "summary": "Reads and writes saved flows, health and secret surveys, rename-tracked commit history, and local import neighbourhoods.",
         "reads": ["Repository snapshot", "Architecture file", "Saved flows"],
         "writes": ["Saved flows", "Health report", "Commit history", "Neighbourhood"],
-        "files": ["src/repo/report/Flows.ts", "src/repo/JsonStore.ts", "src/repo/ShowLimits.ts", "src/repo/report/Health.ts", "src/repo/report/History.ts", "src/repo/report/Neighbours.ts"],
+        "files": ["src/repo/report/Flows.ts", "src/repo/JsonStore.ts", "src/repo/ShowLimits.ts", "src/repo/report/Health.ts", "src/repo/report/History.ts", "src/repo/report/Neighbours.ts", "src/repo/report/Marks.ts"],
         "steps": [
-          { "text": "Validate and save named map flows or draft a tour from entry files.", "files": ["src/repo/report/Flows.ts", "src/repo/JsonStore.ts", "src/repo/ShowLimits.ts"] },
+          { "text": "Validate and save named map flows or draft a tour from entry files.", "files": ["src/repo/report/Flows.ts", "src/repo/JsonStore.ts", "src/repo/ShowLimits.ts", "src/repo/report/Marks.ts"] },
           { "text": "Survey codebase size, layer breaks, undescribed files, and client-shipped secret matches.", "files": ["src/repo/report/Health.ts"] },
           { "text": "Read recent git history and credit renames to current file paths.", "files": ["src/repo/report/History.ts"] },
           { "text": "Walk one or two undirected import hops around a chosen file.", "files": ["src/repo/report/Neighbours.ts"] }
@@ -2707,13 +2847,13 @@
         "summary": "Serves the map UI, API endpoints, framing access manifest, agent tool schemas, origin/write guards, and SSE view stream. Ingest, refine, design, block notes, and narration are jobs that agents drive through these tools; the server runs no model.",
         "reads": ["Repository snapshot", "Architecture file", "Route and tool manifests", "Show request", "Saved flows", "Health report", "Commit history", "Neighbourhood", "Block report", "Ingest status"],
         "writes": ["Show request", "Architecture file", "Saved flows", "Ingest status"],
-        "files": ["src/server/Server.ts", "src/server/Guard.ts", "src/server/Endpoints.ts", "src/server/Tools.ts", "src/server/Api.ts", "src/server/View.ts"],
+        "files": ["src/server/Server.ts", "src/server/Guard.ts", "src/server/Endpoints.ts", "src/server/Tools.ts", "src/server/Api.ts", "src/server/View.ts", "src/server/MarkSchema.ts", "src/server/Shown.ts"],
         "steps": [
           { "text": "Serve static assets with compression alongside repository read, diff, and block routes.", "files": ["src/server/Server.ts"] },
           { "text": "Enforce loopback, origin, JSON content-type, and request body size guards.", "files": ["src/server/Guard.ts"] },
           { "text": "Publish the authoritative HTTP route manifest with framing-host access labels.", "files": ["src/server/Endpoints.ts"] },
-          { "text": "Publish the JSON-Schema map tool list, which a desktop MCP server and plain HTTP hosts read, with the describing jobs (status, next, refine, design, save, apply) and the activity reports as tools.", "files": ["src/server/Tools.ts"] },
-          { "text": "Dispatch architecture, ingest, design, report, view, and activity API requests.", "files": ["src/server/Api.ts"] },
+          { "text": "Publish the JSON-Schema map tool list, which a desktop MCP server and plain HTTP hosts read, with the describing jobs (status, next, refine, design, save, apply) and the activity reports as tools.", "files": ["src/server/Tools.ts", "src/server/MarkSchema.ts"] },
+          { "text": "Dispatch architecture, ingest, design, report, view, and activity API requests.", "files": ["src/server/Api.ts", "src/server/Shown.ts"] },
           { "text": "Store active view state and broadcast live view and architecture events over SSE.", "files": ["src/server/View.ts"] }
         ],
         "rules": [
@@ -2815,11 +2955,11 @@
     "Test repository and CLI": {
         "summary": "Verifies repository scanning, import graphs, block parsing, architecture validation, ingest/refine/design passes, CLI, and reports.",
         "reads": ["Repository files", "Architecture file", "Test harness"],
-        "files": ["tests/repo/Repo.test.ts", "tests/repo/Graph.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Blocks.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/JsonStore.test.ts", "tests/repo/Architecture.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Update.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Design.test.ts", "tests/repo/Install.test.ts", "tests/repo/Cli.test.ts", "tests/repo/Flows.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Neighbours.test.ts"],
+        "files": ["tests/repo/Repo.test.ts", "tests/repo/Graph.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Blocks.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/JsonStore.test.ts", "tests/repo/Architecture.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Update.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Design.test.ts", "tests/repo/Install.test.ts", "tests/repo/Cli.test.ts", "tests/repo/Flows.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Neighbours.test.ts", "tests/repo/Marks.test.ts"],
         "steps": [
           { "text": "Verify repository scanning, import graph, snapshot cache, block parsing, note lifting, and atomic locking.", "files": ["tests/repo/Repo.test.ts", "tests/repo/Graph.test.ts", "tests/repo/Snapshot.test.ts", "tests/repo/Blocks.test.ts", "tests/repo/LiftNotes.test.ts", "tests/repo/JsonStore.test.ts"] },
           { "text": "Verify schema validation, ingest, updates, refine, design review, install, and CLI execution.", "files": ["tests/repo/Architecture.test.ts", "tests/repo/Ingest.test.ts", "tests/repo/Update.test.ts", "tests/repo/Refine.test.ts", "tests/repo/Design.test.ts", "tests/repo/Install.test.ts", "tests/repo/Cli.test.ts"] },
-          { "text": "Verify saved flows, health and secret scans, git history, and import neighbourhoods.", "files": ["tests/repo/Flows.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Neighbours.test.ts"] }
+          { "text": "Verify saved flows, health and secret scans, git history, and import neighbourhoods.", "files": ["tests/repo/Flows.test.ts", "tests/repo/Health.test.ts", "tests/repo/History.test.ts", "tests/repo/Neighbours.test.ts", "tests/repo/Marks.test.ts"] }
         ]
       },
     "Test server and API": {
@@ -2935,7 +3075,7 @@
     "Saved flows": {
         "summary": "Named map views and guided routes kept in .codespace/flows.json.",
         "layer": "repo",
-        "files": ["src/repo/report/Flows.ts", "public/data/flows.ts"]
+        "files": ["src/repo/report/Flows.ts", "public/data/flows.ts", "public/data/marks.ts"]
       },
     "Health report": {
         "summary": "Repository size, layer breaks, oversized files, undescribed files, and client-shipped secret findings.",
@@ -2961,9 +3101,10 @@
     "Show request": {
         "summary": "The active map view command: shown route, isolation, selection, open campus target, lens, and filter.",
         "layer": "api",
-        "files": ["src/repo/ShowLimits.ts", "public/data/shown.ts", "src/server/View.ts"],
+        "files": ["src/repo/ShowLimits.ts", "public/data/shown.ts", "src/server/View.ts", "public/data/marks.ts"],
         "rules": [
-          "Capped at 1000 files, 2000 characters per note, and 120 characters per title."
+          "Capped at 1000 files, 2000 characters per note, and 120 characters per title.",
+          "Marks hold at most 24 and links at most 32; an id is 1 to 40 letters, digits, underscore or hyphen."
         ]
       },
     "Live map state": {

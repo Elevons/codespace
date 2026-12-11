@@ -1384,3 +1384,13 @@ body.phone #design-labels > .cp-roof { width: 70px; font-size: 9px; }
 body.phone #design-labels > .cp-tray { font-size: 9px; letter-spacing: .2em; }
 body.phone #design-labels > .cp-data { font-size: 8.5px; }
 body.phone #design-labels > .cp-port { display: none; }
+
+#shown-labels { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+.shown-label { position: absolute; left: 0; top: 0; white-space: nowrap; max-width: 46ch; padding: 1px 6px; border-radius: 4px; border-left: 3px solid #79c0ff;
+  background: rgba(13,17,23,.84); color: #e6edf3; font: 10.5px ui-sans-serif, system-ui, sans-serif; }
+.shown-label.above { font-weight: 600; }
+#showing-body .marks-title { margin: 10px 0 4px; font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: .04em; }
+#showing-body ul.marks { list-style: none; margin: 0; padding: 0 0 4px; font-size: 12px; color: #c9d1d9; }
+#showing-body ul.marks li { padding: 2px 0; }
+#showing-body ul.marks .glyph { color: #79c0ff; }
+#showing-body .block { margin: 2px 0 0; font-size: 11px; color: #8b949e; }

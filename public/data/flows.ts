@@ -1,3 +1,4 @@
+import type { ILink, IMark } from './marks.js'
 
 export const MaxFlows = 50
 
@@ -17,6 +18,7 @@ export interface IFlowStep
 {
     path: string
     note: string
+    block?: string
 }
 
 interface IFlowOpen
@@ -45,5 +47,7 @@ export interface IFlow
     note: string
     trace: boolean
     files: IFlowStep[]
+    marks?: IMark[]
+    links?: ILink[]
     view?: IFlowView
 }

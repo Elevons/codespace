@@ -149,3 +149,54 @@ test('Flows are written once and read back whole', async () =>
     }
     finally { await removeTemp(root) }
 })
+
+test('A flow keeps block steps and marks, and refuses blocks and anchors that do not exist', async () =>
+{
+    const root = await makeRepo({
+        'src/a.ts': 'export function Start(): void\n{\n}\n',
+        'src/b.ts': 'export const b = 2\n',
+        '.codespace/architecture.json': JSON.stringify({
+            layers: ['base'],
+            files: { 'src/a.ts': { layer: 'base', summary: 'Starts.' }, 'src/b.ts': { layer: 'base', summary: 'Keeps.' } },
+            data: { ledger: { summary: 'The records.' } },
+        }),
+    }, 'codespace-flow-marks-')
+    const { port, workspace, stop } = await startApi(root)
+    try
+    {
+        const flow = {
+            name: 'Explained', trace: true,
+            files: [{ path: 'src/a.ts', note: 'Begins.', block: 'Start' }, { path: 'src/b.ts', note: 'Stores.' }],
+            marks: [{ id: 'gate', shape: 'cylinder', means: 'The entry gate.', at: { step: 0 } }, { id: 'book', shape: 'box', means: 'Where records rest.', at: { datum: 'ledger' }, color: '#00AAFF' }],
+            links: [{ from: 'gate', to: 'book', means: 'writes' }],
+        }
+        const saved = await request(port, 'POST', '/api/flows', { action: 'save', flow })
+        assert.equal(saved.status, 200, saved.text)
+        const stored = (await send(port, '/api/flows')).body.flows[0]
+        assert.equal(stored.files[0].block, 'Start')
+        assert.equal(stored.marks[1].color, '#00aaff')
+        assert.deepEqual(stored.links, flow.links)
+
+        const shown = await request(port, 'POST', '/api/flows', { action: 'show', name: 'Explained' })
+        assert.deepEqual(shown.body, { ok: true, shown: 2, unknown: [] })
+        assert.equal(workspace.view.Shown?.files[0]?.block, 'Start')
+        assert.equal(workspace.view.Shown?.marks?.length, 2)
+        assert.equal(workspace.view.Shown?.links?.length, 1)
+
+        const refused = async (change: Record<string, unknown>, pattern: RegExp): Promise<void> =>
+        {
+            const answer = await request(port, 'POST', '/api/flows', { action: 'save', flow: { ...flow, name: 'Bad', ...change } })
+            assert.equal(answer.status, 400)
+            assert.match(answer.body.error, pattern)
+        }
+        await refused({ files: [{ path: 'src/a.ts', block: 'Nope' }] }, /src\/a\.ts#Nope/)
+        await refused({ marks: [{ id: 'x', shape: 'box', means: 'x', at: { step: 5 } }], links: [] }, /step:5/)
+        await refused({ marks: [{ id: 'x', shape: 'box', means: 'x', at: { datum: 'ghost' } }], links: [] }, /datum:ghost/)
+        await refused({ marks: [{ id: 'x', shape: 'blob', means: 'x', at: { step: 0 } }], links: [] }, /shape/)
+
+        // A flow that names the files the map shows, and no marks of its own, keeps the marks on the map.
+        const inherited = await request(port, 'POST', '/api/flows', { action: 'save', flow: { name: 'From map', files: ['src/a.ts', 'src/b.ts'] } })
+        assert.equal(inherited.body.flows.find((item: { name: string }) => item.name === 'From map').marks.length, 2)
+    }
+    finally { await stop(); await removeTemp(root) }
+})

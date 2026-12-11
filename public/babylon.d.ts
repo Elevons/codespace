@@ -20,6 +20,7 @@ declare namespace BABYLON
         static Lerp(a: Vector3, b: Vector3, t: number): Vector3;
         static Minimize(a: Vector3, b: Vector3): Vector3;
         static Maximize(a: Vector3, b: Vector3): Vector3;
+        static TransformCoordinatesToRef(vector: Vector3, transform: Matrix, result: Vector3): Vector3;
         static Project(vector: Vector3, world: Matrix, transform: Matrix, viewport: Viewport): Vector3;
         clone(): Vector3;
         copyFrom(other: Vector3): Vector3;
@@ -247,6 +248,7 @@ declare namespace BABYLON
         static CreateSphere(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
         static CreateGround(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
         static CreateDisc(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
+        static CreateCapsule(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
         static CreateTorus(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
         static CreateCylinder(name: string, options: Record<string, unknown>, scene: Scene): Mesh;
         static CreateTube(name: string, options: Record<string, unknown>, scene: Scene): Mesh;

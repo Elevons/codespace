@@ -1,4 +1,5 @@
 
+import type { ILink, IMark } from "../data/marks.js";
 import type { GroupAxis } from "./filter.js";
 
 export interface IGraphNode
@@ -97,6 +98,9 @@ export interface ITrace
     paths: string[];
     set: Set<string>;
     notes: string[];
+    blocks: string[];
+    marks: IMark[];
+    links: ILink[];
     trace: boolean;
     title: string;
     note: string;

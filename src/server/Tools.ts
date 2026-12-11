@@ -5,6 +5,7 @@ import { BlockOutlineLimit, DiffByteLimit, DiffPathLimit, MaxFileNote, MaxNote, 
 import { ActivityKinds, MaxActivityPaths, MaxActivityText } from '../../public/data/activity.ts'
 import { MapLenses, MaxFlowName, OpenKinds } from '../../public/data/flows.ts'
 import { MaxNeighbourDepth } from '../../public/data/neighbours.ts'
+import { BlockArgument, LinksArgument, MarksArgument } from './MarkSchema.ts'
 import { TAG_VOCABULARY } from '../../public/core/tags.ts'
 
 interface IToolParameters
@@ -153,7 +154,7 @@ a repository that one file belongs to.`,
     },
     {
         name: 'shown', method: 'GET', path: '/api/view', writes: false, parameters: NoArguments,
-        description: 'Returns the files that the map shows now and the files that it isolates. If the map shows no files, shown is null. If it isolates no files, isolated is null.',
+        description: 'Returns the files, blocks, marks and links that the map shows now and the files that it isolates. If the map shows no files, shown is null. If it isolates no files, isolated is null.',
     },
     {
         name: 'show', method: 'POST', path: '/api/view', fixed: { action: 'show' }, writes: true,
@@ -161,6 +162,7 @@ a repository that one file belongs to.`,
 With trace, the files become numbered steps in the given order, with a route between the steps. A file can be in more than one step.
 Each step is one file, so write the name of the function or method in its note. Without trace, the map only highlights the files.
 A new call replaces the files that the map shows. The answer lists each unknown path. Correct those paths and send again.
+A step may carry a block, the name of one declaration in its file, so the note explains that block. Marks are shapes that explain an idea: each sits on a step (0-based position in files) or on a data entry, and its means text is drawn beside it. Links are arrows between marks, with a means text. The answer lists an unknown block as path#Name and an unknown anchor as step:N or datum:name, and leaves it out. A bad shape, a duplicate id, or a link to a missing mark is refused.
 Limits: ${MaxShown} files, ${MaxFileNote} characters for each file note, ${MaxTitle} characters for the title, and ${MaxNote} characters for the note.`,
         parameters: {
             type: 'object',
@@ -175,10 +177,13 @@ Limits: ${MaxShown} files, ${MaxFileNote} characters for each file note, ${MaxTi
                         properties: {
                             path: PathArgument('The file path, relative to the repository root.'),
                             note: { type: 'string', maxLength: MaxFileNote, description: 'What occurs in this file at this step.' },
+                            block: BlockArgument,
                         },
                         required: ['path'], additionalProperties: false,
                     },
                 },
+                marks: MarksArgument,
+                links: LinksArgument,
             },
             required: ['files'], additionalProperties: false,
         },
@@ -313,7 +318,7 @@ Use narrate instead to pin a sentence about what you are about to do.`,
     },
     {
         name: 'flows', method: 'GET', path: '/api/flows', writes: false, parameters: NoArguments,
-        description: 'Returns the flows that the repository keeps. A flow is a list of files in order, with a note on each, that the map can show again as a route.',
+        description: 'Returns the flows that the repository keeps. A flow is a list of files in order, with a note on each and optional blocks, marks and links, that the map can show again as a route.',
     },
     {
         name: 'tour', method: 'GET', path: '/api/flows', writes: false,
@@ -329,7 +334,7 @@ Save it with save_flow to keep it. The answer is null when too few files have a 
     {
         name: 'save_flow', method: 'POST', path: '/api/flows', fixed: { action: 'save' }, writes: true,
         description: `Saves a flow under its name, and replaces a flow with the same name.
-Every path must be a file in the repository. A flow may name a design view instead of files, so a view of the campus is saved and comes back. When the flow gives no view, the map saves the design view it is opening now.
+Every path must be a file in the repository, and every block must be a declaration in its file. Marks and links work as in show: a mark sits on a step (0-based position in files) or on a data entry, its means text is drawn beside it, and links join marks. An unknown block or anchor is refused. When the flow names the same files as the map shows and gives no marks, the map saves the marks and links it shows. A flow may name a design view instead of files, so a view of the campus is saved and comes back. When the flow gives no view, the map saves the design view it is opening now.
 Use show_flow to draw it on the map.`,
         parameters: {
             type: 'object',
@@ -348,10 +353,13 @@ Use show_flow to draw it on the map.`,
                                 properties: {
                                     path: PathArgument('The file path, relative to the repository root.'),
                                     note: { type: 'string', maxLength: MaxFileNote, description: 'What happens in this file at this step.' },
+                                    block: BlockArgument,
                                 },
                                 required: ['path'], additionalProperties: false,
                             },
                         },
+                        marks: MarksArgument,
+                        links: LinksArgument,
                         view: {
                             type: 'object',
                             description: 'The design view the flow opens: the map to draw, the thing to open, and the subsystems and layers to keep. Leave it out to save the view the map is opening now.',
@@ -385,7 +393,7 @@ Use show_flow to draw it on the map.`,
     },
     {
         name: 'show_flow', method: 'POST', path: '/api/flows', fixed: { action: 'show' }, writes: true,
-        description: 'Draws one saved flow on the map: its files as a route or as a set of highlighted files, and the design view it kept. Every open page follows it.',
+        description: 'Draws one saved flow on the map: its files as a route or as a set of highlighted files, the blocks, marks and links it kept, and the design view it kept. Every open page follows it.',
         parameters: { type: 'object', properties: { name: { type: 'string', maxLength: MaxFlowName, description: 'The name of the flow.' } }, required: ['name'], additionalProperties: false },
     },
     {

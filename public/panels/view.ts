@@ -11,9 +11,12 @@ import { Build } from "../render/city.js";
 import { RecenterTarget } from "../render/meshes.js";
 import { RouteTargets } from "../render/route.js";
 import { NoteActivity, OpenForShown } from "../render/agent.js";
-import type { IFileRecord } from "../core/types.js";
+import type { IFileRecord, ITrace } from "../core/types.js";
+import type { IMark, MarkShape } from "../data/marks.js";
 
 import type { IShown } from "../data/shown.js";
+
+const MarkGlyphs: Record<MarkShape, string> = { box: "\u25a0", sphere: "\u25cf", cylinder: "\u25ae", cone: "\u25b2", torus: "\u25cb", capsule: "\u2b2d" };
 
 const panel = document.getElementById("showing")!;
 const body = document.getElementById("showing-body")!;
@@ -67,11 +70,13 @@ function RenderShowing(): void
   const rowItems = shown.paths.map((path, step) =>
   {
     const note = shown.notes[step];
+    const block = shown.blocks[step] ?? "";
     const summary = S.FILE_SUMMARIES.get(path);
     const locationLabels = [S.FILE_LAYERS.get(path), S.FILE_SUBSYSTEMS.get(path), ...(S.FILE_TAGS.get(path) ?? [])].filter(Boolean) as string[];
     const usesHtml = LinksFor(usesByPath.get(path)), usedByHtml = LinksFor(usedByPath.get(path));
     return "<li>" + (shown.trace ? '<span class="step">' + (step + 1) + "</span>" : '<span class="dot"></span>') +
       "<div>" + (knownFiles.has(path) ? '<a href="#" class="path" data-path="' + EscapeHtml(path) + '">' + EscapeHtml(path) + "</a>" : "<code>" + EscapeHtml(path) + "</code>") +
+      (block !== "" ? '<p class="block"><span>Block:</span> <code>' + EscapeHtml(block) + "</code></p>" : "") +
       (locationLabels.length > 0 ? '<p class="where">' + EscapeHtml(locationLabels.join(" · ")) + "</p>" : "") +
       (note !== "" && note !== summary ? '<p class="what">' + EscapeHtml(note) + "</p>" : "") +
       (summary ? '<p class="summary"><span>The file:</span> ' + EscapeHtml(summary) + "</p>" : "") +
@@ -80,7 +85,24 @@ function RenderShowing(): void
   });
   body.innerHTML = (shown.title ? "<h3>" + EscapeHtml(shown.title) + "</h3>" : "") +
     (shown.note ? '<p class="about">' + EscapeHtml(shown.note) + "</p>" : "") +
-    (shown.trace ? "<ol>" : "<ul>") + rowItems.join("") + (shown.trace ? "</ol>" : "</ul>");
+    (shown.trace ? "<ol>" : "<ul>") + rowItems.join("") + (shown.trace ? "</ol>" : "</ul>") + MarksHtml(shown);
+}
+
+// The marks and links an agent drew on the map, each with the full text the map clips.
+function MarksHtml(shown: ITrace): string
+{
+  if (shown.marks.length === 0 && shown.links.length === 0)
+  {
+    return "";
+  }
+  const anchor = (mark: IMark): string => "step" in mark.at ? "step " + (mark.at.step + 1) : "data " + mark.at.datum;
+  const rows = shown.marks.map((mark) =>
+    '<li><span class="glyph" title="' + EscapeHtml(mark.shape) + '">' + MarkGlyphs[mark.shape] + "</span> <b>" + EscapeHtml(mark.id) + "</b> " +
+    EscapeHtml(mark.means) + ' <span class="where">' + EscapeHtml(mark.shape + " on " + anchor(mark)) + "</span></li>");
+  const arrows = shown.links.map((link) =>
+    "<li>" + EscapeHtml(link.from) + " \u2192 " + EscapeHtml(link.to) + ": " + EscapeHtml(link.means) + "</li>");
+  return (rows.length > 0 ? '<h4 class="marks-title">Marks</h4><ul class="marks">' + rows.join("") + "</ul>" : "") +
+    (arrows.length > 0 ? '<h4 class="marks-title">Links</h4><ul class="marks">' + arrows.join("") + "</ul>" : "");
 }
 
 body.addEventListener("click", (event) =>
@@ -127,6 +149,8 @@ function Show(shown: IShown): void
   S.trace = {
     paths, set: new Set(paths),
     notes: shown.files.map((file) => file.note),
+    blocks: shown.files.map((file) => file.block ?? ""),
+    marks: shown.marks ?? [], links: shown.links ?? [],
     trace: shown.trace, title: shown.title, note: shown.note,
   };
   RenderShowing();

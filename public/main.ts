@@ -1,4 +1,4 @@
-import { SetHoveredPath, Chosen, S, Render, IsDesign } from "./core/state.js";
+import { SetHoveredPath, Chosen, S, Render, IsDesign, PathIndex } from "./core/state.js";
 import { V3, scene, camera, canvas, engine, loadingNote } from "./render/scene.js";
 import { SettleCamera, UpdatePulses } from "./render/meshes.js";
 import { PickFile, PlaceBox, FlushBoxes } from "./render/boxes.js";
@@ -9,12 +9,15 @@ import { PlaceAgentPointers } from "./render/pointers.js";
 import { PickFloor, SyncFloors } from "./render/floors.js";
 import { RebuildEdges, UpdateFlow } from "./render/edges.js";
 import { UpdateLabels } from "./render/labels.js";
-import { OpenBlockAt } from "./panels/blocks.js";
+import { OpenBlockAt, OpenSymbol } from "./panels/blocks.js";
 import { Select, SelectFile, ToggleFileSelection } from "./panels/info.js";
 import { SetSpin } from "./panels/toolbar.js";
 import { RefreshGraphAsync } from "./panels/live.js";
 import { LoadRepoAsync } from "./data/repo.js";
 import { RouteTargets } from "./render/route.js";
+import { SetDatumLocator, SyncShown, PlaceShownLabels } from "./render/marks.js";
+import { PickLift } from "./render/lifts.js";
+import { D, DataShown } from "./codespace/designstate.js";
 import { DesignHover, DesignOverFolder, DesignResized, DesignTargets, DesignTap, InitCampus, PlaceDesignLabels } from "./codespace/design.js";
 import { SyncPads } from "./render/pads.js";
 import "./panels/controls.js";
@@ -95,6 +98,18 @@ scene.onPointerObservable.add((pointerInfo) =>
   }
   if (pointerInfo.type !== BABYLON.PointerEventTypes.POINTERTAP || event.button === 2)
   {
+    return;
+  }
+  // A block lifted out of its tower opens like its floor does.
+  const lifted = PickLift(scene.pointerX, scene.pointerY);
+  if (lifted !== null)
+  {
+    const spot = PathIndex().files.get(lifted.path);
+    if (spot !== undefined)
+    {
+      SelectFile(spot[0], spot[1]);
+    }
+    OpenSymbol(lifted.path, lifted.name);
     return;
   }
   if (DesignTap())
@@ -254,6 +269,7 @@ function DrawSceneAndLabels(seconds: number): void
   scene.render();
   PlaceDesignLabels();
   PlaceAgentPointers();
+  PlaceShownLabels();
   labelClock += seconds;
   if (labelClock >= LABEL_INTERVAL)
   {
@@ -297,6 +313,7 @@ function RenderFrame(): void
     ApplyHighlight();
   }
   SyncFloors(seconds);
+  SyncShown(seconds);
   FlushBoxes();
   RebuildWiresWhenNeeded(seconds, moving);
   S.dirty = false;
@@ -307,6 +324,19 @@ function RenderFrame(): void
   UpdatePulses(now / 1000);
   DrawSceneAndLabels(seconds);
 }
+
+SetDatumLocator((name, out) =>
+{
+  const datum = IsDesign() && DataShown(name) ? D.view.codespace?.data.find((one) => one.name === name) : undefined;
+  if (datum === undefined)
+  {
+    return false;
+  }
+  out.x = datum.goalX;
+  out.y = 0.4;
+  out.z = datum.goalZ;
+  return true;
+});
 
 engine.runRenderLoop(RenderFrame);
 

@@ -178,7 +178,7 @@ the two trees cannot drift.
 - A tool can ask the map to show files with an explanation of each, which appears in the
   Showing panel and brings back any of those files an eye hid, and can isolate an ad-hoc set of files
   so only they and their folders are drawn; the Outliner names the isolation in a chip whose cross
-  removes it. See `AGENTS.md` for describing a repository with the CLI.
+  removes it. A shown file or flow step may name one `block` (a declaration, keyed as the notes are), and a show or flow may carry `marks` (a box, sphere, cylinder, cone, torus or capsule, anchored to a step or to a data entry, with a `means` sentence drawn beside it) and `links` (arrows between marks). An unknown block or anchor is listed in `unknown` and left out of a show, and refused when a flow is saved. See `AGENTS.md` for describing a repository with the CLI.
 - Live notices a file edited on disk and flashes its box at full brightness, fading over about a
   second and a half, so a save is visible without hunting for the file. The flash uses each file's
   own size and modified time, sent with the graph, so it works outside git too.
