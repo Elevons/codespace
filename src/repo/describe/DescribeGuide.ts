@@ -17,6 +17,8 @@ The model:
 - Subsystem: one part of the app (a feature, a browser, a server, a game loop, a build tool),
   declared as a list of folders. A file belongs to the subsystem whose folder is the longest
   prefix of its path, so a folder belongs to one subsystem only, and every folder needs one.
+- System: a few subsystems that together form one larger part, declared as a list of subsystems.
+  A subsystem belongs to one system only. A repository may be described without systems.
 - Layer: a file's job in the dependency stack. Imports point down; the map draws every import
   that points up as a red line. Layers are shared by every subsystem, so one subsystem's files
   normally span several layers.
@@ -38,6 +40,8 @@ Think each choice through rather than following a recipe. Ask:
   everything in its "usedBy". Within that range, which job does it do?
 - Subsystems: if you explained this app in a few parts, what would they be? Is one swallowing
   most of the code?
+- Systems: which of those subsystems belong together as one larger part (e.g. the map, the
+  ingest pipeline, the server, the build tools)? When you declare systems, group every subsystem.
 - Operations: where does work start, and what outcome does each start reach? Is this one
   really two flows, or the same flow as another? Is every file evidence in some step?
 
@@ -46,9 +50,10 @@ Every file entry needs all three: a one-sentence summary, tags from ${tags}, and
 Declare a layer before using it. "reason" says why a file came back: if a "changed" file's
 entry is still true, confirm it instead of rewriting it. Generated and vendored files are
 already settled for you; don't read them. Once files are done, declare subsystems along with
-the folder summaries.
+the folder summaries, then group the subsystems into systems.
   { "layers": [...], "files": { "path": { "summary", "layer", "tags" } },
-    "folders": { "path": { "summary" } }, "subsystems": { "name": { "summary", "folders" } } }
+    "folders": { "path": { "summary" } }, "subsystems": { "name": { "summary", "folders" } },
+    "systems": { "name": { "summary", "subsystems" } } }
 
 The import graph reads only TypeScript/JavaScript and C#. Place files in other languages by
 their job, and say their layering was not checked.`
