@@ -138,21 +138,34 @@
     "desktop/mcp/Install.ts": {
       "layer": "api",
       "tags": ["io", "orchestrate"],
-      "summary": "Finds the coding agents on a machine and writes Codespace into each one's MCP config, from a stable copy the app leaves in the home folder.",
+      "summary": "Finds the coding agents on a machine and writes Codespace into each one's MCP config, from a stable copy the app leaves in the home folder, and removes it again on uninstall.",
       "notes": {
-        "IAgentSpec": "One agent the installer knows: the executables that reveal it on PATH, a folder or file whose presence reveals it too, and the JSON file that holds its MCP servers.",
+        "IAgentSpec": "One agent the installer knows: the executables that reveal it on PATH, folders or files whose presence reveals it too, and the file that holds its MCP servers with the format it is written in.",
+        "ConfigFormat": "How an agent stores its MCP servers: a JSON mcpServers map, Codex's TOML mcp_servers tables, or OpenCode's JSON mcp map.",
         "IAgentCommand": "The command and arguments an agent should launch to reach the map.",
-        "Agents": "The agents the installer reaches: Claude Code and Cursor.",
+        "IUninstallOutcome": "What an uninstall did for one agent: the agent, its config file, and whether an entry was actually removed.",
+        "Agents": "The agents the installer reaches: Claude Code, Cursor, Codex, OpenCode, and Antigravity, each with the config path and format checked against its documentation.",
         "ServerName": "The name the entry takes in each agent's config.",
         "StableFolder": "The home-folder copy the app leaves behind, so an agent's config names a path that outlives one run of an AppImage.",
         "FindOnPath": "The first of the names that exists in a PATH folder, or null.",
         "DetectAgents": "The agents revealed by a PATH binary or by their own folder.",
         "Describe": "One line naming an agent and the config it would be written into.",
-        "InstallAsync": "Writes the entry into an agent's JSON config, keeping every server it already had.",
-        "StageAgentAsync": "Copies the running Node, the MCP, its modules and the map server into the stable folder, then describes the command an agent should launch.",
-        "RunAsync": "Lists the agents it found, or, when writing is asked for, installs into each and reports what it wrote.",
-        "ParseOptions": "Reads the home folder, the PATH to search, and whether to write.",
-        "ReadOption": "The value after a command-line flag, with --name=value also accepted."
+        "ReadJsonAsync": "Reads a JSON config, treating a missing file as empty; a file that does not parse is refused so it is never overwritten.",
+        "OpenCodeEntry": "Adds the entry to OpenCode's mcp map as a local command array, matching the nested or flat schema the file already uses.",
+        "CodexToml": "Replaces only Codespace's own tables in Codex's TOML, leaving every other line as it was, and refuses shapes it cannot edit safely.",
+        "InstallAsync": "Writes the entry into an agent's config in that agent's own format, keeping every server it already had.",
+        "RemoveMcpServers": "Removes Codespace's entry from a JSON mcpServers map, dropping the map when it is left empty, and reports whether an entry was there to remove.",
+        "RemoveOpenCode": "Removes Codespace's entry from an OpenCode config in either schema and drops the mcp containers it leaves empty.",
+        "CodexTomlRemove": "Strips only Codespace's own tables from Codex's TOML, leaving every other line, and refuses shapes it cannot edit safely.",
+        "UninstallAsync": "Removes Codespace's entry from one agent's config in that agent's own format, keeping every other server, and deletes a file left with no keys.",
+        "ClearStagedAsync": "Deletes the staged app folder after an uninstall, returning a sentence rather than raising when a running node holds it open on Windows.",
+        "StageAgentAsync": "Copies the running Node, the MCP, its modules, and ephemeral server trees into the stable folder, then describes the command an agent should launch.",
+        "RunAsync": "Lists the agents it found; when writing is asked for, installs into each, or uninstalls when --remove is given, and reports what it wrote.",
+        "UninstallAllAsync": "Strips Codespace from each agent found and clears the staged app folder, so an uninstall leaves no trace, skipping any config it cannot edit safely.",
+        "ParseOptions": "Reads the home folder, the PATH to search, whether to write, and whether to remove.",
+        "ReadOption": "The value after a command-line flag, with --name=value also accepted.",
+        "IsEphemeralPath": "Reports whether the bundled codespace folder sits inside a temporary mount, a macOS mounted DMG volume, or AppTranslocation so staging knows to copy it.",
+        "ReplaceAsync": "Atomically replaces a binary in place via a staged temporary copy and rename so an active MCP process is not hit with ETXTBSY."
       }
     },
     "desktop/mcp/Main.ts": {
@@ -222,14 +235,14 @@
     "desktop/src-tauri/src/main.rs": {
       "layer": "entry",
       "tags": ["entry", "orchestrate", "io"],
-      "summary": "Runs the desktop window: picks a repository, starts the bundled Node server on it, shows the map, and offers a File menu that opens another repository and connects the coding agents found on the machine.",
+      "summary": "Runs the desktop window: picks a repository, starts the bundled Node server on it, shows the map, and offers a File menu that opens another repository and connects or disconnects the coding agents found on the machine.",
       "notes": {
         "main": "Builds the app with its File menu, starts the server on the first run, and on exit stops the server and removes the record of it.",
         "launch": "Asks for a repository folder, starts the server on a free port, waits for it to answer, records it, and points the window at it.",
         "wait_until_ready": "Asks the server for its repository until it answers or the time runs out.",
         "write_desktop_file": "Writes the port, process id, and repository where the MCP looks for a running app.",
         "shutdown": "Kills the server and deletes the record.",
-        "build_menu": "Builds the File menu: Open repository…, Connect an agent… (enabled only in a packaged build), and Quit.",
+        "build_menu": "Builds the File menu on Linux and Windows, or the native macOS Codespace, File, Edit, and Window menus so clipboard shortcuts and updates work.",
         "start": "First run: asks for a repository, then serves it.",
         "open_repo": "The Open repository… command: reuses the running server when there is one, otherwise starts it.",
         "pick": "Asks for a repository folder.",
@@ -238,6 +251,7 @@
         "show": "Sends the window to the map's address.",
         "report": "Shows an error message in a dialog.",
         "connect_agent": "The Connect an agent… command: lists the agents found here, asks, then writes each one's config.",
+        "disconnect_agent": "The Disconnect agents… command: lists the agents found here, asks, then removes each one's config entry and clears the staged app folder.",
         "packaged_installer": "The installer inside a built app, or null in a dev run, which leaves the menu item disabled.",
         "node_binary": "The bundled Node beside the app's own executable.",
         "run_installer": "Runs the installer with the bundled Node and returns what it printed."
@@ -2819,7 +2833,7 @@
         ]
       },
     "Connect a coding agent to the live map": {
-        "summary": "Lets Claude Code, Cursor, or another MCP agent call the map's tools on a repository, attaching to the desktop app's map or starting one, and writes itself into the agents found on a machine.",
+        "summary": "Lets Claude Code, Cursor, Codex, OpenCode, Antigravity, or another MCP agent call the map's tools on a repository, attaching to the desktop app's map or starting one, and writes itself into the agents found on a machine.",
         "reads": ["Desktop record"],
         "files": ["desktop/package.json", "desktop/tsconfig.json", "desktop/mcp/Host.ts", "desktop/mcp/Bridge.ts", "desktop/mcp/Main.ts", "desktop/mcp/Install.ts", "desktop/tests/Mcp.test.ts", "desktop/tests/Install.test.ts"],
         "steps": [
@@ -2863,11 +2877,12 @@
           { "text": "Show a waiting page until the server answers.", "files": ["desktop/ui/index.html"] },
           { "text": "Ask for a repository, start the bundled server on a free port, wait for it to answer, record it, and point the window at the map.", "files": ["desktop/src-tauri/src/main.rs"] },
           { "text": "Offer a File menu that opens another repository and points the running server at it through the map's own route.", "files": ["desktop/src-tauri/src/main.rs"] },
-          { "text": "Offer a File menu item, disabled outside a packaged build, that writes Codespace into the coding agents found on the machine.", "files": ["desktop/src-tauri/src/main.rs", "desktop/mcp/Install.ts"] }
+          { "text": "Offer a File menu item, disabled outside a packaged build, that writes Codespace into the coding agents found on the machine.", "files": ["desktop/src-tauri/src/main.rs", "desktop/mcp/Install.ts"] },
+          { "text": "Offer a File menu item that removes that entry from each agent found and clears the staged app folder.", "files": ["desktop/src-tauri/src/main.rs", "desktop/mcp/Install.ts"] }
         ],
         "rules": [
           "The window holds one server; another repository is switched through the map's own write route.",
-          "The connect-agent item is enabled only in a packaged build, where the installer and the bundled Node are on disk."
+          "The connect-agent and disconnect-agent items are enabled only in a packaged build, where the installer and the bundled Node are on disk."
         ]
       }
   },

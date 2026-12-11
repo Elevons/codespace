@@ -24,6 +24,11 @@
       "icons/icon.ico"
     ],
     "externalBin": ["binaries/node"],
+    "macOS": {
+      "signingIdentity": "-",
+      "hardenedRuntime": false,
+      "minimumSystemVersion": "11.0"
+    },
     "resources": {
       "resources/codespace/": "codespace/",
       "resources/desktop/": "desktop/"

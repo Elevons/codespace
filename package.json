@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "description": "A 3D code map that can be pointed at any repository.",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "type": "module",
   "engines": {
     "node": ">=22.19.0"

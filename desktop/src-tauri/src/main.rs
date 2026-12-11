@@ -74,6 +74,14 @@ fn main() {
                         }
                     });
                 }
+                "disconnect-agent" => {
+                    let handle = app.clone();
+                    std::thread::spawn(move || {
+                        if let Err(message) = disconnect_agent(&handle) {
+                            report(&handle, &message);
+                        }
+                    });
+                }
                 "check-updates" => {
                     let handle = app.clone();
                     std::thread::spawn(move || {
@@ -100,12 +108,39 @@ fn build_menu(app: &AppHandle) -> tauri::Result<()> {
     // "Connect an agent…" works only in a packaged build, where the installer and the bundled Node are
     // both on disk; a dev run leaves the item disabled.
     let connect = MenuItem::with_id(app, "connect-agent", "Connect an agent…", packaged_installer(app).is_some(), None::<&str>)?;
+    let disconnect = MenuItem::with_id(app, "disconnect-agent", "Disconnect agents…", packaged_installer(app).is_some(), None::<&str>)?;
     let updates = MenuItem::with_id(app, "check-updates", "Check for updates…", packaged_installer(app).is_some(), None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let quit = PredefinedMenuItem::quit(app, None)?;
-    let file = Submenu::with_items(app, "File", true, &[&open, &connect, &updates, &separator, &quit])?;
-    let menu = Menu::with_items(app, &[&file])?;
-    app.set_menu(menu)?;
+    if cfg!(target_os = "macos") {
+        let services = PredefinedMenuItem::services(app, None)?;
+        let hide = PredefinedMenuItem::hide(app, None)?;
+        let hide_others = PredefinedMenuItem::hide_others(app, None)?;
+        let show_all = PredefinedMenuItem::show_all(app, None)?;
+        let about = PredefinedMenuItem::about(app, None, None)?;
+        let app_menu = Submenu::with_items(app, "Codespace", true, &[
+            &about, &separator, &updates, &separator, &services, &separator, &hide, &hide_others, &show_all, &separator, &quit,
+        ])?;
+        let close = PredefinedMenuItem::close_window(app, None)?;
+        let file = Submenu::with_items(app, "File", true, &[&open, &connect, &disconnect, &separator, &close])?;
+        let undo = PredefinedMenuItem::undo(app, None)?;
+        let redo = PredefinedMenuItem::redo(app, None)?;
+        let cut = PredefinedMenuItem::cut(app, None)?;
+        let copy = PredefinedMenuItem::copy(app, None)?;
+        let paste = PredefinedMenuItem::paste(app, None)?;
+        let select_all = PredefinedMenuItem::select_all(app, None)?;
+        let edit = Submenu::with_items(app, "Edit", true, &[&undo, &redo, &separator, &cut, &copy, &paste, &select_all])?;
+        let minimize = PredefinedMenuItem::minimize(app, None)?;
+        let maximize = PredefinedMenuItem::maximize(app, None)?;
+        let fullscreen = PredefinedMenuItem::fullscreen(app, None)?;
+        let window = Submenu::with_items(app, "Window", true, &[&minimize, &maximize, &fullscreen])?;
+        let menu = Menu::with_items(app, &[&app_menu, &file, &edit, &window])?;
+        app.set_menu(menu)?;
+    } else {
+        let file = Submenu::with_items(app, "File", true, &[&open, &connect, &disconnect, &updates, &separator, &quit])?;
+        let menu = Menu::with_items(app, &[&file])?;
+        app.set_menu(menu)?;
+    }
     Ok(())
 }
 
@@ -168,6 +203,32 @@ fn connect_agent(app: &AppHandle) -> Result<(), String> {
     }
 
     let result = run_installer(&node, &installer, &["--yes"])?;
+    app.dialog().message(result).title("Codespace").kind(MessageDialogKind::Info).blocking_show();
+    Ok(())
+}
+
+// The File menu's "Disconnect agents…": list the agents found here, ask, then strip each one's config
+// entry and clear the staged app folder.
+fn disconnect_agent(app: &AppHandle) -> Result<(), String> {
+    let installer = packaged_installer(app).ok_or("This is not a packaged build, so it cannot remove itself from an agent.")?;
+    let node = node_binary().ok_or("The bundled Node was not found.")?;
+
+    let listing = run_installer(&node, &installer, &[])?;
+    if listing.starts_with("No coding agent") {
+        return Err(listing);
+    }
+
+    let agreed = app
+        .dialog()
+        .message(format!("Remove Codespace from the coding agents found on this machine?\n\n{listing}"))
+        .title("Disconnect agents")
+        .buttons(MessageDialogButtons::YesNo)
+        .blocking_show();
+    if !agreed {
+        return Ok(());
+    }
+
+    let result = run_installer(&node, &installer, &["--remove", "--yes"])?;
     app.dialog().message(result).title("Codespace").kind(MessageDialogKind::Info).blocking_show();
     Ok(())
 }
