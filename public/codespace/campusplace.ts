@@ -1,4 +1,5 @@
 import { S } from "../core/state.js";
+import { SystemOfSubsystems } from "../core/subsystems.js";
 import { V3, scene, glow } from "../render/scene.js";
 import { SetDesignBounds } from "../render/meshes.js";
 import { CodespaceLayout, DataCells } from "./codespace.js";
@@ -14,6 +15,7 @@ export function PlaceGoals(at: ICodespace, snap: boolean): void
   const out = CodespaceLayout({
     operations: at.spots.map((spot) => ({ name: spot.name, subsystem: spot.subsystem, files: spot.count })),
     open: open ? { name: open.name, width: open.width, depth: open.depth } : null,
+    systemOf: SystemOfSubsystems(S.SYSTEM_DEFS),
     box: Box,
     gap: BuildingGap,
   });
@@ -43,6 +45,19 @@ export function PlaceGoals(at: ICodespace, snap: boolean): void
     if (snap)
     {
       tray.x = one.x; tray.z = one.z; tray.w = one.width; tray.d = one.depth;
+    }
+  }
+  for (const pad of at.systems)
+  {
+    const one = out.systems.find((entry) => entry.name === pad.name);
+    if (one === undefined)
+    {
+      continue;
+    }
+    pad.goal = { x: one.x, z: one.z, w: one.width, d: one.depth };
+    if (snap)
+    {
+      pad.x = one.x; pad.z = one.z; pad.w = one.width; pad.d = one.depth;
     }
   }
   const Users = (name: string): { x: number; z: number }[] =>
@@ -139,6 +154,10 @@ export function Glide(at: ICodespace): boolean
   {
     tray.x = Step(tray.x, tray.goal.x); tray.z = Step(tray.z, tray.goal.z); tray.w = Step(tray.w, tray.goal.w); tray.d = Step(tray.d, tray.goal.d);
   }
+  for (const pad of at.systems)
+  {
+    pad.x = Step(pad.x, pad.goal.x); pad.z = Step(pad.z, pad.goal.z); pad.w = Step(pad.w, pad.goal.w); pad.d = Step(pad.d, pad.goal.d);
+  }
   for (const datum of at.data)
   {
     datum.x = Step(datum.x, datum.goalX); datum.z = Step(datum.z, datum.goalZ);
@@ -153,6 +172,13 @@ export function Glide(at: ICodespace): boolean
     tray.plate.position.set(tray.x, 0, tray.z);
     tray.edge.scaling.set(tray.w, 1, tray.d);
     tray.edge.position.set(tray.x, 0.01, tray.z);
+  }
+  for (const pad of at.systems)
+  {
+    pad.plate.scaling.set(pad.w, 1, pad.d);
+    pad.plate.position.set(pad.x, -0.02, pad.z);
+    pad.edge.scaling.set(pad.w, 1, pad.d);
+    pad.edge.position.set(pad.x, -0.012, pad.z);
   }
   return true;
 }

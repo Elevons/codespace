@@ -33,7 +33,7 @@ const Usage = `Usage: node src/cli/Cli.ts <command> [--repo <folder>]
                              so whoever changes the code later keeps its architecture file true
   lift-notes [--dry-run]     move every script's JSDoc (/** */) and step (//>) comments into the architecture file's
                              notes, and take them out of the code; --dry-run only counts them
-  apply --file <json>        write {"layers": [...], "subsystems": {...}, "files": {...}, "folders": {...}, "operations": {...}, "data": {...}} back; - reads stdin
+  apply --file <json>        write {"layers": [...], "subsystems": {...}, "systems": {...}, "files": {...}, "folders": {...}, "operations": {...}, "data": {...}} back; - reads stdin
 
 Options:
   --repo <folder>            the repository (default CODESPACE_REPO, else the current folder)

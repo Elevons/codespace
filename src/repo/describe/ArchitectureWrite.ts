@@ -18,10 +18,17 @@ export interface IOperationPatch
     rules?: string[] | null
 }
 
+export interface ISystemPatch
+{
+    summary?: string | null
+    subsystems?: string[] | null
+}
+
 export interface IArchitecturePatch
 {
     layers?: string[]
     subsystems?: Record<string, { summary?: string | null, folders?: string[] | null } | null>
+    systems?: Record<string, ISystemPatch | null>
     files?: Record<string, { layer?: string | null, tags?: string[] | null, summary?: string | null,
         notes?: Record<string, string | null> | null, replaceNotes?: boolean }>
     folders?: Record<string, { summary?: string | null }>
@@ -35,14 +42,14 @@ export const MaxSummary = 2000
 
 const MaxNoteKey = 200
 
-export const RetiredKeys = ['systems', 'concepts']
+export const RetiredKeys = ['concepts']
 const RetiredFileFields = ['system']
 const RetiredOperationFields = ['group']
 
 const FileFields = ['layer', 'tags', 'summary', 'notes', 'replaceNotes']
 const OperationFields = ['summary', 'files', 'reads', 'writes', 'steps', 'rules']
 const DataFields = ['summary', 'layer', 'files', 'rules']
-const PatchKeys = ['layers', 'subsystems', 'files', 'folders', 'operations', 'data', 'renames', 'forget']
+const PatchKeys = ['layers', 'subsystems', 'systems', 'files', 'folders', 'operations', 'data', 'renames', 'forget']
 
 export function IsObject(value: unknown): value is Record<string, unknown>
 {
@@ -93,7 +100,7 @@ function DesignBlock(entries: Record<string, Record<string, unknown>>): string
     return lines.length === 0 ? '{}' : `{\n${lines.join(',\n')}\n  }`
 }
 
-function Serialize(layers: readonly string[], subsystems: Record<string, Record<string, unknown>>, files: Record<string, Record<string, unknown>>, folders: Record<string, Record<string, unknown>>, operations: Record<string, Record<string, unknown>>, data: Record<string, Record<string, unknown>>, others: Record<string, unknown>): string
+function Serialize(layers: readonly string[], subsystems: Record<string, Record<string, unknown>>, systems: Record<string, Record<string, unknown>>, files: Record<string, Record<string, unknown>>, folders: Record<string, Record<string, unknown>>, operations: Record<string, Record<string, unknown>>, data: Record<string, Record<string, unknown>>, others: Record<string, unknown>): string
 {
     const order = ['layer', 'tags', 'summary']
     const Section = (entries: Record<string, Record<string, unknown>>, declared = false): string =>
@@ -119,11 +126,12 @@ function Serialize(layers: readonly string[], subsystems: Record<string, Record<
     }
     // Subsystems keep the order they were declared in, so the map's deck of cards stays stable.
     const subsystemSection = Object.keys(subsystems).length === 0 ? '' : `,\n  "subsystems": ${Section(subsystems, true)}`
+    const systemSection = Object.keys(systems).length === 0 ? '' : `,\n  "systems": ${Section(systems, true)}`
     const folderSection = Object.keys(folders).length === 0 ? '' : `,\n  "folders": ${Section(folders)}`
     const operationSection = Object.keys(operations).length === 0 ? '' : `,\n  "operations": ${DesignBlock(operations)}`
     const dataSection = Object.keys(data).length === 0 ? '' : `,\n  "data": ${DesignBlock(data)}`
     const extra = Object.entries(others).map(([key, value]) => `,\n  ${JSON.stringify(key)}: ${JSON.stringify(value, null, 2).replace(/\n/g, '\n  ')}`).join('')
-    return `{\n  "layers": ${Inline(layers)}${subsystemSection},\n  "files": ${Section(files)}${folderSection}${operationSection}${dataSection}${extra}\n}\n`
+    return `{\n  "layers": ${Inline(layers)}${subsystemSection}${systemSection},\n  "files": ${Section(files)}${folderSection}${operationSection}${dataSection}${extra}\n}\n`
 }
 
 function DesignShapeProblems(section: Record<string, IOperationPatch | IDataPatch | null> | undefined, kind: 'operations' | 'data'): string[]
@@ -190,6 +198,23 @@ function ShapeProblems(patch: IArchitecturePatch): string[]
             if (change.summary !== undefined && change.summary !== null && typeof change.summary !== 'string') problems.push(`The subsystem "${name}": summary must be text.`)
             const folders = change.folders
             if (folders !== undefined && folders !== null && (!Array.isArray(folders) || folders.some((folder) => typeof folder !== 'string'))) problems.push(`The subsystem "${name}": folders must be a list of folder paths.`)
+        }
+    }
+
+    if (patch.systems !== undefined)
+    {
+        if (!IsObject(patch.systems)) problems.push('"systems" must be an object keyed by system name.')
+        else for (const [name, change] of Object.entries(patch.systems))
+        {
+            if (change === null) continue
+            if (!IsObject(change))
+            {
+                problems.push(`The system "${name}" must be an object with a summary and subsystems.`)
+                continue
+            }
+            if (change.summary !== undefined && change.summary !== null && typeof change.summary !== 'string') problems.push(`The system "${name}": summary must be text.`)
+            const subsystems = change.subsystems
+            if (subsystems !== undefined && subsystems !== null && (!Array.isArray(subsystems) || subsystems.some((item) => typeof item !== 'string'))) problems.push(`The system "${name}": subsystems must be a list of subsystem names.`)
         }
     }
 
@@ -409,13 +434,21 @@ export async function ApplyArchitectureUpdateAsync(root: string, known: readonly
         throw new Error(`${ArchitecturePath} cannot be changed until it is fixed: ${(error as Error).message}`)
     }
     // Retired keys are dropped when the file is next written.
-    const { layers: oldLayers, subsystems: oldSubsystems, files: oldFiles, folders: oldFolders, operations: oldOperations, data: oldData, ...rest } = raw
+    const { layers: oldLayers, subsystems: oldSubsystems, systems: oldSystems, files: oldFiles, folders: oldFolders, operations: oldOperations, data: oldData, ...rest } = raw
     const others = Object.fromEntries(Object.entries(rest).filter(([key]) => !RetiredKeys.includes(key)))
     let layers = Array.isArray(oldLayers) ? oldLayers.filter((layer): layer is string => typeof layer === 'string') : []
     const subsystems: Record<string, Record<string, unknown>> = {}
     if (IsObject(oldSubsystems))
     {
         for (const [name, entry] of Object.entries(oldSubsystems)) if (IsObject(entry)) subsystems[name] =
+        {
+            ...entry
+        }
+    }
+    const systems: Record<string, Record<string, unknown>> = {}
+    if (IsObject(oldSystems))
+    {
+        for (const [name, entry] of Object.entries(oldSystems)) if (IsObject(entry)) systems[name] =
         {
             ...entry
         }
@@ -528,6 +561,56 @@ export async function ApplyArchitectureUpdateAsync(root: string, known: readonly
         }
     }
 
+    // A system is a name, an optional summary, and the subsystems it groups. A subsystem belongs to one system.
+    for (const [rawName, change] of Object.entries(patch.systems ?? {}))
+    {
+        const name = typeof rawName === 'string' ? rawName.trim() : ''
+        if (name === '')
+        {
+            problems.push('A system needs a non-empty name.')
+            continue
+        }
+        if (change === null)
+        {
+            delete systems[name]
+            continue
+        }
+        const entry = systems[name] ?? {}
+        if (change.summary !== undefined)
+        {
+            if (change.summary === null || change.summary.trim() === '') delete entry.summary
+            else if (change.summary.length > MaxSummary) problems.push(`The system "${name}": summary is over ${MaxSummary} characters.`)
+            else entry.summary = change.summary.trim()
+        }
+        if (change.subsystems !== undefined) entry.subsystems = (change.subsystems ?? []).map((sub) => sub.trim()).filter((sub) => sub !== '')
+        systems[name] = entry
+    }
+    // Every named subsystem is declared, none is grouped twice, and a system holds at least one.
+    const grouped = new Map<string, string>()
+    for (const [name, entry] of Object.entries(systems))
+    {
+        const list = Array.isArray(entry.subsystems) ? entry.subsystems.filter((sub): sub is string => typeof sub === 'string') : []
+        const kept: string[] = []
+        for (const sub of list)
+        {
+            if (subsystems[sub] === undefined)
+            {
+                problems.push(`The system "${name}" groups "${sub}", which is not a declared subsystem.`)
+                continue
+            }
+            const other = grouped.get(sub)
+            if (other !== undefined && other !== name)
+            {
+                problems.push(`The subsystem "${sub}" is in both "${other}" and "${name}"; a subsystem belongs to one system.`)
+                continue
+            }
+            grouped.set(sub, name)
+            kept.push(sub)
+        }
+        if (kept.length === 0) problems.push(`The system "${name}" holds no subsystems; list the subsystems it groups, or remove it.`)
+        entry.subsystems = kept
+    }
+
     for (const [path, change] of Object.entries(patch.files ?? {}))
     {
         if (!exists.has(path))
@@ -603,6 +686,6 @@ export async function ApplyArchitectureUpdateAsync(root: string, known: readonly
     if (problems.length > 0) throw new Error(problems.join('\n'))
 
     // Finally we write it whole, so a reader never sees half of it.
-    await JsonStore.WriteAsync(root, ArchitecturePath, Serialize(layers, subsystems, files, folders, operations, data, others))
+    await JsonStore.WriteAsync(root, ArchitecturePath, Serialize(layers, subsystems, systems, files, folders, operations, data, others))
     return notes
 }

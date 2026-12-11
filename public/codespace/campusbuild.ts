@@ -1,11 +1,12 @@
-import { S } from "../core/state.js";
+import { S, ColorForSubsystem } from "../core/state.js";
 import { TrayBaseHex } from "../core/tags.js";
+import { SystemOfSubsystems } from "../core/subsystems.js";
 import { V3, scene, glow, FlatMaterial } from "../render/scene.js";
 import { Batch } from "../render/batch.js";
 import { TrayOperations } from "./drill.js";
 import { CodespaceLayout } from "./codespace.js";
-import { Box, BuildingGap, DatumLook, GreyTint, OperationFiles, SpotLook, SubsystemOf, TrayOrder, TrayTints } from "./designconst.js";
-import { Amber, D, EdgeBase, El, Gold, ICodespace, IDatum, IField, ISpot, ITray, Pin, RoofColor, SideColor, overlay } from "./designstate.js";
+import { Box, BuildingGap, DatumLook, GreyTint, OperationFiles, SpotLook, SubsystemOf, SystemOrder, TrayOrder, TrayTints } from "./designconst.js";
+import { Amber, D, EdgeBase, El, Gold, ICodespace, IDatum, IField, ISpot, ISystemPad, ITray, Pin, RoofColor, SideColor, overlay } from "./designstate.js";
 import { Choose, ClearHovered, SetHovered } from "./choice.js";
 import { DisposeBoard } from "./boards.js";
 import { ClearOpPulses } from "./pulses.js";
@@ -31,15 +32,17 @@ export function PaintBuilding(mesh: BABYLON.Mesh, side: BABYLON.Color3, roof: BA
 
 let signedDesign: typeof S.DESIGN | null = null;
 let signedDefs: typeof S.SUBSYSTEM_DEFS | null = null;
+let signedSystems: typeof S.SYSTEM_DEFS | null = null;
 let signedText = "";
 export function DesignSignature(): string
 {
-  if (signedDesign === S.DESIGN && signedDefs === S.SUBSYSTEM_DEFS)
+  if (signedDesign === S.DESIGN && signedDefs === S.SUBSYSTEM_DEFS && signedSystems === S.SYSTEM_DEFS)
   {
     return signedText;
   }
   signedDesign = S.DESIGN;
   signedDefs = S.SUBSYSTEM_DEFS;
+  signedSystems = S.SYSTEM_DEFS;
   signedText = DesignText();
   return signedText;
 }
@@ -199,6 +202,39 @@ function BuildTrays(trayKeys: { subsystem: string | null; names: string[] }[], T
   });
 }
 
+// The larger border a system draws under the trays of the subsystems it groups: a dim plate, a bright
+// edge in the colour of its first subsystem, and the system's name lying along its left edge.
+const SystemPlateHex = "#0c1526";
+
+function BuildSystemPads(systems: readonly { name: string }[], meshes: BABYLON.Mesh[], materials: BABYLON.Material[]): ISystemPad[]
+{
+  return systems.map(({ name }) =>
+  {
+    const tint = ColorForSubsystem((S.SYSTEM_DEFS[name]?.subsystems ?? [])[0] ?? "");
+    const plate = BABYLON.MeshBuilder.CreateGround("codespace-system", { width: 1, height: 1 }, scene);
+    const material = FlatMaterial(scene, "codespace-system", BABYLON.Color3.FromHexString(SystemPlateHex), 0.6, true);
+    KeepMesh(meshes, materials, plate, material);
+    plate.alphaIndex = SystemOrder;
+    const loop = [new V3(-0.5, 0, -0.5), new V3(0.5, 0, -0.5), new V3(0.5, 0, 0.5), new V3(-0.5, 0, 0.5), new V3(-0.5, 0, -0.5)];
+    const color = BABYLON.Color3.FromHexString(tint);
+    const edge = BABYLON.MeshBuilder.CreateLineSystem("codespace-system-edge", { lines: [loop], colors: [loop.map(() => new BABYLON.Color4(color.r, color.g, color.b, 0.55))], useVertexAlpha: true }, scene);
+    edge.isPickable = false;
+    meshes.push(edge);
+    const tag = El("div", name, "cp-system");
+    tag.title = S.SYSTEM_DEFS[name]?.summary ?? name;
+    tag.style.setProperty("--c", tint);
+    const pad: ISystemPad = { name, tint, goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag };
+    // The name sits at the plate's front-left corner, like a tray's, turned to lie along the edge.
+    Pin(tag, () => new V3(pad.x - pad.w / 2 - 0.6, 0.03, pad.z), "-50%,-50%", (project) =>
+    {
+      const a = project(new V3(pad.x - pad.w / 2 - 0.6, 0.03, pad.z + pad.d / 2)), b = project(new V3(pad.x - pad.w / 2 - 0.6, 0.03, pad.z - pad.d / 2));
+      const angle = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+      return angle > 90 || angle < -90 ? angle + 180 : angle;
+    });
+    return pad;
+  });
+}
+
 // A hexagon's alpha is most of its reading and an instance cannot carry one, so it gets one mesh per
 // level: the quiet resting one, the one a chosen operation lights, and the ghost a filter leaves.
 function BuildDataFields(dataFields: Map<DatumLook, IField>, meshes: BABYLON.Mesh[], materials: BABYLON.Material[]): void
@@ -259,6 +295,7 @@ export function BuildCodespace(): ICodespace | null
 
   const initial = CodespaceLayout({
     operations: names.map((name) => ({ name, subsystem: SubsystemOf(name), files: S.DESIGN.operations[name].files.length })),
+    systemOf: SystemOfSubsystems(S.SYSTEM_DEFS),
     box: Box,
     gap: BuildingGap,
   });
@@ -274,13 +311,14 @@ export function BuildCodespace(): ICodespace | null
   const spots = BuildSpots(names, owner);
 
   const trays = BuildTrays(trayKeys, TintOf, meshes, materials);
+  const systems = BuildSystemPads(initial.systems, meshes, materials);
 
   const dataFields = new Map<DatumLook, IField>();
   BuildDataFields(dataFields, meshes, materials);
 
   const data = BuildDatums();
 
-  const made: ICodespace = { spots, trays, data, owner, buildings, pool: [], dataFields, meshes, materials, bounds: initial.bounds, version: 0 };
+  const made: ICodespace = { spots, trays, systems, data, owner, buildings, pool: [], dataFields, meshes, materials, bounds: initial.bounds, version: 0 };
   return made;
 }
 

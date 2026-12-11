@@ -39,6 +39,7 @@ function BuildSignature(graph: IGraph): string
     JSON.stringify(graph.edges) + JSON.stringify(graph.fileEdges) + JSON.stringify([...graph.lines]) +
     JSON.stringify([...graph.tags]) + JSON.stringify([...graph.summaries]) + JSON.stringify([...graph.layers]) +
     JSON.stringify([...graph.subsystems]) + JSON.stringify(graph.subsystemOrder) + JSON.stringify(graph.subsystemDefs) +
+    JSON.stringify(graph.systemOrder) + JSON.stringify(graph.systemDefs) +
     JSON.stringify([...graph.symbols]) + JSON.stringify([...graph.changes]) +
     JSON.stringify(graph.layerOrder) + JSON.stringify(graph.notes) + JSON.stringify(graph.design) +
     ":" + S.undescribed;
@@ -74,6 +75,8 @@ function ApplyGraph(graph: IGraph): void
   S.FILE_SUMMARIES = graph.summaries;
   S.SUBSYSTEM_DEFS = graph.subsystemDefs;
   S.SUBSYSTEMS = graph.subsystemOrder.length > 0 ? graph.subsystemOrder : [...new Set(graph.subsystems.values())].sort();
+  S.SYSTEM_DEFS = graph.systemDefs;
+  S.SYSTEMS = graph.systemOrder;
   S.FILE_SYMBOLS = graph.symbols;
   S.FILE_CHANGES = graph.changes;
   S.ARCH_NOTES = graph.notes;

@@ -68,7 +68,7 @@ test('Architecture is empty without a file, and says so for a broken one', async
     try
     {
         const absent = await Architecture.ReadAsync(none, ['src/a.ts'])
-        assert.deepEqual(absent, { layers: [], subsystems: {}, files: {}, folders: {}, operations: {}, data: {}, warnings: [], error: '' })
+        assert.deepEqual(absent, { layers: [], subsystems: {}, systems: {}, files: {}, folders: {}, operations: {}, data: {}, warnings: [], error: '' })
         assert.match((await Architecture.ReadAsync(broken, ['src/a.ts'])).error, /not valid JSON/)
         assert.match((await Architecture.ReadAsync(wrongShape, ['src/a.ts'])).error, /must be a JSON object/)
     }
@@ -351,12 +351,62 @@ test('UpdateAsync refuses a subsystem with no folders, a folder in two subsystem
     finally { await removeTemp(root) }
 })
 
-test('UpdateAsync refuses the retired keys: systems, concepts, a file system, an operation group', async () =>
+test('Architecture reads systems that group subsystems, each subsystem in one system', async () =>
+{
+    const root = await MakeFolders({
+        layers: [],
+        subsystems: { repo: { folders: ['src/repo'] }, server: { folders: ['src/server'] }, page: { folders: ['public'] } },
+        systems: {
+            Reading: { summary: '  Reads.  ', subsystems: ['repo'] },
+            Serving: { summary: 'Serves.', subsystems: ['server', 'repo', 'ghost'] },
+        },
+        files: {},
+    })
+    try
+    {
+        const result = await Architecture.ReadAsync(root, folderFiles)
+        assert.deepEqual(result.systems.Reading, { summary: 'Reads.', subsystems: ['repo'] })
+        // "repo" is already in Reading, so Serving keeps only server; "ghost" is not a subsystem.
+        assert.deepEqual(result.systems.Serving, { summary: 'Serves.', subsystems: ['server'] })
+        const text = result.warnings.join('\n')
+        assert.match(text, /The system "Serving" groups "ghost", which is not a declared subsystem/)
+        assert.match(text, /The subsystem "repo" is claimed by the system "Reading" and by "Serving"/)
+        assert.match(text, /No system groups the subsystem: page/)
+    }
+    finally { await removeTemp(root) }
+})
+
+test('UpdateAsync declares, edits, and removes systems, and refuses a subsystem in two', async () =>
+{
+    const root = await MakeFolders({ layers: [], subsystems: { repo: { folders: ['src/repo'] }, server: { folders: ['src/server'] } }, files: {} })
+    try
+    {
+        const updated = await Architecture.UpdateAsync(root, folderFiles, { systems: { Reading: { summary: 'Reads.', subsystems: ['repo'] } } })
+        assert.deepEqual(updated.architecture.systems, { Reading: { summary: 'Reads.', subsystems: ['repo'] } })
+
+        // The systems section is written to the file, right after the subsystems.
+        const text = await readFile(join(root, '.codespace', 'architecture.json'), 'utf8')
+        assert.match(text, /\n  "systems": \{/)
+        assert.deepEqual(JSON.parse(text).systems.Reading.subsystems, ['repo'])
+
+        const widened = await Architecture.UpdateAsync(root, folderFiles, { systems: { Reading: { summary: null, subsystems: ['repo', 'server'] } } })
+        assert.deepEqual(widened.architecture.systems.Reading, { subsystems: ['repo', 'server'] })
+
+        await assert.rejects(Architecture.UpdateAsync(root, folderFiles, { systems: { Serving: { subsystems: ['repo'] } } }), /"repo" is in both "Reading" and "Serving"/)
+        await assert.rejects(Architecture.UpdateAsync(root, folderFiles, { systems: { Empty: { subsystems: [] } } }), /"Empty" holds no subsystems/)
+        await assert.rejects(Architecture.UpdateAsync(root, folderFiles, { systems: { Bad: { subsystems: ['ghost'] } } }), /"Bad" groups "ghost", which is not a declared subsystem/)
+
+        await Architecture.UpdateAsync(root, folderFiles, { systems: { Reading: null } })
+        assert.deepEqual(Object.keys((await Architecture.ReadAsync(root, folderFiles)).systems), [])
+    }
+    finally { await removeTemp(root) }
+})
+
+test('UpdateAsync refuses the retired keys: concepts, a file system, an operation group', async () =>
 {
     const root = await MakeFolders({ layers: ['base'], files: {} })
     try
     {
-        await assert.rejects(Architecture.UpdateAsync(root, folderFiles, { systems: { a: {} } } as never), /"systems" is not a key of a change/)
         await assert.rejects(Architecture.UpdateAsync(root, folderFiles, { concepts: { operations: {} } } as never), /"concepts" is not a key of a change/)
         await assert.rejects(Architecture.UpdateAsync(root, folderFiles, { files: { 'docs/e.md': { system: 'meta' } } } as never), /"system" is not a field of a file entry/)
         await assert.rejects(Architecture.UpdateAsync(root, folderFiles, { operations: { Run: { group: 'Live' } } } as never), /"group" is not a field of an operation/)
@@ -368,7 +418,6 @@ test('An older file still reads without failing, warns, and drops its retired ke
 {
     const root = await MakeFolders({
         layers: ['base'],
-        systems: { browser: { summary: 'The page.' } },
         files: { 'public/d.ts': { system: 'browser', layer: 'base', summary: 'D.' } },
         concepts: { data: {}, operations: { Run: { steps: [{ text: 'Go.', files: ['public/d.ts'] }] } } },
     })
@@ -378,11 +427,11 @@ test('An older file still reads without failing, warns, and drops its retired ke
         assert.deepEqual(readResult.subsystems, {})
         assert.deepEqual(readResult.operations, {})
         assert.deepEqual(readResult.files['public/d.ts'], { layer: 'base', summary: 'D.' })
-        assert.match(readResult.warnings.join(' '), /still has "systems" and "concepts", which are no longer read/)
+        assert.match(readResult.warnings.join(' '), /still has "concepts", which is no longer read/)
 
         await Architecture.UpdateAsync(root, folderFiles, { files: { 'docs/e.md': { summary: 'E.' } } })
         const text = await readFile(join(root, '.codespace', 'architecture.json'), 'utf8')
-        assert.doesNotMatch(text, /systems|concepts|"system"/)
+        assert.doesNotMatch(text, /"concepts"|"system"/)
         assert.deepEqual(JSON.parse(text).files['public/d.ts'], { layer: 'base', summary: 'D.' })
     }
     finally { await removeTemp(root) }

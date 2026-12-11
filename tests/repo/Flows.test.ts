@@ -16,6 +16,7 @@ function BuildArchitecture(): IArchitecture
             'src/server.ts': { layer: 'api', tags: ['io'], summary: 'Answers requests.' },
             'src/store.ts': { layer: 'model', tags: ['data'], summary: 'Keeps the records.' },
         },
+        systems: {},
         folders: {}, operations: {}, data: {},
         warnings: [],
         error: '',

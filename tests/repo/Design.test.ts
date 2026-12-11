@@ -563,6 +563,7 @@ test('Operations with files only in steps still contribute to suggestedLayers an
                 'src/a.ts': { layer: 'repo', tags: ['core'], summary: 'Uses b.' },
                 'src/b.ts': { layer: 'model', tags: ['core'], summary: 'Holds b.' },
             },
+            systems: {},
             folders: {},
             data: { Store: { summary: 'Data.', files: ['src/b.ts'] } },
             operations: {

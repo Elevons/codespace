@@ -19,6 +19,12 @@ interface ISubsystemEntry
     folders: string[]
 }
 
+interface ISystemEntry
+{
+    summary?: string
+    subsystems: string[]
+}
+
 interface IDataEntry
 {
     summary?: string
@@ -47,6 +53,7 @@ export interface IArchitecture
 {
     layers: string[]
     subsystems: Record<string, ISubsystemEntry>
+    systems: Record<string, ISystemEntry>
     files: Record<string, IFileEntry>
     folders: Record<string, string>
     operations: Record<string, IOperation>
@@ -65,7 +72,7 @@ export class Architecture
 {
     public static async ReadAsync(root: string, known: readonly string[]): Promise<IArchitecture>
     {
-        const result: IArchitecture = { layers: [], subsystems: {}, files: {}, folders: {}, operations: {}, data: {}, warnings: [], error: '' }
+        const result: IArchitecture = { layers: [], subsystems: {}, systems: {}, files: {}, folders: {}, operations: {}, data: {}, warnings: [], error: '' }
 
         // First we read the file, making sure a link cannot point it outside the repository.
         let text: string | null
@@ -196,6 +203,60 @@ export class Architecture
             const unowned = Architecture.UnownedFolders(result.subsystems, known)
             if (unowned.length > 0) result.warnings.push(`No subsystem owns ${unowned.length === 1 ? 'the folder' : 'these folders'}: ${unowned.slice(0, 5).join(', ')}${unowned.length > 5 ? ', …' : ''}.`)
         }
+
+        // Systems group subsystems, each subsystem in exactly one: a larger part drawn over the subsystem trays.
+        if (IsObject(sections.systems))
+        {
+            const grouped = new Map<string, string>()
+            for (const [rawName, rawEntry] of Object.entries(sections.systems))
+            {
+                const name = rawName.trim()
+                if (name === '')
+                {
+                    result.warnings.push('"systems" holds an empty name; it is ignored.')
+                    continue
+                }
+                if (!IsObject(rawEntry))
+                {
+                    result.warnings.push(`The system "${name}" should be an object with subsystems.`)
+                    continue
+                }
+                const entry: ISystemEntry = { subsystems: [] }
+                if (typeof rawEntry.summary === 'string' && rawEntry.summary.trim() !== '') entry.summary = rawEntry.summary.trim().slice(0, MaxSummary)
+                else if (rawEntry.summary !== undefined) result.warnings.push(`The system "${name}" should have a text summary.`)
+                if (Array.isArray(rawEntry.subsystems))
+                {
+                    for (const item of rawEntry.subsystems)
+                    {
+                        const subsystem = typeof item === 'string' ? item.trim() : ''
+                        if (subsystem === '')
+                        {
+                            result.warnings.push(`The system "${name}" lists a subsystem that is not a name.`)
+                            continue
+                        }
+                        if (result.subsystems[subsystem] === undefined)
+                        {
+                            result.warnings.push(`The system "${name}" groups "${subsystem}", which is not a declared subsystem.`)
+                            continue
+                        }
+                        const other = grouped.get(subsystem)
+                        if (other !== undefined)
+                        {
+                            result.warnings.push(`The subsystem "${subsystem}" is claimed by the system "${other}" and by "${name}"; only the first is kept.`)
+                            continue
+                        }
+                        grouped.set(subsystem, name)
+                        entry.subsystems.push(subsystem)
+                    }
+                }
+                else result.warnings.push(`The system "${name}" should list its subsystems.`)
+                result.systems[name] = entry
+            }
+            const unplaced = Object.keys(result.subsystems).filter((subsystem) => !grouped.has(subsystem))
+            if (Object.keys(result.systems).length > 0 && unplaced.length > 0)
+                result.warnings.push(`No system groups ${unplaced.length === 1 ? 'the subsystem' : 'these subsystems'}: ${unplaced.slice(0, 5).join(', ')}${unplaced.length > 5 ? ', …' : ''}.`)
+        }
+        else if (sections.systems !== undefined) result.warnings.push('"systems" should be an object keyed by system name.')
 
         Architecture.ReadDesign(sections, exists, result)
         return result

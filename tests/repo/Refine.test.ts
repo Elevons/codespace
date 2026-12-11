@@ -13,9 +13,18 @@ function MakeArchitecture(layers: string[], subsystems: Record<string, string[]>
         layers,
         subsystems: Object.fromEntries(Object.entries(subsystems).map(([name, folders]) => [name, { summary: `The ${name}.`, folders }])),
         files: Object.fromEntries(Object.entries(files).map(([path, entry]) => [path, { ...entry, summary: `Does ${path}.` }])),
-        folders: {}, operations: {}, data: {}, warnings: [], error: '',
+        systems: {}, folders: {}, operations: {}, data: {}, warnings: [], error: '',
     }
 }
+
+test('A subsystem no system groups is reported, once the file declares systems', () =>
+{
+    const architecture = MakeArchitecture(['base'], { one: ['one'], two: ['two'] }, { 'one/a.ts': { layer: 'base' }, 'two/b.ts': { layer: 'base' } })
+    assert.deepEqual(Refine(architecture, []).issues.filter((issue) => issue.includes('No system groups')), [], 'no systems declared means no system issue')
+
+    architecture.systems = { Pair: { subsystems: ['one'] } }
+    assert.match(Refine(architecture, []).issues.join('\n'), /No system groups the subsystem "two"/)
+})
 
 test('Imports that point up the layers are grouped by pair of layers, with the ordinary ones for scale', () =>
 {

@@ -16,6 +16,9 @@ export const GreyTint = SlateHex;
 // so it takes a low number: at the default it can land after the projection's own floor markings and paint
 // its 0.88 over them, which is what makes a step's dotted lines go faint.
 export const TrayOrder = 1;
+// A system plate is the ground below every tray, so it takes the lowest number: it is drawn first, and a
+// tray plate or a projection floor always lands over it.
+export const SystemOrder = 0;
 
 // A spot that has sunk this far is set into its tray: a tap falls through it to what stands behind.
 export const SpotSinkLimit = 0.985;

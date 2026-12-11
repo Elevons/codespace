@@ -60,6 +60,15 @@ const SubsystemEntry = {
     additionalProperties: false,
 }
 
+const SystemEntry = {
+    type: ['object', 'null'],
+    properties: {
+        summary: { type: ['string', 'null'], description: 'One sentence on what the system is for.' },
+        subsystems: { type: ['array', 'null'], items: { type: 'string' }, description: 'The declared subsystems this system groups. A subsystem belongs to one system only.' },
+    },
+    additionalProperties: false,
+}
+
 const FileEntry = {
     type: 'object',
     properties: {
@@ -418,7 +427,7 @@ Write each entry with apply. Do this again until remaining is 0.`,
         name: 'apply', method: 'POST', path: '/api/architecture', writes: true,
         description: `Writes entries to the architecture file. It writes all entries or no entries. If there is a problem, the answer lists each reason.
 Each usual file entry needs a summary, a layer, and tags. Declare a layer before an entry uses it.
-List the layers from the bottom layer to the top layer. A subsystem is a bundle of folders and a folder belongs to one subsystem. Write the folder summaries and the subsystems last.
+List the layers from the bottom layer to the top layer. A subsystem is a bundle of folders and a folder belongs to one subsystem; a system groups subsystems and a subsystem belongs to one system. Write the folder summaries, the subsystems, and the systems last.
 Put explanations of classes, functions, and steps in the notes of a file entry. Do not write them as comments in the code.
 The answer has the full architecture file and a list of notes.`,
         parameters: {
@@ -426,6 +435,7 @@ The answer has the full architecture file and a list of notes.`,
             properties: {
                 layers: { type: 'array', items: { type: 'string' }, description: 'All layers, from the bottom layer to the top layer. This list replaces the old list.' },
                 subsystems: { type: 'object', additionalProperties: SubsystemEntry, description: 'The subsystems to declare or change, by name: a summary and the folders each owns. Null removes one.' },
+                systems: { type: 'object', additionalProperties: SystemEntry, description: 'The systems to declare or change, by name: a summary and the subsystems each groups. A subsystem belongs to one system only. Null removes one.' },
                 files: { type: 'object', additionalProperties: FileEntry, description: 'The entry changes, by file path.' },
                 folders: { type: 'object', additionalProperties: SummaryEntry, description: 'The folder summaries, by folder path. Null removes a summary.' },
                 operations: { type: 'object', additionalProperties: DesignEntry, description: 'What the software does, by name, merged by name. Each has summary, reads and writes (data names), steps (each with text and files), files, and rules. Null removes one. A field set to null is removed. A list replaces the old list.' },
@@ -516,6 +526,22 @@ A file belongs to the subsystem whose folder is the longest prefix of its path. 
                 summary: { type: 'string', description: 'One sentence on what the subsystem is for.' },
                 folders: { type: 'array', items: { type: 'string' }, description: 'The folders the subsystem owns, relative to the repository root.' },
                 remove: { type: 'boolean', description: 'Set true to delete the subsystem instead of saving it.' },
+            },
+            required: ['name'], additionalProperties: false,
+        },
+    },
+    {
+        name: 'save_system', method: 'POST', path: '/api/design', fixed: { kind: 'system' }, writes: true,
+        description: `Creates or changes one system in the architecture file, and saves it in the repository. A system groups subsystems into a larger part.
+Every name must be a subsystem the architecture file already declares, and a subsystem belongs to one system only, so a subsystem that another system already groups is refused.
+A field left out keeps the value it has. Set remove true to delete the system.`,
+        parameters: {
+            type: 'object',
+            properties: {
+                name: { type: 'string', description: 'The system name, for example "Map".' },
+                summary: { type: 'string', description: 'One sentence on what the system is for.' },
+                subsystems: { type: 'array', items: { type: 'string' }, description: 'The declared subsystems this system groups, by name.' },
+                remove: { type: 'boolean', description: 'Set true to delete the system instead of saving it.' },
             },
             required: ['name'], additionalProperties: false,
         },

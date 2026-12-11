@@ -61,6 +61,14 @@ interface, in the code, and in a description of the map; they name one thing eac
 - **view actions** — `show`, `isolate`, `select`, `focus`, `clear`, `open`, `lens`, and `filter`,
   which a tool or panel sends through `/api/view`.
 
+## The groups the code is in
+
+- **subsystem** — a named bundle of folders, each folder in one subsystem; a file belongs to the
+  subsystem whose folder is the longest prefix of its path. It is drawn as a tray on the design campus.
+- **system** — a named group of subsystems, each subsystem in one system. It gathers the subsystems
+  into a larger part of the whole, and is drawn as a larger plate under their trays. Optional: a
+  repository may declare subsystems without any systems.
+
 ## Looking from above
 
 - **insights** — the panel beside the map with five tabs: Changes, Flows, History, Health, and Agents.

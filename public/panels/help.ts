@@ -38,6 +38,17 @@ const legendPanel = document.getElementById("legend") as HTMLElement;
 const legendBody = document.getElementById("legend-body") as HTMLElement;
 
 // One row per subsystem: its colour, its name, what it is for, and the folders it owns.
+function LegendSubsystemRow(name: string, counts: Map<string, number>): string
+{
+  const definition = S.SUBSYSTEM_DEFS[name];
+  const fileCount = counts.get(name) ?? 0;
+  const detail = [definition?.folders?.join(" · ") ?? "", fileCount > 0 ? fileCount + (fileCount === 1 ? " file" : " files") : ""].filter((part) => part !== "").join(" · ");
+  return '<li><i class="dot" style="background:' + ColorForSubsystem(name) + '"></i><span><b>' + EscapeHtml(name) + "</b>" +
+    (definition?.summary ? " — " + EscapeHtml(definition.summary) : "") +
+    (detail !== "" ? '<br><span class="lg-small">' + EscapeHtml(detail) + "</span>" : "") + "</span></li>";
+}
+
+// The subsystems, grouped into the systems the architecture file declares, when it declares any.
 function LegendSubsystems(): string
 {
   if (S.SUBSYSTEMS.length === 0)
@@ -49,16 +60,26 @@ function LegendSubsystems(): string
   {
     counts.set(name, (counts.get(name) ?? 0) + 1);
   }
-  const rows = S.SUBSYSTEMS.map((name) =>
+  if (S.SYSTEMS.length === 0)
   {
-    const definition = S.SUBSYSTEM_DEFS[name];
-    const fileCount = counts.get(name) ?? 0;
-    const detail = [definition?.folders?.join(" · ") ?? "", fileCount > 0 ? fileCount + (fileCount === 1 ? " file" : " files") : ""].filter((part) => part !== "").join(" · ");
-    return '<li><i class="dot" style="background:' + ColorForSubsystem(name) + '"></i><span><b>' + EscapeHtml(name) + "</b>" +
-      (definition?.summary ? " — " + EscapeHtml(definition.summary) : "") +
-      (detail !== "" ? '<br><span class="lg-small">' + EscapeHtml(detail) + "</span>" : "") + "</span></li>";
+    return '<ul class="lg-list">' + S.SUBSYSTEMS.map((name) => LegendSubsystemRow(name, counts)).join("") + "</ul>";
+  }
+  const grouped = new Set<string>();
+  const blocks = S.SYSTEMS.map((system) =>
+  {
+    const definition = S.SYSTEM_DEFS[system];
+    const members = (definition?.subsystems ?? []).filter((name) => S.SUBSYSTEMS.includes(name));
+    for (const name of members) grouped.add(name);
+    return "<h4>" + EscapeHtml(system) + "</h4>" +
+      (definition?.summary ? '<p class="hint">' + EscapeHtml(definition.summary) + "</p>" : "") +
+      '<ul class="lg-list">' + members.map((name) => LegendSubsystemRow(name, counts)).join("") + "</ul>";
   });
-  return '<ul class="lg-list">' + rows.join("") + "</ul>";
+  const ungrouped = S.SUBSYSTEMS.filter((name) => !grouped.has(name));
+  if (ungrouped.length > 0)
+  {
+    blocks.push("<h4>Ungrouped</h4><ul class=\"lg-list\">" + ungrouped.map((name) => LegendSubsystemRow(name, counts)).join("") + "</ul>");
+  }
+  return blocks.join("");
 }
 
 // The layer ladder, bottom plane first, so what a file may import reads top to bottom.
@@ -85,9 +106,10 @@ function LegendModel(): string
 {
   return '<div class="lg-model">' +
     LegendRow(0, "Repository", "the codebase this map draws", "") +
-    LegendRow(1, "Subsystem", "a bundle of folders", "tray") +
-    LegendRow(2, "Folder", "where that subsystem's files sit", "district") +
-    LegendRow(3, "File", "one text file", "box") +
+    LegendRow(1, "System", "a group of subsystems", "") +
+    LegendRow(2, "Subsystem", "a bundle of folders", "tray") +
+    LegendRow(3, "Folder", "where that subsystem's files sit", "district") +
+    LegendRow(4, "File", "one text file", "box") +
     LegendRow(1, "Layer", "a file's job in the stack", "plane") +
     LegendRow(2, "Rule", "a file imports its own layer or a lower one", "") +
     LegendRow(1, "Operation", "one thing the software does", "building") +

@@ -12,7 +12,7 @@ const Block = `${BlockStart}
 ## Codespace map
 
 \`.codespace/architecture.json\` says what each file in this repository is for, and which layer
-it sits on, and which subsystems bundle its folders; the Codespace map is drawn from it. Keep it true as you work: when you add, move, rename,
+it sits on, and which subsystems bundle its folders and which systems group those subsystems; the Codespace map is drawn from it. Keep it true as you work: when you add, move, rename,
 delete, or change what a file is for, update its entry in the same change. Explanations of what the code's
 classes, functions, and steps are for go in that entry's \`notes\`, not in comments in the code. The format and
 the rules are in \`.codespace/README.md\`.
@@ -33,6 +33,7 @@ change to the code carries its entry along. **Whoever changes a file updates its
 - **A file is deleted:** delete its entry.
 - **A file's job changes:** rewrite its summary, and change its layer or tags if they no longer fit.
 - **A folder is added or its purpose changes:** add or update its entry under \`folders\`, and list it under the \`subsystems\` entry that owns it.
+- **A subsystem is added or its role changes:** add or update it under \`subsystems\`, and list it under the \`systems\` entry that groups it.
 
 ## The file
 
@@ -40,6 +41,7 @@ change to the code carries its entry along. **Whoever changes a file updates its
 {
   "layers": ["config", "data", "api", "ui", "entry", "tests"],
   "subsystems": { "server": { "summary": "What this part of the app is for.", "folders": ["src/api"] } },
+  "systems": { "Backend": { "summary": "The parts behind the page.", "subsystems": ["server"] } },
   "files": {
     "src/api/orders.ts": {
       "layer": "api",
@@ -60,6 +62,8 @@ change to the code carries its entry along. **Whoever changes a file updates its
 - **summary:** one plain sentence on what the file is *for*, not how it works.
 - **subsystems:** a named bundle of folders, each with a summary. A file has no subsystem field: it belongs to
   the subsystem whose folder is the longest prefix of its path, and a folder is listed under one subsystem only.
+- **systems** (optional): a group of subsystems, each with a summary. It names subsystems that already exist,
+  holds at least one, and a subsystem belongs to one system; a subsystem in no system is reported.
 - **layer:** the file's level in the stack, from \`layers\` (listed bottom first). It is the file's job, not its
   subsystem and not its folder.
 - **tags:** its roles, primary first, from ${TAG_VOCABULARY.map((tag) => `\`${tag}\``).join(', ')}. Other tags are stored and shown grey.

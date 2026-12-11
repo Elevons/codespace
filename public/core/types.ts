@@ -126,6 +126,8 @@ export interface IGraph
     subsystems: Map<string, string>;
     subsystemOrder: string[];
     subsystemDefs: Record<string, ISubsystemDef>;
+    systemOrder: string[];
+    systemDefs: Record<string, ISystemDef>;
     summaries: Map<string, string>;
     symbols: Map<string, string[]>;
     changes: Map<string, number>;
@@ -138,6 +140,12 @@ export interface ISubsystemDef
 {
     summary?: string;
     folders: string[];
+}
+
+export interface ISystemDef
+{
+    summary?: string;
+    subsystems: string[];
 }
 
 export interface IDesign

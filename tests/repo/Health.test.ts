@@ -14,6 +14,7 @@ function BuildArchitecture(): IArchitecture
             'src/ui.ts': { layer: 'ui', tags: ['ui'], summary: 'The screen.' },
             'src/orphan.ts': { layer: 'ui', tags: ['ui'] },
         },
+        systems: {},
         folders: {}, operations: {}, data: {},
         warnings: [],
         error: '',

@@ -42,12 +42,34 @@
       "folders": ["public"]
     },
     "map-view": {
-      "summary": "The 3D map's view: the city's treemap, import wires, pads, labels, and shared thin-instance primitives, drawn on one Babylon scene with the design campus's tray, hex, drill, and circuit layouts, its holographic projections, and its runtime, lenses, and docked sheet.",
+      "summary": "The 3D map's view: the city's treemap, import wires, pads, labels, and shared thin-instance primitives, drawn on one Babylon scene with the design campus's system, tray, hex, drill, and circuit layouts, its holographic projections, and its runtime, lenses, and docked sheet.",
       "folders": ["public/render", "public/codespace"]
     },
     "deployment": {
       "summary": "The side feature that ships Codespace to other agents: a Tauri desktop shell, a stdio MCP server that reads the map server's tools and forwards an agent's calls to the live map, an installer that connects a machine's coding agents, and the release workflow that builds them.",
       "folders": ["desktop", ".github"]
+    }
+  },
+  "systems": {
+    "Map": {
+      "summary": "The interactive 3D map: its shared domain data, its render and design views, its docked panels, and the page shell that starts it.",
+      "subsystems": ["map-core", "map-data", "map-view", "ui-panels", "page-shell"]
+    },
+    "Ingest": {
+      "summary": "Reading a repository and writing its architecture file: the reader, the CLI, and the describe passes that fill it in.",
+      "subsystems": ["reader", "ingest"]
+    },
+    "Server": {
+      "summary": "Serving the map over HTTP and carrying an agent's reads, edits, and commands to the page.",
+      "subsystems": ["server"]
+    },
+    "Deployment": {
+      "summary": "Shipping Codespace to other machines: the desktop shell, the MCP bridge, the installer, and the release workflow.",
+      "subsystems": ["deployment"]
+    },
+    "Housekeeping": {
+      "summary": "The repository's own prose, saved metadata, and test suites.",
+      "subsystems": ["documentation", "metadata", "test-suite"]
     }
   },
   "files": {
@@ -371,12 +393,15 @@
     "public/codespace/campusbuild.ts": {
       "layer": "render",
       "tags": ["ui", "core"],
-      "summary": "Builds and disposes the campus from the design, and paints each building's sides and roof."
+      "summary": "Builds and disposes the campus from the design: the buildings, the subsystem trays, the system plates that gather trays by system, the data hexagons, and each building's painted sides and roof.",
+      "notes": {
+        "BuildSystemPads": "Builds one plate per system: a dim ground plate under the trays of the subsystems the system groups, a bright edge in the colour of its first subsystem, and the system's name lying along the plate's left edge. A plate is built once and moved every frame, like a tray."
+      }
     },
     "public/codespace/campusplace.ts": {
       "layer": "render",
       "tags": ["ui", "core"],
-      "summary": "Places the campus every frame: eases buildings toward their goals, pools boxes, and tints them by the active lens.",
+      "summary": "Places the campus every frame: eases buildings, trays, and the system plates under them toward their goals, pools boxes, and tints them by the active lens.",
       "notes": {
         "PlaceCampus": "Writes the campus into its thin-instance buffers: every building into the look it wears now with the colour multiplier that look carries (the filter's ghost, the open subsystem's step back, the Churn lens's heat, a live edit's pulse, the agent's own colour), every hexagon into its own, each at the place it stands. A copy is written only when its place or its look changed, so a settled campus sends nothing to the GPU. A building that is the focus or is pulsing leaves the batch (its slot hidden in every field, spot.look becomes pooled) and borrows a pooledBox, written every pass: its world matrix is recomputed at once so a pick in the same frame hits it; tint baked into its vertex colours, outline EdgeHot at width 8, or OpPulseGreen at alpha .85 and width 5+5*share while pulsing, so each highlighted building carries its own outline. Pool meshes not borrowed this pass are disabled at the end.",
         "IPooledBox": "The n-th pooled building of a placeCampus pass: made on first need (emissive white, vertex-coloured like a batched building, pickable, glow-excluded, its own EdgeHot copy as edgesColor) and kept for the campus's life; its mesh and material are listed with the campus's so disposeCodespace frees them."
@@ -395,7 +420,10 @@
     "public/codespace/codespace.ts": {
       "layer": "model",
       "tags": ["core"],
-      "summary": "Lays out the campus: the trays and the operation buildings that stand on them."
+      "summary": "Lays out the campus: the subsystem trays, the operation buildings that stand on them, and the system plates that gather trays by the system they belong to.",
+      "notes": {
+        "PackGrid": "Packs boxes of the given sizes into a grid as square as it can be, centred in a box of the returned size, keeping a margin around the whole grid. Used twice: once to lay a system's trays out as a block, and once to lay the system blocks out on the campus.\nreturns: each cell's centre, and the grid's width and depth"
+      }
     },
     "public/codespace/design.ts": {
       "layer": "panels",
@@ -412,6 +440,7 @@
         "TrayTints": "The tints the subsystem trays cycle through, one per tray.",
         "GreyTint": "The neutral tint a tray with no subsystem takes.",
         "TrayOrder": "The see-through sorting order a tray plate takes, so its dotted markings never faint out.",
+        "SystemOrder": "The see-through sorting order a system plate takes, below every tray: it is the ground the trays stand on, so a tray plate or a projection floor always lands over it.",
         "HoverGrace": "The milliseconds the pointer may cross empty ground between buildings before a hover clears.",
         "trail": "The subsystem and operation an agent is working in.",
         "Lenses": "The three lenses and their labels.",
@@ -427,6 +456,7 @@
       "tags": ["data", "config"],
       "summary": "The design view's scene-bound pieces: the campus's live state, the colours and tints built from BABYLON, the pooled meshes, the DOM the campus draws into, and the hook slots the sheet and breadcrumbs fill so the campus can call them. The pure constants and lookups live in designconst.",
       "notes": {
+        "ISystemPad": "A system's plate: the larger border drawn under the trays of the subsystems it groups. Like a tray it is built once and moved every frame, and its tint comes from its first subsystem, so a system reads as one block.",
         "ITray.blocker": "An invisible wall over the tray, as tall as its buildings: it takes the tap while its subsystem is closed. It is kept out of the draw entirely (`isVisible` false), since nothing is ever seen of it and a pick's own predicate decides whether it answers.",
         "IField": "One thin-instanced mesh of the campus and the buffer that holds its copies: the buildings draw as three of them, one per outline (plain, changed, dim), and the data hexagons as three, one per alpha (unlit, lit, ghost), so a campus of any size is a handful of draws rather than a mesh and a material apiece. Each field's outline colour is its own Color4 copy, never a shared constant.",
         "TintOver": "The one multiplier per channel that takes a building's own baked colours to a blend toward a colour: the same blend paintBuilding wrote into the vertex colours, now one number the whole copy rides on. Its constants are the Churn and live-edit tints.",
@@ -694,9 +724,11 @@
     "public/core/subsystems.ts": {
       "layer": "model",
       "tags": ["core"],
-      "summary": "Places a path in its subsystem by the longest folder prefix, and measures how a subsystem spreads over the layers.",
+      "summary": "Places a path in its subsystem by the longest folder prefix, says which system holds each subsystem, and measures how a subsystem spreads over the layers.",
       "notes": {
         "ISubsystemFolders": "What a subsystem needs for a file to be placed in it: the folders it owns.",
+        "ISystemSubsystems": "What a system needs to hold a subsystem: the subsystems it groups.",
+        "SystemOfSubsystems": "Which system holds each subsystem: the one that names it first, matching the reader. A subsystem in no system is absent from the map.\nsystems: the declared systems, by name\nReturns the system's name for each subsystem it holds",
         "InsideFolder": "Whether a path is a folder or inside it, by whole path segments rather than characters.",
         "SubsystemOfPath": "The subsystem a path belongs to: the one whose folder is the longest prefix of the path.\nsubsystems: the declared subsystems, by name\npath: a repository-relative file or folder path\nReturns the subsystem's name, or undefined when no subsystem owns the path",
         "ISubsystemSpread": "Where an operation stands: the subsystem that owns most of its files, and the others it touches.",
@@ -1087,7 +1119,7 @@
     "public/panels/help.ts": {
       "layer": "panels",
       "tags": ["ui"],
-      "summary": "The Help card and the Legend card that explains the map's colours, layers, and subsystems."
+      "summary": "The Help card and the Legend card that explains the map's colours, layers, subsystems, and systems."
     },
     "public/panels/info.ts": {
       "layer": "panels",
@@ -1527,7 +1559,7 @@
     "src/repo/describe/Architecture.ts": {
       "layer": "repo",
       "tags": ["core", "data"],
-      "summary": "Reads and validates the architecture file, and places a file in the subsystem that owns its folder. Writing it is delegated to ArchitectureWrite.",
+      "summary": "Reads and validates the architecture file, places a file in the subsystem that owns its folder, and gathers those subsystems into systems. Writing it is delegated to ArchitectureWrite.",
       "notes": {
         "IFileEntry": "What the architecture file says about one file.",
         "IFileEntry.layer": "The layer the file belongs to.",
@@ -1537,9 +1569,13 @@
         "ISubsystemEntry": "What the architecture file says about one subsystem: a named bundle of folders.",
         "ISubsystemEntry.summary": "What the subsystem is for, in a sentence.",
         "ISubsystemEntry.folders": "The folders it owns. A file belongs to the subsystem whose folder is the longest prefix of its path.",
+        "ISystemEntry": "What the architecture file says about one system: a named group of subsystems.",
+        "ISystemEntry.summary": "What the system is for, in a sentence.",
+        "ISystemEntry.subsystems": "The subsystems it groups. A subsystem belongs to one system.",
         "IArchitecture": "A repository's architecture, as the map reads it.",
         "IArchitecture.layers": "The layer names, bottom plane first.",
         "IArchitecture.subsystems": "The subsystems, by name. Each is a bundle of folders; a file's subsystem is derived from its path.",
+        "IArchitecture.systems": "The systems, by name. Each groups subsystems, and a subsystem belongs to one system.",
         "IArchitecture.files": "What is known about each file, by repository-relative path.",
         "IArchitecture.folders": "What each folder is for, in a sentence, by repository-relative path.",
         "IArchitecture.operations": "What the software does, by name: ordered steps over files that read and write data.",
@@ -1572,7 +1608,7 @@
         "RetiredOperationFields": "Operation fields an older architecture file used, dropped on the next write.",
         "FileFields": "The top-level keys a change may carry.",
         "ShapeProblems": "Checks that a change has the shape it claims, before any of it is applied.\npatch: the change to make\nReturns a sentence for each field whose type or shape is wrong",
-        "Serialize": "Writes the file the way it is kept by hand: one entry per file, tags on one line.\nlayers: the layer order\nsubsystems: each subsystem's entry, in the order they were declared\nfiles: each file's entry, by path\nfolders: each folder's entry, by path\noperations: each operation's entry, in the order they were written\ndata: each data entry, in the order they were written\nothers: any other top-level fields the file had, which are kept",
+        "Serialize": "Writes the file the way it is kept by hand: one entry per file, tags on one line.\nlayers: the layer order\nsubsystems: each subsystem's entry, in the order they were declared\nsystems: each system's entry, in the order they were declared\nfiles: each file's entry, by path\nfolders: each folder's entry, by path\noperations: each operation's entry, in the order they were written\ndata: each data entry, in the order they were written\nothers: any other top-level fields the file had, which are kept",
         "Block": "Writes an object of notes with one note per line, in the order they were given.\nnotes: the notes, by name",
         "Inline": "Writes a value on one line, with a space after each comma in a list.\nvalue: the value to write",
         "CleanPath": "A repository-relative path, cleaned the one way: no leading \"./\" or \"/\", no trailing \"/\".",
@@ -1580,6 +1616,8 @@
         "IArchitecturePatch": "A change to the architecture file. Nothing in it is required.",
         "IArchitecturePatch.layers": "The new layer order, replacing the old one.",
         "IArchitecturePatch.subsystems": "Subsystems to add, change, or remove, merged by name. Null removes one.",
+        "IArchitecturePatch.systems": "Systems to add, change, or remove, merged by name. Null removes one; each names declared subsystems.",
+        "ISystemPatch": "A change to one system: an optional summary and the subsystems it groups.",
         "IArchitecturePatch.files": "Changes to individual files by path. A field set to null is removed.",
         "IArchitecturePatch.folders": "Changes to folder summaries by path. Null removes one.",
         "IArchitecturePatch.operations": "Operations to add, change, or remove, merged by name. Null removes one; a field set to null is removed.",
@@ -1972,7 +2010,7 @@
     "src/server/Api.ts": {
       "layer": "api",
       "tags": ["orchestrate", "io"],
-      "summary": "The endpoints the page and the tools use to read the repository and the architecture, change what the map draws, open a thing on its design view, and save one operation, data entry, or subsystem.",
+      "summary": "The endpoints the page and the tools use to read the repository and the architecture, change what the map draws, open a thing on its design view, and save one operation, data entry, subsystem, or system.",
       "notes": {
         "Api.AddActivityAsync": "POST /api/activity: validates the activity against the repository's files, adds it to the view, and answers with the files kept, the paths left out, and dropped when it was noise.",
         "Api.HandleAsync": "Answers one request if it is for these endpoints.\nrequest: the incoming request\nresponse: the response to write\nurl: the request's URL\nworkspace: the repository the request reads, its own ?repo= or the server's\nReturns whether the request was one of these endpoints, and so has been answered",
@@ -1988,7 +2026,7 @@
         "Api.KnownRequests": "The paths a view request names, capped, and kept apart into the repository's files and the rest.",
         "Api.ChangeViewAsync": "Shows files, isolates files, focuses one, or clears what is shown. A show keeps the blocks, marks, and links that exist and lists the rest in unknown.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose map it changes",
         "Api.PickNames": "Keeps the names a change asks for that the architecture declares, and lists the rest.\nvalue: what the change asked for, as sent\nallowed: the names the architecture declares\nReturns the names to keep, and the ones it does not declare",
-        "Api.ChangeDesignAsync": "Creates or changes one operation, data entry, or subsystem and saves it in the architecture file, so what an agent invents is a real thing the map draws and the person can ask for again.\nresponse: the response to write\nbody: the entry, as sent: its kind, its name, and the fields to set\nworkspace: the repository to change",
+        "Api.ChangeDesignAsync": "Creates or changes one operation, data entry, subsystem, or system and saves it in the architecture file, so what an agent invents is a real thing the map draws and the person can ask for again.\nresponse: the response to write\nbody: the entry, as sent: its kind, its name, and the fields to set\nworkspace: the repository to change",
         "Api.EntryList": "The strings a saved entry names, refusing anything that is not a non-empty string.",
         "Api.EntryPaths": "The file paths a saved entry names, refusing any the repository does not hold.",
         "Api.EntryText": "One sentence a saved entry gives, or undefined when it gives none.",
@@ -2868,7 +2906,7 @@
         "writes": ["Live map state"],
         "files": ["public/codespace/codespace.ts", "public/core/rules.ts", "public/codespace/circuit.ts", "public/codespace/boards.ts", "public/codespace/design.ts", "public/codespace/designstate.ts", "public/codespace/designconst.ts", "public/codespace/campusbuild.ts", "public/codespace/campusplace.ts", "public/codespace/lenses.ts", "public/codespace/pick.ts", "public/codespace/choice.ts", "public/codespace/labels.ts", "public/codespace/sheet.ts", "public/codespace/sheetkit.ts", "public/codespace/opsheet.ts"],
         "steps": [
-          { "text": "Pack subsystem trays, operation buildings, and the staggered data hexagon honeycomb.", "files": ["public/codespace/codespace.ts"] },
+          { "text": "Pack the system plates, their subsystem trays, the operation buildings, and the staggered data hexagon honeycomb.", "files": ["public/codespace/codespace.ts"] },
           { "text": "Compute filter visibility, data-lineage traces, and campus framing bounds.", "files": ["public/core/rules.ts"] },
           { "text": "Route orthogonal data-port bus traces and cross-subsystem dashed links.", "files": ["public/codespace/circuit.ts", "public/codespace/boards.ts"] },
           { "text": "Render thin-instanced campus buildings and hexagons, churn tints, and lens switches, and ease them to their places.", "files": ["public/codespace/design.ts", "public/codespace/designstate.ts", "public/codespace/designconst.ts", "public/codespace/campusbuild.ts", "public/codespace/campusplace.ts", "public/codespace/lenses.ts"] },

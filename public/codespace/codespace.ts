@@ -2,17 +2,64 @@ interface ICodespaceInput
 {
   operations: readonly { name: string; subsystem: string | null; files: number }[];
   open?: { name: string; width: number; depth: number } | null;
+  systemOf?: Readonly<Record<string, string>>;
   box?: number;
   gap?: number;
   trayPad?: number;
   trayGap?: number;
+  systemPad?: number;
+  systemGap?: number;
 }
 
 export interface ICodespaceLayout
 {
   trays: { subsystem: string | null; x: number; z: number; width: number; depth: number }[];
+  systems: { name: string; x: number; z: number; width: number; depth: number }[];
   buildings: Map<string, { x: number; z: number; width: number; depth: number; height: number }>;
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number };
+}
+
+// Packs boxes of the given sizes into a grid as square as it can be, centred in a box of the returned
+// size. Each cell is a centre, and `pad` is a margin kept around the whole grid.
+function PackGrid(sizes: readonly { w: number; d: number }[], gap: number, pad: number): { cells: { x: number; z: number }[]; width: number; depth: number }
+{
+  const count = sizes.length;
+  if (count === 0)
+  {
+    return { cells: [], width: 0, depth: 0 };
+  }
+  const columns = Math.max(1, Math.ceil(Math.sqrt(count)));
+  const rows = Math.ceil(count / columns);
+  const columnWidths = new Array<number>(columns).fill(0);
+  const rowDepths = new Array<number>(rows).fill(0);
+  for (let index = 0; index < count; index++)
+  {
+    const column = index % columns, row = Math.floor(index / columns);
+    columnWidths[column] = Math.max(columnWidths[column], sizes[index].w);
+    rowDepths[row] = Math.max(rowDepths[row], sizes[index].d);
+  }
+  const columnStarts: number[] = [];
+  let x = pad;
+  for (const width of columnWidths)
+  {
+    columnStarts.push(x);
+    x += width + gap;
+  }
+  const rowStarts: number[] = [];
+  let z = pad;
+  for (const depth of rowDepths)
+  {
+    rowStarts.push(z);
+    z += depth + gap;
+  }
+  const cells = sizes.map((_size, index) =>
+  {
+    const column = index % columns, row = Math.floor(index / columns);
+    return { x: columnStarts[column] + columnWidths[column] / 2, z: rowStarts[row] + rowDepths[row] / 2 };
+  });
+  const width = columnWidths.reduce((sum, value) => sum + value, 0) + gap * (columns - 1) + pad * 2;
+  const depth = rowDepths.reduce((sum, value) => sum + value, 0) + gap * (rows - 1) + pad * 2;
+  return { cells, width, depth };
 }
 
 function BuildingHeight(files: number): number
@@ -86,6 +133,8 @@ export function CodespaceLayout(input: ICodespaceInput): ICodespaceLayout
   const gap = input.gap ?? 0.9;
   const trayPad = input.trayPad ?? 0.8;
   const trayGap = input.trayGap ?? 2.4;
+  const systemPad = input.systemPad ?? 1.6;
+  const systemGap = input.systemGap ?? 5;
 
   // An operation with no subsystem stands alone on its own tray; the others share the tray of their subsystem.
   const order: string[] = [];
@@ -109,49 +158,59 @@ export function CodespaceLayout(input: ICodespaceInput): ICodespaceLayout
     return PlanTray(entry.subsystem, entry.members, input, box, gap, trayPad);
   });
 
-  const columnCount = Math.max(1, Math.ceil(Math.sqrt(plans.length)));
-  const rowCount = Math.ceil(plans.length / columnCount);
-  const columnWidths = new Array<number>(columnCount).fill(0);
-  const rowDepths = new Array<number>(rowCount).fill(0);
-
-  for (let index = 0; index < plans.length; index++)
+  // Trays are gathered into their system, in the order their subsystems appear. A system is a larger
+  // plate under its trays; a tray whose subsystem is in no system, and one in no subsystem, stand in
+  // one ungrouped cluster with no plate of its own.
+  const systemOf = input.systemOf ?? {};
+  const clusters: { name: string | null; plans: ITrayPlan[] }[] = [];
+  const clusterIndexOf = new Map<string, number>();
+  for (const plan of plans)
   {
-    const plan = plans[index];
-    const columnIndex = index % columnCount;
-    const rowIndex = Math.floor(index / columnCount);
-    columnWidths[columnIndex] = Math.max(columnWidths[columnIndex], plan.width);
-    rowDepths[rowIndex] = Math.max(rowDepths[rowIndex], plan.depth);
+    const system = plan.subsystem === null ? null : systemOf[plan.subsystem] ?? null;
+    const key = system ?? "\u0000";
+    let index = clusterIndexOf.get(key);
+    if (index === undefined)
+    {
+      index = clusters.length;
+      clusterIndexOf.set(key, index);
+      clusters.push({ name: system, plans: [] });
+    }
+    clusters[index].plans.push(plan);
   }
 
-  const columnStarts: number[] = [];
-  let x = 0;
-  for (const width of columnWidths)
-  {
-    columnStarts.push(x);
-    x += width + trayGap;
-  }
+  // Each cluster is a grid of its trays, with a margin kept for the system plate when it has a name.
+  const clusterGrids = clusters.map((cluster) => PackGrid(cluster.plans.map((plan) => ({ w: plan.width, d: plan.depth })), trayGap, cluster.name === null ? 0 : systemPad));
 
-  const rowStarts: number[] = [];
-  let z = 0;
-  for (const depth of rowDepths)
-  {
-    rowStarts.push(z);
-    z += depth + trayGap;
-  }
+  // The clusters sit in a wider grid, so each system reads as one block.
+  const blocks = PackGrid(clusterGrids.map((grid) => ({ w: grid.width, d: grid.depth })), systemGap, 0);
+  const totalWidth = blocks.width;
+  const totalDepth = blocks.depth;
 
-  const totalWidth = plans.length > 0 ? x - trayGap : 0;
-  const totalDepth = plans.length > 0 ? z - trayGap : 0;
+  // Where each tray and each system stands, in the campus's centred coordinates.
+  const trayPlaces = new Map<ITrayPlan, { x: number; z: number }>();
+  const systems: ICodespaceLayout['systems'] = [];
+  for (let index = 0; index < clusters.length; index++)
+  {
+    const cluster = clusters[index], grid = clusterGrids[index], centre = blocks.cells[index];
+    const originX = centre.x - grid.width / 2 - totalWidth / 2;
+    const originZ = centre.z - grid.depth / 2 - totalDepth / 2;
+    if (cluster.name !== null)
+    {
+      systems.push({ name: cluster.name, x: originX + grid.width / 2, z: originZ + grid.depth / 2, width: grid.width, depth: grid.depth });
+    }
+    for (let slot = 0; slot < cluster.plans.length; slot++)
+    {
+      trayPlaces.set(cluster.plans[slot], { x: originX + grid.cells[slot].x, z: originZ + grid.cells[slot].z });
+    }
+  }
 
   const trays: ICodespaceLayout['trays'] = [];
   const buildings: ICodespaceLayout['buildings'] = new Map();
-  for (let index = 0; index < plans.length; index++)
+  for (const plan of plans)
   {
-    const plan = plans[index];
-    const columnIndex = index % columnCount;
-    const rowIndex = Math.floor(index / columnCount);
-    const left = columnStarts[columnIndex] + (columnWidths[columnIndex] - plan.width) / 2 - totalWidth / 2;
-    const front = rowStarts[rowIndex] + (rowDepths[rowIndex] - plan.depth) / 2 - totalDepth / 2;
-    trays.push({ subsystem: plan.subsystem, x: left + plan.width / 2, z: front + plan.depth / 2, width: plan.width, depth: plan.depth });
+    const place = trayPlaces.get(plan)!;
+    trays.push({ subsystem: plan.subsystem, x: place.x, z: place.z, width: plan.width, depth: plan.depth });
+    const left = place.x - plan.width / 2, front = place.z - plan.depth / 2;
     for (const cell of plan.cells)
     {
       buildings.set(cell.name, { x: left + cell.dx, z: front + cell.dz, width: cell.width, depth: cell.depth, height: cell.height });
@@ -160,6 +219,7 @@ export function CodespaceLayout(input: ICodespaceInput): ICodespaceLayout
 
   return {
     trays,
+    systems,
     buildings,
     bounds: { minX: -totalWidth / 2, maxX: totalWidth / 2, minZ: plans.length > 0 ? -totalDepth / 2 : 0, maxZ: totalDepth / 2 }
   };

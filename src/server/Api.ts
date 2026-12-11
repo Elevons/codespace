@@ -470,7 +470,7 @@ export class Api
         const repo = workspace.repo
         const files = await repo.ListFilesAsync()
         const kind = requestBody.kind
-        if (kind !== 'operation' && kind !== 'data' && kind !== 'subsystem') throw new Error('kind must be "operation", "data", or "subsystem".')
+        if (kind !== 'operation' && kind !== 'data' && kind !== 'subsystem' && kind !== 'system') throw new Error('kind must be "operation", "data", "subsystem", or "system".')
         const name = typeof requestBody.name === 'string' ? requestBody.name.trim() : ''
         if (name === '') throw new Error('A name is needed.')
 
@@ -479,6 +479,7 @@ export class Api
         {
             if (kind === 'operation') patch = { operations: { [name]: null } }
             else if (kind === 'data') patch = { data: { [name]: null } }
+            else if (kind === 'system') patch = { systems: { [name]: null } }
             else patch = { subsystems: { [name]: null } }
         }
         else
@@ -486,6 +487,7 @@ export class Api
             const architecture = await Architecture.ReadAsync(repo.Root, files)
             if (kind === 'operation') patch = { operations: { [name]: Api.OperationEntry(requestBody, architecture, files) } }
             else if (kind === 'data') patch = { data: { [name]: Api.DataEntry(requestBody, architecture, files) } }
+            else if (kind === 'system') patch = { systems: { [name]: Api.SystemEntry(requestBody, architecture) } }
             else patch = { subsystems: { [name]: Api.SubsystemEntry(requestBody, architecture, files) } }
         }
 
@@ -495,6 +497,7 @@ export class Api
         let entry: unknown
         if (kind === 'operation') entry = updated.architecture.operations[name]
         else if (kind === 'data') entry = updated.architecture.data[name]
+        else if (kind === 'system') entry = updated.architecture.systems[name]
         else entry = updated.architecture.subsystems[name]
         SendJson(response, 200, { ok: true, kind, name, removed: requestBody.remove === true || undefined, entry: entry ?? null, notes: updated.notes })
     }
@@ -529,9 +532,10 @@ export class Api
     private static ArchitectureSummary(architecture: IArchitecture): object
     {
         const subsystems = Object.fromEntries(Object.entries(architecture.subsystems).map(([name, entry]) => [name, { summary: entry.summary, folders: entry.folders }]))
+        const systems = Object.fromEntries(Object.entries(architecture.systems).map(([name, entry]) => [name, { summary: entry.summary, subsystems: entry.subsystems }]))
         const operations = Object.fromEntries(Object.entries(architecture.operations).map(([name, entry]) => [name, { summary: entry.summary, reads: entry.reads, writes: entry.writes, files: entry.files.length }]))
         const data = Object.fromEntries(Object.entries(architecture.data).map(([name, entry]) => [name, { summary: entry.summary, layer: entry.layer, files: entry.files?.length ?? 0 }]))
-        return { layers: architecture.layers, subsystems, operations, data }
+        return { layers: architecture.layers, subsystems, systems, operations, data }
     }
 
     private static OperationEntry(requestBody: Record<string, unknown>, architecture: IArchitecture, files: string[]): object
@@ -578,6 +582,13 @@ export class Api
             }
         }
         return { summary: Api.EntryText(requestBody.summary, 'summary'), folders }
+    }
+
+    private static SystemEntry(requestBody: Record<string, unknown>, architecture: IArchitecture): object
+    {
+        const subsystems = requestBody.subsystems === undefined ? undefined : Api.EntryList(requestBody.subsystems, 'subsystems')
+        for (const name of subsystems ?? []) if (architecture.subsystems[name] === undefined) throw new Error(`"${name}" is not a subsystem the architecture file declares.`)
+        return { summary: Api.EntryText(requestBody.summary, 'summary'), subsystems }
     }
 
     private static EntryListRaw(requestValue: unknown): unknown[]

@@ -1,7 +1,7 @@
 import { Api } from "../net/endpoint.js";
 import { S, FlashFiles } from "../core/state.js";
 import { FolderOf } from "../core/rules.js";
-import type { IDesign, IGraph, IGraphNode, ISubsystemDef } from "../core/types.js";
+import type { IDesign, IGraph, IGraphNode, ISubsystemDef, ISystemDef } from "../core/types.js";
 import { SubsystemOfPath } from "../core/subsystems.js";
 import type { IBlocksReport } from "../core/blocks.js";
 
@@ -103,6 +103,7 @@ interface IArchitecturePayload
   folders: Record<string, string>;
   layers: string[];
   subsystems: Record<string, ISubsystemDef>;
+  systems?: Record<string, ISystemDef>;
   data?: IDesign["data"];
   operations?: IDesign["operations"];
   error?: string;
@@ -326,6 +327,8 @@ interface IArchitectureMaps
   summaries: Map<string, string>;
   subsystemOrder: string[];
   subsystemDefs: Record<string, ISubsystemDef>;
+  systemOrder: string[];
+  systemDefs: Record<string, ISystemDef>;
 }
 
 function BuildArchitectureMaps(architecture: IArchitecturePayload, paths: string[]): IArchitectureMaps
@@ -366,7 +369,8 @@ function BuildArchitectureMaps(architecture: IArchitecturePayload, paths: string
       subsystems.set(path, owner);
     }
   }
-  return { tags, layers, subsystems, summaries, subsystemOrder: Object.keys(subsystemDefs), subsystemDefs };
+  const systemDefs = architecture.systems ?? {};
+  return { tags, layers, subsystems, summaries, subsystemOrder: Object.keys(subsystemDefs), subsystemDefs, systemOrder: Object.keys(systemDefs), systemDefs };
 }
 
 // Reads the whole codebase through the server and turns it into nodes and edges. Returns null
@@ -424,6 +428,8 @@ async function LoadGraphAsync(since: string | null = null): Promise<IGraph | nul
     subsystems: maps.subsystems,
     subsystemOrder: maps.subsystemOrder,
     subsystemDefs: maps.subsystemDefs,
+    systemOrder: maps.systemOrder,
+    systemDefs: maps.systemDefs,
     summaries: maps.summaries,
     symbols: readings.symbols,
     changes,

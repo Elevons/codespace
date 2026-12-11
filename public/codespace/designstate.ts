@@ -125,6 +125,22 @@ export interface ITray
   blocker: BABYLON.Mesh | null;
 }
 
+// A system's plate: the larger border drawn under the trays of the subsystems it groups.
+export interface ISystemPad
+{
+  name: string;
+  tint: string;
+  goal: { x: number; z: number; w: number; d: number };
+  x: number;
+  z: number;
+  w: number;
+  d: number;
+  plate: BABYLON.Mesh;
+  edge: BABYLON.Mesh;
+  material: BABYLON.StandardMaterial;
+  tag: HTMLElement | null;
+}
+
 export interface IDatum
 {
   name: string;
@@ -152,6 +168,7 @@ export interface ICodespace
 {
   spots: ISpot[];
   trays: ITray[];
+  systems: ISystemPad[];
   data: IDatum[];
   owner: Map<string, ISpot>;
   buildings: Map<SpotLook, IField>;

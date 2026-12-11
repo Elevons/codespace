@@ -191,6 +191,15 @@ function CollectIssues(architecture: IArchitecture, subsystems: Record<string, I
             issues.push(`No subsystem owns ${unowned.length === 1 ? 'the folder' : 'these folders'} ${unowned.slice(0, size).map((folder) => `"${folder}"`).join(', ')}${unowned.length > size ? ', …' : ''}; add each to a subsystem's folders.`)
         }
     }
+    if (Object.keys(architecture.systems).length > 0)
+    {
+        const grouped = new Set(Object.values(architecture.systems).flatMap((entry) => entry.subsystems))
+        const ungrouped = subsystemNames.filter((name) => !grouped.has(name))
+        if (ungrouped.length > 0)
+        {
+            issues.push(`No system groups ${ungrouped.length === 1 ? 'the subsystem' : 'these subsystems'} ${ungrouped.slice(0, size).map((name) => `"${name}"`).join(', ')}${ungrouped.length > size ? ', …' : ''}; add each to a system's subsystems.`)
+        }
+    }
     for (const [name, profile] of Object.entries(subsystems))
     {
         const used = Object.keys(profile.layers)

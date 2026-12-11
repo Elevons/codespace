@@ -19,6 +19,7 @@ Node 22.19 or newer is required. Run `npm run build` after touching any `public/
 1. **Keep `.codespace/architecture.json` true in the same change.** When you add, move, rename, delete, or repurpose a file, update `.codespace/architecture.json` (by editing it or via `src/cli/Cli.ts apply` — all-or-nothing validation).
    - **Layers** (bottom plane first): `docs`, `config`, `model`, `data`, `repo`, `api`, `render`, `panels`, `shell`, `entry`, `tests`. Layers are shared across subsystems.
    - **Subsystems**: named bundles of folders (`summary`, `folders`). A file has no `subsystem` field; it belongs to the longest-prefix folder (`SubsystemOfPath` in `public/core/subsystems.ts`).
+   - **Systems**: named groups of subsystems (`summary`, `subsystems`), each subsystem in one system. Optional: a repository may declare subsystems without systems.
    - **Tags**: `entry`, `orchestrate`, `core`, `data`, `io`, `ui`, `config`, `test` (canonical colors in `public/core/tags.ts`). Unknown tags draw grey.
    - **Notes, not source comments**: put declaration and step explanations in `files[path].notes` (`Name`, `Class.member`, `Name:1`). Do **not** add JSDoc (`/** … */`) or `//>` step comments to source files; keep code comments to a short *why*. Max 2000 chars per summary or note.
    - **Operations & data**: keep every described non-skipped file placed in an operation step or data entry, keep `files` on each operation matching its `steps[].files`, and use plain words (no filenames) in `step.text`. See `docs/architecture.md` for full schema and UI rules.
@@ -63,11 +64,11 @@ node --experimental-transform-types src/cli/Cli.ts lift-notes --repo .
 
 - `GET /api/endpoints` and `GET /api/tools` publish the full route and tool manifests from `src/server/Endpoints.ts` and `src/server/Tools.ts`.
 - `POST /api/view` updates every open page with actions `show` (`trace`, `title`, `note`, `files`; max 1000 files, 2000 chars/note, 120 title), `focus`, `isolate`, `select`, `clear`, `open` (`operation` | `subsystem` | `datum` | `root`), `lens` (`design` | `folders` | `churn`), and `filter` (`subsystems`, `layers`). Unknown paths return in `unknown`.
-- `POST /api/design` creates, updates, or removes (`remove: true`) one `operation`, `data`, or `subsystem` through the same writer as `apply`.
+- `POST /api/design` creates, updates, or removes (`remove: true`) one `operation`, `data`, `subsystem`, or `system` through the same writer as `apply`.
 - `POST /api/activity` accepts `{agent?, kind, paths?, text?}` (`read` | `search` | `edit` | `run` | `say` | `narrate` | `end`) or raw tool events (`MapToolCall`), keeps up to 50 paths (`folder/` kept for searches) and 200 trail entries, drops noise/2s duplicates, and returns `{ok, kind, paths, folders, unknown, dropped?}`. `GET /api/activity` returns `{trail, live, agents}` (loopback only).
 - `?repo=<abs-path>` opens a separate workspace side-by-side (up to 16 LRU; pinned pages disable switching).
 - Write routes (`POST /api/view`, `/api/repo`, `/api/flows`, `/api/ingest/next`, `POST`/`DELETE /api/architecture`, `POST /api/design`, `/api/activity`) allow localhost only unless started with `--allow-writes`.
-- Jobs are tools: `ingest_status`, `next`, `refine`, `design`, `save_operation`, `save_data`, `save_subsystem`, `apply` (also how block `notes` are written), and `narrate` and `report_activity` for the activity trail. `GET /api/tools` lists them.
+- Jobs are tools: `ingest_status`, `next`, `refine`, `design`, `save_operation`, `save_data`, `save_subsystem`, `save_system`, `apply` (also how block `notes` are written), and `narrate` and `report_activity` for the activity trail. `GET /api/tools` lists them.
 - The code viewer shows each declaration's `notes` from `architecture.json`; no route asks a model for summaries.
 
 ## Layout worth knowing
@@ -84,7 +85,7 @@ node --experimental-transform-types src/cli/Cli.ts lift-notes --repo .
 ## Codespace map
 
 `.codespace/architecture.json` says what each file in this repository is for, and which layer
-it sits on, and which subsystems bundle its folders; the Codespace map is drawn from it. Keep it true as you work: when you add, move, rename,
+it sits on, and which subsystems bundle its folders and which systems group those subsystems; the Codespace map is drawn from it. Keep it true as you work: when you add, move, rename,
 delete, or change what a file is for, update its entry in the same change. Explanations of what the code's
 classes, functions, and steps are for go in that entry's `notes`, not in comments in the code. The format and
 the rules are in `.codespace/README.md`.

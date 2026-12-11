@@ -55,6 +55,7 @@ function ArgumentsFor(tool: IMapTool, other: string): Record<string, unknown>
         case 'save_operation': return { name: 'Serves the file', summary: 'Answers with the value.', files: ['src/a.ts'], reads: ['The value'], steps: [{ text: 'Read the value.', files: ['src/b.ts'] }] }
         case 'save_data': return { name: 'The answer', summary: 'What the server answers with.', layer: 'top', files: ['src/a.ts'] }
         case 'save_subsystem': return { name: 'metadata', summary: 'The map\u2019s own records.', folders: ['.codespace'] }
+        case 'save_system': return { name: 'Map', summary: 'The map and its parts.', subsystems: ['core'] }
         case 'next': case 'refine': return { size: 2 }
         case 'apply': return { files: { 'src/b.ts': { summary: 'The value.', layer: 'base', tags: ['core'] } } }
         default: return {}
@@ -124,6 +125,7 @@ test('The map serves its tool list, and every tool answers through the real serv
         assert.deepEqual(saved.operations['Serves the file'].reads, ['The value'])
         assert.equal(saved.data['The answer'].layer, 'top', 'a saved data entry is kept')
         assert.deepEqual(saved.subsystems.metadata.folders, ['.codespace'], 'a saved subsystem is kept')
+        assert.deepEqual(saved.systems.Map.subsystems, ['core'], 'a saved system is kept')
     }
     finally { await stop(); await removeTemp(root, other, publicRoot) }
 })

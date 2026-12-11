@@ -6,7 +6,7 @@ import { IsExtraFolder } from "../data/folders.js";
 import { PassesSliceValues, type GroupAxis } from "./filter.js";
 import { FolderColor, FolderOf, IsFileVisible as IsFileVisiblePure, LayerRank as LayerRankPure, MixHex, NodeMatchesFilters as NodeMatchesFiltersPure, SizeColor } from "./rules.js";
 import { QuietHex, TAG_COLORS, UnassignedHex, type Tag } from "./tags.js";
-import type { IBox, ICamGoal, ColorBy, IDesign, IFileRecord, IFileSpot, IGraphNode, IOutlinerState, ISubsystemDef, ITrace } from "./types.js";
+import type { IBox, ICamGoal, ColorBy, IDesign, IFileRecord, IFileSpot, IGraphNode, IOutlinerState, ISubsystemDef, ISystemDef, ITrace } from "./types.js";
 
 // ---- constants ----
 export const FILE_SIZE = 0.72, FILE_H = 0.46;
@@ -64,6 +64,8 @@ export const S = {
   LAYERS: [] as string[],                      // the layer names, bottom plane first
   SUBSYSTEMS: [] as string[],                     // the declared subsystem names, in deck order
   SUBSYSTEM_DEFS: {} as Record<string, ISubsystemDef>, // the declared subsystems and the folders each owns
+  SYSTEMS: [] as string[],                        // the declared system names, in deck order
+  SYSTEM_DEFS: {} as Record<string, ISystemDef>,  // the declared systems and the subsystems each groups
   outliner: {
     query: "",
     subsystems: new Set<string>(),

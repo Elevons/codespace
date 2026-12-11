@@ -81,6 +81,36 @@ test('Heights are clamped and the open operation takes its footprint', () =>
     assert.equal(layout.buildings.get('a')?.width, 2.6)
 })
 
+test('Trays are clustered by their system, and each system reports a plate that holds them', () =>
+{
+    const layout = CodespaceLayout({ operations, systemOf: { one: 'First', two: 'First' } })
+    const plate = layout.systems.find((system) => system.name === 'First')
+    assert.ok(plate !== undefined)
+    const Inside = (box: IBox): boolean =>
+        box.x - box.width / 2 >= plate.x - plate.width / 2 - 1e-9 && box.x + box.width / 2 <= plate.x + plate.width / 2 + 1e-9
+        && box.z - box.depth / 2 >= plate.z - plate.depth / 2 - 1e-9 && box.z + box.depth / 2 <= plate.z + plate.depth / 2 + 1e-9
+    for (const tray of layout.trays.filter((one) => one.subsystem === 'one' || one.subsystem === 'two'))
+    {
+        assert.ok(Inside(tray), 'a grouped tray stands within its system plate')
+    }
+    for (const tray of layout.trays.filter((one) => one.subsystem === null))
+    {
+        assert.ok(!Inside(tray), 'an ungrouped tray stands outside every system')
+    }
+    // Every building still sits inside a tray of its own subsystem, and the layout is deterministic.
+    const owner = new Map(operations.map((operation) => [operation.name, operation.subsystem]))
+    for (const [name, building] of layout.buildings)
+    {
+        const holds = layout.trays.some((tray) => tray.subsystem === owner.get(name)
+            && building.x - building.width / 2 >= tray.x - tray.width / 2 - 1e-9 && building.x + building.width / 2 <= tray.x + tray.width / 2 + 1e-9
+            && building.z - building.depth / 2 >= tray.z - tray.depth / 2 - 1e-9 && building.z + building.depth / 2 <= tray.z + tray.depth / 2 + 1e-9)
+        assert.ok(holds, `${name} stands inside a tray of its subsystem`)
+    }
+    assert.deepEqual(layout, CodespaceLayout({ operations, systemOf: { one: 'First', two: 'First' } }))
+    // With no systems declared, there are no plates and the layout is the plain tray grid.
+    assert.deepEqual(CodespaceLayout({ operations }).systems, [])
+})
+
 test('The layout is deterministic and empty input gives an empty codespace', () =>
 {
     assert.deepEqual(CodespaceLayout({ operations }), CodespaceLayout({ operations }))

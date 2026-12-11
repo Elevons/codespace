@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { SpreadOfFiles, SubsystemOfPath } from '../../public/core/subsystems.ts'
+import { SpreadOfFiles, SubsystemOfPath, SystemOfSubsystems } from '../../public/core/subsystems.ts'
 
 const subsystems = {
     repo: { folders: ['src/repo'] },
@@ -35,4 +35,14 @@ test('An operation stands on the subsystem owning most of its files, ties to the
     const none = SpreadOfFiles(subsystems, ['README.md'])
     assert.equal(none.principal, undefined)
     assert.deepEqual(none.others, [])
+})
+
+test('A subsystem belongs to the first system that names it, and one in no system is absent', () =>
+{
+    const owner = SystemOfSubsystems({
+        Map: { subsystems: ['page', 'map-core'] },
+        Backend: { subsystems: ['server', 'page'] },
+    })
+    assert.deepEqual(owner, { page: 'Map', 'map-core': 'Map', server: 'Backend' })
+    assert.deepEqual(SystemOfSubsystems({}), {})
 })
