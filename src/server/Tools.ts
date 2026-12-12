@@ -5,6 +5,7 @@ import { BlockOutlineLimit, DiffByteLimit, DiffPathLimit, MaxFileNote, MaxNote, 
 import { ActivityKinds, MaxActivityPaths, MaxActivityText } from '../../public/data/activity.ts'
 import { MapLenses, MaxFlowName, OpenKinds } from '../../public/data/flows.ts'
 import { MaxNeighbourDepth } from '../../public/data/neighbours.ts'
+import { MaxContextPaths } from '../../public/data/context.ts'
 import { BlockArgument, LinksArgument, MarksArgument } from './MarkSchema.ts'
 import { TAG_VOCABULARY } from '../../public/core/tags.ts'
 
@@ -163,7 +164,21 @@ a repository that one file belongs to.`,
     },
     {
         name: 'shown', method: 'GET', path: '/api/view', writes: false, parameters: NoArguments,
-        description: 'Returns the files, blocks, marks and links that the map shows now and the files that it isolates. If the map shows no files, shown is null. If it isolates no files, isolated is null.',
+        description: `Returns what the map is showing now: the files, blocks, marks and links it shows (shown), the files it isolates (isolated), and the files it selects (selected).
+visible lists every one of those files' paths together, so it answers "which files are in the current view".
+The answer carries no code of those files. Call file_context with one of the visible paths to read what that file imports and exports.
+shown is null when the map shows no files, isolated when it isolates none, and selected when it selects none.`,
+    },
+    {
+        name: 'file_context', method: 'GET', path: '/api/context', writes: false,
+        description: `Returns, for the files named, what each one is and what it connects to: its summary, layer, and tags from the architecture file, and its imports (the files it imports) and exports (the names it offers other files).
+Use it after shown to read the files in the current view, in one call with up to ${MaxContextPaths} of the visible paths.
+A path that is not a file in the repository is listed in unknown and is left out.`,
+        parameters: {
+            type: 'object',
+            properties: { path: PathArgument(`A file path, relative to the repository root. May be repeated, up to ${MaxContextPaths} paths in all.`) },
+            required: ['path'], additionalProperties: false,
+        },
     },
     {
         name: 'show', method: 'POST', path: '/api/view', fixed: { action: 'show' }, writes: true,

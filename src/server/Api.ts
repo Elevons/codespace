@@ -10,6 +10,8 @@ import { Graph } from '../repo/read/Graph.ts'
 import { ScanSecretsAsync, Survey } from '../repo/report/Health.ts'
 import { JsonStore } from '../repo/JsonStore.ts'
 import { Neighbours } from '../repo/report/Neighbours.ts'
+import { Context } from '../repo/report/Context.ts'
+import { MaxContextPaths, ViewContextNote, VisibleFiles, type IViewAnswer } from '../../public/data/context.ts'
 import { ClampSize, DefaultBatch, StatusAsync } from '../repo/describe/Ingest.ts'
 import { TakeNextAsync } from '../repo/describe/Next.ts'
 import { DefaultRefineSize, Refine } from '../repo/describe/Refine.ts'
@@ -128,6 +130,11 @@ export class Api
             const neighbours = Neighbours(snapshot.edges, file, depth)
             SendJson(response, 200, { ok: true, path: file, depth, paths: neighbours.map((item) => item.path), neighbours })
         }
+        else if (path === '/api/context' && reading)
+        {
+            const requested = [...new Set(url.searchParams.getAll('path').map((each) => each.trim()).filter((each) => each !== ''))].slice(0, MaxContextPaths)
+            SendJson(response, 200, { ok: true, ...await Context.ReadAsync(workspace.repo, requested) }, request)
+        }
         else if (path === '/api/flows' && reading)
         {
             try
@@ -147,7 +154,15 @@ export class Api
                 SendJson(response, 400, { error: (error as Error).message })
             }
         }
-        else if (path === '/api/view' && reading) SendJson(response, 200, { shown: view.Shown, isolated: view.Isolated, selected: view.Selected })
+        else if (path === '/api/view' && reading)
+        {
+            const body: IViewAnswer = {
+                shown: view.Shown, isolated: view.Isolated, selected: view.Selected,
+                visible: VisibleFiles(view.Shown, view.Isolated, view.Selected),
+                context: ViewContextNote,
+            }
+            SendJson(response, 200, body)
+        }
         else if (path === '/api/activity' && reading)
         {
             // What the agent says and reads can be private, so it is kept to this machine.

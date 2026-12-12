@@ -42,6 +42,7 @@ export const Endpoints: readonly IEndpoint[] = [
     { method: 'POST', path: '/api/design', access: 'write' },
     { method: 'GET', path: '/api/health', access: 'read' },
     { method: 'GET', path: '/api/neighbours', access: 'read' },
+    { method: 'GET', path: '/api/context', access: 'file', fileParams: ['path'] },
     { method: 'GET', path: '/api/flows', access: 'read' },
     { method: 'POST', path: '/api/flows', access: 'write' },
     { method: 'GET', path: '/api/view', access: 'read' },

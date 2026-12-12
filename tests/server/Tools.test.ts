@@ -41,6 +41,7 @@ function ArgumentsFor(tool: IMapTool, other: string): Record<string, unknown>
         case 'graph': return { folder: 'src' }
         case 'show': return { trace: true, title: 'A route', files: [{ path: 'src/a.ts', note: 'First.' }, { path: 'src/b.ts', note: 'Second.' }] }
         case 'neighbours': return { path: 'src/a.ts', depth: 1 }
+        case 'file_context': return { path: 'src/a.ts' }
         case 'tour': return { draft: true }
         case 'save_flow': return { flow: { name: 'Tool test', title: 'A flow', trace: true, files: [{ path: 'src/a.ts', note: 'First.' }, { path: 'src/b.ts', note: 'Second.' }] } }
         case 'show_flow': case 'delete_flow': return { name: 'Tool test' }

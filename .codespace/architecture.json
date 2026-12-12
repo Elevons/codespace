@@ -853,6 +853,30 @@
         "IActivity.paths": "Repository-relative files; a folder the agent searched or listed is kept too, with a trailing slash (`src/server/`)."
       }
     },
+    "public/data/context.ts": {
+      "layer": "model",
+      "tags": ["data"],
+      "summary": "The shape of what one visible file is and what it connects to, shared by the server that reads it and the page that could show it, with the note that tells a model to ask for a file's imports and exports.",
+      "notes": {
+        "#file": "Per-file context for the map's current view, shared by the server that builds it and the page that could draw it, so a field rename cannot drift across the wire. Pure types and one pure helper, no I/O.",
+        "MaxContextPaths": "The most file paths one file_context call may name.",
+        "IFileContext": "One file the map is looking at: what it is and what it connects to.",
+        "IFileContext.path": "The repository-relative path.",
+        "IFileContext.summary": "What the file is for, from the architecture file, or missing.",
+        "IFileContext.layer": "The layer the file sits on, from the architecture file, or missing.",
+        "IFileContext.tags": "The role tags the file carries, from the architecture file, or missing.",
+        "IFileContext.imports": "The files this file imports, among the repository's files.",
+        "IFileContext.exports": "The names this file offers other files.",
+        "IViewAnswer": "What GET /api/view answers: the shown, isolated, and selected state, every visible path together, and the note that points at file_context.",
+        "IViewAnswer.shown": "What the map is showing now, or null.",
+        "IViewAnswer.isolated": "The files the map isolates, or null.",
+        "IViewAnswer.selected": "The files the map selects, or null.",
+        "IViewAnswer.visible": "Every file the view names now: the shown steps, the isolated files, and the selected files, each once.",
+        "IViewAnswer.context": "The sentence telling a model to call file_context for a visible file's imports and exports.",
+        "ViewContextNote": "That sentence, kept in one place so the route and its tool say the same thing.",
+        "VisibleFiles": "Every file the view names now, in the map's order, each file kept once.\nshown: what the map is showing, or null\nisolated: the files the map isolates, or null\nselected: the files the map selects, or null"
+      }
+    },
     "public/data/flows.ts": {
       "layer": "model",
       "tags": ["data"],
@@ -1935,6 +1959,17 @@
         "Snapshot": "Reads a repository once for the page, and again only when its files change.",
         "Snapshot.ReadAsync": "Reads the repository's files, imports, line counts, and declarations. A repository whose change stamp has not moved answers from the last read, so a polling page costs a stat per file.\nrepo: the repository to read",
         "Snapshot.BuildAsync": "Reads every scanned file once, and shares that text between the line counts, the declarations, and the import graph.\nrepo: the repository to read\nfiles: the repository's files\nstamps: each file's own change stamp\nfingerprint: the change stamp over those files"
+      }
+    },
+    "src/repo/report/Context.ts": {
+      "layer": "repo",
+      "tags": ["data", "io"],
+      "summary": "Reads what each asked file is and what it connects to: its summary, layer, and tags from the architecture file, and its imports and exports from the code.",
+      "notes": {
+        "IContextAnswer": "What a file_context read answers: one record per file, and the paths that are not files.",
+        "ExportedNames": "The names a file offers other files: every declaration its export marks, and the names inside a group of exported constants or types.\npath: the file's repository-relative path\ntext: the file's text",
+        "Context": "Reads the map's per-file context: what a file is and what it imports and exports.",
+        "Context.ReadAsync": "Reads what each asked file is and what it connects to, from the architecture file and the code. Imports come from the import graph, so the reading is done once for every file; exports are read from the file's own text. A path that is not a file is listed in unknown.\nrepo: the repository to read\npaths: the files to describe"
       }
     },
     "src/repo/report/Flows.ts": {
