@@ -4,10 +4,10 @@ import { Select } from "../panels/info.js";
 import { RevealOutliner, RenderOutliner } from "../panels/outliner.js";
 import { DrillCrumbs, type DrillLevel } from "./drill.js";
 import type { OpenKind } from "../data/flows.js";
-import { Choice, HasOperations, OperationFiles, SubsystemOf, trail } from "./designconst.js";
+import { Choice, HasOperations, OperationFiles, SubsystemOf, SystemOf, trail } from "./designconst.js";
 import { D, Hooks, El, Unpin } from "./designstate.js";
 import { DropSlabs } from "./drillsync.js";
-import { FrameChoice, FrameSubsystem } from "./framing.js";
+import { FrameChoice, FrameSubsystem, FrameSystem } from "./framing.js";
 import { ApplyActive } from "./choice.js";
 import { DesignFiles, RenderSheet, SetRightTab } from "./sheet.js";
 
@@ -39,6 +39,30 @@ export function SetActive(nextChoice: Choice): void
   if (nextChoice !== null) FrameChoice(nextChoice);
 }
 
+// Opens a system, one level above a subsystem: its plate takes the tap, it frames its own trays, and its
+// subsystems' names appear, where they were hidden while the system was closed.
+export function OpenSystem(systemName: string): void
+{
+  if (trail.system === systemName && trail.subsystem === null && trail.operation === null) return;
+  if (trail.operation !== null) CloseOperation();
+  if (D.hover.active !== null) SetActive(null);
+  trail.subsystem = null;
+  trail.system = systemName;
+  FrameSystem(systemName);
+  ApplyActive();
+  Render();
+}
+
+function CloseSystem(): void
+{
+  if (trail.system === null) return;
+  CloseSubsystem();
+  trail.system = null;
+  FrameSystem(null);
+  ApplyActive();
+  Render();
+}
+
 export function OpenSubsystem(subsystemName: string): void
 {
   if (trail.subsystem === subsystemName && trail.operation === null) return;
@@ -48,6 +72,18 @@ export function OpenSubsystem(subsystemName: string): void
   FrameSubsystem(subsystemName);
   ApplyActive();
   Render();
+}
+
+// Reaches a subsystem the way a tap does: the system holding it opens first, so a subsystem is never
+// opened behind the back of its closed system.
+export function ReachSubsystem(subsystemName: string): void
+{
+  const system = SystemOf(subsystemName);
+  if (system !== null && trail.system !== system)
+  {
+    OpenSystem(system);
+  }
+  OpenSubsystem(subsystemName);
 }
 
 function CloseSubsystem(): void
@@ -122,11 +158,13 @@ function ApplyOpen(openKind: OpenKind, targetName: string): void
   {
     if (D.hover.active !== null) SetActive(null);
     CloseOperation();
-    CloseSubsystem();
+    CloseSystem();
     return;
   }
   if (openKind === "subsystem")
   {
+    const system = SystemOf(targetName);
+    if (system !== null && trail.system !== system) OpenSystem(system);
     if (trail.subsystem !== targetName || trail.operation !== null) OpenSubsystem(targetName);
     return;
   }
@@ -162,7 +200,8 @@ function EnterDesign(): void
   else if (!IsDesign()) Hooks.enterCodespace();
 }
 
-// Back out one level: an open file, then the opened operation, then the chosen data, then the open subsystem.
+// Back out one level: an open file, then the opened operation, then the chosen data, then the open
+// subsystem, then the open system.
 export function StepBack(): boolean
 {
   if (Chosen.file >= 0)
@@ -191,6 +230,11 @@ export function StepBack(): boolean
     CloseSubsystem()
     return true
   }
+  if (trail.system !== null)
+  {
+    CloseSystem()
+    return true
+  }
   return false;
 }
 
@@ -200,7 +244,8 @@ function PopTo(level: DrillLevel): void
   if (level === "operation") return;
   if (trail.operation !== null) CloseOperation();
   if (D.hover.active !== null) SetActive(null);
-  if (level === "codespace") CloseSubsystem();
+  if (level === "system") CloseSubsystem();
+  if (level === "codespace") CloseSystem();
   RenderSheet();
 }
 
@@ -212,7 +257,7 @@ export function SyncCrumbs(): void
   if (!HasOperations()) return;
   const host = document.getElementById("crumbs") ?? floatingCrumbs;
   const file = ChosenFilePath();
-  const items = DrillCrumbs({ subsystem: trail.subsystem, operation: trail.operation, file }, SubsystemOf, S.repoName);
+  const items = DrillCrumbs({ system: trail.system, subsystem: trail.subsystem, operation: trail.operation, file }, SubsystemOf, S.repoName, SystemOf);
   const signature = JSON.stringify(items) + (host === floatingCrumbs ? "f" : "");
   if (signature === crumbsKey) return;
   crumbsKey = signature;
@@ -222,7 +267,7 @@ export function SyncCrumbs(): void
   {
     if (position > 0) host.appendChild(El("span", "/", "crumb-sep"));
     const here = position === items.length - 1;
-    const crumb = El("a", item.label, "crumb" + (item.pop === "subsystem" ? " subsystem" : "") + (here ? " here" : ""));
+    const crumb = El("a", item.label, "crumb" + (item.pop === "subsystem" ? " subsystem" : item.pop === "system" ? " system" : "") + (here ? " here" : ""));
     if (!here) crumb.addEventListener("click", () => PopTo(item.pop));
     host.appendChild(crumb);
   }

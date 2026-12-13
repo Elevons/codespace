@@ -5,7 +5,7 @@ import { V3, scene, glow, FlatMaterial } from "../render/scene.js";
 import { Batch } from "../render/batch.js";
 import { TrayOperations } from "./drill.js";
 import { CodespaceLayout } from "./codespace.js";
-import { Box, BuildingGap, DatumLook, GreyTint, OperationFiles, SpotLook, SubsystemOf, SystemOrder, TrayOrder, TrayTints } from "./designconst.js";
+import { Box, BuildingGap, DatumLook, GreyTint, OperationFiles, SpotLook, SubsystemOf, SystemOf, SystemOrder, TrayOrder, TrayTints } from "./designconst.js";
 import { Amber, D, EdgeBase, El, Gold, ICodespace, IDatum, IField, ISpot, ISystemPad, ITray, Pin, RoofColor, SideColor, overlay } from "./designstate.js";
 import { Choose, ClearHovered, SetHovered } from "./choice.js";
 import { DisposeBoard } from "./boards.js";
@@ -154,6 +154,24 @@ function BuildSpots(names: string[], owner: Map<string, ISpot>): ISpot[]
   return spots;
 }
 
+// An invisible wall, kept out of the draw but pickable: it takes a tap for the closed group it stands
+// over, so a subsystem or a system is reached through it. Nothing of it is ever seen.
+function BuildWall(name: string, blocker: string, meshes: BABYLON.Mesh[], materials: BABYLON.Material[]): BABYLON.Mesh
+{
+  const wall = BABYLON.MeshBuilder.CreateBox(name, { size: 1 }, scene);
+  const material = new BABYLON.StandardMaterial(name, scene);
+  material.alpha = 0;
+  material.disableDepthWrite = true;
+  wall.material = material;
+  wall.isVisible = false;
+  wall.metadata = { blocker };
+  wall.isPickable = false;
+  glow.addExcludedMesh(wall);
+  meshes.push(wall);
+  materials.push(material);
+  return wall;
+}
+
 function BuildTrays(trayKeys: { subsystem: string | null; names: string[] }[], TintOf: (subsystem: string | null) => string, meshes: BABYLON.Mesh[], materials: BABYLON.Material[]): ITray[]
 {
   return trayKeys.map(({ subsystem }) =>
@@ -171,28 +189,20 @@ function BuildTrays(trayKeys: { subsystem: string | null; names: string[] }[], T
     if (subsystem !== null)
     {
       // The tray's name is a plain label: a tap over the tray is answered by the wall below it, so
-      // an HTML label never swallows a tap meant for a building or for the wall itself.
+      // an HTML label never swallows a tap meant for a building or for the wall itself. It starts
+      // quiet: a subsystem's name waits for the system it sits in to be open.
       const tag = El("div", subsystem, "cp-tray");
+      if (SystemOf(subsystem) !== null)
+      {
+        tag.classList.add("quiet");
+      }
       tag.title = subsystem;
       tag.style.setProperty("--c", tray.tint);
       tray.tag = tag;
       // An invisible wall over the whole tray, as tall as its buildings. While the subsystem is
       // closed it takes the tap, so its concepts are reached through it; opening the subsystem
       // takes the wall down, and closing the subsystem puts it back.
-      const wall = BABYLON.MeshBuilder.CreateBox("codespace-blocker", { size: 1 }, scene);
-      const wallMaterial = new BABYLON.StandardMaterial("codespace-blocker", scene);
-      wallMaterial.alpha = 0;
-      wallMaterial.disableDepthWrite = true;
-      wall.material = wallMaterial;
-      // Nothing is ever seen of a wall: it is only there to take a tap for its closed subsystem, so it
-      // is kept out of the draw and stays pickable, which a pick's own predicate decides.
-      wall.isVisible = false;
-      wall.metadata = { blocker: subsystem };
-      wall.isPickable = false;
-      glow.addExcludedMesh(wall);
-      meshes.push(wall);
-      materials.push(wallMaterial);
-      tray.blocker = wall;
+      tray.blocker = BuildWall("codespace-blocker", subsystem, meshes, materials);
       const front = (): BABYLON.Vector3 => new V3(tray.x - tray.w / 2 - 0.55, 0.05, tray.z);
       Pin(tag, front, "-50%,-50%", (project) =>
       {
@@ -226,7 +236,7 @@ function BuildSystemPads(systems: readonly { name: string }[], meshes: BABYLON.M
     const tag = El("div", name, "cp-system");
     tag.title = S.SYSTEM_DEFS[name]?.summary ?? name;
     tag.style.setProperty("--c", tint);
-    const pad: ISystemPad = { name, tint, goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag };
+    const pad: ISystemPad = { name, tint, goal: { x: 0, z: 0, w: 1, d: 1 }, x: 0, z: 0, w: 1, d: 1, plate, edge, material, tag, blocker: BuildWall("codespace-system-blocker", "system:" + name, meshes, materials) };
     // The name sits at the plate's front-left corner, like a tray's, turned to lie along the edge.
     Pin(tag, () => new V3(pad.x - pad.w / 2 - 0.6, 0.03, pad.z), "-50%,-50%", (project) =>
     {

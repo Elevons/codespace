@@ -10,7 +10,7 @@ const designConstSpecifier = '../../public/codespace/designconst.ts'
 
 const { S } = await import(stateSpecifier)
 const designconst = await import(designConstSpecifier)
-const { Box, BuildingGap, GreyTint, HoverGrace, Lenses, TrayOrder, TrayTints, trail, HasOperations, IsChanged, OperationFiles, SpreadOf, SubsystemOf } = designconst
+const { Box, BuildingGap, GreyTint, HoverGrace, Lenses, TrayOrder, TrayTints, trail, HasOperations, IsChanged, OperationFiles, SpreadOf, SubsystemOf, SystemOf } = designconst
 
 interface IOperation
 {
@@ -85,12 +85,24 @@ test('isChanged follows the changed-line count of a path', () =>
     assert.equal(IsChanged('gone.ts'), false)
 })
 
+test('systemOf names the system holding a subsystem, and nothing when none does', () =>
+{
+    S.SYSTEM_DEFS = { Delivery: { subsystems: ['api', 'web'] } }
+    assert.equal(SystemOf('api'), 'Delivery')
+    assert.equal(SystemOf('web'), 'Delivery')
+    assert.equal(SystemOf('other'), null)
+    assert.equal(SystemOf(null), null)
+})
+
 test('trail is one shared place that names what is open', () =>
 {
     trail.operation = 'build'
     trail.subsystem = 'api'
+    trail.system = 'Delivery'
     assert.equal(trail.operation, 'build')
     assert.equal(trail.subsystem, 'api')
+    assert.equal(trail.system, 'Delivery')
     trail.operation = null
     trail.subsystem = null
+    trail.system = null
 })

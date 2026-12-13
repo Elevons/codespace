@@ -1071,6 +1071,7 @@ body.phone #design-lens { display: none; }
 #crumbs .crumb-brand { color: #e6edf3; }
 #crumbs .crumb { padding: 0; border-radius: 0; color: #aab6c6; cursor: pointer; flex: none; }
 #crumbs .crumb:hover { color: #e6edf3; background: none; }
+#crumbs .crumb.system { color: #a78bfa; }
 #crumbs .crumb.subsystem { color: #3fe0ff; }
 #crumbs .crumb.here { color: #e6edf3; cursor: default; }
 #crumbs .crumb-sep { color: #4a5568; flex: none; }
@@ -1368,7 +1369,7 @@ body.phone #design-labels > .cp-system { font-size: 10px; letter-spacing: .3em; 
 #design-labels > .cp-data.lit { opacity: 1; text-shadow: 0 0 8px rgba(227,179,65,.7); }
 #design-labels > .cp-data.culled { opacity: 0; pointer-events: none; }
 #design-labels > .cp-data.ghost { opacity: .15; }
-#design-labels > .cp-roof.quiet, #design-labels > .cp-data.quiet { opacity: 0; pointer-events: none; }
+#design-labels > .cp-roof.quiet, #design-labels > .cp-data.quiet, #design-labels > .cp-tray.quiet { opacity: 0; pointer-events: none; }
 #design-labels > .cp-roof.blocked, #design-labels > .cp-data.blocked { pointer-events: none; }
 #design-labels > .cp-port { z-index: 2; pointer-events: none; font: 700 9px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; color: #e3b341; text-shadow: 0 1px 2px #070b14; }
 #design-labels > .cp-badge { z-index: 2; pointer-events: none; padding: 0 5px; border-radius: 6px; border: 1px solid #f0a020; background: rgba(60,38,6,.92); color: #ffc65a;

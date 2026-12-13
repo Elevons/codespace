@@ -3,7 +3,7 @@ import { V3, camera, canvas } from "../render/scene.js";
 import type { ICamGoal } from "../core/types.js";
 import { CenterView, ClearOfPanel } from "../render/meshes.js";
 import { DesignFraming } from "../core/rules.js";
-import { Box, type Choice, trail } from "./designconst.js";
+import { Box, type Choice, SystemOf, trail } from "./designconst.js";
 import { D, type ICodespace } from "./designstate.js";
 import type { ICurrentDrill } from "./drill.js";
 
@@ -238,6 +238,29 @@ export function FrameCentroid(at: ICodespace): void
   camera.target.copyFrom(target);
   camera.radius = radius;
   S.camGoal = null;
+}
+
+// Frames a whole system the way FrameSubsystem frames one subsystem: every building on the trays of the
+// subsystems the system groups.
+export function FrameSystem(name: string | null): void
+{
+  if (D.view.codespace === null)
+  {
+    return;
+  }
+  const members = name === null ? [] : D.view.codespace.spots.filter((spot) => spot.subsystem !== null && SystemOf(spot.subsystem) === name);
+  const points = members.flatMap((spot) => [0, spot.height].flatMap((y) => [-1, 1].flatMap((sx) => [-1, 1].map((sz) => ({ x: spot.goalX + sx * Box / 2, y, z: spot.goalZ + sz * Box / 2 })))));
+  const frame = DesignFraming(points, camera.fov, canvas.clientWidth / Math.max(1, canvas.clientHeight), 6);
+  if (frame !== null)
+  {
+    FocusTo({ target: ClearOfPanel(new V3(frame.center.x, frame.center.y, frame.center.z), frame.radius, CODESPACE_ALPHA), radius: frame.radius, alpha: CODESPACE_ALPHA, beta: DEFAULT_BETA });
+    return;
+  }
+  CenterView(false);
+  if (S.camGoal !== null)
+  {
+    S.camGoal.alpha = CODESPACE_ALPHA;
+  }
 }
 
 export function FrameSubsystem(name: string | null): void

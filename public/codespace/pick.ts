@@ -7,7 +7,7 @@ import { Choice, SubsystemOf, trail, SpotSinkLimit } from "./designconst.js";
 import { D, ITray, DataShown, OpShown } from "./designstate.js";
 import { ToggleFolder } from "./drillsync.js";
 import { Choose, SetHovered } from "./choice.js";
-import { OpenSubsystem, SetActive, StepBack } from "./nav.js";
+import { OpenSubsystem, OpenSystem, ReachSubsystem, SetActive, StepBack } from "./nav.js";
 
 interface IPickTarget { op?: string; datum?: string; blocker?: string; up?: boolean; field?: "spot" | "datum" | "pool"; look?: string }
 type Meta = IPickTarget | null;
@@ -83,11 +83,19 @@ export function DesignTap(): boolean
     return meta.op !== undefined ? OpShown(meta.op) : meta.datum !== undefined && DataShown(meta.datum);
   });
   const meta = hit.hit ? PickMeta(hit.pickedMesh, hit.thinInstanceIndex) : null;
-  // A closed subsystem's wall takes the tap and opens that subsystem. A data hexagon has no tray,
+  // A closed group's wall takes the tap and opens that group: a system's wall opens the system, a tray's
+  // wall opens the subsystem (which only stands while its system is open). A data hexagon has no tray,
   // so it waits for any subsystem to be open.
   if (meta?.blocker !== undefined)
   {
-    OpenSubsystem(meta.blocker)
+    if (meta.blocker.startsWith("system:"))
+    {
+      OpenSystem(meta.blocker.slice("system:".length))
+    }
+    else
+    {
+      OpenSubsystem(meta.blocker)
+    }
     return true
   }
   if (meta?.datum !== undefined)
@@ -100,7 +108,7 @@ export function DesignTap(): boolean
     const subsystem = SubsystemOf(meta.op);
     if (subsystem !== null && trail.subsystem !== subsystem)
     {
-      OpenSubsystem(subsystem)
+      ReachSubsystem(subsystem)
       return true
     }
     SetActive({ kind: "op", name: meta.op });
@@ -115,7 +123,7 @@ export function DesignTap(): boolean
   const tray = TrayAt();
   if (tray !== null && tray.subsystem !== null)
   {
-    OpenSubsystem(tray.subsystem)
+    ReachSubsystem(tray.subsystem)
     return true
   }
   StepBack();

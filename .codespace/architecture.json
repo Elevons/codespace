@@ -442,12 +442,13 @@
         "TrayOrder": "The see-through sorting order a tray plate takes, so its dotted markings never faint out.",
         "SystemOrder": "The see-through sorting order a system plate takes, below every tray: it is the ground the trays stand on, so a tray plate or a projection floor always lands over it.",
         "HoverGrace": "The milliseconds the pointer may cross empty ground between buildings before a hover clears.",
-        "trail": "The subsystem and operation an agent is working in.",
+        "trail": "The system, the subsystem inside it, and the operation inside that, which are open: each level opens only when the level above it is open, so a name shows only when every level above it is open.",
         "Lenses": "The three lenses and their labels.",
         "HasOperations": "Whether any operation is declared.",
         "OperationFiles": "Every file an operation names, in its steps or its own list.",
         "SpreadOf": "How an operation's files spread over the subsystems.",
         "SubsystemOf": "The subsystem an operation stands on, or null when none owns its files.",
+        "SystemOf": "The system a subsystem sits in, or null when no system names it: such a subsystem stands directly under the root, so its name waits for no system.",
         "IsChanged": "Whether a file has changed since HEAD."
       }
     },
@@ -456,8 +457,9 @@
       "tags": ["data", "config"],
       "summary": "The design view's scene-bound pieces: the campus's live state, the colours and tints built from BABYLON, the pooled meshes, the DOM the campus draws into, and the hook slots the sheet and breadcrumbs fill so the campus can call them. The pure constants and lookups live in designconst.",
       "notes": {
-        "ISystemPad": "A system's plate: the larger border drawn under the trays of the subsystems it groups. Like a tray it is built once and moved every frame, and its tint comes from its first subsystem, so a system reads as one block.",
-        "ITray.blocker": "An invisible wall over the tray, as tall as its buildings: it takes the tap while its subsystem is closed. It is kept out of the draw entirely (`isVisible` false), since nothing is ever seen of it and a pick's own predicate decides whether it answers.",
+        "ISystemPad": "A system's plate: the larger border drawn under the trays of the subsystems it groups. Like a tray it is built once and moved every frame, and its tint comes from its first subsystem, so a system reads as one block. Its wall takes the tap while the system is closed, as a tray's wall does for its subsystem.",
+        "ITray.blocker": "An invisible wall over the tray, as tall as its buildings: it takes the tap while its subsystem is closed and its system is open, so a subsystem inside a closed system is reached through that system first. It is kept out of the draw entirely (`isVisible` false), since nothing is ever seen of it and a pick's own predicate decides whether it answers.",
+        "ISystemPad.blocker": "An invisible wall over the whole system plate, taller than every building: while the system is closed it takes a tap anywhere over its plate, so the system opens before any of its subsystems.",
         "IField": "One thin-instanced mesh of the campus and the buffer that holds its copies: the buildings draw as three of them, one per outline (plain, changed, dim), and the data hexagons as three, one per alpha (unlit, lit, ghost), so a campus of any size is a handful of draws rather than a mesh and a material apiece. Each field's outline colour is its own Color4 copy, never a shared constant.",
         "TintOver": "The one multiplier per channel that takes a building's own baked colours to a blend toward a colour: the same blend paintBuilding wrote into the vertex colours, now one number the whole copy rides on. Its constants are the Churn and live-edit tints.",
         "IPooledBox": "A real box mesh with its own material, edges colour, and width, lent to one building at a time: the hovered or open operation and any building a live edit pulses, since an outline colour and width belong to a mesh and a thin-instance copy cannot carry them. Its spot is null while unborrowed.",
@@ -480,6 +482,7 @@
       "summary": "Lays out an opened operation: its numbered step slots, its folder strips, and every file lifted to its place, with all folders open at first.",
       "notes": {
         "EveryFolder": "Every folder in a tree, at every level: what a fresh view opens, so all of an operation's files show.",
+        "DrillCrumbs": "The breadcrumbs down the open trail: the root, then the system, the subsystem, and the operation, each naming the level a click pops back to. A system crumb appears when a system holds the open subsystem, and each level is derived from the one below it when the trail does not name it.",
         "TrayOperations": "Sets the operations on trays: each stands on the tray of its principal subsystem, and an operation with no subsystem stands alone.\nsubsystemOf: the subsystem an operation stands on, or null when its files sit in none",
         "FILE_SPACING": "The shelf pitch an open operation packs its files on: every file's home sits at least this far from its neighbours in x and z, so the block drawn for a file must fit inside it.",
         "FILE_BLOCK": "The footprint a file's block takes in a projection, smaller than the city's own block (FILE_SIZE in core/state.ts), because there each file gets a whole treemap cell while here the blocks share one shelf."
@@ -496,7 +499,7 @@
     "public/codespace/framing.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Moves the camera to frame an open operation, a chosen item, the whole campus, or one subsystem."
+      "summary": "Moves the camera to frame an open operation, a chosen item, the whole campus, one subsystem, or one system."
     },
     "public/codespace/labels.ts": {
       "layer": "render",
@@ -517,7 +520,11 @@
     "public/codespace/nav.ts": {
       "layer": "panels",
       "tags": ["ui", "orchestrate"],
-      "summary": "Opens and closes subsystems and operations, steps back along the drill breadcrumbs, and answers open requests."
+      "summary": "Opens and closes systems, subsystems, and operations, steps back along the drill breadcrumbs, and answers open requests.",
+      "notes": {
+        "OpenSystem": "Opens a system, one level above a subsystem: its plate takes the tap, it frames its own trays, and its subsystems' names appear, where they were hidden while the system was closed.",
+        "ReachSubsystem": "Reaches a subsystem the way a tap does: the system holding it opens first, so a subsystem is never opened behind the back of its closed system."
+      }
     },
     "public/codespace/opsheet.ts": {
       "layer": "panels",
@@ -533,7 +540,7 @@
       "tags": ["ui", "io"],
       "summary": "Works out what the pointer is over in the design view and turns hovers and taps into choices.",
       "notes": {
-        "DesignTap": "Taps that hit no file, building, or wall now toggle the folder whose strip is under the pointer before falling back to the tray or a step back.",
+        "DesignTap": "Taps that hit no file, building, or wall now toggle the folder whose strip is under the pointer before falling back to the tray or a step back. A wall that answers opens the system or the subsystem it stands over, and a building reached behind a closed system opens that system first.",
         "DesignOverFolder": "True when the pointer is over a band strip of the open projection, so main shows a pointer cursor.",
         "FolderUnderPointer": "Intersects the pointer ray with the ground plane and asks the projection which folder strip is there.",
         "PickMeta": "What a pick landed on: the building and hexagon meshes say in metadata which kind they are, so the mesh-level test passes and the copy's own thin-instance index names the operation or the data entry, and a copy that is hidden, sunk, or wearing another look never answers. A pooled building's mesh answers with the operation it is lent to, while it is shown and not sunk. Every other mesh answers for itself."

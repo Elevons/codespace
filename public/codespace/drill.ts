@@ -381,13 +381,18 @@ export function TrayOperations(names: readonly string[], subsystemOf: (name: str
   return result;
 }
 
-export type DrillLevel = "codespace" | "subsystem" | "operation";
+export type DrillLevel = "codespace" | "system" | "subsystem" | "operation";
 
-export function DrillCrumbs(path: { subsystem: string | null; operation: string | null; file: string | null }, subsystemOf: (name: string) => string | null, root = "Codespace"): { label: string; pop: DrillLevel }[]
+export function DrillCrumbs(path: { system?: string | null; subsystem: string | null; operation: string | null; file: string | null }, subsystemOf: (name: string) => string | null, root = "Codespace", systemOf: (subsystem: string | null) => string | null = () => null): { label: string; pop: DrillLevel }[]
 {
   const crumbs: { label: string; pop: DrillLevel }[] = [{ label: root, pop: "codespace" }];
   const declared = path.operation === null ? null : subsystemOf(path.operation);
   const subsystem = path.subsystem ?? declared;
+  const system = path.system ?? systemOf(subsystem);
+  if (system !== null)
+  {
+    crumbs.push({ label: system, pop: "system" });
+  }
   if (subsystem !== null)
   {
     crumbs.push({ label: subsystem, pop: "subsystem" });

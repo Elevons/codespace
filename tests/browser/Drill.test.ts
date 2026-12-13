@@ -150,3 +150,13 @@ test('drillCrumbs names each level and the level a click pops to', () =>
     ])
     assert.deepEqual(DrillCrumbs({ subsystem: null, operation: 'Solo', file: null }, Owner).map((crumb) => crumb.label), ['Codespace', 'Solo'])
 })
+
+test('drillCrumbs adds a system level above the subsystem when a system owns it', () =>
+{
+    const Owner = (name: string): string | null => (name === 'Show' ? 'Live map' : null)
+    const System = (subsystem: string | null): string | null => (subsystem === 'Live map' ? 'Delivery' : null)
+    assert.deepEqual(DrillCrumbs({ subsystem: null, operation: 'Show', file: null }, Owner, 'Codespace', System), [
+        { label: 'Codespace', pop: 'codespace' }, { label: 'Delivery', pop: 'system' }, { label: 'Live map', pop: 'subsystem' }, { label: 'Show', pop: 'operation' },
+    ])
+    assert.deepEqual(DrillCrumbs({ system: 'Delivery', subsystem: null, operation: null, file: null }, Owner, 'Codespace', System).map((crumb) => crumb.pop), ['codespace', 'system'])
+})

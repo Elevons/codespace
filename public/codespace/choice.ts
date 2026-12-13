@@ -1,6 +1,6 @@
 import { S } from "../core/state.js";
 import { DesignTrace } from "../core/rules.js";
-import { Choice, SubsystemOf, trail } from "./designconst.js";
+import { Choice, SubsystemOf, SystemOf, trail } from "./designconst.js";
 import { DataShown, D, Hooks, ICodespace, OpShown } from "./designstate.js";
 import { SyncBoards } from "./boards.js";
 
@@ -96,6 +96,13 @@ function HighlightTrays(at: ICodespace, lit: Set<string> | null): void
     const dim = lit !== null && !at.spots.some((spot) => spot.subsystem === tray.subsystem && lit.has(spot.name));
     tray.material.alpha = dim ? 0.35 : 0.88;
     tray.tag?.classList.toggle("faded", dim);
+    if (tray.tag !== null && tray.subsystem !== null)
+    {
+      // A tray's name waits for the system it sits in to be open, as an operation's name waits for its
+      // subsystem: the subsystems, and the operations inside them, stay hidden until the system is chosen.
+      const system = SystemOf(tray.subsystem);
+      tray.tag.classList.toggle("quiet", system !== null && trail.system !== system);
+    }
   }
 }
 

@@ -3,7 +3,7 @@ import { SystemOfSubsystems } from "../core/subsystems.js";
 import { V3, scene, glow } from "../render/scene.js";
 import { SetDesignBounds } from "../render/meshes.js";
 import { CodespaceLayout, DataCells } from "./codespace.js";
-import { Box, BuildingGap, Choice, DatumLook, SpotLook, trail, SpotSinkLimit } from "./designconst.js";
+import { Box, BuildingGap, Choice, DatumLook, SpotLook, SystemOf, trail, SpotSinkLimit } from "./designconst.js";
 import { ChurnTint, D, DataShown, EdgeHot, ICodespace, IDatum, IPooledBox, ISpot, ITray, OpShown, PulseTint, RoofColor, SideColor } from "./designstate.js";
 import { BuildingMaterial, PaintBuilding } from "./campusbuild.js";
 import { RelatedNames, SpotlightNow } from "./choice.js";
@@ -92,7 +92,9 @@ export function PlaceGoals(at: ICodespace, snap: boolean): void
 }
 
 // The invisible walls: one per subsystem tray, the size of the tray and the height of its tallest
-// building. A closed subsystem's wall takes the tap; an open one's is out of the way.
+// building, and one per system, over its whole plate. A closed group's wall takes the tap; an open one's
+// is out of the way. A system's wall stands only while that system is closed, and then it wins the tap
+// over the tray walls under it; once the system is open, the tray walls take over.
 export function SyncBlockers(at: ICodespace): void
 {
   const tall = new Map<string, number>();
@@ -121,10 +123,30 @@ export function SyncBlockers(at: ICodespace): void
     const height = (tall.get(tray.subsystem) ?? 0.6) + 0.6;
     wall.scaling.set(Math.max(0.001, tray.w), height, Math.max(0.001, tray.d));
     wall.position.set(tray.x, height / 2, tray.z);
-    const up = trail.subsystem !== tray.subsystem && shown.has(tray.subsystem);
+    // The wall stands while the subsystem is closed and its system is open, so a subsystem inside a
+    // closed system is reached through that system first.
+    const system = SystemOf(tray.subsystem);
+    const up = trail.subsystem !== tray.subsystem && shown.has(tray.subsystem) && (system === null || trail.system === system);
     wall.setEnabled(up);
     wall.isPickable = up;
     wall.metadata = { blocker: tray.subsystem, up };
+  }
+  for (const pad of at.systems)
+  {
+    const wall = pad.blocker;
+    if (wall === null)
+    {
+      continue;
+    }
+    // A closed system's wall clears every building on its plate, so a tap anywhere over the plate
+    // reaches the system before a building's own top face.
+    const height = 8;
+    wall.scaling.set(Math.max(0.001, pad.w), height, Math.max(0.001, pad.d));
+    wall.position.set(pad.x, height / 2, pad.z);
+    const up = trail.system !== pad.name;
+    wall.setEnabled(up);
+    wall.isPickable = up;
+    wall.metadata = { blocker: "system:" + pad.name, up };
   }
 }
 

@@ -125,7 +125,8 @@ export interface ITray
   blocker: BABYLON.Mesh | null;
 }
 
-// A system's plate: the larger border drawn under the trays of the subsystems it groups.
+// A system's plate: the larger border drawn under the trays of the subsystems it groups. Its wall takes a
+// tap while the system is closed, as a tray's wall does for its subsystem.
 export interface ISystemPad
 {
   name: string;
@@ -139,6 +140,7 @@ export interface ISystemPad
   edge: BABYLON.Mesh;
   material: BABYLON.StandardMaterial;
   tag: HTMLElement | null;
+  blocker: BABYLON.Mesh | null;
 }
 
 export interface IDatum

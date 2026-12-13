@@ -1,5 +1,5 @@
 import { S } from "../core/state.js";
-import { SpreadOfFiles, type ISubsystemSpread } from "../core/subsystems.js";
+import { SpreadOfFiles, SystemOfSubsystems, type ISubsystemSpread } from "../core/subsystems.js";
 import { SlateHex } from "../core/tags.js";
 import { MapLenses, type MapLens } from "../data/flows.js";
 
@@ -42,7 +42,9 @@ export type Lens = MapLens;
 const LensLabels: Record<Lens, string> = { design: "Design", folders: "Folders", churn: "Churn" };
 export const Lenses: [Lens, string][] = MapLenses.map((lens) => [lens, LensLabels[lens]]);
 
-export const trail: { subsystem: string | null; operation: string | null } = { subsystem: null, operation: null };
+// What is open on the campus, one level above the next: the system, the subsystem inside it, and the
+// operation inside that. A name shows only when every level above it is open.
+export const trail: { system: string | null; subsystem: string | null; operation: string | null } = { system: null, subsystem: null, operation: null };
 
 export const HasOperations = (): boolean => Object.keys(S.DESIGN.operations).length > 0;
 
@@ -65,6 +67,23 @@ export function SpreadOf(name: string): ISubsystemSpread
 
 // The tray an operation stands on: the subsystem owning most of its files, or null when none owns any.
 export const SubsystemOf = (name: string): string | null => SpreadOf(name).principal ?? null;
+
+let systems: { defs: typeof S.SYSTEM_DEFS; byName: Record<string, string> } | null = null;
+
+// The system a subsystem sits in, or null when no system names it: such a subsystem stands directly under
+// the root, so its name waits for no system.
+export function SystemOf(subsystem: string | null): string | null
+{
+  if (subsystem === null)
+  {
+    return null;
+  }
+  if (systems === null || systems.defs !== S.SYSTEM_DEFS)
+  {
+    systems = { defs: S.SYSTEM_DEFS, byName: SystemOfSubsystems(S.SYSTEM_DEFS) };
+  }
+  return systems.byName[subsystem] ?? null;
+}
 
 export function OperationFiles(name: string): string[]
 {

@@ -115,6 +115,7 @@ function LeaveCodespace(): void
   if (!IsDesign()) return;
   CloseOperation();
   trail.subsystem = null;
+  trail.system = null;
   SetDesign(false);
   document.body.classList.remove("design-zoom", "rtab-design", "rtab-outliner");
   overlay.hidden = true;

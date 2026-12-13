@@ -9,7 +9,7 @@ import { D, Hooks, InitDesignDom, sizes } from "./designstate.js";
 import { BlockOf, CurrentDrill, SyncOpen, SyncProjection, SyncSlabs } from "./drillsync.js";
 import { BuildCodespace, DesignSignature, DisposeCodespace } from "./campusbuild.js";
 import { Glide, PlaceCampus, PlaceGoals, SyncBlockers } from "./campusplace.js";
-import { FrameCentroid, FrameSubsystem } from "./framing.js";
+import { FrameCentroid, FrameSubsystem, FrameSystem } from "./framing.js";
 import { ApplyActive, SetHovered } from "./choice.js";
 import { RegisterPulses, UpdateOpPulses } from "./pulses.js";
 import { RegisterSheet, RenderSheet } from "./sheet.js";
@@ -222,6 +222,11 @@ export function DesignResized(): void
   if (trail.subsystem !== null)
   {
     FrameSubsystem(trail.subsystem);
+    return;
+  }
+  if (trail.system !== null)
+  {
+    FrameSystem(trail.system);
     return;
   }
   CenterView(false);
