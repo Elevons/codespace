@@ -5,7 +5,7 @@ import { type IArchitecture } from '../describe/Architecture.ts'
 import { CleanPath } from '../describe/ArchitectureWrite.ts'
 import { Graph } from '../read/Graph.ts'
 import type { BlockNames } from '../read/BlockNames.ts'
-import { ClipText, NormaliseMarks } from './Marks.ts'
+import { ClipText, NormaliseConcepts, NormaliseMarks } from './Marks.ts'
 
 const FlowsPath = `${CodespaceFolder}/flows.json`
 
@@ -167,6 +167,11 @@ export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>, check
     {
         kept.marks = drawn.marks
         kept.links = drawn.links
+        const concepts = NormaliseConcepts(flow.concepts, drawn.marks)
+        if (Object.keys(concepts).length > 0)
+        {
+            kept.concepts = concepts
+        }
     }
     if (view !== undefined)
     {

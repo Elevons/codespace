@@ -12,11 +12,9 @@ import { RecenterTarget } from "../render/meshes.js";
 import { RouteTargets } from "../render/route.js";
 import { NoteActivity, OpenForShown } from "../render/agent.js";
 import type { IFileRecord, ITrace } from "../core/types.js";
-import type { IMark, MarkShape } from "../data/marks.js";
+import { MarkGlyphs, MarkShapes, type IMark } from "../data/marks.js";
 
 import type { IShown } from "../data/shown.js";
-
-const MarkGlyphs: Record<MarkShape, string> = { box: "\u25a0", sphere: "\u25cf", cylinder: "\u25ae", cone: "\u25b2", torus: "\u25cb", capsule: "\u2b2d" };
 
 const panel = document.getElementById("showing")!;
 const body = document.getElementById("showing-body")!;
@@ -95,13 +93,24 @@ function MarksHtml(shown: ITrace): string
   {
     return "";
   }
+  const concepts = shown.concepts;
+  // The key to the shapes: what each shape stands for, in the order the shapes are listed.
+  const worn = MarkShapes.filter((shape) => concepts[shape] !== undefined);
+  const key = worn.length === 0 ? "" :
+    '<h4 class="marks-title">Shapes</h4><ul class="marks">' + worn.map((shape) =>
+      '<li><span class="glyph" title="' + EscapeHtml(shape) + '">' + MarkGlyphs[shape] + "</span> " + EscapeHtml(concepts[shape]!) + "</li>").join("") + "</ul>";
   const anchor = (mark: IMark): string => "step" in mark.at ? "step " + (mark.at.step + 1) : "file" in mark.at ? "file " + mark.at.file : "data " + mark.at.datum;
   const rows = shown.marks.map((mark) =>
-    '<li><span class="glyph" title="' + EscapeHtml(mark.shape) + '">' + MarkGlyphs[mark.shape] + "</span> <b>" + EscapeHtml(mark.id) + "</b> " +
-    EscapeHtml(mark.means) + ' <span class="where">' + EscapeHtml(mark.shape + " on " + anchor(mark)) + "</span></li>");
+  {
+    const concept = concepts[mark.shape];
+    const wear = concept !== undefined ? concept + " (" + mark.shape + ")" : mark.shape;
+    return '<li><span class="glyph" title="' + EscapeHtml(mark.shape) + '">' + MarkGlyphs[mark.shape] + "</span> <b>" + EscapeHtml(mark.id) + "</b> " +
+      EscapeHtml(mark.means) + ' <span class="where">' + EscapeHtml(wear + " on " + anchor(mark)) + "</span></li>";
+  });
   const arrows = shown.links.map((link) =>
     "<li>" + EscapeHtml(link.from) + " \u2192 " + EscapeHtml(link.to) + ": " + EscapeHtml(link.means) + "</li>");
-  return (rows.length > 0 ? '<h4 class="marks-title">Marks</h4><ul class="marks">' + rows.join("") + "</ul>" : "") +
+  return key +
+    (rows.length > 0 ? '<h4 class="marks-title">Marks</h4><ul class="marks">' + rows.join("") + "</ul>" : "") +
     (arrows.length > 0 ? '<h4 class="marks-title">Links</h4><ul class="marks">' + arrows.join("") + "</ul>" : "");
 }
 
@@ -150,7 +159,7 @@ function Show(shown: IShown): void
     paths, set: new Set(paths),
     notes: shown.files.map((file) => file.note),
     blocks: shown.files.map((file) => file.block ?? ""),
-    marks: shown.marks ?? [], links: shown.links ?? [],
+    marks: shown.marks ?? [], links: shown.links ?? [], concepts: shown.concepts ?? {},
     trace: shown.trace, title: shown.title, note: shown.note,
   };
   RenderShowing();

@@ -1,6 +1,6 @@
 import { S, IsDesign } from "../core/state.js";
 import { ArcPoints, Ellipsis, LinkSlots, MarkSize, PlaceMarks, type IPoint } from "../core/markplace.js";
-import type { MarkShape } from "../data/marks.js";
+import { MarkGlyphs, MarkShapes, type MarkShape } from "../data/marks.js";
 import type { IFileRecord, ITrace } from "../core/types.js";
 import { V3, scene, camera, canvas, MaterialFor, GlowMaterial } from "./scene.js";
 import { ROUTE_HUES } from "./route.js";
@@ -57,6 +57,7 @@ let marks: IShownMark[] = [];
 let meshes: BABYLON.Mesh[] = [];
 let labels: IShownLabel[] = [];
 let layer: HTMLDivElement | null = null;
+let legend: HTMLDivElement | null = null;
 let clock = 0;
 let lastTrace: ITrace | null = null;
 let seen = { alpha: NaN, beta: NaN, radius: NaN, x: NaN, y: NaN, z: NaN, width: 0, height: 0 };
@@ -79,6 +80,43 @@ function ShapeMesh(shape: MarkShape): BABYLON.Mesh
     case "torus": return BABYLON.MeshBuilder.CreateTorus("mark", { diameter: size, thickness: size * 0.28, tessellation: 20 }, scene);
     case "capsule": return BABYLON.MeshBuilder.CreateCapsule("mark", { height: size * 1.2, radius: size * 0.32 }, scene);
     default: return BABYLON.MeshBuilder.CreateBox("mark", { size }, scene);
+  }
+}
+
+// When an explanation names a concept for a shape, every mark of that shape wears the same color for it.
+function ConceptColor(trace: ITrace, shape: MarkShape): string | undefined
+{
+  return trace.concepts[shape] === undefined ? undefined : ROUTE_HUES[MarkShapes.indexOf(shape) % ROUTE_HUES.length];
+}
+
+// The key to the shapes of an explanation: each shape worn on the map with the concept it stands for.
+function ShowLegend(trace: ITrace): void
+{
+  const worn = MarkShapes.filter((shape) => trace.concepts[shape] !== undefined && trace.marks.some((mark) => mark.shape === shape));
+  if (worn.length === 0)
+  {
+    return;
+  }
+  if (legend === null)
+  {
+    legend = document.createElement("div");
+    legend.id = "shown-legend";
+    legend.setAttribute("aria-label", "Shapes in this explanation");
+    document.body.appendChild(legend);
+  }
+  legend.textContent = "";
+  for (const shape of worn)
+  {
+    const row = document.createElement("div");
+    row.className = "shown-legend-row";
+    const glyph = document.createElement("span");
+    glyph.className = "glyph";
+    glyph.textContent = MarkGlyphs[shape];
+    glyph.title = shape;
+    glyph.style.color = ConceptColor(trace, shape)!;
+    row.appendChild(glyph);
+    row.appendChild(document.createTextNode(" " + trace.concepts[shape]!));
+    legend.appendChild(row);
   }
 }
 
@@ -115,6 +153,8 @@ function Dispose(): void
   {
     label.element.remove();
   }
+  legend?.remove();
+  legend = null;
   meshes = [];
   marks = [];
   labels = [];
@@ -248,7 +288,7 @@ function Rebuild(trace: ITrace): void
   for (const [index, mark] of trace.marks.entries())
   {
     const at = placed.get(mark.id)!;
-    const color = mark.color ?? ROUTE_HUES[index % ROUTE_HUES.length];
+    const color = mark.color ?? ConceptColor(trace, mark.shape) ?? ROUTE_HUES[index % ROUTE_HUES.length];
     const mesh = ShapeMesh(mark.shape);
     mesh.position.set(at.x, at.y, at.z);
     mesh.material = MaterialFor(color, 1, 0.5);
@@ -264,6 +304,7 @@ function Rebuild(trace: ITrace): void
     AddLabel(mark.means, new V3(at.x, at.y, at.z), "side", color, mark.means);
   }
   AddLinks(trace, spots, colors);
+  ShowLegend(trace);
   built = { trace, nodes: S.NODES, version: LiftVersion(), design: IsDesign(), records, coords, files, fileCoords, datums, datumCoords };
 }
 

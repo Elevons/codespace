@@ -1,4 +1,4 @@
-import type { ILink, IMark } from './marks.js'
+import type { IConcepts, ILink, IMark } from './marks.js'
 
 export interface IShownFile
 {
@@ -15,4 +15,5 @@ export interface IShown
     note: string
     marks?: IMark[]
     links?: ILink[]
+    concepts?: IConcepts
 }

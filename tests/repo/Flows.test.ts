@@ -170,6 +170,7 @@ test('A flow keeps block steps and marks, and refuses blocks and anchors that do
             files: [{ path: 'src/a.ts', note: 'Begins.', block: 'Start' }, { path: 'src/b.ts', note: 'Stores.' }],
             marks: [{ id: 'gate', shape: 'cylinder', means: 'The entry gate.', at: { step: 0 } }, { id: 'book', shape: 'box', means: 'Where records rest.', at: { datum: 'ledger' }, color: '#00AAFF' }, { id: 'keep', shape: 'capsule', means: 'Keeps the value.', at: { file: 'src/b.ts' } }],
             links: [{ from: 'gate', to: 'book', means: 'writes' }],
+            concepts: { cylinder: 'an entry point', box: 'stored data', cone: 'a risk' },
         }
         const saved = await request(port, 'POST', '/api/flows', { action: 'save', flow })
         assert.equal(saved.status, 200, saved.text)
@@ -178,12 +179,14 @@ test('A flow keeps block steps and marks, and refuses blocks and anchors that do
         assert.equal(stored.marks[1].color, '#00aaff')
         assert.deepEqual(stored.marks[2].at, { file: 'src/b.ts' })
         assert.deepEqual(stored.links, flow.links)
+        assert.deepEqual(stored.concepts, { box: 'stored data', cylinder: 'an entry point' })
 
         const shown = await request(port, 'POST', '/api/flows', { action: 'show', name: 'Explained' })
         assert.deepEqual(shown.body, { ok: true, shown: 2, unknown: [] })
         assert.equal(workspace.view.Shown?.files[0]?.block, 'Start')
         assert.equal(workspace.view.Shown?.marks?.length, 3)
         assert.equal(workspace.view.Shown?.links?.length, 1)
+        assert.deepEqual(workspace.view.Shown?.concepts, { box: 'stored data', cylinder: 'an entry point' })
 
         const refused = async (change: Record<string, unknown>, pattern: RegExp): Promise<void> =>
         {
@@ -196,6 +199,7 @@ test('A flow keeps block steps and marks, and refuses blocks and anchors that do
         await refused({ marks: [{ id: 'x', shape: 'box', means: 'x', at: { datum: 'ghost' } }], links: [] }, /datum:ghost/)
         await refused({ marks: [{ id: 'x', shape: 'box', means: 'x', at: { file: 'src/ghost.ts' } }], links: [] }, /file:src\/ghost\.ts/)
         await refused({ marks: [{ id: 'x', shape: 'blob', means: 'x', at: { step: 0 } }], links: [] }, /shape/)
+        await refused({ concepts: { star: 'wish' } }, /Concepts name a shape/)
 
         // A flow that names the files the map shows, and no marks of its own, keeps the marks on the map.
         const inherited = await request(port, 'POST', '/api/flows', { action: 'save', flow: { name: 'From map', files: ['src/a.ts', 'src/b.ts'] } })

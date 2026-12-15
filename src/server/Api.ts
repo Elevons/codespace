@@ -316,10 +316,11 @@ export class Api
         const raw = flow as Record<string, unknown>
         const next: Record<string, unknown> = { ...raw }
         if (design !== null && raw.view === undefined) next.view = design
-        if (shown?.marks !== undefined && raw.marks === undefined && raw.links === undefined && Api.NamesFiles(raw.files, shown.files))
+        if (shown?.marks !== undefined && raw.marks === undefined && raw.links === undefined && raw.concepts === undefined && Api.NamesFiles(raw.files, shown.files))
         {
             next.marks = shown.marks
             next.links = shown.links
+            if (shown.concepts !== undefined) next.concepts = shown.concepts
         }
         return next
     }

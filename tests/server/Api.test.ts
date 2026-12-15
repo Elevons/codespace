@@ -402,6 +402,7 @@ test('An explain request draws marks and links on files and data entries without
                 { id: 'lost', shape: 'box', means: 'Nowhere.', at: { file: 'src/ghost.ts' } },
             ],
             links: [{ from: 'gate', to: 'book', means: 'fills' }, { from: 'gate', to: 'lost', means: 'fades' }],
+            concepts: { sphere: 'stored data', cone: 'an entry point', box: 'a dropped idea' },
         })
         assert.equal(explained.status, 200, explained.text)
         assert.deepEqual(explained.body, { ok: true, marks: 2, links: 1, unknown: ['file:src/ghost.ts'] })
@@ -412,11 +413,14 @@ test('An explain request draws marks and links on files and data entries without
         assert.equal(shown.title, 'How the ledger fills')
         assert.deepEqual(shown.marks.map((mark: { id: string }) => mark.id), ['book', 'gate'])
         assert.deepEqual(shown.links, [{ from: 'gate', to: 'book', means: 'fills' }])
+        // The concept of the shape no kept mark wears is left out.
+        assert.deepEqual(shown.concepts, { sphere: 'stored data', cone: 'an entry point' })
 
-        // Nothing to put on the map, or a shape the map cannot draw, is refused.
+        // Nothing to put on the map, a shape the map cannot draw, or a concept for an unknown shape is refused.
         assert.equal((await request(port, 'POST', '/api/view', { action: 'explain', marks: [] })).status, 400)
         assert.equal((await request(port, 'POST', '/api/view', { action: 'explain', marks: [{ id: 'x', shape: 'box', means: 'x', at: { file: 'src/ghost.ts' } }] })).status, 400)
         assert.equal((await request(port, 'POST', '/api/view', { action: 'explain', marks: [{ id: 'x', shape: 'blob', means: 'x', at: { file: 'src/a.ts' } }] })).status, 400)
+        assert.equal((await request(port, 'POST', '/api/view', { action: 'explain', marks: [{ id: 'x', shape: 'box', means: 'x', at: { file: 'src/a.ts' } }], concepts: { star: 'wish' } })).status, 400)
 
         // Clearing the explanation removes what the map shows.
         assert.equal((await request(port, 'POST', '/api/view', { action: 'clear' })).status, 200)

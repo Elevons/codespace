@@ -844,7 +844,8 @@
         "IDesign": "What the software does and what it moves: the operations and the data they read and write.",
         "ITrace.blocks": "Each step's block name, in the same order as paths, or empty for none.",
         "ITrace.marks": "The marks to draw, anchored to a step by its position in paths or to a data entry.",
-        "ITrace.links": "The arrows between the marks."
+        "ITrace.links": "The arrows between the marks.",
+        "ITrace.concepts": "What each shape worn stands for, or empty."
       }
     },
     "public/data/activity.ts": {
@@ -912,7 +913,8 @@
         "OpenKind": "One of those open kinds.",
         "IFlowStep.block": "The one declaration in the file the step is about, or missing.",
         "IFlow.marks": "Pictures that explain an idea beside the steps, kept with the flow.",
-        "IFlow.links": "Arrows between the marks, kept with the flow."
+        "IFlow.links": "Arrows between the marks, kept with the flow.",
+        "IFlow.concepts": "What each shape worn stands for, kept with the flow."
       }
     },
     "public/data/folders.ts": {
@@ -1003,6 +1005,9 @@
         "MaxLinks": "The most links one list may hold.",
         "MaxMarkId": "The longest mark id, in characters.",
         "MaxMeans": "The longest means text of a mark or a link, in characters.",
+        "MaxConcept": "The longest concept text of a shape, in characters.",
+        "IConcepts": "What each shape stands for in one explanation, named once per shape so the shape keeps its meaning through every mark that wears it.",
+        "MarkGlyphs": "One glyph for each shape, for the key and the Showing panel.",
         "IMarkAnchor": "Where a mark sits: on a file by its path, on a step of the shown files by its 0-based position, or on a data entry by its name. Exactly one of the three.",
         "IMark": "One shape that stands for an idea, with the sentence the map draws beside it.",
         "IMark.id": "The name links use to join marks; unique in its list.",
@@ -1060,7 +1065,8 @@
         "IShown.note": "A short explanation of what is shown, or empty.",
         "IShownFile.block": "The one declaration in the file the step is about, named as the notes name it, or missing.",
         "IShown.marks": "Pictures that explain an idea beside the files, or missing.",
-        "IShown.links": "Arrows between the marks, or missing."
+        "IShown.links": "Arrows between the marks, or missing.",
+        "IShown.concepts": "What each shape worn stands for, or missing."
       }
     },
     "public/index.html": {
@@ -1336,7 +1342,7 @@
         "events.onmessage": "Also hands activity events to the agent drawing and to the Agents tab.",
         "FrameSpots": "Frames a set of points: from further back the more they spread, and never closer than the old radius.",
         "RenderShowing": "Lists each shown file with its block, then the marks (shape, id, meaning, anchor as step, file path, or data name) and links as read from the shown state. An explanation with no files lists only its heading, note, marks, and links.",
-        "MarksHtml": "The Marks and Links lists of the Showing panel, with the full text the map clips."
+        "MarksHtml": "The key to the shapes, the Marks, and the Links of the Showing panel, with the full text the map clips. Each mark of a shape with a concept wears the concept's name."
       }
     },
     "public/render/agent.ts": {
@@ -1462,7 +1468,9 @@
         "RowPoint": "Where marks with no anchor on the map wait: out beyond the route's lane, or at the map's middle when no route is shown.",
         "SetDatumLocator": "Lets the design view say where it draws a data entry so a mark can sit on it.",
         "PlaceShownLabels": "Puts each name beside what it names, again only when the camera or window moved.",
-        "AddLinks": "Draws each link as a tube arcing over the geometry with an arrowhead and its text at the middle."
+        "AddLinks": "Draws each link as a tube arcing over the geometry with an arrowhead and its text at the middle.",
+        "ConceptColor": "The color a shape wears when the explanation names a concept for it: one hue per shape, so every mark of that concept matches.",
+        "ShowLegend": "Shows the key to the shapes of an explanation under the top bar: each shape worn on the map, in its concept's color, with the concept it stands for."
       }
     },
     "public/render/meshes.ts": {
@@ -2040,7 +2048,8 @@
         "ParseMark": "One mark, with its id, shape, means, anchor and colour checked; a bad one throws.",
         "ParseLink": "One link, whose two ends must be marks of the list; a missing end or an end that joins itself throws.",
         "ParseList": "A list of marks or links, or an error when it is not a list or is over its limit.",
-        "NormaliseMarks": "Checks marks and links as sent. A malformed one throws. A mark anchored to a step that is out of range or has no file, to a file that does not exist, or to a data entry that does not exist, is dropped and listed in unknown as step:N, file:path or datum:name, and so are the links that touch it.\nmarksInput: the marks, as sent\nlinksInput: the links, as sent\nscope: how many steps there are, the files and data entries that exist, and the steps that still have a file"
+        "NormaliseMarks": "Checks marks and links as sent. A malformed one throws. A mark anchored to a step that is out of range or has no file, to a file that does not exist, or to a data entry that does not exist, is dropped and listed in unknown as step:N, file:path or datum:name, and so are the links that touch it.\nmarksInput: the marks, as sent\nlinksInput: the links, as sent\nscope: how many steps there are, the files and data entries that exist, and the steps that still have a file",
+        "NormaliseConcepts": "Checks the concepts as sent: one concept per shape, named by shape. A concept for a shape no kept mark wears is left out; an unknown shape or an empty concept throws.\nconceptsInput: the concepts, as sent\nmarks: the marks that were kept"
       }
     },
     "src/repo/report/Neighbours.ts": {
@@ -2111,11 +2120,12 @@
     "src/server/MarkSchema.ts": {
       "layer": "api",
       "tags": ["config"],
-      "summary": "The tool schemas for a block, marks, and links, shared by the show, explain, and save-flow tools.",
+      "summary": "The tool schemas for a block, marks, links, and concepts, shared by the show, explain, and save-flow tools.",
       "notes": {
         "BlockArgument": "The schema of the block a step may name.",
         "MarksArgument": "The schema of the list of marks, with its shapes, anchors, and limits.",
-        "LinksArgument": "The schema of the list of links between marks."
+        "LinksArgument": "The schema of the list of links between marks.",
+        "ConceptsArgument": "The schema of the concepts: what each shape stands for, named once per shape, so the same shape teaches the same idea."
       }
     },
     "src/server/Server.ts": {

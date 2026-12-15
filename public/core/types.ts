@@ -1,5 +1,5 @@
 
-import type { ILink, IMark } from "../data/marks.js";
+import type { IConcepts, ILink, IMark } from "../data/marks.js";
 import type { GroupAxis } from "./filter.js";
 
 export interface IGraphNode
@@ -101,6 +101,7 @@ export interface ITrace
     blocks: string[];
     marks: IMark[];
     links: ILink[];
+    concepts: IConcepts;
     trace: boolean;
     title: string;
     note: string;

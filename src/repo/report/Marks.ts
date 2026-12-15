@@ -1,4 +1,4 @@
-import { MarkShapes, MaxLinks, MaxMarkId, MaxMarks, MaxMeans, type ILink, type IMark, type IMarkAnchor, type MarkShape } from '../../../public/data/marks.ts'
+import { MarkShapes, MaxConcept, MaxLinks, MaxMarkId, MaxMarks, MaxMeans, type IConcepts, type ILink, type IMark, type IMarkAnchor, type MarkShape } from '../../../public/data/marks.ts'
 
 const MarkId = /^[A-Za-z0-9_-]+$/
 
@@ -178,4 +178,34 @@ export function NormaliseMarks(marksInput: unknown, linksInput: unknown, scope: 
     }
     const links = parsedLinks.filter((link) => kept.has(link.from) && kept.has(link.to))
     return { marks, links, unknown }
+}
+
+// Names what each shape stands for, one concept per shape, so the same shape teaches the same idea in
+// every mark. A concept for a shape no kept mark wears is left out; an unknown shape or an empty concept throws.
+export function NormaliseConcepts(conceptsInput: unknown, marks: ReadonlyArray<IMark>): IConcepts
+{
+    const kept: IConcepts = {}
+    if (conceptsInput === undefined || conceptsInput === null)
+    {
+        return kept
+    }
+    const raw = AsObject(conceptsInput, 'The "concepts"')
+    const used = new Set(marks.map((mark) => mark.shape))
+    for (const [shape, value] of Object.entries(raw))
+    {
+        if (!(MarkShapes as readonly string[]).includes(shape))
+        {
+            throw new Error(`Concepts name a shape: ${MarkShapes.join(', ')}.`)
+        }
+        const text = ClipText(value, MaxConcept)
+        if (text === '')
+        {
+            throw new Error(`The concept for the shape "${shape}" must be a short text.`)
+        }
+        if (used.has(shape as MarkShape))
+        {
+            kept[shape as MarkShape] = text
+        }
+    }
+    return kept
 }

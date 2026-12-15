@@ -1,7 +1,7 @@
 import { Architecture } from '../repo/describe/Architecture.ts'
 import { BlockNames } from '../repo/read/BlockNames.ts'
 import type { IFlowChecks } from '../repo/report/Flows.ts'
-import { NormaliseMarks } from '../repo/report/Marks.ts'
+import { NormaliseConcepts, NormaliseMarks } from '../repo/report/Marks.ts'
 import { MaxFileNote, MaxNote, MaxShown, MaxTitle } from '../repo/ShowLimits.ts'
 import type { IShown, IShownFile } from '../../public/data/shown.ts'
 import type { Workspace } from './Workspace.ts'
@@ -109,6 +109,11 @@ export async function ParseShownAsync(body: Record<string, unknown>, knownFiles:
     {
         shown.marks = drawn.marks.map((mark) => 'step' in mark.at ? { ...mark, at: { step: stepOf.get(mark.at.step)! } } : mark)
         shown.links = drawn.links
+        const concepts = NormaliseConcepts(body.concepts, drawn.marks)
+        if (Object.keys(concepts).length > 0)
+        {
+            shown.concepts = concepts
+        }
     }
     return { shown, unknown }
 }
@@ -129,6 +134,11 @@ export async function ParseExplainAsync(body: Record<string, unknown>, knownFile
         title: typeof body.title === 'string' ? body.title.slice(0, MaxTitle) : '',
         note: typeof body.note === 'string' ? body.note.slice(0, MaxNote) : '',
         marks: drawn.marks, links: drawn.links,
+    }
+    const concepts = NormaliseConcepts(body.concepts, drawn.marks)
+    if (Object.keys(concepts).length > 0)
+    {
+        shown.concepts = concepts
     }
     return { shown, unknown: drawn.unknown }
 }

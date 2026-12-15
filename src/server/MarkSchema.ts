@@ -1,4 +1,4 @@
-import { MarkShapes, MaxLinks, MaxMarkId, MaxMarks, MaxMeans } from '../../public/data/marks.ts'
+import { MarkShapes, MaxConcept, MaxLinks, MaxMarkId, MaxMarks, MaxMeans } from '../../public/data/marks.ts'
 
 export const BlockArgument: Record<string, unknown> = {
     type: 'string', maxLength: 200,
@@ -42,4 +42,11 @@ export const LinksArgument: Record<string, unknown> = {
         },
         required: ['from', 'to', 'means'], additionalProperties: false,
     },
+}
+
+export const ConceptsArgument: Record<string, unknown> = {
+    type: 'object',
+    description: 'What each shape stands for in this explanation, one concept per shape, for example {"box": "a component", "sphere": "shared data", "torus": "a loop"}. Every mark of that shape then teaches the same concept, so choose one shape per concept and keep it the same from mark to mark. The map shows a key of the shapes and their concepts.',
+    properties: Object.fromEntries(MarkShapes.map((shape) => [shape, { type: 'string', minLength: 1, maxLength: MaxConcept, description: `What the ${shape} stands for.` }])),
+    additionalProperties: false,
 }

@@ -1,4 +1,4 @@
-import type { ILink, IMark } from './marks.js'
+import type { IConcepts, ILink, IMark } from './marks.js'
 
 export const MaxFlows = 50
 
@@ -49,5 +49,6 @@ export interface IFlow
     files: IFlowStep[]
     marks?: IMark[]
     links?: ILink[]
+    concepts?: IConcepts
     view?: IFlowView
 }
