@@ -11,6 +11,7 @@ import { Build } from "../render/city.js";
 import { RecenterTarget } from "../render/meshes.js";
 import { RouteTargets } from "../render/route.js";
 import { NoteActivity, OpenForShown } from "../render/agent.js";
+import { ROUTE_HUES } from "../render/route.js";
 import type { IFileRecord, ITrace } from "../core/types.js";
 import { MarkGlyphs, MarkShapes, type IMark } from "../data/marks.js";
 
@@ -83,46 +84,62 @@ function RenderShowing(): void
   });
   const list = shown.paths.length === 0 ? "" : (shown.trace ? "<ol>" : "<ul>") + rowItems.join("") + (shown.trace ? "</ol>" : "</ul>");
   body.innerHTML = (shown.title ? "<h3>" + EscapeHtml(shown.title) + "</h3>" : "") +
-    (shown.note ? '<p class="about">' + EscapeHtml(shown.note) + "</p>" : "") + list + MarksHtml(shown);
+    (shown.note ? '<p class="about">' + EscapeHtml(shown.note) + "</p>" : "") + list + MarksHtml(shown, knownFiles);
 }
 
-// The marks and links an agent drew on the map, each with the full text the map clips.
-function MarksHtml(shown: ITrace): string
+// The marks and links an agent drew on the map, each with the full text the map clips. Marks are
+// numbered like steps, and a mark on a file or a step selects that file when its row is clicked.
+function MarksHtml(shown: ITrace, knownFiles: ReadonlyMap<string, unknown>): string
 {
   if (shown.marks.length === 0 && shown.links.length === 0)
   {
     return "";
   }
   const concepts = shown.concepts;
-  // The key to the shapes: what each shape stands for, in the order the shapes are listed.
+  // The key to the shapes: what each shape stands for, in the order the shapes are listed, in its concept's color.
   const worn = MarkShapes.filter((shape) => concepts[shape] !== undefined);
   const key = worn.length === 0 ? "" :
-    '<h4 class="marks-title">Shapes</h4><ul class="marks">' + worn.map((shape) =>
-      '<li><span class="glyph" title="' + EscapeHtml(shape) + '">' + MarkGlyphs[shape] + "</span> " + EscapeHtml(concepts[shape]!) + "</li>").join("") + "</ul>";
-  const anchor = (mark: IMark): string => "step" in mark.at ? "step " + (mark.at.step + 1) : "file" in mark.at ? "file " + mark.at.file : "data " + mark.at.datum;
-  const rows = shown.marks.map((mark) =>
+    '<h4 class="marks-title">Shapes</h4><ul class="marks key">' + worn.map((shape) =>
+      '<li><span class="glyph" style="color:' + ROUTE_HUES[MarkShapes.indexOf(shape) % ROUTE_HUES.length] + '" title="' + EscapeHtml(shape) + '">' +
+      MarkGlyphs[shape] + "</span> " + EscapeHtml(concepts[shape]!) + "</li>").join("") + "</ul>";
+  // The file a mark sits on, when it sits on one the map knows: a file anchor, or the file at a step.
+  const pathOf = (mark: IMark): string | null =>
+    "file" in mark.at ? mark.at.file : "step" in mark.at ? shown.paths[mark.at.step] ?? null : null;
+  const rows = shown.marks.map((mark, index) =>
   {
     const concept = concepts[mark.shape];
     const wear = concept !== undefined ? concept + " (" + mark.shape + ")" : mark.shape;
-    return '<li><span class="glyph" title="' + EscapeHtml(mark.shape) + '">' + MarkGlyphs[mark.shape] + "</span> <b>" + EscapeHtml(mark.id) + "</b> " +
-      EscapeHtml(mark.means) + ' <span class="where">' + EscapeHtml(wear + " on " + anchor(mark)) + "</span></li>";
+    const path = pathOf(mark);
+    const known = path !== null && knownFiles.has(path);
+    const link = known ? '<a href="#" class="path" data-path="' + EscapeHtml(path!) + '">' + EscapeHtml(path!) + "</a>" : null;
+    const place = "datum" in mark.at ? "data " + EscapeHtml(mark.at.datum) :
+      "step" in mark.at ? "step " + (mark.at.step + 1) + (link !== null ? " (" + link + ")" : "") :
+      (link !== null ? link : EscapeHtml(mark.at.file));
+    return "<li" + (known ? ' class="mark-row" data-path="' + EscapeHtml(path!) + '"' : "") + '><span class="step">' + (index + 1) + "</span><div>" +
+      '<p class="mark-head"><span class="glyph" style="color:' + ROUTE_HUES[MarkShapes.indexOf(mark.shape) % ROUTE_HUES.length] + '" title="' + EscapeHtml(mark.shape) + '">' +
+      MarkGlyphs[mark.shape] + "</span> <b>" + EscapeHtml(mark.id) + "</b></p>" +
+      (mark.means !== "" ? '<p class="what">' + EscapeHtml(mark.means) + "</p>" : "") +
+      '<p class="where">' + EscapeHtml(wear) + " · " + place + "</p></div></li>";
   });
   const arrows = shown.links.map((link) =>
     "<li>" + EscapeHtml(link.from) + " \u2192 " + EscapeHtml(link.to) + ": " + EscapeHtml(link.means) + "</li>");
   return key +
     (rows.length > 0 ? '<h4 class="marks-title">Marks</h4><ul class="marks">' + rows.join("") + "</ul>" : "") +
-    (arrows.length > 0 ? '<h4 class="marks-title">Links</h4><ul class="marks">' + arrows.join("") + "</ul>" : "");
+    (arrows.length > 0 ? '<h4 class="marks-title">Links</h4><ul class="marks links">' + arrows.join("") + "</ul>" : "");
 }
 
+// A click on a path link, or anywhere on a mark row that sits on a file, selects that file.
 body.addEventListener("click", (event) =>
 {
-  const link = (event.target as HTMLElement).closest("a.path") as HTMLElement | null;
+  const target = event.target as HTMLElement;
+  const link = target.closest("a.path, li[data-path]") as HTMLElement | null;
   if (link === null)
   {
     return;
   }
   event.preventDefault();
-  const spot = PathIndex().files.get(link.dataset.path!);
+  const path = link.dataset.path ?? (link.closest("li[data-path]") as HTMLElement | null)?.dataset.path;
+  const spot = path === undefined ? undefined : PathIndex().files.get(path);
   if (spot !== undefined)
   {
     SelectFile(spot[0], spot[1]);

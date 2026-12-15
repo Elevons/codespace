@@ -1342,7 +1342,7 @@
         "events.onmessage": "Also hands activity events to the agent drawing and to the Agents tab.",
         "FrameSpots": "Frames a set of points: from further back the more they spread, and never closer than the old radius.",
         "RenderShowing": "Lists each shown file with its block, then the marks (shape, id, meaning, anchor as step, file path, or data name) and links as read from the shown state. An explanation with no files lists only its heading, note, marks, and links.",
-        "MarksHtml": "The key to the shapes, the Marks, and the Links of the Showing panel, with the full text the map clips. Each mark of a shape with a concept wears the concept's name."
+        "MarksHtml": "The key to the shapes, the Marks, and the Links of the Showing panel, with the full text the map clips. Marks are numbered like route steps, each wears its concept's name and color, and a mark on a file or a step carries that path so a click on the row selects the file."
       }
     },
     "public/render/agent.ts": {

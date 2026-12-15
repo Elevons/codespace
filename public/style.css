@@ -1400,6 +1400,14 @@ body.phone #design-labels > .cp-port { display: none; }
 body.phone #shown-legend { display: none; }
 #showing-body .marks-title { margin: 10px 0 4px; font-size: 11px; color: #8b949e; text-transform: uppercase; letter-spacing: .04em; }
 #showing-body ul.marks { list-style: none; margin: 0; padding: 0 0 4px; font-size: 12px; color: #c9d1d9; }
-#showing-body ul.marks li { padding: 2px 0; }
+#showing-body ul.marks li { display: block; border-top: 0; padding: 3px 0; font-size: 12px; line-height: 1.45; color: #c9d1d9; }
+#showing-body ul.marks.key li { display: flex; align-items: baseline; gap: 6px; }
 #showing-body ul.marks .glyph { color: #79c0ff; }
+#showing-body ul.marks li.mark-row { display: grid; grid-template-columns: 22px 1fr; gap: 0 6px; padding: 6px 4px; margin: 0 -4px; border-top: 1px solid #21262d; border-radius: 6px; cursor: pointer; }
+#showing-body ul.marks li.mark-row:hover { background: #1c2128; }
+#showing-body ul.marks li.mark-row .step { color: #fff; }
+#showing-body ul.marks .mark-head { margin: 0; color: #e6edf3; }
+#showing-body ul.marks li.mark-row .what { margin-top: 2px; }
+#showing-body ul.marks li.mark-row .where { margin-top: 2px; }
+#showing-body ul.marks.links li { color: #8b949e; }
 #showing-body .block { margin: 2px 0 0; font-size: 11px; color: #8b949e; }
