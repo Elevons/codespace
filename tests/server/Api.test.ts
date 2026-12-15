@@ -379,3 +379,52 @@ test('The view reports a bad block or anchor and echoes the marks it keeps', asy
         await removeTemp(root)
     }
 })
+
+test('An explain request draws marks and links on files and data entries without any files', async () =>
+{
+    const root = await makeRepo({
+        'src/a.ts': 'export function Start(): void\n{\n}\n',
+        'src/b.ts': 'export const b = 1\n',
+        '.codespace/architecture.json': JSON.stringify({
+            layers: ['base'],
+            files: { 'src/a.ts': { layer: 'base' }, 'src/b.ts': { layer: 'base' } },
+            data: { ledger: { summary: 'The records.' } },
+        }),
+    })
+    const { port, stop } = await startApi(root)
+    try
+    {
+        const explained = await request(port, 'POST', '/api/view', {
+            action: 'explain', title: 'How the ledger fills', note: 'One idea.',
+            marks: [
+                { id: 'book', shape: 'sphere', means: 'The records.', at: { datum: 'ledger' } },
+                { id: 'gate', shape: 'cone', means: 'The gate.', at: { file: 'src/a.ts' } },
+                { id: 'lost', shape: 'box', means: 'Nowhere.', at: { file: 'src/ghost.ts' } },
+            ],
+            links: [{ from: 'gate', to: 'book', means: 'fills' }, { from: 'gate', to: 'lost', means: 'fades' }],
+        })
+        assert.equal(explained.status, 200, explained.text)
+        assert.deepEqual(explained.body, { ok: true, marks: 2, links: 1, unknown: ['file:src/ghost.ts'] })
+
+        const shown = (await send(port, '/api/view')).body.shown
+        assert.deepEqual(shown.files, [])
+        assert.equal(shown.trace, false)
+        assert.equal(shown.title, 'How the ledger fills')
+        assert.deepEqual(shown.marks.map((mark: { id: string }) => mark.id), ['book', 'gate'])
+        assert.deepEqual(shown.links, [{ from: 'gate', to: 'book', means: 'fills' }])
+
+        // Nothing to put on the map, or a shape the map cannot draw, is refused.
+        assert.equal((await request(port, 'POST', '/api/view', { action: 'explain', marks: [] })).status, 400)
+        assert.equal((await request(port, 'POST', '/api/view', { action: 'explain', marks: [{ id: 'x', shape: 'box', means: 'x', at: { file: 'src/ghost.ts' } }] })).status, 400)
+        assert.equal((await request(port, 'POST', '/api/view', { action: 'explain', marks: [{ id: 'x', shape: 'blob', means: 'x', at: { file: 'src/a.ts' } }] })).status, 400)
+
+        // Clearing the explanation removes what the map shows.
+        assert.equal((await request(port, 'POST', '/api/view', { action: 'clear' })).status, 200)
+        assert.equal((await send(port, '/api/view')).body.shown, null)
+    }
+    finally
+    {
+        await stop()
+        await removeTemp(root)
+    }
+})

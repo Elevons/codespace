@@ -10,7 +10,7 @@ export const MaxMarkId = 40
 
 export const MaxMeans = 2000
 
-export type IMarkAnchor = { step: number } | { datum: string }
+export type IMarkAnchor = { step: number } | { file: string } | { datum: string }
 
 export interface IMark
 {

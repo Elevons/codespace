@@ -7,18 +7,19 @@ export const BlockArgument: Record<string, unknown> = {
 
 export const MarksArgument: Record<string, unknown> = {
     type: 'array', maxItems: MaxMarks,
-    description: `Small pictures that explain an idea on the map, in addition to the files. Each mark is a shape that sits on a step or on a data entry, and its means text is drawn beside it. At most ${MaxMarks} marks.`,
+    description: `Small 3D shapes that explain an idea on the map. Each mark is a shape that sits on a file, on a step, or on a data entry, and its means text is drawn beside it. Shapes: ${MarkShapes.join(', ')}. At most ${MaxMarks} marks.`,
     items: {
         type: 'object',
         properties: {
             id: { type: 'string', minLength: 1, maxLength: MaxMarkId, pattern: '^[A-Za-z0-9_-]+$', description: 'A short name for the mark, used by links. Each id appears once in the list.' },
-            shape: { type: 'string', enum: [...MarkShapes], description: 'The shape to draw.' },
+            shape: { type: 'string', enum: [...MarkShapes], description: `The shape to draw: ${MarkShapes.join(', ')}.` },
             means: { type: 'string', minLength: 1, maxLength: MaxMeans, description: 'What the mark stands for. The map draws this text beside the mark.' },
             at: {
                 type: 'object',
-                description: 'Where the mark sits. Give exactly one of step or datum.',
+                description: 'Where the mark sits. Give exactly one of file, step, or datum.',
                 properties: {
-                    step: { type: 'integer', minimum: 0, description: 'The 0-based position of a file in the files list.' },
+                    file: { type: 'string', description: 'The file path, relative to the repository root, that the mark sits on.' },
+                    step: { type: 'integer', minimum: 0, description: 'The 0-based position of a file in the files list of a shown route.' },
                     datum: { type: 'string', description: 'The name of a data entry in the architecture file.' },
                 },
                 additionalProperties: false,

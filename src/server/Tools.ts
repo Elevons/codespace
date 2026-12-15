@@ -7,6 +7,7 @@ import { MapLenses, MaxFlowName, OpenKinds } from '../../public/data/flows.ts'
 import { MaxNeighbourDepth } from '../../public/data/neighbours.ts'
 import { MaxContextPaths } from '../../public/data/context.ts'
 import { BlockArgument, LinksArgument, MarksArgument } from './MarkSchema.ts'
+import { MarkShapes } from '../../public/data/marks.ts'
 import { TAG_VOCABULARY } from '../../public/core/tags.ts'
 
 interface IToolParameters
@@ -186,7 +187,7 @@ A path that is not a file in the repository is listed in unknown and is left out
 With trace, the files become numbered steps in the given order, with a route between the steps. A file can be in more than one step.
 Each step is one file, so write the name of the function or method in its note. Without trace, the map only highlights the files.
 A new call replaces the files that the map shows. The answer lists each unknown path. Correct those paths and send again.
-A step may carry a block, the name of one declaration in its file, so the note explains that block. Marks are shapes that explain an idea: each sits on a step (0-based position in files) or on a data entry, and its means text is drawn beside it. Links are arrows between marks, with a means text. The answer lists an unknown block as path#Name and an unknown anchor as step:N or datum:name, and leaves it out. A bad shape, a duplicate id, or a link to a missing mark is refused.
+A step may carry a block, the name of one declaration in its file, so the note explains that block. Marks and links work as in the explain tool: a mark sits on a file, a step (0-based position in files), or a data entry, and its means text is drawn beside it; links are arrows between marks. The answer lists an unknown block as path#Name and an unknown anchor as file:path, step:N, or datum:name, and leaves it out. A bad shape, a duplicate id, or a link to a missing mark is refused.
 Limits: ${MaxShown} files, ${MaxFileNote} characters for each file note, ${MaxTitle} characters for the title, and ${MaxNote} characters for the note.`,
         parameters: {
             type: 'object',
@@ -211,6 +212,27 @@ Limits: ${MaxShown} files, ${MaxFileNote} characters for each file note, ${MaxTi
             },
             required: ['files'], additionalProperties: false,
         },
+    },
+    {
+        name: 'explain', method: 'POST', path: '/api/view', fixed: { action: 'explain' }, writes: true,
+        description: `Draws shapes and arrows on the map to explain an idea. Use this tool whenever a picture makes an explanation clearer than words alone: put a shape on the part of the system it stands for, write what it means in "means", and join shapes with links to show what flows or happens between them. No files are needed.
+Each mark sits on a file (at.file), on a data entry the architecture file declares (at.datum), or on a step of the route the map is showing (at.step, 0-based). Shapes: ${MarkShapes.join(', ')}. Each mark has a unique id, a means sentence, and an optional color such as #ff8800. Links are arrows from one mark to another, each with its means sentence.
+The answer lists each anchor that does not exist as file:path, datum:name, or step:N and leaves it out. A bad shape, a duplicate id, or a link to a missing mark is refused.
+A new call replaces the explanation and whatever else the map was showing. Use explain_clear to remove it, or show to highlight a route of files as well.`,
+        parameters: {
+            type: 'object',
+            properties: {
+                title: { type: 'string', maxLength: MaxTitle, description: 'The heading the map shows above the explanation, for example "How the cache works".' },
+                note: { type: 'string', maxLength: MaxNote, description: 'One or two sentences about the idea.' },
+                marks: MarksArgument,
+                links: LinksArgument,
+            },
+            required: ['marks'], additionalProperties: false,
+        },
+    },
+    {
+        name: 'explain_clear', method: 'POST', path: '/api/view', fixed: { action: 'clear' }, writes: true, parameters: NoArguments,
+        description: 'Removes the shapes and arrows that explain an idea from the map, and any files or route that it shows.',
     },
     {
         name: 'isolate', method: 'POST', path: '/api/view', fixed: { action: 'isolate' }, writes: true,
@@ -257,7 +279,7 @@ Limits: ${MaxShown} files.`,
     },
     {
         name: 'clear', method: 'POST', path: '/api/view', fixed: { action: 'clear' }, writes: true, parameters: NoArguments,
-        description: 'Removes all files that the map shows.',
+        description: 'Removes all files that the map shows, and any shapes or arrows drawn on it to explain an idea.',
     },
     {
         name: 'open', method: 'POST', path: '/api/view', fixed: { action: 'open' }, writes: true,
@@ -358,7 +380,7 @@ Save it with save_flow to keep it. The answer is null when too few files have a 
     {
         name: 'save_flow', method: 'POST', path: '/api/flows', fixed: { action: 'save' }, writes: true,
         description: `Saves a flow under its name, and replaces a flow with the same name.
-Every path must be a file in the repository, and every block must be a declaration in its file. Marks and links work as in show: a mark sits on a step (0-based position in files) or on a data entry, its means text is drawn beside it, and links join marks. An unknown block or anchor is refused. When the flow names the same files as the map shows and gives no marks, the map saves the marks and links it shows. A flow may name a design view instead of files, so a view of the campus is saved and comes back. When the flow gives no view, the map saves the design view it is opening now.
+Every path must be a file in the repository, and every block must be a declaration in its file. Marks and links work as in show and explain: a mark sits on a file, a step (0-based position in files), or a data entry, its means text is drawn beside it, and links join marks. An unknown block or anchor is refused. When the flow names the same files as the map shows and gives no marks, the map saves the marks and links it shows. A flow may name a design view instead of files, so a view of the campus is saved and comes back. When the flow gives no view, the map saves the design view it is opening now.
 Use show_flow to draw it on the map.`,
         parameters: {
             type: 'object',

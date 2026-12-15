@@ -93,7 +93,12 @@ export async function ParseShownAsync(body: Record<string, unknown>, knownFiles:
         throw new Error('None of those paths are files in the repository.')
     }
 
-    const drawn = NormaliseMarks(body.marks, body.links, asked.length, await ReadDataNamesAsync(workspace), new Set(stepOf.keys()))
+    const drawn = NormaliseMarks(body.marks, body.links, {
+        steps: asked.length,
+        dataNames: await ReadDataNamesAsync(workspace),
+        fileNames: knownFiles,
+        liveSteps: new Set(stepOf.keys()),
+    })
     unknown.push(...drawn.unknown)
     const shown: IShown = {
         files, trace: body.trace === true,
@@ -108,13 +113,34 @@ export async function ParseShownAsync(body: Record<string, unknown>, knownFiles:
     return { shown, unknown }
 }
 
-// What a flow save checks beyond its file paths: the blocks its steps name and the data its marks anchor to.
-export async function ReadFlowChecksAsync(flow: unknown, workspace: Workspace): Promise<IFlowChecks>
+// Reads a request to explain an idea with marks and links alone, without a route of files.
+// A mark anchored to a file or data entry that does not exist is left out and listed in unknown; a malformed mark or link throws.
+export async function ParseExplainAsync(body: Record<string, unknown>, knownFiles: ReadonlySet<string>, workspace: Workspace): Promise<IShownAnswer>
+{
+    const drawn = NormaliseMarks(body.marks, body.links, { steps: 0, dataNames: await ReadDataNamesAsync(workspace), fileNames: knownFiles })
+    if (drawn.marks.length === 0)
+    {
+        throw new Error(drawn.unknown.length > 0
+            ? `None of those anchors exist in the repository: ${drawn.unknown.join(', ')}.`
+            : 'Give at least one mark on a file or a data entry of the repository.')
+    }
+    const shown: IShown = {
+        files: [], trace: false,
+        title: typeof body.title === 'string' ? body.title.slice(0, MaxTitle) : '',
+        note: typeof body.note === 'string' ? body.note.slice(0, MaxNote) : '',
+        marks: drawn.marks, links: drawn.links,
+    }
+    return { shown, unknown: drawn.unknown }
+}
+
+// What a flow save checks beyond its file paths: the blocks its steps name, and the data entries and files its marks anchor to.
+export async function ReadFlowChecksAsync(flow: unknown, workspace: Workspace, knownFiles: ReadonlySet<string>): Promise<IFlowChecks>
 {
     const steps = typeof flow === 'object' && flow !== null && Array.isArray((flow as { files?: unknown }).files) ? (flow as { files: unknown[] }).files : []
     const paths = steps.filter((step) => BlockOf(step) !== '').map((step) => (step as { path?: unknown }).path)
     return {
         blocks: await ReadBlockNamesAsync(workspace, paths.filter((path): path is string => typeof path === 'string')),
         data: await ReadDataNamesAsync(workspace),
+        files: knownFiles,
     }
 }

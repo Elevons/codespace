@@ -154,6 +154,12 @@ function PointsUp(userPath: string, usedPath: string): boolean
   return user !== undefined && used !== undefined && S.LAYERS.indexOf(user) < S.LAYERS.indexOf(used);
 }
 
+// Whether the map shows a route or set of files. An explanation alone (marks with no files) changes no wire.
+function HasRoute(): boolean
+{
+  return S.trace !== null && S.trace.paths.length > 0;
+}
+
 // The import wires, drawn only for what is chosen so the map stays readable. A chosen folder's
 // imports in and out are one strand per file import, from the imported file's tether pad to the pad
 // of the file that uses it; between folders the strand follows the folder tree, so a folder's imports
@@ -188,7 +194,7 @@ function CollectEdges(chosen: ReadonlySet<string> | null, folderChosen: boolean)
         if (chosen.has(from) === false && chosen.has(to) === false) continue;
         // While a route is shown, a chosen file keeps only its wires to the route's own files, so the
         // route is not lost under wires to files it does not visit.
-        if (S.trace !== null && (S.trace.set.has(from) === false || S.trace.set.has(to) === false)) continue;
+        if (HasRoute() && (S.trace!.set.has(from) === false || S.trace!.set.has(to) === false)) continue;
         state = chosen.has(from) ? "out" : "in";
       }
       else
@@ -226,11 +232,11 @@ function CollectEdges(chosen: ReadonlySet<string> | null, folderChosen: boolean)
 
   // The files on a shown route also keep the imports between them, so the route reads as a
   // line graph, not only a chain. The blue wires sit under the green steps of the route.
-  if (S.trace !== null && S.trace.set.size > 1)
+  if (HasRoute() && S.trace!.set.size > 1)
   {
     for (const [from, to] of S.FILE_EDGES)
     {
-      if (from === to || S.trace.set.has(from) === false || S.trace.set.has(to) === false) continue;
+      if (from === to || S.trace!.set.has(from) === false || S.trace!.set.has(to) === false) continue;
       const userRecord = S.fileRecords.get(from), usedRecord = S.fileRecords.get(to);
       if (userRecord === undefined || usedRecord === undefined || !InScene(from) || !InScene(to)) continue;
       result.push({ user: TopOf(userRecord), used: TopOf(usedRecord), broken: false, state: "import" });
@@ -240,11 +246,11 @@ function CollectEdges(chosen: ReadonlySet<string> | null, folderChosen: boolean)
   // A code path being traced (S.trace): a strand from each file to the next, in order. Each
   // strand leaves the top of one block and lands on the top of the next, arching clear of the
   // blocks between, so its arrowhead sits in view instead of buried in the block's middle.
-  if (S.trace !== null && S.trace.trace)
+  if (HasRoute() && S.trace!.trace)
   {
-    for (let index = 0; index + 1 < S.trace.paths.length; index++)
+    for (let index = 0; index + 1 < S.trace!.paths.length; index++)
     {
-      const from = S.fileRecords.get(S.trace.paths[index]), to = S.fileRecords.get(S.trace.paths[index + 1]);
+      const from = S.fileRecords.get(S.trace!.paths[index]), to = S.fileRecords.get(S.trace!.paths[index + 1]);
       if (from === undefined || to === undefined || from === to) continue;
       const used = TopOf(from), user = TopOf(to);
       const length = V3.Distance(used, user);
@@ -309,7 +315,7 @@ function CollectBreaks(chosen: ReadonlySet<string> | null, folderChosen: boolean
     if (folderChosen && user.node !== used.node && (user.node === Chosen.node || used.node === Chosen.node)) continue;
     const a = FootOf(user), b = FootOf(used);
     if (a === null || b === null) continue;
-    const lit = ((MatchesFilters(from) && InSpotLayer(from)) || (MatchesFilters(to) && InSpotLayer(to))) && S.trace === null &&
+    const lit = ((MatchesFilters(from) && InSpotLayer(from)) || (MatchesFilters(to) && InSpotLayer(to))) && !HasRoute() &&
       (S.focusSet === null || S.focusSet.has(user.node) || S.focusSet.has(used.node));
     result.push({ user: a, used: b, lit, from: user.node, to: used.node });
   }
@@ -339,15 +345,15 @@ function CollectTethers(): ITether[]
   const tethers: ITether[] = [];
   if (IsDesign()) return tethers;
   const hues = RouteFolderHues();
-  const active = S.trace !== null || S.focusSet !== null || S.spotLayer !== null || HasFilters();
+  const active = HasRoute() || S.focusSet !== null || S.spotLayer !== null || HasFilters();
   for (const record of S.fileRecords.values())
   {
     const folder = S.NODES[record.node];
     if (folder === undefined || folder.topY === undefined) continue;
-    const lit = MatchesFilters(record.path) && InSpotLayer(record.path) && (S.trace === null || S.trace.set.has(record.path)) && (S.focusSet === null || S.focusSet.has(record.node));
+    const lit = MatchesFilters(record.path) && InSpotLayer(record.path) && (!HasRoute() || S.trace!.set.has(record.path)) && (S.focusSet === null || S.focusSet.has(record.node));
     const position = record.shape.position;
     const bottomY = position.y - record.shape.scaling.y / 2;
-    const routed = S.trace !== null && S.trace.trace && S.trace.set.has(record.path);
+    const routed = HasRoute() && S.trace!.trace && S.trace!.set.has(record.path);
     const anchorY = folder.topY;
     if (routed && record.terrace)
     {
@@ -361,7 +367,7 @@ function CollectTethers(): ITether[]
     }
     if (bottomY - anchorY < 0.05) continue;
     tethers.push({ points: [new V3(position.x, bottomY, position.z), new V3(position.x, anchorY, position.z)], hue: SlateHex,
-      routed: false, faded: S.trace !== null && S.trace.trace, lit: active && lit });
+      routed: false, faded: HasRoute() && S.trace!.trace, lit: active && lit });
   }
   return tethers;
 }
@@ -468,7 +474,7 @@ function RebuildEdges(): void
   if (IsDesign()) return;
 
   // What is chosen is the same for the wires and the layer breaks, so it is worked out once here.
-  const folderChosen = Chosen.node >= 0 && Chosen.file < 0 && S.trace === null;
+  const folderChosen = Chosen.node >= 0 && Chosen.file < 0 && !HasRoute();
   const fileChosen = ChosenFilePath();
   const chosen = fileChosen === null ? null : new Set([fileChosen, ...Chosen.extras]);
 

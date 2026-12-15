@@ -676,9 +676,9 @@
     "public/core/markplace.ts": {
       "layer": "model",
       "tags": ["core"],
-      "summary": "Pure placement maths for marks and links drawn on a shown route: where each mark stands, which side each link arcs to, and how long text is cut.",
+      "summary": "Pure placement maths for marks and links drawn on the map: where each mark stands, which side each link arcs to, and how long text is cut.",
       "notes": {
-        "PlaceMarks": "Gives every mark its resting place. A mark on a step, or on a data entry the map draws, stands above that spot with several on one anchor stacked in order; the rest join one centred row, a column per anchor in order of first appearance.",
+        "PlaceMarks": "Gives every mark its resting place. A mark on a file, on a step, or on a data entry the map draws stands above that spot with several on one anchor stacked in order; the rest join one centred row, a column per anchor in order of first appearance.",
         "LinkSlots": "Offsets each link's arc sideways so links between the same two marks, in either direction, never lie on one another.",
         "ArcPoints": "Points of an arc between two places that rises over what lies between, bowed sideways and lifted more the longer the span.",
         "Ellipsis": "Cuts text to a length with an ellipsis, for labels on the map."
@@ -1003,7 +1003,7 @@
         "MaxLinks": "The most links one list may hold.",
         "MaxMarkId": "The longest mark id, in characters.",
         "MaxMeans": "The longest means text of a mark or a link, in characters.",
-        "IMarkAnchor": "Where a mark sits: on a step of the shown files by its 0-based position, or on a data entry by its name. Exactly one of the two.",
+        "IMarkAnchor": "Where a mark sits: on a file by its path, on a step of the shown files by its 0-based position, or on a data entry by its name. Exactly one of the three.",
         "IMark": "One shape that stands for an idea, with the sentence the map draws beside it.",
         "IMark.id": "The name links use to join marks; unique in its list.",
         "IMark.shape": "The shape to draw.",
@@ -1332,10 +1332,10 @@
       "tags": ["ui", "orchestrate"],
       "summary": "The Showing panel: what is shown and the numbered list of a route's steps, and the page's view stream, which also hands the design view what a tool asks to open.",
       "notes": {
-        "Show": "Keeps what a tool asked for on the map's state, with each step's block and the marks and links. On the campus it opens the operation holding the shown files and leaves its own framing to run, since a file outside the open operation is only a speck; in the city it frames the files' places.",
+        "Show": "Keeps what a tool asked for on the map's state, with each step's block and the marks and links. An explanation carries no files, so it opens nothing and frames nothing. On the campus it opens the operation holding the shown files and leaves its own framing to run, since a file outside the open operation is only a speck; in the city it frames the files' places.",
         "events.onmessage": "Also hands activity events to the agent drawing and to the Agents tab.",
         "FrameSpots": "Frames a set of points: from further back the more they spread, and never closer than the old radius.",
-        "RenderShowing": "Lists each shown file with its block, then the marks (shape, id, meaning, anchor) and links as read from the shown state.",
+        "RenderShowing": "Lists each shown file with its block, then the marks (shape, id, meaning, anchor as step, file path, or data name) and links as read from the shown state. An explanation with no files lists only its heading, note, marks, and links.",
         "MarksHtml": "The Marks and Links lists of the Showing panel, with the full text the map clips."
       }
     },
@@ -1393,7 +1393,8 @@
         "IFlow": "One solid strand that carries a travelling dot, so the direction of an import reads at a glance.",
         "RouteTraces": "Lays out circuit traces for a set of edges, one bus per group.\nedges: the edges to route, each given its trace\ngroups: the group each edge belongs to, by index into edges",
         "TraceThrough": "One trace: up from a pad, along to the corridor, down the corridor, across to the other pad, and down onto it, with the level corners cut at forty-five degrees. The design view draws its data paths with it too.\nfrom: the imported file's pad\nto: the using file's pad\nheight: the routing level\ncorridor: where the bus runs, across its length\nalongX: whether the bus runs along x",
-        "IBreak": "One file import that points up the layers, from the user's tether foot to the used file's."
+        "IBreak": "One file import that points up the layers, from the user's tether foot to the used file's.",
+        "HasRoute": "Whether the map shows a route or a set of files. An explanation with marks alone leaves the wires and tethers as they are."
       }
     },
     "public/render/floors.ts": {
@@ -1454,9 +1455,9 @@
     "public/render/marks.ts": {
       "layer": "render",
       "tags": ["ui"],
-      "summary": "Draws a show's marks as small shapes, its links as arrowed arcs, and their names, and keeps them in step with the map.",
+      "summary": "Draws a show's or explanation's marks as small shapes, its links as arrowed arcs, and their names, and keeps them in step with the map.",
       "notes": {
-        "SyncShown": "Builds the lifts, marks, and links when the show, the map, a step's place, or a data entry's place changes, tears them down when the show ends, and otherwise only spins and bobs the marks.",
+        "SyncShown": "Builds the lifts, marks, and links when the show, the map, a step's place, a file's place, or a data entry's place changes, tears them down when the show ends, and otherwise only spins and bobs the marks.",
         "Stale": "Whether anything the shown meshes stand on has moved since they were built, checked without allocating.",
         "RowPoint": "Where marks with no anchor on the map wait: out beyond the route's lane, or at the map's middle when no route is shown.",
         "SetDatumLocator": "Lets the design view say where it draws a data entry so a mark can sit on it.",
@@ -2027,18 +2028,19 @@
     "src/repo/report/Marks.ts": {
       "layer": "repo",
       "tags": ["core", "data"],
-      "summary": "Checks the marks and links an agent sends with a shown route or a saved flow, and cuts what points at nothing.",
+      "summary": "Checks the marks and links an agent sends with a shown route, an explanation, or a saved flow, and cuts what points at nothing.",
       "notes": {
         "MarkId": "The characters a mark id may use.",
         "MarkColor": "The form of a mark colour: # and six hex digits.",
         "INormalisedMarks": "The marks and links that survive the check, and the anchors that were left out.",
         "ClipText": "A string cut to a length and trimmed, or empty for anything that is not a string.",
         "AsObject": "The value as an object, or an error that names what was meant.",
-        "ParseAnchor": "The anchor of a mark: exactly one of a whole step number or a data name.",
+        "IMarkScope": "What the anchors of a list of marks are checked against: how many steps there are, the files that exist, the data entries that exist, and the steps that still have a file. A null set skips that check.",
+        "ParseAnchor": "The anchor of a mark: exactly one of a whole step number, a file path, or a data name.",
         "ParseMark": "One mark, with its id, shape, means, anchor and colour checked; a bad one throws.",
         "ParseLink": "One link, whose two ends must be marks of the list; a missing end or an end that joins itself throws.",
         "ParseList": "A list of marks or links, or an error when it is not a list or is over its limit.",
-        "NormaliseMarks": "Checks marks and links as sent. A malformed one throws. A mark anchored to a step that is out of range or has no file, or to a data entry that does not exist, is dropped and listed in unknown as step:N or datum:name, and so are the links that touch it.\nmarksInput: the marks, as sent\nlinksInput: the links, as sent\nstepCount: how many steps there are\ndataNames: the data entries that exist, or null to skip that check\nliveSteps: the steps that still have a file, when some were left out"
+        "NormaliseMarks": "Checks marks and links as sent. A malformed one throws. A mark anchored to a step that is out of range or has no file, to a file that does not exist, or to a data entry that does not exist, is dropped and listed in unknown as step:N, file:path or datum:name, and so are the links that touch it.\nmarksInput: the marks, as sent\nlinksInput: the links, as sent\nscope: how many steps there are, the files and data entries that exist, and the steps that still have a file"
       }
     },
     "src/repo/report/Neighbours.ts": {
@@ -2066,7 +2068,7 @@
         "Api.WithDesign": "The flow as sent, with the map's own design view added when the flow gives none, and the marks and links on the map when the flow names the same files in the same order and gives none.",
         "Api.ApplyDesign": "The design view a shown flow reopens: the lens, the thing to open, and the filter. A named open is checked against the architecture, as the open action is, so a flow that names a thing that has gone is refused, not pushed to every page.",
         "Api.KnownRequests": "The paths a view request names, capped, and kept apart into the repository's files and the rest.",
-        "Api.ChangeViewAsync": "Shows files, isolates files, focuses one, or clears what is shown. A show keeps the blocks, marks, and links that exist and lists the rest in unknown.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose map it changes",
+        "Api.ChangeViewAsync": "Shows files, explains an idea with marks and links alone, isolates files, focuses one, or clears what is shown. A show or explain keeps the blocks, marks, and links that exist and lists the rest in unknown.\nresponse: the response to write\nbody: the request, as sent\nworkspace: the repository whose map it changes",
         "Api.PickNames": "Keeps the names a change asks for that the architecture declares, and lists the rest.\nvalue: what the change asked for, as sent\nallowed: the names the architecture declares\nReturns the names to keep, and the ones it does not declare",
         "Api.ChangeDesignAsync": "Creates or changes one operation, data entry, subsystem, or system and saves it in the architecture file, so what an agent invents is a real thing the map draws and the person can ask for again.\nresponse: the response to write\nbody: the entry, as sent: its kind, its name, and the fields to set\nworkspace: the repository to change",
         "Api.EntryList": "The strings a saved entry names, refusing anything that is not a non-empty string.",
@@ -2109,7 +2111,7 @@
     "src/server/MarkSchema.ts": {
       "layer": "api",
       "tags": ["config"],
-      "summary": "The tool schemas for a block, marks, and links, shared by the show and save-flow tools.",
+      "summary": "The tool schemas for a block, marks, and links, shared by the show, explain, and save-flow tools.",
       "notes": {
         "BlockArgument": "The schema of the block a step may name.",
         "MarksArgument": "The schema of the list of marks, with its shapes, anchors, and limits.",
@@ -2152,15 +2154,16 @@
     "src/server/Shown.ts": {
       "layer": "api",
       "tags": ["orchestrate"],
-      "summary": "Turns a request to show files into what the map shows, checking blocks, marks, and links against the repository.",
+      "summary": "Turns a request to show files or explain an idea into what the map shows, checking blocks, marks, and links against the repository.",
       "notes": {
         "MaxBlockChars": "The longest block name kept.",
         "IShownAnswer": "What the map will show, and what the request named that does not exist.",
         "ReadBlockNamesAsync": "The block names of each given file. A file that cannot be read has no entry, so every block asked of it is unknown.",
         "ReadDataNamesAsync": "The names of the data entries the architecture file declares.",
         "BlockOf": "The block a step names, trimmed, or empty.",
-        "ParseShownAsync": "Reads a show request. A file, block, or anchor that does not exist is left out and listed in unknown as path, path#Name, step:N or datum:name; a malformed mark or link throws. Step anchors count the files as asked, and are renumbered to the files kept.\nbody: the request\nknownFiles: every file path in the repository\nworkspace: the repository whose map it changes",
-        "ReadFlowChecksAsync": "The block names and data names that saving a flow checks against."
+        "ParseShownAsync": "Reads a show request. A file, block, or anchor that does not exist is left out and listed in unknown as path, path#Name, file:path, step:N or datum:name; a malformed mark or link throws. Step anchors count the files as asked, and are renumbered to the files kept.\nbody: the request\nknownFiles: every file path in the repository\nworkspace: the repository whose map it changes",
+        "ParseExplainAsync": "Reads a request to explain an idea with marks and links alone, with no files. A mark anchored to a file or data entry that does not exist is left out and listed in unknown; a malformed mark or link throws, and a request that keeps no marks is refused.\nbody: the request\nknownFiles: every file path in the repository\nworkspace: the repository whose map it changes",
+        "ReadFlowChecksAsync": "The block names, data names, and file paths that saving a flow checks against."
       }
     },
     "src/server/Tools.ts": {
@@ -2187,7 +2190,8 @@
         "SummaryEntry": "A summary entry, for a folder. Null removes it.",
         "SubsystemEntry": "A subsystem entry: a summary and the folders it owns. Null removes it.",
         "FileEntry": "One file's entry, as `apply` takes it. A field set to null is removed.",
-        "MapTools:diff": "The diff tool: the change since HEAD of up to 64 files."
+        "MapTools:diff": "The diff tool: the change since HEAD of up to 64 files.",
+        "MapTools:explain": "The explain tools: explain draws shapes and arrows on files and data entries with no files needed, and explain_clear removes them. They sit together right after show, so an agent sees a category for explaining things."
       }
     },
     "src/server/View.ts": {

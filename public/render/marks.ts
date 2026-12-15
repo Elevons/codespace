@@ -34,6 +34,8 @@ interface IBuilt
   design: boolean;
   records: (IFileRecord | undefined)[];
   coords: Float64Array;
+  files: string[];
+  fileCoords: Float64Array;
   datums: string[];
   datumCoords: Float64Array;
 }
@@ -143,6 +145,14 @@ function Stale(trace: ITrace): boolean
       }
     }
   }
+  for (const [index, name] of old.files.entries())
+  {
+    const at = index * 3, record = S.fileRecords.get(name);
+    if (!Object.is(old.fileCoords[at], record?.target.x ?? NaN) || !Object.is(old.fileCoords[at + 1], record?.target.y ?? NaN) || !Object.is(old.fileCoords[at + 2], record?.target.z ?? NaN))
+    {
+      return true;
+    }
+  }
   for (const [index, name] of old.datums.entries())
   {
     const found = locate(name, scratch);
@@ -206,6 +216,20 @@ function Rebuild(trace: ITrace): void
     AddLabel(lift.block.name, new V3(lift.top.x, lift.top.y + 0.1, lift.top.z), "above", "#79c0ff", lift.path + " · " + lift.block.name);
   }
 
+  const files = [...new Set(trace.marks.flatMap((mark) => "file" in mark.at ? [mark.at.file] : []))];
+  const fileCoords = new Float64Array(files.length * 3);
+  const fileSpots = new Map<string, IPoint>();
+  for (const [index, name] of files.entries())
+  {
+    const record = S.fileRecords.get(name);
+    if (record === undefined)
+    {
+      continue;
+    }
+    const spot = { x: record.target.x, y: record.target.y + record.shape.scaling.y / 2, z: record.target.z };
+    fileSpots.set(name, spot);
+    fileCoords.set([spot.x, spot.y, spot.z], index * 3);
+  }
   const datums = [...new Set(trace.marks.flatMap((mark) => "datum" in mark.at ? [mark.at.datum] : []))];
   const datumCoords = new Float64Array(datums.length * 4);
   const datumSpots = new Map<string, IPoint>();
@@ -217,7 +241,7 @@ function Rebuild(trace: ITrace): void
       datumCoords.set([1, scratch.x, scratch.y, scratch.z], index * 4);
     }
   }
-  const placed = PlaceMarks(trace.marks, stepSpots, datumSpots, RowPoint(trace, records));
+  const placed = PlaceMarks(trace.marks, stepSpots, fileSpots, datumSpots, RowPoint(trace, records));
 
   const spots = new Map<string, IPoint>();
   const colors = new Map<string, string>();
@@ -240,7 +264,7 @@ function Rebuild(trace: ITrace): void
     AddLabel(mark.means, new V3(at.x, at.y, at.z), "side", color, mark.means);
   }
   AddLinks(trace, spots, colors);
-  built = { trace, nodes: S.NODES, version: LiftVersion(), design: IsDesign(), records, coords, datums, datumCoords };
+  built = { trace, nodes: S.NODES, version: LiftVersion(), design: IsDesign(), records, coords, files, fileCoords, datums, datumCoords };
 }
 
 function AddLinks(trace: ITrace, spots: Map<string, IPoint>, colors: Map<string, string>): void

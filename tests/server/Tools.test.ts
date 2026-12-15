@@ -40,6 +40,7 @@ function ArgumentsFor(tool: IMapTool, other: string): Record<string, unknown>
         case 'block_outline': return { path: 'src/a.ts' }
         case 'graph': return { folder: 'src' }
         case 'show': return { trace: true, title: 'A route', files: [{ path: 'src/a.ts', note: 'First.' }, { path: 'src/b.ts', note: 'Second.' }] }
+        case 'explain': return { title: 'The value', note: 'How b reaches a.', marks: [{ id: 'a', shape: 'sphere', means: 'The shared value.', at: { file: 'src/b.ts' } }] }
         case 'neighbours': return { path: 'src/a.ts', depth: 1 }
         case 'file_context': return { path: 'src/a.ts' }
         case 'tour': return { draft: true }

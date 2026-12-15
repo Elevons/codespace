@@ -25,20 +25,21 @@ export function Ellipsis(text: string, max: number = MaxLabelChars): string
 
 function AnchorKey(mark: IMark): string
 {
-    return "step" in mark.at ? "s" + mark.at.step : "d" + mark.at.datum;
+    return "step" in mark.at ? "s" + mark.at.step : "file" in mark.at ? "f" + mark.at.file : "d" + mark.at.datum;
 }
 
-// Every mark's resting place. A mark on a step (or on a data entry the map draws) stands above that
-// spot, several on one anchor stacked in the order given; every other mark joins a row, one column
-// per anchor in order of first appearance, centred on the row's point.
+// Every mark's resting place. A mark on a step, on a file (or on a data entry the map draws) stands
+// above that spot, several on one anchor stacked in the order given; every other mark joins a row,
+// one column per anchor in order of first appearance, centred on the row's point.
 export function PlaceMarks(
     marks: ReadonlyArray<IMark>,
     stepSpots: ReadonlyArray<IPoint | null>,
+    fileSpots: ReadonlyMap<string, IPoint>,
     datumSpots: ReadonlyMap<string, IPoint>,
     row: IPoint): Map<string, IPoint>
 {
     const spotOf = (mark: IMark): IPoint | null =>
-        "step" in mark.at ? stepSpots[mark.at.step] ?? null : datumSpots.get(mark.at.datum) ?? null;
+        "step" in mark.at ? stepSpots[mark.at.step] ?? null : "file" in mark.at ? fileSpots.get(mark.at.file) ?? null : datumSpots.get(mark.at.datum) ?? null;
     const columns: string[] = [];
     for (const mark of marks)
     {

@@ -19,6 +19,7 @@ export interface IFlowChecks
 {
     blocks?: ReadonlyMap<string, BlockNames>
     data?: ReadonlySet<string>
+    files?: ReadonlySet<string>
 }
 
 function IsValidName(name: string): boolean
@@ -145,7 +146,7 @@ export function NormaliseFlow(input: unknown, known?: ReadonlySet<string>, check
     {
         throw new Error(`The flow "${name}" names blocks that are not in their files: ${badBlocks.slice(0, 6).join(', ')}.`)
     }
-    const drawn = NormaliseMarks(flow.marks, flow.links, files.length, checks.data ?? null)
+    const drawn = NormaliseMarks(flow.marks, flow.links, { steps: files.length, dataNames: checks.data ?? null, fileNames: checks.files ?? known ?? null })
     if (drawn.unknown.length > 0)
     {
         throw new Error(`The flow "${name}" anchors marks to things that do not exist: ${drawn.unknown.slice(0, 6).join(', ')}.`)

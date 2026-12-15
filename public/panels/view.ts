@@ -83,9 +83,9 @@ function RenderShowing(): void
       (usesHtml ? '<p class="links"><span>Uses</span> ' + usesHtml + "</p>" : "") +
       (usedByHtml ? '<p class="links"><span>Used by</span> ' + usedByHtml + "</p>" : "") + "</div></li>";
   });
+  const list = shown.paths.length === 0 ? "" : (shown.trace ? "<ol>" : "<ul>") + rowItems.join("") + (shown.trace ? "</ol>" : "</ul>");
   body.innerHTML = (shown.title ? "<h3>" + EscapeHtml(shown.title) + "</h3>" : "") +
-    (shown.note ? '<p class="about">' + EscapeHtml(shown.note) + "</p>" : "") +
-    (shown.trace ? "<ol>" : "<ul>") + rowItems.join("") + (shown.trace ? "</ol>" : "</ul>") + MarksHtml(shown);
+    (shown.note ? '<p class="about">' + EscapeHtml(shown.note) + "</p>" : "") + list + MarksHtml(shown);
 }
 
 // The marks and links an agent drew on the map, each with the full text the map clips.
@@ -95,7 +95,7 @@ function MarksHtml(shown: ITrace): string
   {
     return "";
   }
-  const anchor = (mark: IMark): string => "step" in mark.at ? "step " + (mark.at.step + 1) : "data " + mark.at.datum;
+  const anchor = (mark: IMark): string => "step" in mark.at ? "step " + (mark.at.step + 1) : "file" in mark.at ? "file " + mark.at.file : "data " + mark.at.datum;
   const rows = shown.marks.map((mark) =>
     '<li><span class="glyph" title="' + EscapeHtml(mark.shape) + '">' + MarkGlyphs[mark.shape] + "</span> <b>" + EscapeHtml(mark.id) + "</b> " +
     EscapeHtml(mark.means) + ' <span class="where">' + EscapeHtml(mark.shape + " on " + anchor(mark)) + "</span></li>");
@@ -158,7 +158,7 @@ function Show(shown: IShown): void
   RouteTargets();
   // On the campus a file outside the open operation is a speck, so the operation that holds the files opens
   // and its own framing runs instead of framing the specks.
-  if (OpenForShown(paths))
+  if (paths.length > 0 && OpenForShown(paths))
   {
     return;
   }

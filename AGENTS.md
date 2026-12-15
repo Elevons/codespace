@@ -63,7 +63,7 @@ node --experimental-transform-types src/cli/Cli.ts lift-notes --repo .
 ## Server API
 
 - `GET /api/endpoints` and `GET /api/tools` publish the full route and tool manifests from `src/server/Endpoints.ts` and `src/server/Tools.ts`.
-- `POST /api/view` updates every open page with actions `show` (`trace`, `title`, `note`, `files`; max 1000 files, 2000 chars/note, 120 title), `focus`, `isolate`, `select`, `clear`, `open` (`operation` | `subsystem` | `datum` | `root`), `lens` (`design` | `folders` | `churn`), and `filter` (`subsystems`, `layers`). Unknown paths return in `unknown`.
+- `POST /api/view` updates every open page with actions `show` (`trace`, `title`, `note`, `files`; max 1000 files, 2000 chars/note, 120 title), `explain` (`title`, `note`, `marks`, `links`; no files needed), `focus`, `isolate`, `select`, `clear`, `open` (`operation` | `subsystem` | `datum` | `root`), `lens` (`design` | `folders` | `churn`), and `filter` (`subsystems`, `layers`). A mark anchors to `file`, `step`, or `datum`; unknown paths and anchors return in `unknown`.
 - `POST /api/design` creates, updates, or removes (`remove: true`) one `operation`, `data`, `subsystem`, or `system` through the same writer as `apply`.
 - `POST /api/activity` accepts `{agent?, kind, paths?, text?}` (`read` | `search` | `edit` | `run` | `say` | `narrate` | `end`) or raw tool events (`MapToolCall`), keeps up to 50 paths (`folder/` kept for searches) and 200 trail entries, drops noise/2s duplicates, and returns `{ok, kind, paths, folders, unknown, dropped?}`. `GET /api/activity` returns `{trail, live, agents}` (loopback only).
 - `?repo=<abs-path>` opens a separate workspace side-by-side (up to 16 LRU; pinned pages disable switching).

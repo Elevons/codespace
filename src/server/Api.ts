@@ -21,7 +21,7 @@ import { Snapshot } from '../repo/read/Snapshot.ts'
 import { ReadJsonAsync, RefuseOutside, RefuseWrite, SendJson } from './Guard.ts'
 import { MapTools, RepoQueryDescription, type IToolList } from './Tools.ts'
 import { Endpoints, type IEndpointList } from './Endpoints.ts'
-import { ParseShownAsync, ReadFlowChecksAsync } from './Shown.ts'
+import { ParseExplainAsync, ParseShownAsync, ReadFlowChecksAsync } from './Shown.ts'
 import type { IShown, IShownFile } from '../../public/data/shown.ts'
 import type { View } from './View.ts'
 import type { Workspace } from './Workspace.ts'
@@ -263,7 +263,8 @@ export class Api
         if (requestBody.action === 'save')
         {
             const asked = Api.WithDesign(requestBody.flow, workspace.view.Design(), workspace.view.Shown)
-            const flow = NormaliseFlow(asked, new Set(await repo.ListFilesAsync()), await ReadFlowChecksAsync(asked, workspace))
+            const knownFiles = new Set(await repo.ListFilesAsync())
+            const flow = NormaliseFlow(asked, knownFiles, await ReadFlowChecksAsync(asked, workspace, knownFiles))
             const flows = await JsonStore.RunAsync(repo.Root, async () =>
             {
                 const currentFlows = await ReadFlowsAsync(repo.Root)
@@ -430,6 +431,12 @@ export class Api
             view.Show(shown)
             SendJson(response, 200, { ok: true, shown: shown.files.length, unknown })
         }
+        else if (requestBody.action === 'explain')
+        {
+            const { shown, unknown } = await ParseExplainAsync(requestBody, knownFiles, workspace)
+            view.Show(shown)
+            SendJson(response, 200, { ok: true, marks: shown.marks?.length ?? 0, links: shown.links?.length ?? 0, unknown })
+        }
         else if (requestBody.action === 'open')
         {
             const kind = requestBody.kind
@@ -460,7 +467,7 @@ export class Api
             view.Filter(subsystems.keep, layers.keep)
             SendJson(response, 200, { ok: true, subsystems: subsystems.keep, layers: layers.keep, unknown: [...subsystems.unknown, ...layers.unknown] })
         }
-        else throw new Error('action must be "show", "isolate", "select", "focus", "open", "lens", "filter", or "clear".')
+        else throw new Error('action must be "show", "explain", "isolate", "select", "focus", "open", "lens", "filter", or "clear".')
     }
 
     private static PickNames(requestValue: unknown, allowedNames: string[]): { keep: string[], unknown: string[] }

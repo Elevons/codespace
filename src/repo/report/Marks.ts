@@ -4,11 +4,22 @@ const MarkId = /^[A-Za-z0-9_-]+$/
 
 const MarkColor = /^#[0-9a-fA-F]{6}$/
 
+const MaxFilePath = 1000
+
 export interface INormalisedMarks
 {
     marks: IMark[]
     links: ILink[]
     unknown: string[]
+}
+
+// What the anchors of a list of marks are checked against. A null set skips that kind of check.
+export interface IMarkScope
+{
+    steps: number
+    dataNames: ReadonlySet<string> | null
+    fileNames: ReadonlySet<string> | null
+    liveSteps?: ReadonlySet<number>
 }
 
 export function ClipText(value: unknown, max: number): string
@@ -28,19 +39,27 @@ function AsObject(value: unknown, what: string): Record<string, unknown>
 function ParseAnchor(value: unknown, id: string): IMarkAnchor
 {
     const raw = AsObject(value, `The "at" of the mark "${id}"`)
-    const hasStep = raw.step !== undefined
-    const hasDatum = raw.datum !== undefined
-    if (hasStep === hasDatum)
+    const given = [raw.step !== undefined, raw.file !== undefined, raw.datum !== undefined].filter((present) => present).length
+    if (given !== 1)
     {
-        throw new Error(`The mark "${id}" must anchor with exactly one of at.step or at.datum.`)
+        throw new Error(`The mark "${id}" must anchor with exactly one of at.step, at.file, or at.datum.`)
     }
-    if (hasStep)
+    if (raw.step !== undefined)
     {
         if (typeof raw.step !== 'number' || !Number.isInteger(raw.step) || raw.step < 0)
         {
             throw new Error(`The at.step of the mark "${id}" must be a whole number from 0.`)
         }
         return { step: raw.step }
+    }
+    if (raw.file !== undefined)
+    {
+        const file = ClipText(raw.file, MaxFilePath)
+        if (file === '')
+        {
+            throw new Error(`The at.file of the mark "${id}" must name a file.`)
+        }
+        return { file }
     }
     const datum = ClipText(raw.datum, MaxMeans)
     if (datum === '')
@@ -126,8 +145,8 @@ function ParseList(value: unknown, what: string, max: number): unknown[]
 }
 
 // Shape errors throw. An anchor that points nowhere is dropped and listed in unknown, along with the links that touch it.
-// A null dataNames skips the datum check. liveSteps, when given, names the step indexes that survived, so a step whose file was dropped is unknown too.
-export function NormaliseMarks(marksInput: unknown, linksInput: unknown, stepCount: number, dataNames: ReadonlySet<string> | null, liveSteps?: ReadonlySet<number>): INormalisedMarks
+// A null set in the scope skips that kind of check. liveSteps names the step indexes that survived, so a step whose file was dropped is unknown too.
+export function NormaliseMarks(marksInput: unknown, linksInput: unknown, scope: IMarkScope): INormalisedMarks
 {
     const seen = new Set<string>()
     const parsed = ParseList(marksInput, 'marks', MaxMarks).map((item) => ParseMark(item, seen))
@@ -139,11 +158,15 @@ export function NormaliseMarks(marksInput: unknown, linksInput: unknown, stepCou
     for (const mark of parsed)
     {
         const at = mark.at
-        if ('step' in at && (at.step >= stepCount || (liveSteps !== undefined && !liveSteps.has(at.step))))
+        if ('step' in at && (at.step >= scope.steps || (scope.liveSteps !== undefined && !scope.liveSteps.has(at.step))))
         {
             unknown.push(`step:${at.step}`)
         }
-        else if ('datum' in at && dataNames !== null && !dataNames.has(at.datum))
+        else if ('file' in at && scope.fileNames !== null && !scope.fileNames.has(at.file))
+        {
+            unknown.push(`file:${at.file}`)
+        }
+        else if ('datum' in at && scope.dataNames !== null && !scope.dataNames.has(at.datum))
         {
             unknown.push(`datum:${at.datum}`)
         }
